@@ -154,6 +154,7 @@ include $(PROJECT_DIR)mk/qt4.mk
 include $(PROJECT_DIR)mk/qt5.mk
 include $(PROJECT_DIR)mk/qt6.mk
 include $(PROJECT_DIR)mk/android.mk
+include $(PROJECT_DIR)mk/ios.mk
 
 .PHONY: help build-all build-all-examples download-openssl download-llvm-mingw verify-downloads check-coverage regen-db image-sizes clean prune-cache
 

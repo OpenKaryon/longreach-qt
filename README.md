@@ -25,6 +25,15 @@ The floors, how each was reached and what has been run where are in
 Ubuntu 10.04 / Mac OS X 10.4 for Qt 4.8, Windows 7 / Ubuntu 18.04 / macOS
 10.13 for Qt 5.15, and Windows 10 / Ubuntu 22.04 / macOS 12 for Qt 6.8.
 
+## Experimental iOS Simulator Core controls
+
+[Qt5/Qt6 iOS Core recipes](docs/ios-qtcore.md) build static QtCore and a C++23
+command-line control with LLVM21 and an owner-provided Simulator17.2 SDK.
+Both passed 11/11 checks on an x86_64 iOS17.2 Simulator. GUI application bundles,
+Widgets/QML, other modules, device deployment and Qt4 remain to be qualified.
+Use `make qt5-ios-simulator-core` or `make qt6-ios-simulator-core`; these controls
+are separate from `build-all`.
+
 ## Experimental Android profiles
 
 The Android recipes use LLVM 21.1.8 and the same eight application sources.

@@ -61,6 +61,16 @@ smoke_add_app(qt-selftest
 
 smoke_configure_modern_cpp(qt-selftest)
 
+# Source capabilities follow the installed SDK, including upstream's UIKit
+# exclusions. Required module checks for Android/desktop remain unchanged.
+foreach(smoke_serial_module SerialPort SerialBus)
+    smoke_have_qt_module(smoke_have_serial ${smoke_serial_module})
+    if(smoke_have_serial)
+        string(TOUPPER "${smoke_serial_module}" smoke_serial_define)
+        target_compile_definitions(qt-selftest PRIVATE SMOKE_HAVE_${smoke_serial_define})
+    endif()
+endforeach()
+
 # Four modules that are not shared by all three generations. Each is linked
 # only when the SDK has it and sets a DEFINE, the same shape widgets-gallery
 # uses for WinExtras: the sources stay in every build and guard themselves, so

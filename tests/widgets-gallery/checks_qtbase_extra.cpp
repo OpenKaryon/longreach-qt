@@ -68,9 +68,12 @@
 #include <QUndoGroup>
 #include <QUndoView>
 
-#include <QPrinter>
 #include <QPaintDevice>
+#include <QPainter>
+#ifndef QT_NO_PRINTER
+#include <QPrinter>
 #include <QPrinterInfo>
+#endif
 #if SMOKE_QT5
 #  include <QPageLayout>
 #endif
@@ -81,10 +84,12 @@
 #  include <QPagedPaintDevice>   // Qt 5 and later
 #  include <QPdfWriter>
 #endif
+#ifndef QT_NO_PRINTER
 #include <QPrintDialog>
 #include <QPageSetupDialog>
 #include <QPrintPreviewDialog>
 #include <QPrintPreviewWidget>
+#endif
 
 #include <QMdiArea>
 #include <QMdiSubWindow>
@@ -290,6 +295,37 @@ void checkPrinting(SmokeReporter &r)
 #if !SMOKE_QT5
         r.skip(d, QStringLiteral("QPdfWriter/QPageLayout/QPageSize are Qt 5 and later"));
         return true;
+#elif defined(QT_NO_PRINTER)
+        // QPdfWriter and page geometry are QtGui APIs and remain usable even
+        // when this SDK cannot provide QPrinter or native print dialogs.
+        QTemporaryFile output(QDir::tempPath() + "/qt-smoke-writer-XXXXXX.pdf");
+        if (!output.open()) {
+            d = QStringLiteral("temporary PDF output file could not be opened");
+            return false;
+        }
+        const QString path = output.fileName();
+        output.close();
+        {
+            QPdfWriter writer(path);
+            writer.setPageLayout(QPageLayout(QPageSize(QPageSize::A4), QPageLayout::Portrait,
+                                             QMarginsF(10, 10, 10, 10)));
+            QPainter painter;
+            if (!painter.begin(&writer)) {
+                d = QStringLiteral("QPdfWriter painter could not begin");
+                return false;
+            }
+            painter.drawRect(10, 10, 100, 100);
+            if (!painter.end() || writer.pageLayout().pageSize().id() != QPageSize::A4)
+                return false;
+        }
+        if (!output.open()) return false;
+        const QByteArray pdf = output.readAll();
+        if (!pdf.startsWith("%PDF-") || !pdf.contains("%%EOF")) {
+            d = QStringLiteral("QPdfWriter did not produce a complete PDF");
+            return false;
+        }
+        r.skip(d, QStringLiteral("QtGui PDF writer/page layout checked; QtPrintSupport/QPrinter unavailable"));
+        return false;
 #else
         QTemporaryFile printerFile(QDir::tempPath() + "/qt-smoke-printer-XXXXXX.pdf");
         QTemporaryFile writerFile(QDir::tempPath() + "/qt-smoke-writer-XXXXXX.pdf");

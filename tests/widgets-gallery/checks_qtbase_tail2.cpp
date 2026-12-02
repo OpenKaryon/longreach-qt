@@ -4,7 +4,9 @@
 #include "../common/smokecheck.h"
 #include "gallery.h"
 
+#ifndef QT_NO_PRINTER
 #include <QAbstractPrintDialog>
+#endif
 #include <QAbstractTextDocumentLayout>
 #include <QApplication>
 #include <QColorDialog>
@@ -64,9 +66,11 @@
 #include <QPictureIO>
 #endif
 #include <QPlainTextDocumentLayout>
+#ifndef QT_NO_PRINTER
 #include <QPrintDialog>
 #include <QPrintEngine>
 #include <QPrinter>
+#endif
 #include <QScroller>
 #include <QScrollerProperties>
 #include <QStandardItemEditorCreator>
@@ -391,20 +395,31 @@ void checkQtBaseWidgetsTail2(SmokeReporter &r)
         QScreen *desktop = QGuiApplication::primaryScreen();
 #endif
 
+#if !defined(QT_NO_PRINTER) && !defined(QT_NO_PRINTDIALOG)
         QPrinter printer;
         QPrintDialog printDialog(&printer);
         QAbstractPrintDialog *abstractPrintDialog = &printDialog;
         abstractPrintDialog->setPrintRange(QAbstractPrintDialog::PageRange);
         abstractPrintDialog->setFromTo(1, 2);
+#endif
 
-        return fileDialog.testOption(QFileDialog::DontUseNativeDialog)
+        const bool dialogsOk = fileDialog.testOption(QFileDialog::DontUseNativeDialog)
             && fileDialog.fileMode() == QFileDialog::ExistingFiles
             && colorDialog.testOption(QColorDialog::ShowAlphaChannel)
             && fontDialog.testOption(QFontDialog::DontUseNativeDialog)
-            && desktop != nullptr
-            && abstractPrintDialog->printRange() == QAbstractPrintDialog::PageRange
+            && desktop != nullptr;
+        if (!dialogsOk) {
+            d = QStringLiteral("file/color/font dialog configuration failed");
+            return false;
+        }
+#if defined(QT_NO_PRINTER) || defined(QT_NO_PRINTDIALOG)
+        r.skip(d, QStringLiteral("other dialogs checked; print dialog unavailable in this SDK"));
+        return false;
+#else
+        return abstractPrintDialog->printRange() == QAbstractPrintDialog::PageRange
             && abstractPrintDialog->fromPage() == 1
             && abstractPrintDialog->toPage() == 2;
+#endif
     });
 
     r.check("qtbase/item-editor-selection-ranges", [&](QString &d) {
@@ -676,11 +691,13 @@ void checkQtBaseWidgetsTail2(SmokeReporter &r)
         QImage image(4, 4, QImage::Format_ARGB32_Premultiplied);
         QPaintEngine *paintEngine = image.paintEngine();
         QPaintEngineState *paintEngineState = nullptr;
+#ifndef QT_NO_PRINTER
         QPrinter printer;
         QPrintEngine *printEngine = printer.printEngine();
+#endif
         QColormap colormap = QColormap::instance();
 
-        return keyTransition.key() == Qt::Key_A
+        const bool objectsOk = keyTransition.key() == Qt::Key_A
             && keyTransition.modifierMask() == Qt::ControlModifier
             && keyTransition.targetState() == &target
             && mouseTransition.button() == Qt::LeftButton
@@ -692,8 +709,17 @@ void checkQtBaseWidgetsTail2(SmokeReporter &r)
             && textItem == nullptr
             && paintEngine != nullptr
             && paintEngineState == nullptr
-            && printEngine != nullptr
             && colormap.depth() >= 0;
+        if (!objectsOk) {
+            d = QStringLiteral("state/style/layout/text-item configuration failed");
+            return false;
+        }
+#ifndef QT_NO_PRINTER
+        return printEngine != nullptr;
+#else
+        r.skip(d, QStringLiteral("other objects checked; QPrintEngine unavailable in this SDK"));
+        return false;
+#endif
     });
 
 // The body below is the deprecated QGL* API, which Qt 6 does not have -

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 OpenKaryon
 //
-// Tee everything the app says into a log file beside the executable.
+// Tee everything the app says into a log in the shared artifact directory.
 //
 // Written because the interesting output from these test apps is what the GL
 // driver says - shader compile and link logs, Qt's own warnings, the lifecycle
@@ -11,8 +11,8 @@
 // console buffer holds a few hundred lines of a driver that emits thousands.
 // Reading the result off a photograph of the screen is not a way to work.
 //
-// Installed before QCoreApplication exists, so it needs argv[0] rather than
-// QCoreApplication::applicationDirPath() to decide where the file goes. Every
+// Installed before QCoreApplication exists: the shared helper uses argv[0]
+// for the existing desktop/Android paths, or writable Documents on iOS. Every
 // message is flushed as it arrives: the failures this exists for tend to end in
 // a crash, and a buffered log of a crash is an empty log.
 //
@@ -29,6 +29,7 @@
 #include <QString>
 #include <QTextStream>
 #include <QtGlobal>
+#include "artifacts.h"
 
 namespace SmokeFileLog {
 
@@ -76,7 +77,7 @@ inline void handler(QtMsgType type, const QMessageLogContext &context, const QSt
 // opened - in which case nothing is installed and output carries on as before.
 inline QString install(const char *argv0, const QString &name)
 {
-    const QString dir = QFileInfo(QFile::decodeName(argv0)).absolutePath();
+    const QString dir = smokeArtifactDirectory(argv0).absolutePath();
     const QString path = QDir(dir).filePath(name);
 
     QFile *file = logFile();

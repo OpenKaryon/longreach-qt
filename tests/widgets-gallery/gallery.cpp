@@ -45,9 +45,11 @@
 #include <QCursor>
 #include <QToolTip>
 #include <QWhatsThis>
+#ifndef QT_NO_PRINTER
 #include <QPageSetupDialog>
 #include <QPrintDialog>
 #include <QPrinter>
+#endif
 
 #include <QLineEdit>
 #include <QTextEdit>

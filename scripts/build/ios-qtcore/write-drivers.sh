@@ -10,15 +10,21 @@ cat > "$root/bin/ios-cc" <<'EOF'
 #!/bin/bash
 set -e
 extra=()
-case " $* " in *' -c '*|*' -E '*|*' -S '*) ;; *) extra=(-nostdlib -Wl,-platform_version,ios-simulator,12.0,17.2 -lSystem);; esac
-exec /opt/llvm-21/bin/clang -target x86_64-apple-ios12.0-simulator -isysroot /build/sdk/iPhoneSimulator.sdk -fuse-ld=/opt/llvm-21/bin/ld64.lld "$@" "${extra[@]}"
+case " $* " in *' -c '*|*' -E '*|*' -S '*) ;; *) extra=(-fuse-ld=/opt/llvm-21/bin/ld64.lld -nostdlib -Wl,-platform_version,ios-simulator,12.0,17.2 -lSystem);; esac
+if [ "${#extra[@]}" -gt 0 ] && [ -f /build/runtime/libclang_rt.iossim-availability.a ]; then
+    extra+=(-Wl,/build/runtime/libclang_rt.iossim-availability.a)
+fi
+exec /opt/llvm-21/bin/clang -target x86_64-apple-ios12.0-simulator -isysroot /build/sdk/iPhoneSimulator.sdk "$@" "${extra[@]}"
 EOF
 cat > "$root/bin/ios-cxx" <<'EOF'
 #!/bin/bash
 set -e
 extra=()
-case " $* " in *' -c '*|*' -E '*|*' -S '*) ;; *) extra=(-nostdlib -Wl,-platform_version,ios-simulator,12.0,17.2 -lc++ -lc++abi -lSystem);; esac
-exec /opt/llvm-21/bin/clang++ -target x86_64-apple-ios12.0-simulator -isysroot /build/sdk/iPhoneSimulator.sdk -stdlib=libc++ -nostdinc++ -isystem /build/sdk/iPhoneSimulator.sdk/usr/include/c++/v1 -fuse-ld=/opt/llvm-21/bin/ld64.lld "$@" "${extra[@]}"
+case " $* " in *' -c '*|*' -E '*|*' -S '*) ;; *) extra=(-fuse-ld=/opt/llvm-21/bin/ld64.lld -nostdlib -Wl,-platform_version,ios-simulator,12.0,17.2 -lc++ -lc++abi -lSystem);; esac
+if [ "${#extra[@]}" -gt 0 ] && [ -f /build/runtime/libclang_rt.iossim-availability.a ]; then
+    extra+=(-Wl,/build/runtime/libclang_rt.iossim-availability.a)
+fi
+exec /opt/llvm-21/bin/clang++ -target x86_64-apple-ios12.0-simulator -isysroot /build/sdk/iPhoneSimulator.sdk -stdlib=libc++ -nostdinc++ -isystem /build/sdk/iPhoneSimulator.sdk/usr/include/c++/v1 "$@" "${extra[@]}"
 EOF
 chmod +x "$root/bin/ios-cc" "$root/bin/ios-cxx"
 

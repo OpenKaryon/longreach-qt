@@ -1,0 +1,172 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 OpenKaryon
+"""Install the shared examples on one iOS Simulator and collect selftest evidence."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import plistlib
+import re
+import shutil
+import subprocess
+import uuid
+
+SUMMARY = re.compile(r"^---- (.+): (\d+) passed, (\d+) failed, (\d+) skipped ----$", re.M)
+VERSION = re.compile(r"^OBSERVE: runtime/qt-version - compiled=(\S+) runtime=(\S+)$", re.M)
+
+
+def sha256(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def write_json(path, value):
+    with path.open("x", encoding="utf-8", newline="\n") as stream:
+        json.dump(value, stream, indent=2)
+        stream.write("\n")
+
+
+def run(command, timeout, environment=None):
+    try:
+        process = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                 text=True, timeout=timeout, env=environment)
+        return dict(command=command, exit_code=process.returncode, output=process.stdout)
+    except subprocess.TimeoutExpired as error:
+        data = error.stdout or b""
+        if isinstance(data, bytes):
+            data = data.decode(errors="replace")
+        return dict(command=command, exit_code=None, timed_out=True, output=data)
+
+
+def parse_selftest(result, expected):
+    text = result["output"]
+    summaries = SUMMARY.findall(text)
+    versions = VERSION.findall(text)
+    counts = {name: len(re.findall("^" + name + ": ", text, re.M))
+              for name in ("PASS", "FAIL", "SKIP")}
+    verdict = dict(passed=False, counts=counts,
+                   skips=[line for line in text.splitlines() if line.startswith("SKIP: ")])
+    if len(summaries) != 1 or len(versions) != 1:
+        verdict["reason"] = "Expected one complete summary and one runtime Qt identity"
+        return verdict
+    suite, passed, failed, skipped = summaries[0]
+    compiled, runtime = versions[0]
+    verdict.update(suite=suite, compiled_qt=compiled, runtime_qt=runtime,
+                   summary=dict(passed=int(passed), failed=int(failed), skipped=int(skipped)))
+    verdict["passed"] = (result["exit_code"] == 0 and not result.get("timed_out")
+                         and compiled == expected and runtime == expected
+                         and int(passed) > 0 and int(failed) == 0
+                         and [counts["PASS"], counts["FAIL"], counts["SKIP"]]
+                         == [int(passed), int(failed), int(skipped)])
+    return verdict
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--manifest", type=Path, required=True)
+    parser.add_argument("--device", required=True, help="Installed iOS Simulator UUID")
+    parser.add_argument("--output", type=Path, required=True, help="Fresh evidence directory")
+    parser.add_argument("--timeout", type=int, default=240)
+    parser.add_argument("--env", action="append", default=[], metavar="KEY=VALUE",
+                        help="Environment for the example, passed through SIMCTL_CHILD_")
+    parser.add_argument("--open-after", help="Manifest app name to leave open for visual checks")
+    args = parser.parse_args()
+    if args.timeout <= 0 or args.timeout > 1800:
+        parser.error("--timeout must be between 1 and 1800 seconds")
+    if args.output.exists():
+        parser.error("Output already exists; preserve earlier evidence")
+    manifest_path = args.manifest.resolve()
+    manifest = json.loads(manifest_path.read_text())
+    apps = manifest["apps"]
+    if not apps or len({item["name"] for item in apps}) != len(apps):
+        parser.error("Manifest must name at least one distinct example")
+    if args.open_after and args.open_after not in {item["name"] for item in apps}:
+        parser.error("--open-after must name a manifest example")
+    prepared = []
+    for item in apps:
+        app = (manifest_path.parent / item["bundle"]).resolve()
+        if manifest_path.parent not in app.parents or app.suffix != ".app":
+            parser.error("Bundles must be under the manifest directory")
+        with (app / "Info.plist").open("rb") as stream:
+            info = plistlib.load(stream)
+        executable = info["CFBundleExecutable"]
+        if Path(executable).name != executable or not executable:
+            parser.error("Invalid bundle executable")
+        if info["CFBundleIdentifier"] != item["bundle_id"]:
+            parser.error("Bundle identifier mismatch")
+        if not re.fullmatch(re.escape("org.openkaryon.longreach-qt.") + r"[A-Za-z0-9.-]+", item["bundle_id"]):
+            parser.error("Only the Longreach example bundle namespace is supported")
+        if sha256(app / executable) != item["executable_sha256"]:
+            parser.error("Bundle executable SHA256 mismatch")
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", item["name"]):
+            parser.error("Invalid example name")
+        prepared.append((item, app))
+    environment = os.environ.copy()
+    for setting in args.env:
+        key, separator, value = setting.partition("=")
+        if not separator or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", key):
+            parser.error("--env must be KEY=VALUE")
+        if key == "LONGREACH_ARTIFACT_RUN":
+            parser.error("LONGREACH_ARTIFACT_RUN is generated by the runner")
+        environment["SIMCTL_CHILD_" + key] = value
+    args.output.mkdir(parents=True)
+    report = dict(device=args.device, manifest_sha256=sha256(manifest_path),
+                  environment=args.env, probes=[], passed=False,
+                  boot=run(["xcrun", "simctl", "bootstatus", args.device, "-b"], 300))
+    if report["boot"]["exit_code"] == 0:
+        for item, app in prepared:
+            run_id = uuid.uuid4().hex
+            child_environment = environment.copy()
+            child_environment["SIMCTL_CHILD_LONGREACH_ARTIFACT_RUN"] = run_id
+            entry = dict(name=item["name"], bundle_id=item["bundle_id"],
+                         artifact_run_id=run_id,
+                         executable_sha256=item["executable_sha256"],
+                         install=run(["xcrun", "simctl", "install", args.device, str(app)], 90),
+                         passed=False)
+            if entry["install"]["exit_code"] == 0:
+                launch = run(["xcrun", "simctl", "launch", "--console", "--terminate-running-process",
+                              args.device, item["bundle_id"], *item.get("arguments", ["--selftest"])],
+                             args.timeout, child_environment)
+                entry["launch"] = launch
+                entry["verdict"] = parse_selftest(launch, item["qt_version"])
+                entry["passed"] = entry["verdict"]["passed"]
+                if launch.get("timed_out"):
+                    entry["terminate"] = run(["xcrun", "simctl", "terminate", args.device,
+                                              item["bundle_id"]], 30)
+                container = run(["xcrun", "simctl", "get_app_container", args.device,
+                                 item["bundle_id"], "data"], 30)
+                entry["data_container"] = container
+                entry["artifacts"] = []
+                if container["exit_code"] == 0:
+                    source = Path(container["output"].strip()) / "Documents" / "longreach" / run_id
+                    destination = args.output / item["name"] / "artifacts"
+                    destination.mkdir(parents=True)
+                    if source.is_dir():
+                        for path in sorted(source.iterdir()):
+                            if path.is_file() and not path.is_symlink():
+                                shutil.copyfile(path, destination / path.name)
+                                entry["artifacts"].append(dict(name=path.name, bytes=path.stat().st_size,
+                                                               sha256=sha256(path)))
+                names = {artifact["name"] for artifact in entry["artifacts"]}
+                missing = sorted(set(item.get("required_artifacts", [])) - names)
+                entry["missing_artifacts"] = missing
+                entry["passed"] = entry["passed"] and not missing
+            report["probes"].append(entry)
+            write_json(args.output / (item["name"] + ".json"), entry)
+            print(item["name"], "PASS" if entry["passed"] else "FAIL", flush=True)
+    report["passed"] = len(report["probes"]) == len(prepared) and all(
+        entry["passed"] for entry in report["probes"])
+    if args.open_after:
+        item = next(item for item, _ in prepared if item["name"] == args.open_after)
+        environment["SIMCTL_CHILD_LONGREACH_ARTIFACT_RUN"] = uuid.uuid4().hex
+        report["opened_for_visual_check"] = run(
+            ["xcrun", "simctl", "launch", "--terminate-running-process", args.device,
+             item["bundle_id"]], 30, environment)
+    write_json(args.output / "results.json", report)
+    print("Native example results:", report["passed"], flush=True)
+    return 0 if report["passed"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

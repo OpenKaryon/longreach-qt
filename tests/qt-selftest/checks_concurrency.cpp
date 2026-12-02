@@ -287,6 +287,10 @@ void checkConcurrency(SmokeReporter &r)
         return !e.isEmpty();
     });
     r.check("process/run", [&r](QString &d) {
+#ifdef QT_NO_PROCESS
+        r.skip(d, QStringLiteral("this Qt target has no child-process backend"));
+        return false;
+#else
         QTemporaryFile marker;
         if (!marker.open()) {
             d = "marker file not open";
@@ -329,6 +333,7 @@ void checkConcurrency(SmokeReporter &r)
             p.waitForFinished(1000);
         }
         return ok;
+#endif
     });
 #else
     r.check("thread/qthread", [&r](QString &d) {
@@ -364,6 +369,10 @@ void checkConcurrency(SmokeReporter &r)
         return !QProcessEnvironment::systemEnvironment().isEmpty();
     });
     r.check("process/run", [&r](QString &d) {
+#ifdef QT_NO_PROCESS
+        r.skip(d, QStringLiteral("this Qt target has no child-process backend"));
+        return false;
+#else
 #ifdef LONGREACH_DONUT_JNI
         r.skip(d, "Qt runs in the Android Activity process");
         return false;
@@ -399,6 +408,7 @@ void checkConcurrency(SmokeReporter &r)
             process.waitForFinished(5000);
         }
         return ok;
+#endif
 #endif
     });
 #endif

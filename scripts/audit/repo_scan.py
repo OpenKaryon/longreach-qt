@@ -43,6 +43,9 @@ ALLOW_FILES = {
 # Other lines, addresses and leak kinds in this file remain checked.
 ALLOW_LINES = {
     ('scripts/run/ios-legacy/iossim-reference/IOSSIM_LICENSE',
+     'e-mail', '- Fawzi Mohamed, digia <fawzi.mohamed@digia.com>'):
+        'exact upstream iossim MIT licence attribution; original file hash documented beside it',
+    ('scripts/run/ios-legacy/iossim-reference/IOSSIM_LICENSE',
      'e-mail', 'Author: Landon Fuller <landonf@plausiblelabs.com>'):
         'exact upstream iossim MIT licence attribution; original file hash documented beside it',
     ('scripts/run/ios-legacy/iossim-reference/IOSSIM_LICENSE',

@@ -11,5 +11,5 @@ framework. No Apple framework, SDK or runtime is distributed here.
 
 The original `IOSSIM_LICENSE` SHA256 is
 `4bcb774c3f82d9dd1bf6d4aff1a5bde23ec9b7496d1981631448c324da1993a9`.
-The repository leak check permits only its two exact upstream attribution lines;
+The repository leak check permits only its three exact upstream attribution lines;
 all other lines and leak kinds stay checked.

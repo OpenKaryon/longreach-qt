@@ -6,6 +6,7 @@
 // each target OS (fonts, styles, message box background, native dialogs...).
 #include "gallery.h"
 #include "../common/qtcompat.h"
+#include "../common/responsive.h"
 #include "../common/smokecheck.h"
 #include <QDir>
 #include <memory>
@@ -184,10 +185,7 @@ static void smokeConnectInt(QObject *sender, const char *signal, QObject *contex
 
 static QWidget *inScroll(QWidget *inner)
 {
-    auto *sa = new QScrollArea;
-    sa->setWidget(inner);
-    sa->setWidgetResizable(true);
-    return sa;
+    return smokeScrollPage(inner);
 }
 
 static QPushButton *gridButton(QGridLayout *grid, int row, int column, const QString &text,
@@ -466,6 +464,9 @@ public:
 
     void addPage(QWidget *page, const QString &label, int row)
     {
+        // A wide hidden page must not force every other page wider than the
+        // screen through QStackedWidget's combined minimum-size hint.
+        if (!qobject_cast<QScrollArea *>(page)) page = smokeScrollPage(page);
         const int pageIndex = m_stack->addWidget(page);
         QTabBar *bar = row == 0 ? m_firstRow : m_secondRow;
         QList<int> &pages = row == 0 ? m_firstRowPages : m_secondRowPages;
@@ -485,6 +486,12 @@ public:
     }
 
     int pageCount() const { return m_stack->count(); }
+    QWidget *currentPage() const { return m_stack->currentWidget(); }
+    bool navigationFits(int width) const
+    {
+        return m_firstRow->width() <= width && m_secondRow->width() <= width
+            && m_firstRow->usesScrollButtons() && m_secondRow->usesScrollButtons();
+    }
     QString pageName(int pageIndex) const
     {
         const int first = m_firstRowPages.indexOf(pageIndex);
@@ -497,7 +504,7 @@ private:
     {
         bar->setShape(QTabBar::RoundedNorth);
         bar->setExpanding(false);
-        bar->setUsesScrollButtons(false);
+        bar->setUsesScrollButtons(true);
         bar->setElideMode(Qt::ElideNone);
         bar->setDrawBase(false);
     }
@@ -1371,6 +1378,44 @@ void checkGalleryRendering(SmokeReporter &r)
     r.check("gallery/save-contact-sheet", [&](QString &d) {
         d = smokeArtifactDirectory().filePath(QStringLiteral("widgets-gallery-pages.png"));
         return sheet.save(d);
+    });
+    r.check("gallery/compact-controls-fit", [&](QString &d) {
+        gallery->resize(320, 460);
+        gallery->selectPage(0);
+        QApplication::processEvents();
+        const QRect bounds = gallery->rect();
+        bool found = false;
+        bool fits = gallery->width() <= 320;
+        QString geometry = QStringLiteral("root=%1x%2 navigation=%3")
+            .arg(gallery->width()).arg(gallery->height()).arg(gallery->navigationFits(bounds.width()));
+        foreach (QPushButton *button, gallery->findChildren<QPushButton *>()) {
+            if (button->text() != QLatin1String("Default")) continue;
+            found = true;
+            const QPoint position = button->mapTo(gallery.get(), QPoint());
+            fits = fits && position.x() >= 0 && position.x() + button->width() <= bounds.width();
+            geometry += QStringLiteral(" Default x=%1 width=%2").arg(position.x()).arg(button->width());
+        }
+        fits = fits && gallery->navigationFits(bounds.width());
+        QScrollArea *scroll = qobject_cast<QScrollArea *>(gallery->currentPage());
+        QDialogButtonBox *buttons = scroll ? scroll->findChild<QDialogButtonBox *>() : 0;
+        QPushButton *apply = buttons ? buttons->button(QDialogButtonBox::Apply) : 0;
+        if (!scroll || !apply || scroll->verticalScrollBar()->maximum() <= 0) return false;
+        // Exercise the real child move/backing-store path, not only geometry.
+        // A missing native WId used to crash here on the UIKit QPA backend.
+        scroll->verticalScrollBar()->setValue(scroll->verticalScrollBar()->maximum());
+        QApplication::processEvents();
+        const QRect applyBounds(apply->mapTo(scroll->viewport(), QPoint()), apply->size());
+        fits = fits && scroll->viewport()->rect().contains(applyBounds);
+        geometry += QStringLiteral(" scroll=%1/%2 apply-visible=%3")
+            .arg(scroll->verticalScrollBar()->value()).arg(scroll->verticalScrollBar()->maximum())
+            .arg(scroll->viewport()->rect().contains(applyBounds));
+        QImage frame(gallery->size(), QImage::Format_RGB32);
+        frame.fill(Qt::magenta);
+        gallery->render(&frame);
+        d = smokeArtifactDirectory().filePath(QStringLiteral("widgets-gallery-compact.png"));
+        const bool saved = frame.save(d);
+        d += QLatin1String(" ") + geometry;
+        return found && fits && saved;
     });
 }
 

@@ -7,7 +7,9 @@
 class SmokeReporter;
 class QWidget;
 
-QWidget *buildQt4OpenGLGallery();
+class QMainWindow;
+QWidget *buildQt4OpenGLGallery(QWidget *parent = 0);
+QMainWindow *buildQt4OpenGLWindow();
 void checkQt4OpenGL(SmokeReporter &r);
 void checkQt4OpenGLGallery(SmokeReporter &r);
 

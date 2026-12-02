@@ -10,6 +10,7 @@
 // SMOKE_QT5 below; undefined it reads as 0 and lets the Qt 4 branch into the
 // Qt 5 and Qt 6 Windows builds.
 #include "../common/qtcompat.h"
+#include "../common/responsive.h"
 
 #include <QWidget>
 #include <QTabWidget>
@@ -48,7 +49,8 @@
 class PainterCanvas : public QWidget
 {
 public:
-    PainterCanvas() { setMinimumSize(400, 320); }
+    PainterCanvas() { setMinimumSize(160, 160); }
+    QSize sizeHint() const { return QSize(400, 320); }
 
 protected:
     void paintEvent(QPaintEvent *) override
@@ -57,6 +59,8 @@ protected:
         p.setRenderHint(QPainter::Antialiasing);
         p.setRenderHint(QPainter::TextAntialiasing);
         p.fillRect(rect(), Qt::white);
+        const qreal scale = qMin(qreal(1), qreal(width()) / 400);
+        p.scale(scale, scale);
 
         // Linear gradient bar
         QLinearGradient lg(10, 10, 190, 10);
@@ -100,7 +104,7 @@ protected:
 
         // Transformed text
         p.save();
-        p.translate(300, 220);
+        p.translate(245, 220);
         p.rotate(-20);
         p.setPen(Qt::darkBlue);
         p.setFont(QFont("Arial", 16, QFont::Bold));
@@ -119,6 +123,20 @@ protected:
 };
 
 // ---- An animated bouncing tile ---------------------------------------------
+class AnimationField : public QWidget
+{
+public:
+    AnimationField() : animation(0) {}
+    QPropertyAnimation *animation;
+protected:
+    void resizeEvent(QResizeEvent *event) override
+    {
+        QWidget::resizeEvent(event);
+        if (animation)
+            animation->setKeyValueAt(0.5, QPoint(qMax(10, width() - 70), 30));
+    }
+};
+
 static QWidget *buildAnimationTab()
 {
     auto *page = new QWidget;
@@ -128,7 +146,7 @@ static QWidget *buildAnimationTab()
     info->setWordWrap(true);
     lay->addWidget(info);
 
-    auto *field = new QWidget;
+    auto *field = new AnimationField;
     field->setMinimumHeight(120);
     field->setStyleSheet("background:#202830;");
     lay->addWidget(field, 1);
@@ -139,6 +157,7 @@ static QWidget *buildAnimationTab()
     tile->move(10, 30);
 
     auto *anim = new QPropertyAnimation(tile, "pos", page);
+    field->animation = anim;
     anim->setDuration(1600);
     anim->setStartValue(QPoint(10, 30));
     anim->setKeyValueAt(0.5, QPoint(300, 30));
@@ -193,6 +212,7 @@ QWidget *buildGraphicsGallery()
     tabs->addTab(new PainterCanvas, "Painter");
     tabs->addTab(buildAnimationTab(), "Animation");
     tabs->addTab(buildEffectsTab(), "Effects");
+    smokeScrollTabs(tabs);
     return tabs;
 }
 

@@ -7,12 +7,12 @@ import hashlib, json, shutil, sys, uuid
 source=Path('/apps/build');out=Path(sys.argv[1] if len(sys.argv)>1 else '/apps/export');repo=Path('/repo')
 out.mkdir()
 build=json.loads((source/'build.json').read_text())
-counts={'graphics-gallery':[32,0,0],'widgets-gallery':[138,0,10],
-        'quick-qml-gallery':[31,0,0],'painting-lab':[16,0,0],
+counts={'graphics-gallery':[32,0,0],'widgets-gallery':[139,0,10],
+        'quick-qml-gallery':[32,0,0],'painting-lab':[17,0,0],
         'multimedia-lab':[9,0,3],'gl-heavy-gallery':[13,0,1],
         'network-gui':[2,0,2],'qt-selftest':[115,0,119]}
 artifacts={'graphics-gallery':['graphics-gallery-pages.png','graphics-shaped-window.png'],
-           'widgets-gallery':['widgets-gallery-pages.png'],'quick-qml-gallery':['qml-gallery-pages.png','qml-gallery-compact.png'],
+           'widgets-gallery':['widgets-gallery-pages.png','widgets-gallery-compact.png'],'quick-qml-gallery':['qml-gallery-pages.png','qml-gallery-compact.png'],
            'painting-lab':['painting-lab-pages.png'],'multimedia-lab':['multimedia-lab-pages.png'],
            'gl-heavy-gallery':['gl-gallery-frame.png']}
 apps=[]

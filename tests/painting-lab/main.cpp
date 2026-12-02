@@ -3,6 +3,7 @@
 //
 // painting-lab - focused raster/text/alpha/print-preview smoke app.
 #include "../common/smokecheck.h"
+#include "../common/responsive.h"
 #include "../common/crashinfo.h"
 
 #include <QApplication>
@@ -463,7 +464,7 @@ class PaintCanvas : public QWidget
 public:
     explicit PaintCanvas(QWidget *parent = nullptr) : QWidget(parent)
     {
-        setMinimumSize(520, 360);
+        setMinimumSize(160, 160);
     }
 
 protected:
@@ -472,12 +473,15 @@ protected:
         QPainter p(this);
         p.fillRect(rect(), QColor(250, 250, 250));
         p.setRenderHint(QPainter::Antialiasing);
+        const qreal scale = qMin(qreal(1), qreal(width()) / 520);
+        p.scale(scale, scale);
+        const int canvasWidth = qMax(520, qRound(width() / scale));
 
-        QLinearGradient gradient(0, 0, width(), 0);
+        QLinearGradient gradient(0, 0, canvasWidth, 0);
         gradient.setColorAt(0, QColor(40, 110, 180));
         gradient.setColorAt(0.5, QColor(230, 230, 240));
         gradient.setColorAt(1, QColor(180, 80, 60));
-        p.fillRect(QRect(20, 20, width() - 40, 70), gradient);
+        p.fillRect(QRect(20, 20, canvasWidth - 40, 70), gradient);
 
         p.setPen(QPen(Qt::black, 2));
         p.setBrush(QColor(255, 255, 255, 170));
@@ -504,7 +508,7 @@ protected:
         QFont f = font();
         f.setPointSize(14);
         p.setFont(f);
-        p.drawText(QRect(190, 190, width() - 220, 90),
+        p.drawText(QRect(190, 190, canvasWidth - 220, 90),
                    Qt::AlignLeft | Qt::TextWordWrap,
                    QStringLiteral("Text: Latin, Cyrillic, CJK, 12345, symbols <> &"));
     }
@@ -540,7 +544,7 @@ static QWidget *makeTextTab()
 static QWidget *makeImagesTab()
 {
     auto *w = new QWidget;
-    auto *grid = new QGridLayout(w);
+    auto *grid = new QHBoxLayout(w);
     QImage img(180, 120, QImage::Format_ARGB32_Premultiplied);
     img.fill(0);
     QPainter p(&img);
@@ -552,7 +556,7 @@ static QWidget *makeImagesTab()
     p.end();
     auto *imageLabel = new QLabel;
     imageLabel->setPixmap(QPixmap::fromImage(img));
-    grid->addWidget(imageLabel, 0, 0);
+    grid->addWidget(imageLabel);
 
     QByteArray svg("<svg xmlns='http://www.w3.org/2000/svg' width='180' height='120'>"
                    "<rect width='180' height='120' fill='#f8f8f8'/>"
@@ -565,7 +569,7 @@ static QWidget *makeImagesTab()
     renderer.render(&svgPainter);
     auto *svgLabel = new QLabel;
     svgLabel->setPixmap(svgPixmap);
-    grid->addWidget(svgLabel, 0, 1);
+    grid->addWidget(svgLabel);
     return w;
 }
 
@@ -591,6 +595,7 @@ static QWidget *buildUi()
     tabs->addTab(makeTextTab(), "Text");
     tabs->addTab(makeImagesTab(), "Images/SVG");
     tabs->addTab(makePrintTab(), "Print Preview");
+    smokeScrollTabs(tabs);
     return tabs;
 }
 
@@ -648,6 +653,16 @@ static int runSelfTest()
                 if (image.pixel(x, y) != qRgb(255, 255, 255)) ++ink;
         // Font glyph availability is a separate property of the installed fonts.
         return doc.toPlainText().contains(QString::fromUtf8("Привет")) && ink > 20;
+    });
+    r.check("painting/cjk-font-fallback", [&r](QString &d) {
+        const QString text = QString::fromUtf8("世界");
+        const QFontMetrics metrics(QApplication::font());
+        const bool available = metrics.inFont(text.at(0)) && metrics.inFont(text.at(1));
+        d = QStringLiteral("family=%1 CJK=%2").arg(QApplication::font().family()).arg(available);
+#if !defined(Q_OS_IOS)
+        if (!available) { r.skip(d, QStringLiteral("installed fonts have no CJK glyphs")); return false; }
+#endif
+        return available;
     });
     r.check("painting/printer-construct", [&r](QString &d) {
 #ifndef QT_NO_PRINTER

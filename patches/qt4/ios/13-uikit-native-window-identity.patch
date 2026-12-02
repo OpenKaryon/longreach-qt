@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: LGPL-2.1-only OR GPL-3.0-only
+# Copyright (C) 2026 OpenKaryon
+# QWidget backing-store flushes locate native parents through nonzero WIds.
+# Returning the base class's zero leaves nativeParentWidget() null during
+# an ordinary QScrollArea move, and markDirtyOnScreen dereferences it.
+--- a/src/plugins/platforms/uikit/quikitwindow.h
++++ b/src/plugins/platforms/uikit/quikitwindow.h
+@@ -114,6 +114,7 @@
+     UIWindow *nativeWindow() const { return mWindow; }
+     EAGLView *nativeView() const { return mView; }
+     void setGeometry(const QRect &rect);
++    WId winId() const { return reinterpret_cast<WId>(mView); }
+     void setParent(const QPlatformWindow *parent);
+     void setVisible(bool visible);
+     void updateNativeGeometry();

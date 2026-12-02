@@ -33,6 +33,7 @@ Makefile        text eol=lf
 # Preserve upstream blank/tab context in the legacy iOS diffs.
 /patches/llvm/ios-legacy/01-legacy-darwin-runtime.patch whitespace=-blank-at-eol,-blank-at-eof
 /patches/qt4/ios/04-qt3support-qpa-platform.patch whitespace=-blank-at-eol,-space-before-tab
+/patches/qt4/ios/12-coretext-registered-fallbacks.patch whitespace=-blank-at-eol,-blank-at-eof
 *.sh            text eol=lf
 
 # Windows-native scripts, should any be added later, need real CRLF to run.

@@ -45,13 +45,18 @@ Rectangle {
     }
 
     Rectangle {
-        id: sidebar; width: root.compact ? 110 : 190; anchors.top: header.bottom; anchors.bottom: parent.bottom
+        id: sidebar; width: root.compact ? parent.width : 190; height: root.compact ? 42 : parent.height - header.height; anchors.top: header.bottom
         color: "#292e38"
         ListView {
+            objectName: "galleryNavigation"
             anchors.fill: parent; clip: true; model: root.names; currentIndex: root.section
+            orientation: root.compact ? ListView.Horizontal : ListView.Vertical
+            highlightMoveDuration: 0
+            onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
+            onOrientationChanged: positionViewAtIndex(currentIndex, ListView.Contain)
             delegate: Rectangle {
                 objectName: "navigationRow" + index
-                width: parent.width; height: 39
+                width: root.compact ? 112 : sidebar.width; height: 39
                 color: index === root.section ? "#4b78a8" : mouse.containsMouse ? "#363d49" : "transparent"
                 Text { anchors.verticalCenter: parent.verticalCenter; anchors.left: parent.left; anchors.leftMargin: 14; text: modelData; color: "white" }
                 MouseArea { id: mouse; anchors.fill: parent; hoverEnabled: true; onClicked: root.section = index }
@@ -60,14 +65,14 @@ Rectangle {
     }
 
     // Keep every existing demonstration reachable in a narrow window. The
-    // shared desktop-sized page can be panned; navigation remains visible.
+    // pages reflow to the viewport width; tall demonstrations scroll vertically.
     Flickable {
         id: pageViewport; objectName: "galleryPageViewport"
-        anchors.left: sidebar.right; anchors.right: parent.right; anchors.top: header.bottom; anchors.bottom: parent.bottom
+        anchors.left: root.compact ? parent.left : sidebar.right; anchors.right: parent.right; anchors.top: root.compact ? sidebar.bottom : header.bottom; anchors.bottom: parent.bottom
         anchors.margins: root.compact ? 10 : 18
         clip: true; interactive: root.compact
-        contentWidth: root.compact ? Math.max(width, 720) : width
-        contentHeight: root.compact ? Math.max(height, 700) : height
+        contentWidth: width
+        contentHeight: root.compact ? Math.max(height, 1050) : height
         Item {
         width: pageViewport.contentWidth; height: pageViewport.contentHeight
         Text { id: title; text: root.names[root.section]; color: "white"; font.pixelSize: 24 }
@@ -78,18 +83,18 @@ Rectangle {
         Item {
             visible: root.section === 0 || root.section === 1
             anchors.top: description.bottom; anchors.topMargin: 30; width: parent.width; height: 380
-            Rectangle { id: button; width: 180; height: 42; radius: 5; color: buttonMouse.pressed ? "#315b82" : "#4b78a8"
+            Rectangle { id: button; objectName: "galleryControlButton"; width: Math.min(180, parent.width); height: 42; radius: 5; color: buttonMouse.pressed ? "#315b82" : "#4b78a8"
                 Text { anchors.centerIn: parent; text: "Push Button"; color: "white" }
                 MouseArea { id: buttonMouse; anchors.fill: parent }
             }
             SwitchTile { y: 62 }
-            Text { x: 32; y: 64; text: "Check box / switch"; color: "white" }
-            Rectangle { y: 112; width: 360; height: 8; radius: 4; color: "#3a404b" }
-            Rectangle { y: 112; width: sliderMouse.mouseX < 0 ? 0 : sliderMouse.mouseX > 360 ? 360 : sliderMouse.mouseX; height: 8; radius: 4; color: "#50b848" }
-            MouseArea { id: sliderMouse; y: 96; width: 360; height: 40; drag.target: knob; drag.axis: Drag.XAxis; drag.minimumX: 0; drag.maximumX: 344 }
-            Rectangle { id: knob; y: 104; x: 170; width: 16; height: 24; radius: 8; color: "white" }
-            TextInput { y: 160; width: 360; height: 34; text: "Editable control"; color: "white"; selectionColor: "#50b848" }
-            Row { y: 220; spacing: 10
+            Text { x: 32; y: 64; text: "Check box / switch"; color: "white"; width: parent.width - x; wrapMode: Text.WordWrap }
+            Rectangle { y: 112; width: Math.min(360, parent.width); height: 8; radius: 4; color: "#3a404b" }
+            Rectangle { y: 112; width: sliderMouse.mouseX < 0 ? 0 : sliderMouse.mouseX > sliderMouse.width ? sliderMouse.width : sliderMouse.mouseX; height: 8; radius: 4; color: "#50b848" }
+            MouseArea { id: sliderMouse; y: 96; width: Math.min(360, parent.width); height: 40; drag.target: knob; drag.axis: Drag.XAxis; drag.minimumX: 0; drag.maximumX: width - knob.width }
+            Rectangle { id: knob; y: 104; x: Math.min(170, parent.width - width); width: 16; height: 24; radius: 8; color: "white" }
+            TextInput { y: 160; width: Math.min(360, parent.width); height: 34; text: "Editable control"; color: "white"; selectionColor: "#50b848" }
+            Flow { objectName: "galleryControlActions"; y: 220; width: parent.width; spacing: 10
                 Repeater { model: ["Primary", "Secondary", "Disabled"]
                     Rectangle { width: 120; height: 36; radius: 4; color: index === 0 ? "#4b78a8" : index === 1 ? "#4b5260" : "#303641"; opacity: index === 2 ? 0.45 : 1
                         Text { anchors.centerIn: parent; text: modelData; color: "white" }
@@ -113,9 +118,9 @@ Rectangle {
         // Platform: the real Qt.labs FolderListModel shipped with Qt 4.
         Item { visible: root.section === 3; anchors.top: description.bottom; anchors.topMargin: 30; width: parent.width; height: 400
             FolderListModel { id: files; folder: "file:///"; showDirs: true; showOnlyReadable: true }
-            Text { text: "Qt.labs.folderlistmodel 1.0 - file:///"; color: "#b8c0cc" }
-            ListView { y: 28; width: 600; height: 300; clip: true; model: files
-                delegate: Rectangle { width: 600; height: 34; color: index % 2 ? "#303641" : "#383f4b"
+            Text { width: parent.width; wrapMode: Text.WordWrap; text: "Qt.labs.folderlistmodel 1.0 - file:///"; color: "#b8c0cc" }
+            ListView { y: 28; width: Math.min(600, parent.width); height: 300; clip: true; model: files
+                delegate: Rectangle { width: Math.min(600, parent.width); height: 34; color: index % 2 ? "#303641" : "#383f4b"
                     Text { anchors.verticalCenter: parent.verticalCenter; anchors.left: parent.left; anchors.leftMargin: 10
                         text: "file:///  " + fileName; color: "white" }
                 }
@@ -162,7 +167,7 @@ Rectangle {
             Rectangle { id: childWindow; x: parent.narrow ? 0 : 30; y: 20; width: parent.narrow ? parent.width : Math.min(360, parent.width * 0.58); height: 220; color: "#303641"; border.color: "#7d8795"; border.width: 2
                 Rectangle { width: parent.width; height: 32; color: "#4b78a8"; Text { anchors.centerIn: parent; text: "Draggable child surface"; color: "white" }
                     MouseArea { anchors.fill: parent; drag.target: childWindow } }
-                Text { anchors.centerIn: parent; text: "QDeclarativeView is the real top-level window\nin Qt Quick 1"; color: "#d6dbe2"; horizontalAlignment: Text.AlignHCenter }
+                Text { anchors.centerIn: parent; width: parent.width - 24; wrapMode: Text.WordWrap; text: "QDeclarativeView is the real top-level window\nin Qt Quick 1"; color: "#d6dbe2"; horizontalAlignment: Text.AlignHCenter }
             }
             Flipable { id: flipCard; x: parent.narrow ? Math.max(0, (parent.width - width) / 2) : childWindow.x + childWindow.width + 35
                 y: parent.narrow ? 260 : 45; width: 150; height: 170; property bool flipped: false
@@ -176,7 +181,7 @@ Rectangle {
 
         // Accordion
         Column { visible: root.section === 5; anchors.top: description.bottom; anchors.topMargin: 30; width: parent.width; spacing: 8
-            Repeater { model: 4; delegate: Item { width: 560; height: body.visible ? 112 : 38; property bool expanded: index === 0
+            Repeater { model: 4; delegate: Item { width: parent.width; height: body.visible ? 112 : 38; property bool expanded: index === 0
                 Rectangle { width: parent.width; height: 36; color: "#4b5260"; Text { anchors.verticalCenter: parent.verticalCenter; anchors.left: parent.left; anchors.leftMargin: 12; text: (parent.expanded ? "▼ " : "▶ ") + "Section " + (index + 1); color: "white" }
                     MouseArea { anchors.fill: parent; onClicked: parent.parent.expanded = !parent.parent.expanded } }
                 Rectangle { id: body; y: 38; width: parent.width; height: 72; visible: parent.expanded; color: "#303641"; Text { anchors.centerIn: parent; text: "Expandable model content " + (index + 1); color: "#c8ced8" } }
@@ -191,8 +196,8 @@ Rectangle {
                 ListElement { label: "R1 C0"; tone: "#306890" } ListElement { label: "R1 C1"; tone: "#508048" }
                 ListElement { label: "R1 C2"; tone: "#986038" } ListElement { label: "R1 C3"; tone: "#704880" }
             }
-            GridView { anchors.fill: parent; cellWidth: 150; cellHeight: 74; model: tableModel; clip: true
-                delegate: Rectangle { width: 142; height: 66; radius: 3; color: tone; border.color: "#20242c"
+            GridView { id: tableGrid; anchors.fill: parent; cellWidth: Math.min(150, width / 2); cellHeight: 74; model: tableModel; clip: true
+                delegate: Rectangle { width: tableGrid.cellWidth - 8; height: 66; radius: 3; color: tone; border.color: "#20242c"
                     Text { anchors.centerIn: parent; text: label; color: "white" }
                 }
             }
@@ -233,8 +238,8 @@ Rectangle {
         // Shapes counterpart. Qt Quick 1 has no drawing Shape item, so visible
         // shapes are composed from primitives; Path is separately demonstrated
         // in its real role as PathView trajectory data.
-        Item { id: shapesPage; visible: root.section === 11; anchors.top: description.bottom; anchors.topMargin: 30; width: parent.width; height: 380
-            Row { anchors.horizontalCenter: parent.horizontalCenter; y: 10; spacing: 42
+        Item { id: shapesPage; visible: root.section === 11; anchors.top: description.bottom; anchors.topMargin: 30; width: parent.width; height: root.compact ? 650 : 380
+            Flow { width: parent.width; y: 10; spacing: 42
                 Item { id: composedStar; width: 120; height: 120
                     Repeater { model: 3; Rectangle { anchors.centerIn: parent; width: 100; height: 24; radius: 12; rotation: index * 60; color: index === 0 ? "#2870b8" : index === 1 ? "#50a060" : "#d07830" } }
                     Text { anchors.horizontalCenter: parent.horizontalCenter; anchors.top: parent.bottom; text: "composed star"; color: "white" }
@@ -267,8 +272,8 @@ Rectangle {
                 Rectangle { width: 24; height: 24; radius: 12; color: "#d07830" }
                 Rectangle { width: 24; height: 24; radius: 12; color: "#8050a0" }
             }
-            Image { x: 0; y: 205; width: parent.width; height: 110; source: "path-guide.svg"; fillMode: Image.Stretch; smooth: true }
-            PathView { y: 205; width: parent.width; height: 110; model: pathItems; pathItemCount: 4; interactive: false
+            Image { x: 0; y: root.compact ? 390 : 205; width: parent.width; height: 110; source: "path-guide.svg"; fillMode: Image.Stretch; smooth: true }
+            PathView { y: root.compact ? 390 : 205; width: parent.width; height: 110; model: pathItems; pathItemCount: 4; interactive: false
                 NumberAnimation on offset { from: 0; to: 4; duration: 5000; loops: Animation.Infinite; running: root.section === 11 }
                 path: Path { startX: 40; startY: 65
                     PathLine { x: shapesPage.width * 0.28; y: 25 }
@@ -278,7 +283,7 @@ Rectangle {
                     PathAttribute { name: "itemScale"; value: 1.3 }
                 }
             }
-            Text { anchors.bottom: parent.bottom; anchors.horizontalCenter: parent.horizontalCenter; text: "PathView trajectory: line + quadratic + cubic segments"; color: "#b8c0cc" }
+            Text { anchors.bottom: parent.bottom; anchors.horizontalCenter: parent.horizontalCenter; width: parent.width; wrapMode: Text.WordWrap; text: "PathView trajectory: line + quadratic + cubic segments"; color: "#b8c0cc" }
         }
 
         // Particles: Qt 4's actual experimental particle engine, not a Repeater imitation.
@@ -325,7 +330,7 @@ Rectangle {
             }
             QtObject { id: effectClock; property real angle: 0 }
             NumberAnimation { target: effectClock; property: "angle"; from: 0; to: 360; duration: 2400; loops: Animation.Infinite; running: root.section === 10 }
-            Text { anchors.horizontalCenter: parent.horizontalCenter; y: 305; text: root.shaderEffectsAvailable ? "Two objects: original source and animated GLSL result" : "GLSL shader effects are unavailable on this renderer."; color: "white" }
+            Text { anchors.horizontalCenter: parent.horizontalCenter; y: 305; width: parent.width; wrapMode: Text.WordWrap; text: root.shaderEffectsAvailable ? "Two objects: original source and animated GLSL result" : "GLSL shader effects are unavailable on this renderer."; color: "white" }
         }
 
         // Animation: several independent Qt Quick 1 animation mechanisms.
@@ -335,14 +340,14 @@ Rectangle {
                 MouseArea { anchors.fill: parent; onClicked: animatedBox.scale = animatedBox.scale === 1 ? 1.6 : 1 }
             }
             ParallelAnimation { running: root.section === 12; loops: Animation.Infinite
-                SequentialAnimation { NumberAnimation { target: animatedBox; property: "x"; to: 500; duration: 1400; easing.type: Easing.InOutQuad }
+                SequentialAnimation { NumberAnimation { target: animatedBox; property: "x"; to: Math.min(500, animatedBox.parent.width - animatedBox.width - 20); duration: 1400; easing.type: Easing.InOutQuad }
                     NumberAnimation { target: animatedBox; property: "x"; to: 20; duration: 1400; easing.type: Easing.InOutQuad } }
                 RotationAnimation { target: animatedBox; property: "rotation"; from: 0; to: 360; duration: 2800 }
                 ColorAnimation { target: animatedBox; property: "color"; from: "#4b78a8"; to: "#e05048"; duration: 1400 }
             }
-            Text { y: 190; text: "Parallel + sequential + rotation + colour + spring behaviour"; color: "white" }
+            Text { y: 190; width: parent.width; wrapMode: Text.WordWrap; text: "Parallel + sequential + rotation + colour + spring behaviour"; color: "white" }
             Rectangle { id: stateBox; x: 40; y: 250; width: 80; height: 54; radius: 8; color: "#50a060"
-                states: State { name: "expanded"; PropertyChanges { target: stateBox; x: 430; width: 170; color: "#8050a0" } }
+                states: State { name: "expanded"; PropertyChanges { target: stateBox; x: Math.max(0, Math.min(430, stateBox.parent.width - 170)); width: Math.min(170, stateBox.parent.width); color: "#8050a0" } }
                 transitions: Transition { NumberAnimation { properties: "x,width"; duration: 600; easing.type: Easing.OutBack }
                     ColorAnimation { duration: 600 } }
                 MouseArea { anchors.fill: parent; onClicked: stateBox.state = stateBox.state === "expanded" ? "" : "expanded" }
@@ -358,16 +363,16 @@ Rectangle {
             ListElement { group: "B"; name: "Banana"; tone: "#c0a030" }
             ListElement { group: "G"; name: "Grape"; tone: "#804090" }
         }
-        ListView { visible: root.section === 13; anchors.top: description.bottom; anchors.topMargin: 30; width: 600; height: 380; clip: true
+        ListView { visible: root.section === 13; anchors.top: description.bottom; anchors.topMargin: 30; width: Math.max(100, parent.width - 100); height: 380; clip: true
             model: fruitModel; currentIndex: 0; section.property: "group"; section.criteria: ViewSection.FullString
-            section.delegate: Rectangle { width: 600; height: 25; color: "#20242c"; Text { anchors.verticalCenter: parent.verticalCenter; text: "Section " + section; color: "#70c8ff" } }
+            section.delegate: Rectangle { width: Math.min(600, parent.width); height: 25; color: "#20242c"; Text { anchors.verticalCenter: parent.verticalCenter; text: "Section " + section; color: "#70c8ff" } }
             delegate: Rectangle { width: parent.width; height: 42; color: ListView.isCurrentItem ? "#4b78a8" : index%2 ? "#303641" : "#383f4b"
                 Rectangle { x: 10; anchors.verticalCenter: parent.verticalCenter; width: 18; height: 18; radius: 9; color: tone }
                 Text { anchors.verticalCenter: parent.verticalCenter; anchors.left: parent.left; anchors.leftMargin: 40; text: name; color: "white" }
                 MouseArea { anchors.fill: parent; onClicked: parent.ListView.view.currentIndex = index }
             }
         }
-        Flickable { visible: root.section === 13; x: 610; anchors.top: description.bottom; anchors.topMargin: 30; width: 90; height: 300
+        Flickable { visible: root.section === 13; x: parent.width - width; anchors.top: description.bottom; anchors.topMargin: 30; width: 90; height: 300
             contentWidth: width; contentHeight: 700; clip: true
             Column { width: parent.width; spacing: 4
                 Repeater { model: 20; Rectangle { width: 86; height: 30; color: index % 2 ? "#303641" : "#4b5260"; Text { anchors.centerIn: parent; text: "Flick " + index; color: "white" } } }

@@ -16,21 +16,21 @@ Xcode3.2.6 and Apple's iOS4.3/8F192 Simulator:
 | Common application | PASS | FAIL | SKIP |
 | --- | ---: | ---: | ---: |
 | qt-selftest |115|0|119|
-| widgets-gallery |138|0|10|
+| widgets-gallery |139|0|10|
 | graphics-gallery |32|0|0|
-| painting-lab |16|0|0|
+| painting-lab |17|0|0|
 | multimedia-lab |9|0|3|
 | gl-heavy-gallery |13|0|1|
-| quick-qml-gallery |31|0|0|
+| quick-qml-gallery |32|0|0|
 | network-gui |2|0|2|
 
-The final total is356 PASS,0 FAIL and135 explicit SKIP.
+The final total is359 PASS,0 FAIL and135 explicit SKIP.
 All Android Qt4 baseline PASS checks stayed PASS.486 of489 baseline names
 and statuses were identical; two SKIPs became PASS (accessibility and the
 QtScript debugger), and an unavailable accessibility placeholder was replaced
-by two real successful checks. One additional shared compact-layout check
-brings the final matrix to491 named checks. Generated page images, GLES triangle/shader
-output and PDF/print preview were retained. Native pointer input exposed a
+by two real successful checks. Four additional shared checks (compact QML popup, compact controls in Widgets
+and QML, and native CJK glyph fallback) bring the final matrix to494 named checks.
+Nine generated PNGs, GLES triangle/shader output and PDF/print preview were retained. Native pointer input exposed a
 local/global coordinate bug; the corrected backend selected the exact QML
 Canvas and Popups rows. Audio-device, pbuffer, SSL and later-generation APIs
 remain explicitly skipped. Portable PDF and Qt print dialogs do not establish
@@ -146,14 +146,34 @@ the failed app has demonstrably disappeared. Main return and OS exit status are
 separate fields. Original launcher API declarations retain the iossim MIT
 license under `scripts/run/ios-legacy/iossim-reference/`.
 
-The ordinary gallery's narrow iPhone layout exposed clipping. The common Qt4
-QML scene now permits narrow windows, keeps navigation visible, pans the same
-page content and anchors the modal to the visible window. A new compact-scene
-check/image accompanies the existing30 checks; all31 passed in both the
-focused rerun and the final full matrix. The shader check pans the actual
-scene to its result before sampling the same framebuffer/RGB assertion.
-The original offscreen-sample failure was retained during qualification.
-No separate mobile application was added.
+The ordinary galleries also exposed visual failures that selftests had not
+covered. UIKit now embeds native GL views in their real parent, synchronizes
+child geometry before presenting, and supplies a stable native window ID.
+The ordinary GL app and its test construct the same final window hierarchy;
+a lost context on an advertised OpenGL backend fails instead of being skipped.
+Two onscreen frames confirmed the animated triangle below the visible header.
+The native ID also fixes the backing-store crash during QScrollArea movement.
+
+The common Widgets pages reflow horizontal groups at phone width, permit
+vertical scrolling and keep tab navigation reachable. A regression check
+actually scrolls to Apply and verifies its bounds. Painter scenes scale to the
+available width. The common Qt4 QML scene gives compact pages the full width,
+wraps action controls, scrolls tall content vertically and anchors its modal to
+the visible window. The same fourteen pages remain reachable through scrollable
+navigation. No separate mobile application was added. Existing shader pixel
+assertions remain enabled.
+
+CoreText preserves its preferred fallback order and appends the actual registered
+font families when the desktop fallback plist is unavailable. The shared CJK
+check requires glyphs for 世界 on iOS; an ordinary Painting Lab screenshot also
+confirmed both characters. No font binary or hardcoded CJK family is bundled.
+This verifies the sample, not every Unicode script or locale.
+
+The SDK containing the child-window and font fixes was built from fresh inputs.
+The subsequent native-ID fix was built in a separate derived SDK volume with
+the parent mounted read-only. Installed-file comparison found only the UIKit
+plugin changed; compiler/runtime hashes remained identical. All eight final
+clients were rebuilt against that read-only installed SDK.
 
 Manual checks confirmed exact page selection, opening/dismissing the compact
 modal, numeric entry/backspace, keyboard appearance/dismissal, navigation drag

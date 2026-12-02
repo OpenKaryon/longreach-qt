@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: LGPL-2.1-only OR GPL-3.0-only
+# Copyright (C) 2026 OpenKaryon
+# Preserve native fallback preferences and include registered font families
+# when the desktop CoreText fallback plist is absent on a legacy runtime.
+--- a/src/plugins/platforms/fontdatabases/coretext/qcoretextfontdatabase.mm
++++ b/src/plugins/platforms/fontdatabases/coretext/qcoretextfontdatabase.mm
+@@ -202,6 +202,20 @@
+         fallbackLists[styleHint] = fallbackList;
+     }
+ 
++    // The desktop fallback plist is not installed at that absolute path on
++    // every Apple runtime (notably iOS). Keep its preferred order when it is
++    // present, then let Qt's multi engine try the real registered families.
++    // No bundled font or guessed platform-specific CJK family is required.
++    QStringList available = psNameToFamily.values();
++    available.removeDuplicates();
++    available.sort();
++    for (int hint = 0; hint <= int(QFont::Fantasy); ++hint) {
++        QStringList &list = fallbackLists[QFont::StyleHint(hint)];
++        foreach (const QString &family, available)
++            if (!list.contains(family))
++                list.append(family);
++    }
++
+     [pool release];
+ }
+ 

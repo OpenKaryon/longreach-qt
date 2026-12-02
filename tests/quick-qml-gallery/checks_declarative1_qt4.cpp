@@ -416,6 +416,13 @@ void checkDeclarative1Pages(SmokeReporter &r)
     r.check("declarative1/sidebar-mouse-navigation", [&](QString &d) {
         view.activateWindow();
         view.setFocus();
+        QObject *navigation = view.rootObject()->findChild<QObject *>("galleryNavigation");
+        // Qt Quick1 Contain=4: reveal the actual row in either orientation.
+        if (!navigation || !QMetaObject::invokeMethod(navigation, "positionViewAtIndex",
+                Q_ARG(int, 7), Q_ARG(int, 4))) {
+            d = QStringLiteral("navigation row could not be scrolled into view");
+            return false;
+        }
         QApplication::processEvents();
         QDeclarativeItem *row = nullptr;
         foreach (QGraphicsItem *item, view.scene()->items()) {
@@ -440,6 +447,25 @@ void checkDeclarative1Pages(SmokeReporter &r)
             .arg(press.isAccepted()).arg(release.isAccepted());
         return view.rootObject()->property("section").toInt() == 7;
     });
+    r.check("declarative1/compact-controls-fit", [&](QString &d) {
+        view.resize(320, 460);
+        view.rootObject()->setProperty("section", 0);
+        QApplication::processEvents();
+        QDeclarativeItem *button = view.rootObject()->findChild<QDeclarativeItem *>("galleryControlButton");
+        QDeclarativeItem *actions = view.rootObject()->findChild<QDeclarativeItem *>("galleryControlActions");
+        if (!button || !actions) { d = QStringLiteral("common controls missing"); return false; }
+        const QRectF bounds = view.rootObject()->mapRectToScene(view.rootObject()->boundingRect());
+        bool fits = bounds.contains(button->mapRectToScene(button->boundingRect()));
+        foreach (QGraphicsItem *item, actions->childItems()) {
+            // Lower controls may scroll vertically, but must fit horizontally.
+            const QRectF rectangle = item->mapRectToScene(item->boundingRect());
+            if (item->isVisible()) fits = fits && rectangle.left() >= bounds.left()
+                && rectangle.right() <= bounds.right();
+        }
+        d = QStringLiteral("window=%1x%2 button=%3 actions=%4")
+            .arg(bounds.width()).arg(bounds.height()).arg(button->width()).arg(actions->width());
+        return fits;
+    });
     r.check("declarative1/compact-popup-layout", [&](QString &d) {
         // Exercise the actual common scene at phone width, including the
         // scrollable page and a modal that must stay inside the visible root.
@@ -456,7 +482,8 @@ void checkDeclarative1Pages(SmokeReporter &r)
         const QRectF popupBounds = panel->mapRectToScene(panel->boundingRect());
         const bool fits = view.rootObject()->boundingRect().width() <= 320 && panel->isVisible()
             && popupBounds.width() >= 200 && rootBounds.contains(popupBounds)
-            && viewport->property("contentWidth").toReal() > viewport->property("width").toReal();
+            && viewport->property("contentWidth").toReal() <= viewport->property("width").toReal()
+            && viewport->property("contentHeight").toReal() > viewport->property("height").toReal();
         QEventLoop frameLoop;
         QTimer::singleShot(80, &frameLoop, SLOT(quit()));
         frameLoop.exec();

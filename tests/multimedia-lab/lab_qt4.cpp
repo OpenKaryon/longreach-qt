@@ -19,6 +19,7 @@
 // reason. Where a device really is required, the check skips.
 
 #include "../common/smokecheck.h"
+#include "../common/responsive.h"
 
 #include <QAbstractVideoBuffer>
 #include <QAbstractVideoSurface>
@@ -353,6 +354,7 @@ QWidget *buildUiQt4()
     tabs->addTab(makeQt4DevicesTab(), QLatin1String("Devices"));
     tabs->addTab(makeQt4FormatTab(), QLatin1String("Audio format"));
     tabs->addTab(makeQt4VideoTab(), QLatin1String("Video frame"));
+    smokeScrollTabs(tabs);
     return tabs;
 }
 

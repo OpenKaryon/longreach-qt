@@ -12,6 +12,7 @@
 #include <QMainWindow>
 #include <QStatusBar>
 #include <QDir>
+#include <QScopedPointer>
 
 static int runSelfTest()
 {
@@ -35,13 +36,7 @@ int main(int argc, char *argv[])
     if (app.arguments().contains(QStringLiteral("--selftest")))
         return runSelfTest();
 
-    QMainWindow window;
-    window.setWindowTitle(QStringLiteral("Qt gl-heavy Gallery - ")
-                          + QString::fromLatin1(QT_VERSION_STR));
-    window.setCentralWidget(buildQt4OpenGLGallery());
-    window.statusBar()->showMessage(
-        QStringLiteral("gl-heavy gallery - Qt 4 QtOpenGL compatibility path"));
-    window.resize(760, 560);
-    window.show();
+    QScopedPointer<QMainWindow> window(buildQt4OpenGLWindow());
+    window->show();
     return app.exec();
 }

@@ -1,0 +1,131 @@
+# SPDX-License-Identifier: LGPL-2.1-only OR GPL-3.0-only
+# Copyright (C) 2026 OpenKaryon
+# Embed native QGLWidget surfaces in their real UIKit parent. Independent
+# fullscreen UIWindows hide the child drawable behind its raster parent.
+--- a/src/plugins/platforms/uikit/quikitwindow.h
++++ b/src/plugins/platforms/uikit/quikitwindow.h
+@@ -114,6 +114,9 @@
+     UIWindow *nativeWindow() const { return mWindow; }
+     EAGLView *nativeView() const { return mView; }
+     void setGeometry(const QRect &rect);
++    void setParent(const QPlatformWindow *parent);
++    void setVisible(bool visible);
++    void updateNativeGeometry();
+ 
+     UIWindow *ensureNativeWindow();
+ 
+@@ -124,6 +127,7 @@
+     void updateGeometryAndOrientation();
+ private:
+     QUIKitScreen *mScreen;
++    const QUIKitWindow *mParent;
+     UIWindow *mWindow;
+     CGRect mFrame;
+     EAGLView *mView;
+--- a/src/plugins/platforms/uikit/quikitwindow.mm
++++ b/src/plugins/platforms/uikit/quikitwindow.mm
+@@ -116,6 +116,7 @@
+     void makeCurrent()
+     {
+         QPlatformGLContext::makeCurrent();
++        mWindow->updateNativeGeometry();
+         // A QGLWidget viewport may be resized after its context was created.
+         // Allocate its drawable to the actual Qt paint-device pixel size.
+         const QSize pixels = mWindow->widget()->size();
+@@ -182,6 +183,7 @@
+     if ((self = [super initWithFrame:frame])) {
+         CAEAGLLayer *eaglLayer = (CAEAGLLayer *)self.layer;
+         eaglLayer.opaque = TRUE;
++        self.clipsToBounds = YES;
+         eaglLayer.drawableProperties = [NSDictionary dictionaryWithObjectsAndKeys:
+                                         [NSNumber numberWithBool:YES], kEAGLDrawablePropertyRetainedBacking,
+                                         kEAGLColorFormatRGBA8, kEAGLDrawablePropertyColorFormat,
+@@ -379,6 +381,7 @@
+     mWindow(nil),
+     mContext(0)
+ {
++    mParent = 0;
+     mScreen = static_cast<QUIKitScreen *>(QPlatformScreen::platformScreenForWidget(tlw));
+     mView = [[EAGLView alloc] init];
+ }
+@@ -386,18 +389,70 @@
+ QUIKitWindow::~QUIKitWindow()
+ {
+     delete mContext; mContext = 0;
++    [mView removeFromSuperview];
+     [mView release];
+     [mWindow release];
+ }
+ 
+ void QUIKitWindow::setGeometry(const QRect &rect)
+ {
+-    // Not supported. Only a single "full screen" window is supported
+     QPlatformWindow::setGeometry(rect);
++    if (!widget()->isWindow()) {
++        const CGFloat scale = [mScreen->uiScreen() scale];
++        const CGRect frame = CGRectMake(rect.x() / scale, rect.y() / scale,
++                                         rect.width() / scale, rect.height() / scale);
++        if (!CGSizeEqualToSize([mView bounds].size, frame.size))
++            [mView deleteFramebuffer];
++        [mView setFrame:frame];
++    }
++}
++
++void QUIKitWindow::setParent(const QPlatformWindow *parent)
++{
++    mParent = static_cast<const QUIKitWindow *>(parent);
++    [mView removeFromSuperview];
++    if (parent) {
++        QUIKitWindow *nativeParent = const_cast<QUIKitWindow *>(
++            static_cast<const QUIKitWindow *>(parent));
++        nativeParent->ensureNativeWindow();
++        [nativeParent->nativeView() addSubview:mView];
++        [mView setContentScaleFactor:[mScreen->uiScreen() scale]];
++        [mView setWindow:this];
++        setGeometry(geometry());
++    }
++}
++
++void QUIKitWindow::updateNativeGeometry()
++{
++    if (!widget()->isWindow() && mParent) {
++        // Moving an alien QWidget ancestor does not notify this native child
++        // in Qt4 QPA. Derive its position from the actual widget layout before
++        // presenting, rather than retaining its construction-time origin.
++        const QPoint origin = widget()->mapTo(mParent->widget(), QPoint());
++        setGeometry(QRect(origin, widget()->size()));
++    }
++}
++
++void QUIKitWindow::setVisible(bool visible)
++{
++    ensureNativeWindow();
++    [mView setHidden:!visible];
++    if (widget()->isWindow()) {
++        if (visible)
++            [mWindow makeKeyAndVisible];
++        else
++            [mWindow setHidden:YES];
++    }
+ }
+ 
+ UIWindow *QUIKitWindow::ensureNativeWindow()
+ {
++    if (!widget()->isWindow()) {
++        QWidget *parent = widget()->nativeParentWidget();
++        if (parent && parent->platformWindow())
++            setParent(parent->platformWindow());
++        return [mView window];
++    }
+     if (!mWindow) {
+         mWindow = [[UIWindow alloc] init];
+         updateGeometryAndOrientation();
+@@ -414,7 +469,7 @@
+         [mView setWindow:this];
+         [mWindow addSubview:mView];
+         [mWindow setNeedsDisplay];
+-        [mWindow makeKeyAndVisible];
++        [mWindow setHidden:!widget()->isVisible()];
+     }
+     return mWindow;
+ }

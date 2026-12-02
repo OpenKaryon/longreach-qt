@@ -30,6 +30,8 @@
 #include <QVBoxLayout>
 #include <QWidget>
 #include <QApplication>
+#include <QMainWindow>
+#include <QStatusBar>
 #include <QDir>
 #include <QEventLoop>
 #include <memory>
@@ -45,7 +47,7 @@ public:
         , mProgram(0)
 #endif
     {
-        setMinimumSize(480, 340);
+        setMinimumSize(160, 160);
         setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
         QTimer *timer = new QTimer(this);
         connect(timer, SIGNAL(timeout()), this, SLOT(updateGL()));
@@ -161,9 +163,11 @@ static bool requireContext(SmokeReporter &r, LegacyGlView &view, QString &detail
 
 } // namespace
 
-QWidget *buildQt4OpenGLGallery()
+QWidget *buildQt4OpenGLGallery(QWidget *parent)
 {
-    QWidget *page = new QWidget;
+    // Give native GL children their final owner before creating the context.
+    // Reparenting a temporary top-level page tears down its native subtree.
+    QWidget *page = new QWidget(parent);
     QVBoxLayout *layout = new QVBoxLayout(page);
     LegacyGlView *view = new LegacyGlView(page);
     view->makeCurrent();
@@ -175,9 +179,20 @@ QWidget *buildQt4OpenGLGallery()
             << QStringLiteral("Renderer: %1").arg(glString(GL_RENDERER));
     QLabel *label = new QLabel(details.join(QStringLiteral("\n")), page);
     label->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    label->setWordWrap(true);
     layout->addWidget(label);
     layout->addWidget(view, 1);
     return page;
+}
+
+QMainWindow *buildQt4OpenGLWindow()
+{
+    QMainWindow *window = new QMainWindow;
+    window->setWindowTitle(QStringLiteral("Qt gl-heavy Gallery - ") + QString::fromLatin1(QT_VERSION_STR));
+    window->setCentralWidget(buildQt4OpenGLGallery(window));
+    window->statusBar()->showMessage(QStringLiteral("gl-heavy gallery - Qt 4 QtOpenGL compatibility path"));
+    window->resize(760, 560);
+    return window;
 }
 
 void checkQt4OpenGL(SmokeReporter &r)
@@ -387,7 +402,7 @@ void checkQt4OpenGLGallery(SmokeReporter &r)
 {
     std::unique_ptr<QWidget> gallery;
     r.check("qgl/gallery-create", [&](QString &) {
-        gallery.reset(buildQt4OpenGLGallery());
+        gallery.reset(buildQt4OpenGLWindow());
         gallery->resize(760, 500);
         gallery->show();
         QApplication::processEvents();
@@ -399,7 +414,10 @@ void checkQt4OpenGLGallery(SmokeReporter &r)
     r.check("qgl/gallery-triangle-render", [&](QString &d) {
         QGLWidget *view = gallery->findChild<QGLWidget *>();
         if (!view || !view->isValid()) {
-            r.skip(d, QStringLiteral("gallery has no valid GL context on this display"));
+            if (!QGLFormat::hasOpenGL())
+                r.skip(d, QStringLiteral("gallery has no OpenGL backend on this display"));
+            else
+                d = QStringLiteral("advertised OpenGL backend lost the gallery context");
             return false;
         }
         view->makeCurrent();

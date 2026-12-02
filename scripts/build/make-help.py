@@ -27,6 +27,8 @@ def main() -> int:
     print('  SDK and -examples only; use scripts/run/ Android runners to run saved APKs')
     print('  make qt4-android-arm-legacy      original API4 ARM combined build/package; no SDK phases')
     print('\niOS Simulator (experimental; docs/ios-qtcore.md, docs/ios-examples.md):')
+    print('  make qt4-ios-simulator           legacy i386 SDK4.3; see docs/ios-qt4.md')
+    print('  make qt4-ios-simulator-examples  same common apps; -toolchain builds the compiler image')
     print('  make qt5-ios-simulator-core      static QtCore + C++23 command-line control')
     print('  make qt6-ios-simulator-core      static QtCore + C++23 command-line control')
     print('  Ready LLVM21 host image + owner-provided SDK17.2; separate from build-all')

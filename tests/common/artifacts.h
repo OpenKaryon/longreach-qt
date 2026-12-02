@@ -19,6 +19,12 @@ inline QDir smokeArtifactDirectory(const char *argv0 = 0)
     QDir documents(QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation));
     documents.mkpath(QStringLiteral("longreach"));
     QDir base(documents.filePath(QStringLiteral("longreach")));
+#elif defined(Q_OS_IOS)
+    // Qt4 QPA does not implement QDesktopServices::DocumentsLocation.
+    // UIKit supplies the application home; keep artifacts in its Documents.
+    QDir documents(QDir::home().filePath(QLatin1String("Documents")));
+    documents.mkpath(QLatin1String("longreach"));
+    QDir base(documents.filePath(QLatin1String("longreach")));
 #elif defined(LONGREACH_DONUT_JNI) || defined(LONGREACH_ANDROID_APK)
     QDir base = argv0 ? QDir(QFileInfo(QFile::decodeName(argv0)).absolutePath())
                      : QDir::current(); // The Activity selects app-private storage.

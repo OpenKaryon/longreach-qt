@@ -19,7 +19,8 @@ component rebuild and the Qt6 exploratory GUI SDK extension.
 This establishes build and packaging evidence. Native GUI rendering, input,
 lifecycle and the application selftests still require Simulator validation.
 The earlier [QtCore controls](ios-qtcore.md) have separate native 11/11 results
-for both versions. Physical devices, ARM64 and Qt4 remain separate work.
+for both versions. Physical devices and ARM64 remain separate work. The [Qt4 legacy profile](ios-qt4.md)
+has separate native common-app results on Simulator4.3.
 Source deployment targets do not establish the lowest working OS.
 
 ## Build the SDK, then the shared applications

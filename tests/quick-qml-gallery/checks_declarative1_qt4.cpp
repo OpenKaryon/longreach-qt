@@ -328,6 +328,19 @@ void checkDeclarative1Pages(SmokeReporter &r)
         r.check(QStringLiteral("declarative1/page-render-%1").arg(label),
                 [&, index, label](QString &d) {
             if (!view.rootObject()->setProperty("section", index)) return false;
+            if (index == 10 && view.rootObject()->property("compact").toBool() && shaders) {
+                // The unchanged shader lives on the same wide page as its
+                // source. In a narrow window pan the real Flickable to the
+                // result before sampling its actual framebuffer pixels.
+                QDeclarativeItem *probe = view.rootObject()->findChild<QDeclarativeItem *>("shaderEffectProbe");
+                QDeclarativeItem *viewport = view.rootObject()->findChild<QDeclarativeItem *>("galleryPageViewport");
+                if (!probe || !viewport) { d = QStringLiteral("shader/scroll viewport missing"); return false; }
+                const QRectF visibleArea = viewport->mapRectToScene(viewport->boundingRect());
+                const QPointF sample = probe->mapToScene(QPointF(probe->width() / 2, probe->height() / 4));
+                const qreal maximum = qMax(qreal(0), viewport->property("contentWidth").toReal() - viewport->width());
+                viewport->setProperty("contentX", qBound(qreal(0),
+                    viewport->property("contentX").toReal() + sample.x() - visibleArea.center().x(), maximum));
+            }
             QElapsedTimer deadline;
             deadline.start();
             QImage frame;
@@ -389,9 +402,13 @@ void checkDeclarative1Pages(SmokeReporter &r)
             return false;
         }
         QDeclarativeItem *effect = view.rootObject()->findChild<QDeclarativeItem *>("shaderEffectProbe");
-        if (!effect || effectsFrame.isNull()) return false;
+        if (!effect || effectsFrame.isNull()) { d = QStringLiteral("shader item/frame missing"); return false; }
         const QPoint position = shaderSample;
-        if (!effectsFrame.rect().contains(position)) return false;
+        if (!effectsFrame.rect().contains(position)) {
+            d = QStringLiteral("shader sample %1,%2 outside captured %3x%4")
+                .arg(position.x()).arg(position.y()).arg(effectsFrame.width()).arg(effectsFrame.height());
+            return false;
+        }
         const QRgb pixel = effectsFrame.pixel(position);
         d = QStringLiteral("shader sample RGB=%1,%2,%3").arg(qRed(pixel)).arg(qGreen(pixel)).arg(qBlue(pixel));
         return qRed(pixel) + qGreen(pixel) + qBlue(pixel) > 170;
@@ -422,5 +439,42 @@ void checkDeclarative1Pages(SmokeReporter &r)
             .arg(position.x()).arg(position.y()).arg(view.rootObject()->property("section").toInt())
             .arg(press.isAccepted()).arg(release.isAccepted());
         return view.rootObject()->property("section").toInt() == 7;
+    });
+    r.check("declarative1/compact-popup-layout", [&](QString &d) {
+        // Exercise the actual common scene at phone width, including the
+        // scrollable page and a modal that must stay inside the visible root.
+        view.resize(320, 460);
+        QApplication::processEvents();
+        view.rootObject()->setProperty("section", 2);
+        QObject *page = view.rootObject()->findChild<QObject *>("galleryPopupPage");
+        QDeclarativeItem *panel = view.rootObject()->findChild<QDeclarativeItem *>("galleryPopupPanel");
+        QObject *viewport = view.rootObject()->findChild<QObject *>("galleryPageViewport");
+        if (!page || !panel || !viewport) { d = QStringLiteral("compact scene items missing"); return false; }
+        page->setProperty("open", true);
+        QApplication::processEvents();
+        const QRectF rootBounds = view.rootObject()->mapRectToScene(view.rootObject()->boundingRect());
+        const QRectF popupBounds = panel->mapRectToScene(panel->boundingRect());
+        const bool fits = view.rootObject()->boundingRect().width() <= 320 && panel->isVisible()
+            && popupBounds.width() >= 200 && rootBounds.contains(popupBounds)
+            && viewport->property("contentWidth").toReal() > viewport->property("width").toReal();
+        QEventLoop frameLoop;
+        QTimer::singleShot(80, &frameLoop, SLOT(quit()));
+        frameLoop.exec();
+        view.viewport()->repaint();
+        QImage frame;
+        if (shaders) {
+            QGLWidget *glViewport = static_cast<QGLWidget *>(view.viewport());
+            glViewport->makeCurrent();
+            frame = glViewport->grabFrameBuffer();
+        } else {
+            frame = QImage(view.viewport()->size(), QImage::Format_RGB32);
+            frame.fill(0xffff00ff);
+            QPainter painter(&frame);
+            view.render(&painter);
+        }
+        d = smokeArtifactDirectory().filePath("qml-gallery-compact.png");
+        const bool saved = !frame.isNull() && frame.save(d, "PNG");
+        page->setProperty("open", false);
+        return fits && saved;
     });
 }

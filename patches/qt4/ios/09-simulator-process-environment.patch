@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: LGPL-2.1-only OR GPL-3.0-only
+# Copyright (C) 2026 OpenKaryon
+# The legacy Simulator SDK exposes crt_externs.h/_NSGetEnviron and strictly
+# links them against its native host bridge. Use the real environment there;
+# preserve the original device behavior and do not claim device support.
+--- a/src/corelib/io/qprocess_unix.cpp
++++ b/src/corelib/io/qprocess_unix.cpp
+@@ -488,7 +488,10 @@
+ }
+ 
+ QT_BEGIN_INCLUDE_NAMESPACE
+-#if defined(Q_OS_MAC) && !defined(Q_OS_IOS)
++#if defined(Q_OS_IOS)
++# include <TargetConditionals.h>
++#endif
++#if defined(Q_OS_MAC) && (!defined(Q_OS_IOS) || TARGET_IPHONE_SIMULATOR)
+ # include <crt_externs.h>
+ # define environ (*_NSGetEnviron())
+ #else
+@@ -499,7 +502,7 @@
+ QProcessEnvironment QProcessEnvironment::systemEnvironment()
+ {
+     QProcessEnvironment env;
+-#if !defined(Q_OS_IOS)
++#if !defined(Q_OS_IOS) || TARGET_IPHONE_SIMULATOR
+     const char *entry;
+     for (int count = 0; (entry = environ[count]); ++count) {
+         const char *equal = strchr(entry, '=');

@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# Copyright (C) 2026 OpenKaryon
+# Honor explicit emulated TLS for 32-bit iOS, including legacy Simulator.
+# Apply after macos-snow-leopard/02-clang-emulated-tls.patch.
+# Native TLS availability remains unchanged without -femulated-tls.
+--- a/clang/lib/Basic/Targets/OSTargets.h
++++ b/clang/lib/Basic/Targets/OSTargets.h
+@@ -95,6 +95,10 @@
+         else
+           this->TLSSupported = !Triple.isOSVersionLT(10);
+       }
++      // Explicit compiler emulation uses pthread-backed runtime helpers,
++      // independently of the deployment target's native TLV availability.
++      if (Triple.isArch32Bit() && Opts.EmulatedTLS)
++        this->TLSSupported = true;
+     } else if (Triple.isWatchOS()) {
+       if (!Triple.isSimulatorEnvironment())
+         this->TLSSupported = !Triple.isOSVersionLT(2);
+--- a/clang/lib/CodeGen/ItaniumCXXABI.cpp
++++ b/clang/lib/CodeGen/ItaniumCXXABI.cpp
+@@ -2856,11 +2856,12 @@
+   const char *Name = "__cxa_atexit";
+   if (TLS) {
+     const llvm::Triple &T = CGF.getTarget().getTriple();
+-    const bool LegacyMacOS = T.isMacOSX() && T.isX86() &&
+-                            T.isMacOSXVersionLT(10, 7) &&
+-                            CGF.getTypes().getCodeGenOpts().EmulatedTLS;
+-    Name = T.isOSDarwin() && !LegacyMacOS ? "_tlv_atexit"
+-                                         : "__cxa_thread_atexit";
++    const bool EmulatedDarwinTLS =
++        CGF.getTypes().getCodeGenOpts().EmulatedTLS &&
++        ((T.isMacOSX() && T.isX86() && T.isMacOSXVersionLT(10, 7)) ||
++         (T.isiOS() && T.isArch32Bit()));
++    Name = T.isOSDarwin() && !EmulatedDarwinTLS ? "_tlv_atexit"
++                                              : "__cxa_thread_atexit";
+   }
+ 
+   // We're assuming that the destructor function is something we can

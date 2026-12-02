@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: LGPL-2.1-only OR GPL-3.0-only
+# Copyright (C) 2026 OpenKaryon
+# The built-in Mac audio engine uses desktop-only CoreAudio APIs. Keep the
+# Multimedia module and audio plugin lookup on iOS, using Qt's existing
+# unavailable-device behavior until an iOS engine is provided and qualified.
+--- a/src/multimedia/audio/audio.pri
++++ b/src/multimedia/audio/audio.pri
+@@ -17,7 +17,7 @@ SOURCES += $$PWD/qaudio.cpp \
+            $$PWD/qaudioengine.cpp \
+            $$PWD/qaudiodevicefactory.cpp
+ 
+-contains(QT_CONFIG, audio-backend) {
++contains(QT_CONFIG, audio-backend):!ios {
+ 
+ mac {
+     HEADERS +=  $$PWD/qaudioinput_mac_p.h \

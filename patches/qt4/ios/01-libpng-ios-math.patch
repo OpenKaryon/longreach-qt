@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: Libpng
+# Copyright (C) 2026 OpenKaryon
+# iOS defines TARGET_OS_MAC too, but has math.h rather than classic Mac fp.h.
+--- a/src/3rdparty/libpng/pngpriv.h
++++ b/src/3rdparty/libpng/pngpriv.h
+@@ -409,7 +409,8 @@
+ #  include <float.h>
+ 
+ #  if (defined(__MWERKS__) && defined(macintosh)) || defined(applec) || \
+-    defined(THINK_C) || defined(__SC__) || defined(TARGET_OS_MAC)
++    defined(THINK_C) || defined(__SC__) || \
++    (defined(TARGET_OS_MAC) && (!defined(TARGET_OS_IPHONE) || !TARGET_OS_IPHONE))
+      /* We need to check that <math.h> hasn't already been included earlier
+       * as it seems it doesn't agree with <fp.h>, yet we should really use
+       * <fp.h> if possible.

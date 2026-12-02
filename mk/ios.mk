@@ -51,3 +51,22 @@ $(1)-examples:
 endef
 $(eval $(call ios-simulator-target,qt5-ios-simulator,qt5))
 $(eval $(call ios-simulator-target,qt6-ios-simulator,qt6))
+
+
+# Legacy Qt4 uses the same shared apps, with a separate i386/SDK4.3 kit.
+IOS4_DOWNLOADS ?= $(DOWNLOAD_DIR)
+IOS4_IMAGE ?= qt4-ios-i386-llvm21:toolchain
+IOS4_SDK ?=
+IOS4_SDK_SHA256 ?=
+IOS4_HOST_ARCHIVE ?=
+IOS4_HOST_MANIFEST ?=
+IOS4_OPTIONS = --downloads "$(IOS4_DOWNLOADS)" --image "$(IOS4_IMAGE)" --jobs "$(IOS_JOBS)" --license-profile "$(LICENSE_PROFILE)" \
+ $(if $(IOS4_SDK),--sdk-archive "$(IOS4_SDK)",) $(if $(IOS4_SDK_SHA256),--sdk-sha256 "$(IOS4_SDK_SHA256)",) \
+ $(if $(IOS4_HOST_ARCHIVE),--host-archive "$(IOS4_HOST_ARCHIVE)",) $(if $(IOS4_HOST_MANIFEST),--host-manifest "$(IOS4_HOST_MANIFEST)",)
+.PHONY: qt4-ios-simulator-toolchain qt4-ios-simulator qt4-ios-simulator-examples
+qt4-ios-simulator-toolchain:
+	$(PYTHON) scripts/build/ios-qt4/run.py --stage toolchain $(IOS4_OPTIONS)
+qt4-ios-simulator:
+	$(PYTHON) scripts/build/ios-qt4/run.py --stage sdk $(IOS4_OPTIONS)
+qt4-ios-simulator-examples:
+	$(PYTHON) scripts/build/ios-qt4/run.py --stage examples $(IOS4_OPTIONS) $(if $(IOS_APPS),--apps "$(IOS_APPS)",)

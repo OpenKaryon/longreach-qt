@@ -290,6 +290,9 @@ void checkConcurrency(SmokeReporter &r)
 #ifdef QT_NO_PROCESS
         r.skip(d, QStringLiteral("this Qt target has no child-process backend"));
         return false;
+#elif defined(Q_OS_IOS)
+        r.skip(d, QStringLiteral("UIKit applications cannot self-relaunch through QProcess"));
+        return false;
 #else
         QTemporaryFile marker;
         if (!marker.open()) {
@@ -371,6 +374,9 @@ void checkConcurrency(SmokeReporter &r)
     r.check("process/run", [&r](QString &d) {
 #ifdef QT_NO_PROCESS
         r.skip(d, QStringLiteral("this Qt target has no child-process backend"));
+        return false;
+#elif defined(Q_OS_IOS)
+        r.skip(d, QStringLiteral("UIKit applications cannot self-relaunch through QProcess"));
         return false;
 #else
 #ifdef LONGREACH_DONUT_JNI

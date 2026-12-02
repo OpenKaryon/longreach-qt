@@ -222,7 +222,8 @@ int main(int argc, char *argv[])
     if (view.status() == QDeclarativeView::Error)
         return 1;
     view.setWindowTitle(QLatin1String("Qt Quick 1 gallery - " QT_VERSION_STR));
-    view.setMinimumSize(720, 540);
+    // The same gallery also runs in narrow mobile/desktop windows.
+    view.setMinimumSize(240, 320);
     view.resize(960, 680);
     view.show();
 #endif

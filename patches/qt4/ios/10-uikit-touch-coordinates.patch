@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: LGPL-2.1-only OR GPL-3.0-only
+# Copyright (C) 2026 OpenKaryon
+# Preserve local and global touch coordinates for native/child widget hit testing.
+--- a/src/plugins/platforms/uikit/quikitwindow.mm
++++ b/src/plugins/platforms/uikit/quikitwindow.mm
+@@ -297,10 +297,14 @@
+     UITouch *touch = [touches anyObject];
+     CGPoint locationInView = [touch locationInView:self];
+     CGFloat scaleFactor = [self contentScaleFactor];
+-    QPoint p(locationInView.x * scaleFactor, locationInView.y * scaleFactor);
+-    // TODO handle global touch point? for status bar?
++    QPoint local(qRound(locationInView.x * scaleFactor),
++                 qRound(locationInView.y * scaleFactor));
++    // Qt's global coordinates include the native window/status-bar offset.
++    // Passing the local point twice makes child-widget hit testing select
++    // the control above the pointer, especially for a QGLWidget viewport.
++    QPoint global = mWindow->widget()->mapToGlobal(local);
+     QWindowSystemInterface::handleMouseEvent(mWindow->widget(), (ulong)(event.timestamp*1000),
+-        p, p, buttons);
++        local, global, buttons);
+ }
+ 
+ - (void)touchesBegan:(NSSet *)touches withEvent:(UIEvent *)event

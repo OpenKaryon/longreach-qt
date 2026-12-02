@@ -1,0 +1,77 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 OpenKaryon
+"""Build unchanged common applications against the installed legacy iOS SDK."""
+from pathlib import Path
+import hashlib, json, os, plistlib, re, subprocess, sys, uuid
+
+repo=Path('/repo')
+prefix=Path(os.environ.get('LONGREACH_QT4_PREFIX', '/build/qt4-complete'))
+output=Path(sys.argv[1])
+names=sys.argv[2:] or ['graphics-gallery']
+assert not output.exists()
+output.mkdir()
+driver=Path('/build/bin/ios4-cxx')
+def run(command, cwd, log):
+    with log.open('wb') as stream:
+        result=subprocess.run(list(map(str,command)),cwd=cwd,stdout=stream,stderr=subprocess.STDOUT)
+    if result.returncode:
+        print(log.read_text()[-14000:])
+        raise SystemExit(result.returncode)
+def digest(path): return hashlib.sha256(path.read_bytes()).hexdigest()
+def tree_digest(root):
+    entries={p.relative_to(root).as_posix():digest(p) for p in sorted(root.rglob('*')) if p.is_file()}
+    return {'files':len(entries),'sha256':hashlib.sha256(json.dumps(entries,sort_keys=True,separators=(',',':')).encode()).hexdigest()}
+
+objects=output/'glue'
+objects.mkdir()
+run([driver,'-std=c++23','-O2','-Dmain=longreachRecordedMain','-c','/repo/scripts/build/ios-qt4/application-entry.cpp','-o',objects/'recorded-main.o'],objects,objects/'recorded-main.log')
+run([driver,'-std=c++23','-O2','-fblocks','-fobjc-abi-version=2','-fobjc-legacy-dispatch','-c','/repo/scripts/build/ios-qt4/uikit-entry.mm','-o',objects/'uikit-entry.o'],objects,objects/'uikit-entry.log')
+imports=objects/'imports.cpp'
+imports.write_text('#include <QtPlugin>\nQ_IMPORT_PLUGIN(UIKit)\nQ_IMPORT_PLUGIN(qsvg)\n')
+run([driver,'-std=c++23','-O2','-DQ_OS_IOS','-I'+str(prefix/'include'),'-I'+str(prefix/'include/QtCore'),'-c',imports,'-o',objects/'imports.o'],objects,objects/'imports.log')
+link=objects/'app-link'
+link.write_text('#!/bin/bash\nexec /build/bin/ios4-cxx '+' '.join(str(objects/name) for name in ['recorded-main.o','uikit-entry.o','imports.o'])+' "$@"\n')
+link.chmod(0o755)
+records=[]
+bundle_run=uuid.uuid4().hex
+for name in names:
+    project=repo/'tests'/name/(name+'.pro')
+    assert project.is_file()
+    build=output/(name+'-build')
+    build.mkdir()
+    bundle=output/(name+'.app')
+    bundle.mkdir()
+    arguments=[prefix/'bin/qmake','-spec',prefix/'mkspecs/macx-iossimulator-longreach-llvm',project,'-after',
+        'QMAKE_CXXFLAGS+=-std=gnu++23','DEFINES+=main=longreachAppMain',
+        'QMAKE_LINK='+str(link),'CONFIG-=app_bundle incremental',
+        'QT+=declarative opengl',
+        'LIBS+= '+str(prefix/'plugins/platforms/libquikit.a')+' '+str(prefix/'plugins/imageformats/libqsvg.a')+
+        ' -framework CoreText -framework ImageIO -framework OpenGLES -framework UIKit -framework QuartzCore -framework CoreGraphics -framework Foundation -framework CoreFoundation -framework Security -lobjc']
+    run(arguments,build,build/'qmake.log')
+    run(['make','-j3'],build,build/'build.log')
+    binary=bundle/name
+    binary.write_bytes((build/name).read_bytes())
+    binary.chmod(0o755)
+    info=dict(CFBundleIdentifier='org.openkaryon.longreach-qt.qt4.'+bundle_run+'.'+name,
+        CFBundleExecutable=name,CFBundleName=name,CFBundlePackageType='APPL',CFBundleVersion='1',
+        CFBundleSupportedPlatforms=['iPhoneSimulator'],MinimumOSVersion='4.3',LSRequiresIPhoneOS=True,
+        UIDeviceFamily=[1],UISupportedInterfaceOrientations=['UIInterfaceOrientationPortrait'])
+    (bundle/'Info.plist').write_bytes(plistlib.dumps(info))
+    run(['/opt/llvm-21/bin/llvm-readobj','--file-headers','--macho-version-min','--needed-libs',binary],build,output/(name+'-macho.txt'))
+    metadata=(output/(name+'-macho.txt')).read_text()
+    assert 'Format: Mach-O 32-bit i386' in metadata and 'Arch: i386' in metadata
+    assert 'MH_NOUNDEFS' in metadata and 'FileType: Executable' in metadata
+    version=re.search(r'Cmd: LC_VERSION_MIN_IPHONEOS\s+Size: \d+\s+Version: (\S+)\s+SDK: (\S+)',metadata)
+    assert version and version.groups()==('4.3','4.3'), name
+    records.append(dict(name=name,bundle_id=info['CFBundleIdentifier'],executable_sha256=digest(binary),project_sha256=digest(project),
+        arguments=['-platform','UIKit','--qt-checks-only' if name=='qt-selftest' else '--selftest'],native_execution='NOT_RUN'))
+    print('Built same shared application:',name,flush=True)
+(output/'build.json').write_text(json.dumps(dict(apps=records,bundle_run=bundle_run,source_base=os.environ['LONGREACH_SOURCE_HEAD'],
+    scope='Fresh installed-SDK common app build; native behavior is qualified separately',compiler_sha256=digest(Path('/opt/llvm-21/bin/clang')),
+    common_tests_tree=tree_digest(repo/'tests'),
+    artifact_helper_sha256=digest(repo/'tests/common/artifacts.h'),
+    installed_headers_tree=tree_digest(prefix/'include'),
+    libraries={str(p.relative_to(prefix)):digest(p) for p in sorted(prefix.rglob('*.a'))},
+    host_tools={name:digest(prefix/'bin'/name) for name in ['qmake','moc','rcc','uic']},
+    glue={str(p):digest(p) for p in [Path('/repo/scripts/build/ios-qt4/application-entry.cpp'),Path('/repo/scripts/build/ios-qt4/uikit-entry.mm')]}),indent=2)+'\n')

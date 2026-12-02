@@ -1,0 +1,181 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 OpenKaryon
+# Native host collector, compatible with the installed Snow Leopard Python 2.6.
+from __future__ import print_function
+import hashlib
+import glob
+import json
+import os
+import plistlib
+import re
+import signal
+import shutil
+import subprocess
+import sys
+import time
+import uuid
+
+root = os.path.abspath(os.path.dirname(__file__))
+manifest = json.load(open(os.path.join(root, 'payload.json')))
+assert manifest['apps'] and len(set(item['name'] for item in manifest['apps'])) == len(manifest['apps'])
+for name, expected in manifest['files'].items():
+    assert not name.startswith('/') and '..' not in name.split('/')
+    path = os.path.join(root, name)
+    assert hashlib.sha256(open(path, 'rb').read()).hexdigest() == expected, name
+sdk = '/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator4.3.sdk'
+settings = plistlib.readPlist(os.path.join(sdk, 'SDKSettings.plist'))
+assert settings['Version'] == '4.3'
+assert settings['CanonicalName'] == 'iphonesimulator4.3'
+for item in manifest['apps']:
+    assert re.match(r'^[a-z0-9-]+$', item['name']) and item['bundle'] == item['name'] + '.app'
+    info = plistlib.readPlist(os.path.join(root, item['bundle'], 'Info.plist'))
+    assert info['CFBundleExecutable'] == item['name']
+    assert info['CFBundleIdentifier'] == item['bundle_id']
+    assert re.match('^' + re.escape('org.openkaryon.longreach-qt.qt4.') + r'[a-f0-9]{32}\.[a-z0-9-]+$', item['bundle_id'])
+    assert info['CFBundleSupportedPlatforms'] == ['iPhoneSimulator'] and info['MinimumOSVersion'] == '4.3'
+run_id = uuid.uuid4().hex
+output = os.path.join(root, 'results-' + run_id)
+os.mkdir(output)
+launcher = os.path.join(output, 'legacy-session')
+build = ['/usr/bin/gcc', '-arch', 'i386', '-std=gnu99', '-Wall', '-Wextra',
+         os.path.join(root, 'legacy-session.m'), '-framework', 'Cocoa', '-o', launcher]
+with open(os.path.join(output, 'launcher-build.log'), 'wb') as stream:
+    build_exit = subprocess.call(build, stdout=stream, stderr=subprocess.STDOUT)
+record = {'run_id': run_id, 'payload_id': manifest['payload_id'], 'sdk': sdk,
+          'SDKSettings': settings, 'launcher_build_command': build,
+          'launcher_build_exit': build_exit, 'applications': [],
+          'all_passed': False, 'application_OS_exit_code_available': False}
+if build_exit != 0:
+    json.dump(record, open(os.path.join(output, 'results.json'), 'w'), indent=2)
+    print('Launcher build failed; results:', output)
+    sys.exit(2)
+record['launcher_sha256'] = hashlib.sha256(open(launcher, 'rb').read()).hexdigest()
+monitor_source = os.path.join(root, 'exit-monitor-control.c')
+monitor_passed = True
+if os.path.isfile(monitor_source):
+    monitor_binary = os.path.join(output, 'exit-monitor-control')
+    with open(os.path.join(output, 'exit-monitor-build.log'), 'wb') as stream:
+        monitor_build_exit = subprocess.call(['/usr/bin/gcc', '-arch', 'i386', '-std=gnu99', '-Wall', '-Wextra', monitor_source, '-o', monitor_binary], stdout=stream, stderr=subprocess.STDOUT)
+    monitor_exit = None
+    if monitor_build_exit == 0:
+        with open(os.path.join(output, 'exit-monitor.log'), 'wb') as stream:
+            monitor_exit = subprocess.call([monitor_binary], stdout=stream, stderr=subprocess.STDOUT)
+    monitor_passed = monitor_build_exit == 0 and monitor_exit == 0
+    record['exit_monitor_control'] = {'build_exit':monitor_build_exit, 'exit':monitor_exit, 'passed':monitor_passed}
+
+def alive(pid):
+    try:
+        os.kill(pid, 0)
+        return True
+    except OSError as error:
+        import errno
+        if error.errno == errno.ESRCH:
+            return False
+        raise
+
+for item in manifest['apps']:
+    name = item['name']
+    assert re.match(r'^[a-z0-9-]+$', name)
+    assert item['bundle'] == name + '.app'
+    case = os.path.join(output, name)
+    os.mkdir(case)
+    temporary = os.path.join(case, 'tmp')
+    os.mkdir(temporary)
+    native_result = os.path.join(case, 'native-result.json')
+    artifact_run_id = hashlib.sha256((run_id + ':' + name).encode('ascii')).hexdigest()[:32]
+    stdout = os.path.join(case, 'application.stdout')
+    stderr = os.path.join(case, 'application.stderr')
+    launch_log = os.path.join(case, 'session.log')
+    command = [launcher, sdk, os.path.join(root, item['bundle']), stdout, stderr, '180',
+               '--longreach-native-result=' + native_result,
+               '--longreach-artifact-run=' + artifact_run_id,
+               '--longreach-temp-dir=' + temporary + '/'] + item['arguments']
+    environment = dict(os.environ)
+    environment['LONGREACH_NATIVE_RESULT'] = native_result
+    environment['LONGREACH_ARTIFACT_RUN'] = artifact_run_id
+    environment['TMPDIR'] = temporary + '/'
+    started = time.time()
+    timed_out = False
+    with open(launch_log, 'wb') as stream:
+        process = subprocess.Popen(command, stdout=stream, stderr=subprocess.STDOUT, env=environment)
+        while process.poll() is None:
+            if time.time() - started > 210:
+                timed_out = True
+                os.kill(process.pid, signal.SIGTERM)
+                break
+            time.sleep(0.2)
+        if timed_out:
+            for attempt in range(25):
+                if process.poll() is not None:
+                    break
+                time.sleep(0.2)
+            if process.poll() is None:
+                os.kill(process.pid, signal.SIGKILL)
+        process.wait()
+    session_text = open(launch_log, 'rb').read()
+    text = open(stdout, 'rb').read() if os.path.isfile(stdout) else ''
+    final = re.findall(r'^SESSION_RESULT started=(\d+) ended=(\d+) pid_gone=(\d+) forced=(\d+) application_exit_code=UNKNOWN$', session_text, re.M)
+    session_pids = re.findall(r'^SESSION_STARTED started=1 pid=(\d+) error=none$', session_text, re.M)
+    native = json.load(open(native_result)) if os.path.isfile(native_result) else None
+    pid = int(session_pids[0]) if len(session_pids) == 1 else None
+    if pid and pid > 0:
+        deadline = time.time() + 5
+        while alive(pid) and time.time() < deadline:
+            time.sleep(0.1)
+    gone = bool(pid and pid > 0 and not alive(pid))
+    counts = dict((status, len(re.findall('^' + status + ': ', text, re.M)))
+                  for status in ['PASS', 'FAIL', 'SKIP'])
+    summary_pattern = (r'^---- [^\n]+: (\d+) passed, (\d+) failed, (\d+) skipped ----$'
+                       if item.get('summary_format') == 'smoke' else
+                       r'^SUMMARY: (\d+) passed, (\d+) failed, (\d+) skipped$')
+    summary = re.findall(summary_pattern, text, re.M)
+    parsed_summary = [int(value) for value in summary[0]] if len(summary) == 1 else None
+    expected = item['expected_counts']
+    observed = [counts[status] for status in ['PASS', 'FAIL', 'SKIP']]
+    artifacts = {}
+    required_artifacts = item.get('required_artifacts', [])
+    if required_artifacts:
+        simulation_home = os.path.expanduser('~/Library/Application Support/iPhone Simulator/4.3')
+        candidates = [os.path.join(simulation_home, 'Documents', 'longreach', artifact_run_id)]
+        candidates += glob.glob(os.path.join(simulation_home, 'Applications', '*', 'Documents', 'longreach', artifact_run_id))
+        existing = [path for path in candidates if os.path.isdir(path)]
+        if len(existing) == 1:
+            artifact_output = os.path.join(case, 'artifacts')
+            os.mkdir(artifact_output)
+            for filename in required_artifacts:
+                assert os.path.basename(filename) == filename and filename.endswith('.png')
+                source = os.path.join(existing[0], filename)
+                if os.path.isfile(source):
+                    destination = os.path.join(artifact_output, filename)
+                    shutil.copyfile(source, destination)
+                    artifacts[filename] = {'source': source, 'sha256': hashlib.sha256(open(destination, 'rb').read()).hexdigest()}
+    runtime_identity = re.findall(r'^OBSERVE: runtime/qt-version - compiled=(\S+) runtime=(\S+)$', text, re.M)
+    runtime_ok = 'qt_version' not in item or runtime_identity == [(item['qt_version'], item['qt_version'])]
+    passed = (runtime_ok and not timed_out and process.returncode == 0 and len(final) == 1
+              and final[0][0] == '1' and final[0][3] == '0' and gone
+              and native is not None and native['application_main_return'] == 0
+              and native['pid'] == pid and observed == expected and parsed_summary == expected
+              and len(artifacts) == len(required_artifacts))
+    result = {'name': name, 'command': command, 'launcher_exit': process.returncode,
+              'launcher_timed_out': timed_out, 'application_main_return_record': native,
+              'application_OS_exit_code': None, 'session_application_pid': pid,
+              'observed_process_gone_without_collector_kill': gone,
+              'counts': counts, 'summary': parsed_summary, 'expected_counts': expected,
+              'passed': bool(passed), 'artifact_run_id': artifact_run_id, 'artifacts': artifacts,
+              'compiled_runtime_qt_identity': runtime_identity, 'runtime_identity_matches': runtime_ok, 'files': {}}
+    for filename in ['application.stdout', 'application.stderr', 'session.log', 'native-result.json']:
+        path = os.path.join(case, filename)
+        if os.path.isfile(path):
+            result['files'][filename] = hashlib.sha256(open(path, 'rb').read()).hexdigest()
+    for filename, artifact in artifacts.items():
+        result['files']['artifacts/' + filename] = artifact['sha256']
+    record['applications'].append(result)
+    json.dump(record, open(os.path.join(output, 'results.json'), 'w'), indent=2)
+    print(name, 'PASS' if passed else 'FAIL', observed, 'main=', native, 'pid_gone=', gone)
+    if not passed and (not manifest.get('continue_after_failure') or not gone
+                       or timed_out or len(final) != 1 or final[0][3] != '0'):
+        break
+record['all_passed'] = monitor_passed and len(record['applications']) == len(manifest['apps']) and all(item['passed'] for item in record['applications'])
+json.dump(record, open(os.path.join(output, 'results.json'), 'w'), indent=2)
+print('Native results:', output)
+sys.exit(0 if record['all_passed'] else 1)

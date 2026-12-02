@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: LGPL-2.1-only OR GPL-3.0-only
+# Copyright (C) 2026 OpenKaryon
+# qobject_cast accepts null. Its old runtime Q_OBJECT check calls a member on
+# that null pointer, allowing modern Clang to remove preceding weak-pointer
+# null guards. Return null first; retain the Q_OBJECT compile-time check.
+--- a/src/corelib/kernel/qobject.h
++++ b/src/corelib/kernel/qobject.h
+@@ -374,6 +374,8 @@
+ template <class T>
+ inline T qobject_cast(QObject *object)
+ {
++    if (!object)
++        return 0;
+ #if !defined(QT_NO_QOBJECT_CHECK)
+     reinterpret_cast<T>(object)->qt_check_for_QOBJECT_macro(*reinterpret_cast<T>(object));
+ #endif
+@@ -383,6 +385,8 @@
+ template <class T>
+ inline T qobject_cast(const QObject *object)
+ {
++    if (!object)
++        return 0;
+ #if !defined(QT_NO_QOBJECT_CHECK)
+     reinterpret_cast<T>(object)->qt_check_for_QOBJECT_macro(*reinterpret_cast<T>(const_cast<QObject *>(object)));
+ #endif

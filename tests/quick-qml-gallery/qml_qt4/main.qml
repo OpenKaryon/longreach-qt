@@ -15,6 +15,8 @@ Rectangle {
     width: 940; height: 640
     color: "#20242c"
     property int section: 0
+    property bool compact: width < 640
+    onSectionChanged: { if (pageViewport) { pageViewport.contentX = 0; pageViewport.contentY = 0 } }
     property bool shaderEffectsAvailable: appShaderEffectsAvailable
     property variant names: ["Controls", "Controls 2", "Popups", "Platform", "Windows",
                              "Accordion", "TableView", "Input/Text", "Canvas", "Particles",
@@ -39,11 +41,11 @@ Rectangle {
     Rectangle {
         id: header; height: 46; anchors.left: parent.left; anchors.right: parent.right
         color: "#343a46"
-        Text { anchors.centerIn: parent; text: "Qt Quick / Controls / Shapes smoke test - Qt 4.8"; color: "white"; font.pixelSize: 17 }
+        Text { anchors.centerIn: parent; text: "Qt Quick / Controls / Shapes smoke test - Qt 4.8"; color: "white"; font.pixelSize: root.compact ? 12 : 17; width: parent.width - 16; elide: Text.ElideRight; horizontalAlignment: Text.AlignHCenter }
     }
 
     Rectangle {
-        id: sidebar; width: 190; anchors.top: header.bottom; anchors.bottom: parent.bottom
+        id: sidebar; width: root.compact ? 110 : 190; anchors.top: header.bottom; anchors.bottom: parent.bottom
         color: "#292e38"
         ListView {
             anchors.fill: parent; clip: true; model: root.names; currentIndex: root.section
@@ -57,9 +59,17 @@ Rectangle {
         }
     }
 
-    Item {
+    // Keep every existing demonstration reachable in a narrow window. The
+    // shared desktop-sized page can be panned; navigation remains visible.
+    Flickable {
+        id: pageViewport; objectName: "galleryPageViewport"
         anchors.left: sidebar.right; anchors.right: parent.right; anchors.top: header.bottom; anchors.bottom: parent.bottom
-        anchors.margins: 18
+        anchors.margins: root.compact ? 10 : 18
+        clip: true; interactive: root.compact
+        contentWidth: root.compact ? Math.max(width, 720) : width
+        contentHeight: root.compact ? Math.max(height, 700) : height
+        Item {
+        width: pageViewport.contentWidth; height: pageViewport.contentHeight
         Text { id: title; text: root.names[root.section]; color: "white"; font.pixelSize: 24 }
         Text { id: description; anchors.top: title.bottom; anchors.topMargin: 6; width: parent.width; text: root.details[root.section]; color: "#b8c0cc"; wrapMode: Text.WordWrap }
         Rectangle { anchors.top: description.bottom; anchors.topMargin: 12; width: parent.width; height: 1; color: "#4b5260" }
@@ -89,11 +99,13 @@ Rectangle {
         }
 
         // Popups
-        Item { visible: root.section === 2; anchors.top: description.bottom; anchors.topMargin: 30; width: parent.width; height: 400; property bool open: false
+        Item { id: popupPage; objectName: "galleryPopupPage"; visible: root.section === 2; anchors.top: description.bottom; anchors.topMargin: 30; width: parent.width; height: 400; property bool open: false
             Rectangle { width: 180; height: 42; color: "#4b78a8"; radius: 5; Text { anchors.centerIn: parent; text: "Open popup"; color: "white" }
                 MouseArea { anchors.fill: parent; onClicked: parent.parent.open = true } }
-            Rectangle { visible: parent.open; anchors.fill: parent; color: "#99000000"; z: 2; MouseArea { anchors.fill: parent; onClicked: parent.parent.open = false }
-                Rectangle { anchors.centerIn: parent; width: 330; height: 170; radius: 8; color: "#f0f0f0"; border.color: "#606060"
+            // The modal belongs to the visible window, not the panned page.
+            Rectangle { parent: root; visible: popupPage.open && popupPage.visible; anchors.fill: parent; color: "#99000000"; z: 10
+                MouseArea { anchors.fill: parent; onClicked: popupPage.open = false }
+                Rectangle { objectName: "galleryPopupPanel"; anchors.centerIn: parent; width: Math.min(330, parent.width - 32); height: 170; radius: 8; color: "#f0f0f0"; border.color: "#606060"
                     Text { anchors.centerIn: parent; text: "Modal Qt Quick 1 popup\nClick outside to close"; horizontalAlignment: Text.AlignHCenter; color: "#202020" } }
             }
         }
@@ -360,6 +372,7 @@ Rectangle {
             Column { width: parent.width; spacing: 4
                 Repeater { model: 20; Rectangle { width: 86; height: 30; color: index % 2 ? "#303641" : "#4b5260"; Text { anchors.centerIn: parent; text: "Flick " + index; color: "white" } } }
             }
+        }
         }
     }
 }

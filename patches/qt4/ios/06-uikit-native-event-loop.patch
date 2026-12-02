@@ -1,0 +1,113 @@
+# SPDX-License-Identifier: LGPL-2.1-only OR GPL-3.0-only
+# Copyright (C) 2026 OpenKaryon
+# Enter the unchanged common main after UIKit registration, then integrate
+# native sources into normal/nested Qt loops. Never call UIApplicationMain
+# a second time; do not create the old non-terminating QPA SelectWorker.
+--- a/src/gui/kernel/qeventdispatcher_qpa.cpp
++++ b/src/gui/kernel/qeventdispatcher_qpa.cpp
+@@ -55,6 +55,9 @@
+ 
+ #include <errno.h>
+ #include <limits.h>
++#ifdef Q_OS_IOS
++#include <CoreFoundation/CFRunLoop.h>
++#endif
+ 
+ QT_BEGIN_NAMESPACE
+ 
+@@ -284,6 +287,21 @@
+ {
+     Q_D(QEventDispatcherQPA);
+     int retVal = 0;
++#ifdef Q_OS_IOS
++    if (qApp && QThread::currentThread() == qApp->thread()) {
++        // UIApplicationMain already owns the outer native loop. Pump its
++        // sources during Qt's ordinary/nested loops without starting it again.
++        // Bound native waiting so Qt's UNIX timers/socket notifiers keep making
++        // progress, and preserve nonblocking processEvents calls.
++        double nativeWait = 0.01;
++        if (timeout)
++            nativeWait = qMax(0.0, qMin(nativeWait, double(timeout->tv_sec)
++                                      + double(timeout->tv_usec) / 1000000.0));
++        CFRunLoopRunInMode(kCFRunLoopDefaultMode, nativeWait, true);
++        timeval pollTimeout = { 0, 0 };
++        return QEventDispatcherUNIX::select(nfds, readfds, writefds, exceptfds, &pollTimeout);
++    }
++#endif
+     if (d->hasIntegration()) {
+         qint64 timeoutmsec = LONG_MAX; // wait if we don't have timers
+         if (timeout)
+--- a/src/plugins/platforms/uikit/quikiteventloop.h
++++ b/src/plugins/platforms/uikit/quikiteventloop.h
+@@ -52,6 +52,9 @@
+ 
+ QT_BEGIN_NAMESPACE
+ 
++void qt_ios_init_application();
++void qt_ios_cleanup_application();
++
+ class QUIKitEventLoop : public QPlatformEventLoopIntegration
+ {
+ public:
+--- a/src/plugins/platforms/uikit/quikiteventloop.mm
++++ b/src/plugins/platforms/uikit/quikiteventloop.mm
+@@ -172,6 +172,36 @@
+ @end
+ 
+ QT_BEGIN_NAMESPACE
++
++static QUIKitAppDelegate *applicationObserver = nil;
++static QUIKitSoftwareInputHandler *applicationInputHandler = 0;
++
++void qt_ios_init_application()
++{
++    if (applicationObserver)
++        return;
++    applicationObserver = [[QUIKitAppDelegate alloc] init];
++    [applicationObserver application:[UIApplication sharedApplication] didFinishLaunchingWithOptions:nil];
++    [[NSNotificationCenter defaultCenter] addObserver:applicationObserver
++        selector:@selector(applicationWillTerminate:) name:UIApplicationWillTerminateNotification object:nil];
++    applicationInputHandler = new QUIKitSoftwareInputHandler;
++    qApp->installEventFilter(applicationInputHandler);
++}
++
++void qt_ios_cleanup_application()
++{
++    if (applicationObserver) {
++        [[NSNotificationCenter defaultCenter] removeObserver:applicationObserver];
++        [[UIDevice currentDevice] endGeneratingDeviceOrientationNotifications];
++        [applicationObserver release];
++        applicationObserver = nil;
++    }
++    if (applicationInputHandler) {
++        qApp->removeEventFilter(applicationInputHandler);
++        delete applicationInputHandler;
++        applicationInputHandler = 0;
++    }
++}
+ 
+ QUIKitEventLoop::QUIKitEventLoop()
+ {
+--- a/src/plugins/platforms/uikit/quikitintegration.mm
++++ b/src/plugins/platforms/uikit/quikitintegration.mm
+@@ -73,6 +73,7 @@
+ 
+ QUIKitIntegration::~QUIKitIntegration()
+ {
++    qt_ios_cleanup_application();
+ }
+ 
+ QPixmapData *QUIKitIntegration::createPixmapData(QPixmapData::PixelType type) const
+@@ -99,7 +100,11 @@
+ 
+ QPlatformEventLoopIntegration *QUIKitIntegration::createEventLoopIntegration() const
+ {
+-    return new QUIKitEventLoop();
++    // The app bundle entry point starts UIKit before calling the shared main.
++    // Keep Qt's normal QPA/UNIX loop, with native sources pumped by select().
++    // This also avoids the old integration's unjoined SelectWorker thread.
++    qt_ios_init_application();
++    return 0;
+ }
+ 
+ QPlatformFontDatabase * QUIKitIntegration::fontDatabase() const

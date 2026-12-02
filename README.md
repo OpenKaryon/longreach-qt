@@ -32,8 +32,9 @@ x86_64 iOS17.2 Simulator. [Shared application recipes](docs/ios-examples.md)
 build the same eight Android/desktop examples as `.app` bundles for Qt5.15.19
 and Qt6.8.5, including QtGui/UIKit, Widgets and QML, using LLVM21 and an
 owner-provided Simulator17.2 SDK. All16 bundles have build/packaging evidence;
-native GUI, input/lifecycle, other runtimes, device deployment and Qt4 remain
-to be qualified. The iOS targets are separate from `build-all`.
+native GUI, input/lifecycle, other runtimes and device deployment remain
+to be qualified. The [Qt4 legacy Simulator profile](docs/ios-qt4.md) has separate
+native common-app results on iOS4.3. The iOS targets are separate from `build-all`.
 
 ## Experimental Android profiles
 

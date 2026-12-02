@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: LGPL-2.1-only OR GPL-3.0-only
+# Copyright (C) 2026 OpenKaryon
+# QPA uses the portable Qt3Support widgets, including its generic file dialog.
+# Its desktop Carbon implementation is only valid for the non-QPA Mac port.
+--- a/src/qt3support/dialogs/dialogs.pri
++++ b/src/qt3support/dialogs/dialogs.pri
+@@ -13,4 +13,4 @@ SOURCES += \
+ 	dialogs/q3wizard.cpp
+ 
+ win32:SOURCES += dialogs/q3filedialog_win.cpp
+-!embedded:mac:SOURCES  += dialogs/q3filedialog_mac.cpp
++!embedded:!qpa:mac:SOURCES  += dialogs/q3filedialog_mac.cpp
+--- a/src/qt3support/qt3support.pro
++++ b/src/qt3support/qt3support.pro
+@@ -25,7 +25,7 @@ unix|win32-g++* {
+    QMAKE_PKGCONFIG_CFLAGS += -DQT3_SUPPORT
+    QMAKE_PKGCONFIG_REQUIRES = QtCore QtGui QtNetwork QtSql
+ }
+-mac:LIBS_PRIVATE += -framework Carbon
++!qpa:mac:LIBS_PRIVATE += -framework Carbon
+ 
+ QMAKE_LIBS += $$QMAKE_LIBS_COMPAT $$QMAKE_LIBS_NETWORK
+ DEFINES -= QT3_SUPPORT_WARNINGS

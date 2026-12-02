@@ -1,0 +1,166 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Copyright (C) 2026 OpenKaryon -->
+# Experimental Qt4 on the legacy iOS Simulator
+
+Qt4.8.7's original UIKit/QPA backend can build and run the same eight common
+`tests/` applications used on Android. LLVM21.1.8 compiles C++23 applications
+for i386 iOS4.3 Simulator; a patched static libc++21/libc++abi provides the
+legacy Darwin runtime and explicit pthread-backed emulated TLS. The C++23
+probe passed 25 checks natively. This is a separate profile from the
+[Qt5/Qt6 recipes](ios-examples.md).
+
+The public recipes built a fresh14-module SDK and the same eight
+installed-SDK clients. All eight executables passed a complete native run on Mac OS X10.6.8,
+Xcode3.2.6 and Apple's iOS4.3/8F192 Simulator:
+
+| Common application | PASS | FAIL | SKIP |
+| --- | ---: | ---: | ---: |
+| qt-selftest |115|0|119|
+| widgets-gallery |138|0|10|
+| graphics-gallery |32|0|0|
+| painting-lab |16|0|0|
+| multimedia-lab |9|0|3|
+| gl-heavy-gallery |13|0|1|
+| quick-qml-gallery |31|0|0|
+| network-gui |2|0|2|
+
+The final total is356 PASS,0 FAIL and135 explicit SKIP.
+All Android Qt4 baseline PASS checks stayed PASS.486 of489 baseline names
+and statuses were identical; two SKIPs became PASS (accessibility and the
+QtScript debugger), and an unavailable accessibility placeholder was replaced
+by two real successful checks. One additional shared compact-layout check
+brings the final matrix to491 named checks. Generated page images, GLES triangle/shader
+output and PDF/print preview were retained. Native pointer input exposed a
+local/global coordinate bug; the corrected backend selected the exact QML
+Canvas and Popups rows. Audio-device, pbuffer, SSL and later-generation APIs
+remain explicitly skipped. Portable PDF and Qt print dialogs do not establish
+AirPrint or hardware-printer support.
+
+Each selftest recorded its real main return0 with the matching session PID,
+then disappeared without a collector kill. The old Apple session framework
+does not expose an OS exit code: the runner records UNKNOWN. Its specific
+application-quit Code1 is retained in the log and accepted only alongside the
+fresh main/PID/lifecycle checks. Other framework errors and timeouts fail.
+
+## Inputs and toolchain
+
+Use a licensed Snow Leopard/Xcode3.2.6 installation and original
+`iPhoneSimulator4.3.sdk`. Apple SDKs, host libraries, Xcode and runtimes are
+not distributed here. Keep the original SDK archive unchanged: its absolute
+host-library symlinks are resolved only in a derived sysroot using original
+providers collected on that host. Tiger target libraries are never linked
+into iOS applications.
+
+The regular downloads directory must contain these pinned source archives:
+
+| Archive | SHA256 |
+| --- | --- |
+| qt-everywhere-opensource-src-4.8.7.tar.gz | `e2882295097e47fe089f8ac741a95fef47e0a73a3f3cdf21b56990638f626ea0` |
+| llvm-project-21.1.8.src.tar.xz | `4633a23617fa31a3ea51242586ea7fb1da7140e426bd62fc164261fe036aa142` |
+
+The SDK archive is an xz tar with `iPhoneSimulator4.3.sdk/` at its root. The
+qualified original archive hash was
+`d1ef27d945f5a24c6482342c2b5683e6aa63b3b8cc926f2d6614a17ffb1319c4`.
+Supply the actual digest explicitly if packaging it again. On the native host,
+collect the required original providers into a fresh output directory:
+
+```sh
+python collect-host-inputs.py /path/fresh-host-inputs
+```
+
+The collector is `scripts/build/ios-qt4/collect-host-inputs.py`, compatible with
+Snow Leopard Python2.6. It reads OS libraries and SDK symlink targets, follows
+their library dependencies and writes `snow-host-inputs.tar.bz2` plus a SHA256
+manifest. Transfer both files to the build host through your normal lab
+transport. It makes no network/settings changes.
+
+The toolchain Dockerfile uses the ready `longreach-llvm:21.1.8-compiler` and
+`qt4-macos-i386-llvm21:latest` images from the existing recipes for Linux host
+tools and cctools ld64-450.3. It replaces LLVM with the iOS emulated-TLS build;
+its source/build cache is isolated from macOS caches and keyed by the compiler
+patches and base-image identity. LLVM's ld64.lld does not support this i386 link; the original strict
+cctools linker resolves all target symbols. No undefined-symbol bypass is used.
+
+```sh
+make qt4-ios-simulator-toolchain LICENSE_PROFILE=gpl-enabled
+```
+
+## SDK and installed clients
+
+The direct coordinator makes the inputs explicit (Python3 and Docker required):
+
+```sh
+python scripts/build/ios-qt4/run.py --stage all --downloads /path/downloads --sdk-archive /path/iphonesim-sdk.tar.xz --sdk-sha256 <sha256> --host-archive /path/snow-host-inputs.tar.bz2 --host-manifest /path/snow-host-inputs.json
+```
+
+`--stage sdk` and `--stage examples` split the phases. The Make equivalents
+are `qt4-ios-simulator` and `qt4-ios-simulator-examples`, with
+`LICENSE_PROFILE=gpl-enabled`, `IOS4_DOWNLOADS`, `IOS4_SDK`, `IOS4_SDK_SHA256`,
+`IOS4_HOST_ARCHIVE` and `IOS4_HOST_MANIFEST`. `IOS4_IMAGE`/`--image` selects a
+ready toolchain, `IOS_JOBS`/`--jobs` bounds concurrency, and `IOS_APPS`/`--apps`
+selects existing common app names. These targets remain outside `build-all`.
+
+The SDK builds all44 common Qt4 patches, the shared QPA Qt3Support fix, the
+XmlPatterns/JavaScriptCore compiler fixes, and the explicit iOS patch series.
+It builds14 static modules, real UIKit integration, image/QML plugins and
+Clang host qmake/moc/rcc/uic. Portable printing remains enabled. Application
+sources, UI and checks stay under the existing `tests/`; packaging glue starts
+UIKit, then calls the unchanged shared main and records its return.
+
+Containers run offline with read-only source/SDK inputs. Input hashes and the
+image identity select a named SDK volume. The examples stage mounts the
+installed SDK read-only, verifies its headers/libraries/tools before and after
+use, and uses a separate build volume. Failed containers, logs and earlier
+outputs are preserved. `--cache-salt` can select a fresh cache explicitly;
+use the same value for both stages. The coordinator shares the project build
+lock. Do not mix the QPA plugin/libraries with an older SDK: the private QPA
+interface gains a default-framebuffer query and requires a complete rebuild.
+
+The export under `artifacts/ios-qt4/<fingerprint>/examples-<run>/` contains the
+flat `.app` bundles, `payload.json`, actual Mach-O identities, build/source/SDK
+hashes, native launcher/collector and applicable licenses. It contains no Apple
+SDK files. Deployment target4.3 is an input, not proof of any lower OS floor.
+
+## Native execution and boundaries
+
+Transfer the complete exported directory to the licensed native host and run:
+
+```sh
+python guest-run.py
+```
+
+The Python2.6 collector verifies every payload file, compiles its own launcher
+against the installed Apple framework and launches each common app with its
+ordinary selftest argument. Per-app fresh artifact identifiers prevent sandbox
+ambiguity. It requires a complete summary, expected counts, matching compiled
+and runtime Qt identities, a fresh main-return record with matching PID,
+natural disappearance, no timeout/forced termination and every required PNG.
+An optional native functional control is available when `network-gui` was
+exported: `python check-rejected-identity.py`. It runs that same app with a
+deliberately wrong expected Qt version and requires the collector to reject it
+even though its real main/summary/PID checks succeed. This control passed on
+the qualified host.
+
+Failures remain in the report. Following apps run after a failure only when
+the failed app has demonstrably disappeared. Main return and OS exit status are
+separate fields. Original launcher API declarations retain the iossim MIT
+license under `scripts/run/ios-legacy/iossim-reference/`.
+
+The ordinary gallery's narrow iPhone layout exposed clipping. The common Qt4
+QML scene now permits narrow windows, keeps navigation visible, pans the same
+page content and anchors the modal to the visible window. A new compact-scene
+check/image accompanies the existing30 checks; all31 passed in both the
+focused rerun and the final full matrix. The shader check pans the actual
+scene to its result before sampling the same framebuffer/RGB assertion.
+The original offscreen-sample failure was retained during qualification.
+No separate mobile application was added.
+
+Manual checks confirmed exact page selection, opening/dismissing the compact
+modal, numeric entry/backspace, keyboard appearance/dismissal, navigation drag
+and advancing position/rotation/colour animation. Full gesture and background/
+resume qualification remains separate. Manual sessions closed through Quit Simulator do not
+prove a natural Qt menu exit. Physical devices, signing, ARM, hardware audio,
+camera/sensors/connectivity and iOS before4.3 remain unqualified. Qt3 had no
+official iOS port from which to inherit an official floor. Do not infer device
+support or complete platform support from this Simulator profile. Existing
+Android coverage limits and unqualified hardware remain unchanged.

@@ -42,6 +42,15 @@ ALLOW_FILES = {
 # Preserve the exact public upstream author notice in the hash-pinned fixture.
 # Other lines, addresses and leak kinds in this file remain checked.
 ALLOW_LINES = {
+    ('scripts/run/ios-legacy/iossim-reference/IOSSIM_LICENSE',
+     'e-mail', '- Fawzi Mohamed, digia <fawzi.mohamed@digia.com>'):
+        'exact upstream iossim MIT licence attribution; original file hash documented beside it',
+    ('scripts/run/ios-legacy/iossim-reference/IOSSIM_LICENSE',
+     'e-mail', 'Author: Landon Fuller <landonf@plausiblelabs.com>'):
+        'exact upstream iossim MIT licence attribution; original file hash documented beside it',
+    ('scripts/run/ios-legacy/iossim-reference/IOSSIM_LICENSE',
+     'e-mail', '- Eloy Duran, Fingertips <eloy@fngtps.com>'):
+        'exact upstream iossim MIT licence attribution; original file hash documented beside it',
     ('scripts/tests/android/fixtures/qt5-service-connection/qandroidserviceconnection.cpp',
      'e-mail', '** Copyright (C) 2017 BogDan Vatra <bogdan@kde.org>'):
         'unmodified Qt upstream copyright attribution',

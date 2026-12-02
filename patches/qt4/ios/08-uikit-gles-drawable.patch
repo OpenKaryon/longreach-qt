@@ -1,0 +1,204 @@
+# SPDX-License-Identifier: LGPL-2.1-only OR GPL-3.0-only
+# Copyright (C) 2026 OpenKaryon
+# Complete the original UIKit QPA OpenGL path: advertise the implemented EAGL
+# backend, honor sharing, allocate native drawables before use, and propagate
+# their nonzero default framebuffer through QGLWidget painting/readback.
+--- a/src/gui/kernel/qplatformglcontext_qpa.h
++++ b/src/gui/kernel/qplatformglcontext_qpa.h
+@@ -67,6 +67,8 @@
+     virtual void* getProcAddress(const QString& procName) = 0;
+ 
+     virtual QPlatformWindowFormat platformWindowFormat() const = 0;
++    // EAGL drawables use a real FBO rather than framebuffer zero.
++    virtual unsigned int defaultFramebufferObject() const { return 0; }
+ 
+     const static QPlatformGLContext *currentContext();
+ 
+--- a/src/opengl/qgl_qpa.cpp
++++ b/src/opengl/qgl_qpa.cpp
+@@ -203,6 +203,8 @@
+ {
+     Q_D(QGLContext);
+     d->platformContext->makeCurrent();
++    d->default_fbo = d->platformContext->defaultFramebufferObject();
++    d->current_fbo = d->default_fbo;
+ 
+     if (!d->workaroundsCached) {
+         d->workaroundsCached = true;
+--- a/src/opengl/qglpaintdevice.cpp
++++ b/src/opengl/qglpaintdevice.cpp
+@@ -41,6 +41,9 @@
+ 
+ #include <private/qglpaintdevice_p.h>
+ #include <private/qgl_p.h>
++#ifdef Q_WS_QPA
++#include <QtGui/QPlatformGLContext>
++#endif
+ #include <private/qglpixelbuffer_p.h>
+ #include <private/qglframebufferobject_p.h>
+ #ifdef Q_WS_X11
+@@ -132,7 +135,12 @@
+         glBindFramebuffer(GL_FRAMEBUFFER_EXT, m_previousFBO);
+     }
+ 
++#ifdef Q_WS_QPA
++    ctx->d_ptr->default_fbo = ctx->d_ptr->platformContext
++        ? ctx->d_ptr->platformContext->defaultFramebufferObject() : 0;
++#else
+     ctx->d_ptr->default_fbo = 0;
++#endif
+ }
+ 
+ QGLFormat QGLPaintDevice::format() const
+@@ -168,6 +176,12 @@
+ 
+ void QGLWidgetGLPaintDevice::beginPaint()
+ {
++#ifdef Q_WS_QPA
++    if (context()->d_func()->platformContext) {
++        context()->makeCurrent();
++        m_thisFBO = context()->d_func()->platformContext->defaultFramebufferObject();
++    }
++#endif
+     QGLPaintDevice::beginPaint();
+     if (!glWidget->d_func()->disable_clear_on_painter_begin && glWidget->autoFillBackground()) {
+         if (glWidget->testAttribute(Qt::WA_TranslucentBackground))
+--- a/src/plugins/platforms/uikit/quikitintegration.h
++++ b/src/plugins/platforms/uikit/quikitintegration.h
+@@ -53,6 +53,7 @@
+     ~QUIKitIntegration();
+ 
+     static QUIKitIntegration *instance();
++    bool hasCapability(Capability capability) const;
+ 
+     QPixmapData *createPixmapData(QPixmapData::PixelType type) const;
+     QPlatformWindow *createPlatformWindow(QWidget *widget, WId winId = 0) const;
+--- a/src/plugins/platforms/uikit/quikitintegration.mm
++++ b/src/plugins/platforms/uikit/quikitintegration.mm
+@@ -76,6 +76,12 @@
+     qt_ios_cleanup_application();
+ }
+ 
++bool QUIKitIntegration::hasCapability(Capability capability) const
++{
++    // This backend creates EAGL contexts for its native window surfaces.
++    return capability == OpenGL;
++}
++
+ QPixmapData *QUIKitIntegration::createPixmapData(QPixmapData::PixelType type) const
+ {
+     return new QRasterPixmapData(type);
+--- a/src/plugins/platforms/uikit/quikitwindow.mm
++++ b/src/plugins/platforms/uikit/quikitwindow.mm
+@@ -40,6 +40,7 @@
+ ****************************************************************************/
+ 
+ #import <QuartzCore/CAEAGLLayer.h>
++#include <dlfcn.h>
+ 
+ #include "quikitwindow.h"
+ 
+@@ -73,10 +74,11 @@
+ class EAGLPlatformContext : public QPlatformGLContext
+ {
+ public:
+-    EAGLPlatformContext(EAGLView *view)
+-        : mView(view)
++    EAGLPlatformContext(QUIKitWindow *window, EAGLView *view, QPlatformGLContext *shared)
++        : mView(view), mWindow(window), mNativeContext(nil)
+     {
+         mFormat.setWindowApi(QPlatformWindowFormat::OpenGL);
++        mFormat.setSharedContext(shared);
+         mFormat.setDepthBufferSize(depthBits());
+         mFormat.setAccumBufferSize(0);
+         mFormat.setRedBufferSize(8);
+@@ -96,11 +98,17 @@
+         mFormat.setDirectRendering(false);
+ 
+ #if defined(QT_OPENGL_ES_2)
+-        EAGLContext *aContext = [[EAGLContext alloc] initWithAPI:kEAGLRenderingAPIOpenGLES2];
++        EAGLRenderingAPI api = kEAGLRenderingAPIOpenGLES2;
+ #else
+-        EAGLContext *aContext = [[EAGLContext alloc] initWithAPI:kEAGLRenderingAPIOpenGLES1];
++        EAGLRenderingAPI api = kEAGLRenderingAPIOpenGLES1;
+ #endif
+-        [mView setContext:aContext];
++        EAGLContext *sharedNative = shared
++            ? static_cast<EAGLPlatformContext *>(shared)->mNativeContext : nil;
++        mNativeContext = [[EAGLContext alloc] initWithAPI:api
++            sharegroup:sharedNative ? [sharedNative sharegroup] : nil];
++        [mView setContext:mNativeContext];
++        [mNativeContext release]; // EAGLView owns the context.
++
+     }
+ 
+     ~EAGLPlatformContext() { }
+@@ -108,6 +116,18 @@
+     void makeCurrent()
+     {
+         QPlatformGLContext::makeCurrent();
++        // A QGLWidget viewport may be resized after its context was created.
++        // Allocate its drawable to the actual Qt paint-device pixel size.
++        const QSize pixels = mWindow->widget()->size();
++        const CGFloat scale = [mView contentScaleFactor];
++        const CGSize wanted = CGSizeMake(qMax(1, pixels.width()) / scale,
++                                         qMax(1, pixels.height()) / scale);
++        if (!CGSizeEqualToSize([mView bounds].size, wanted)) {
++            [mView deleteFramebuffer];
++            CGRect frame = [mView frame];
++            frame.size = wanted;
++            [mView setFrame:frame];
++        }
+         [mView makeCurrent];
+     }
+ 
+@@ -121,7 +141,10 @@
+         [mView presentFramebuffer];
+     }
+ 
+-    void* getProcAddress(const QString& ) { return 0; }
++    void* getProcAddress(const QString& name)
++    { return dlsym(RTLD_DEFAULT, name.toLatin1().constData()); }
++
++    unsigned int defaultFramebufferObject() const { return [mView fbo]; }
+ 
+     QPlatformWindowFormat platformWindowFormat() const
+     {
+@@ -130,6 +153,8 @@
+ 
+ private:
+     EAGLView *mView;
++    QUIKitWindow *mWindow;
++    EAGLContext *mNativeContext;
+ 
+     QPlatformWindowFormat mFormat;
+ };
+@@ -137,6 +162,15 @@
+ @implementation EAGLView
+ 
+ @synthesize delegate;
++
++- (void)dealloc
++{
++    [self deleteFramebuffer];
++    if ([EAGLContext currentContext] == mContext)
++        [EAGLContext setCurrentContext:nil];
++    [mContext release];
++    [super dealloc];
++}
+ 
+ + (Class)layerClass
+ {
+@@ -433,7 +467,11 @@
+ QPlatformGLContext *QUIKitWindow::glContext() const
+ {
+     if (!mContext) {
+-        mContext = new EAGLPlatformContext(mView);
++        // A drawable needs a real window/layer with nonzero bounds before
++        // renderbufferStorage can allocate its native framebuffer.
++        const_cast<QUIKitWindow *>(this)->ensureNativeWindow();
++        mContext = new EAGLPlatformContext(const_cast<QUIKitWindow *>(this), mView,
++            widget()->platformWindowFormat().sharedGLContext());
+     }
+     return mContext;
+ }

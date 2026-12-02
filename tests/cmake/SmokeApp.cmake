@@ -101,6 +101,12 @@ function(smoke_add_app target)
         target_compile_options(${target} PRIVATE -ffunction-sections -fdata-sections)
         set_property(TARGET ${target} APPEND_STRING PROPERTY
             LINK_FLAGS " -Wl,--gc-sections,--as-needed")
+    elseif(CMAKE_SYSTEM_NAME STREQUAL "iOS" AND QT_VERSION_MAJOR EQUAL 6)
+        if(CMAKE_VERSION VERSION_LESS 3.19)
+            message(FATAL_ERROR "Qt 6 iOS examples require CMake 3.19 or newer")
+        endif()
+        # Defer finalization until the caller has added its optional modules.
+        qt_add_executable(${target} ${ARG_SOURCES})
     else()
         add_executable(${target} ${ARG_SOURCES})
     endif()
@@ -112,6 +118,11 @@ function(smoke_add_app target)
         set(smoke_cxx_standard ${CMAKE_CXX_STANDARD})
     endif()
 
+    set(smoke_apple_bundle FALSE)
+    if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
+        set(smoke_apple_bundle TRUE)
+    endif()
+
     # qmake ran moc, uic and rcc automatically; CMake has to be told to.
     set_target_properties(${target} PROPERTIES
         AUTOMOC ON
@@ -120,13 +131,39 @@ function(smoke_add_app target)
         CXX_STANDARD ${smoke_cxx_standard}
         CXX_STANDARD_REQUIRED ON
 
-        # A plain executable everywhere: no macOS bundle, which extract.sh would not
-        # collect.
-        MACOSX_BUNDLE FALSE
+        # iOS installs .app bundles; desktop extraction keeps plain executables.
+        MACOSX_BUNDLE ${smoke_apple_bundle}
 
         # A console subsystem on Windows, so --selftest output reaches the terminal.
         WIN32_EXECUTABLE FALSE
     )
+
+    if(smoke_apple_bundle)
+        if(QT_VERSION_MAJOR EQUAL 5)
+            # Match qmake's UIKit entry point and platform-registration flags.
+            # Qt5's exported CMake targets do not carry these application flags.
+            set_property(TARGET ${target} APPEND_STRING PROPERTY LINK_FLAGS
+                " -Wl,-e,_qt_main_wrapper -Wl,-u,_qt_registerPlatformPlugin")
+        endif()
+        set(SMOKE_IOS_PLATFORM iPhoneOS)
+        if(CMAKE_OSX_SYSROOT MATCHES "[sS]imulator")
+            set(SMOKE_IOS_PLATFORM iPhoneSimulator)
+        endif()
+        configure_file("${PROJECT_SOURCE_DIR}/cmake/iOSInfo.plist.in"
+                       "${CMAKE_CURRENT_BINARY_DIR}/${target}-Info.plist.in" @ONLY)
+        set_target_properties(${target} PROPERTIES
+            MACOSX_BUNDLE_GUI_IDENTIFIER "org.openkaryon.longreach-qt.qt${QT_VERSION_MAJOR}.${target}"
+            MACOSX_BUNDLE_BUNDLE_NAME "${target} Qt${QT_VERSION_MAJOR}"
+            MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_BINARY_DIR}/${target}-Info.plist.in")
+    endif()
+
+    if(SMOKE_NO_PRINTSUPPORT)
+        list(REMOVE_ITEM ARG_MODULES PrintSupport)
+        # With no PrintSupport package, its global header cannot export these
+        # absence macros. Keep the existing shared source capability guards.
+        target_compile_definitions(${target} PRIVATE QT_NO_PRINTER QT_NO_PRINTDIALOG
+            QT_NO_PRINTPREVIEWDIALOG QT_NO_PRINTPREVIEWWIDGET)
+    endif()
 
     # Modules were found at the top level, and smoke_require_modules() checked
     # them before an app gets here.

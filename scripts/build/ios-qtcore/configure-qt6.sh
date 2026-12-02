@@ -46,14 +46,19 @@ foreach(kind LIBRARY INCLUDE PACKAGE)
     set(CMAKE_FIND_ROOT_PATH_MODE_\${kind} ONLY)
 endforeach()
 EOF
+case "${IOS_BUILD_PROFILE:-core}" in
+    core) profile_features=OFF ;;
+    examples) profile_features=ON ;;
+    *) echo "Unknown IOS_BUILD_PROFILE" >&2; exit 2 ;;
+esac
 unset CC CXX CFLAGS CXXFLAGS LDFLAGS MACOSX_DEPLOYMENT_TARGET
 "$cmake" -S "$src" -B /build/qt6-build -G Ninja \
     -DCMAKE_TOOLCHAIN_FILE=/build/ios16.cmake -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_INSTALL_PREFIX=/build/qt6-sdk -DQT_HOST_PATH=/opt/qt6-host-llvm21 \
     -DQT_BUILD_TESTS=OFF -DQT_BUILD_EXAMPLES=OFF -DBUILD_SHARED_LIBS=OFF \
-    -DFEATURE_gui=OFF -DFEATURE_widgets=OFF -DFEATURE_network=OFF \
-    -DFEATURE_sql=OFF -DFEATURE_testlib=OFF -DFEATURE_dbus=OFF -DFEATURE_icu=OFF \
-    -DINPUT_pcre=qt -DINPUT_zlib=qt \
+    -DFEATURE_gui="$profile_features" -DFEATURE_widgets="$profile_features" -DFEATURE_network="$profile_features" \
+    -DFEATURE_sql="$profile_features" -DFEATURE_testlib="$profile_features" -DFEATURE_dbus=OFF -DFEATURE_icu=OFF \
+    -DINPUT_pcre=qt \
     -DQT_INTERNAL_APPLE_SDK_VERSION=17.2 -DQT_INTERNAL_XCODE_VERSION=15.2 \
     -DQT_CREATE_VERSIONED_HARD_LINK=OFF -DCMAKE_DISABLE_PRECOMPILE_HEADERS=ON \
     -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \

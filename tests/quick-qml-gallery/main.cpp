@@ -51,7 +51,9 @@ int runSelfTest();
 #if QT_VERSION_MAJOR >= 6
 bool configureNativeTextureProbe(const QByteArray &backend);
 int runNativeTextureProbe(const QByteArray &backend);
+#ifdef SMOKE_HAVE_QUICK3D
 int runQuick3DExtensionProbe();
+#endif
 #endif
 
 #if SMOKE_QT5
@@ -182,8 +184,13 @@ int main(int argc, char *argv[])
 #endif
 
 #if QT_VERSION_MAJOR >= 6
-    if (app.arguments().contains(QStringLiteral("--quick3d-extension-probe")))
+    if (app.arguments().contains(QStringLiteral("--quick3d-extension-probe"))) {
+#ifdef SMOKE_HAVE_QUICK3D
         return runQuick3DExtensionProbe();
+#else
+        return 77; // Optional module unavailable in this SDK.
+#endif
+    }
     if (!nativeTextureBackend.isEmpty())
         return runNativeTextureProbe(nativeTextureBackend);
 #endif

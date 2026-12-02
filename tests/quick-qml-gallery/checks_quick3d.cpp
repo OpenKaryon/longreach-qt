@@ -191,7 +191,7 @@ int runQuick3DExtensionProbe()
                      [&](QQuickWindow::SceneGraphError, const QString &message) {
         std::fprintf(stderr, "%s\n", qPrintable(message));
         std::fflush(stderr);
-#if defined(LONGREACH_ANDROID_APK)
+#if defined(LONGREACH_ANDROID_APK) || defined(Q_OS_IOS)
         unavailable = true;
 #else
         std::_Exit(77);
@@ -230,7 +230,7 @@ int runQuick3DExtensionProbe()
     // Until a grab returns a frame as well: on a fast GPU the extension can
     // render inside the first grabWindow(), before the window is exposed and
     // while that grab still comes back null.
-#if defined(LONGREACH_ANDROID_APK)
+#if defined(LONGREACH_ANDROID_APK) || defined(Q_OS_IOS)
     const int frameTimeout = 20000;
 #else
     const int frameTimeout = 5000;
@@ -356,7 +356,7 @@ void checkQuick3D(SmokeReporter &r)
 
     r.check("quick3d/runtime-render-extension-frame", [&](QString &d) {
 #ifdef SMOKE_HAVE_QUICK3D_EXTENSIONS
-#if defined(LONGREACH_ANDROID_APK)
+#if defined(LONGREACH_ANDROID_APK) || defined(Q_OS_IOS)
         const int result = runQuick3DExtensionProbe();
         if (result == 77) {
             r.skip(d, QStringLiteral("graphics API is unavailable at runtime"));

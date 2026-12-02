@@ -26,6 +26,29 @@ void checkModbus(SmokeReporter &r)
     });
 }
 
+#elif !defined(SMOKE_HAVE_SERIALBUS)
+
+static void skipSerialBusCheck(SmokeReporter &r, const char *name)
+{
+    r.check(QString::fromLatin1(name), [&](QString &d) {
+        r.skip(d, QStringLiteral("QtSerialBus is unavailable in this SDK (upstream excludes UIKit)"));
+        return false;
+    });
+}
+
+void checkCanBus(SmokeReporter &r)
+{
+    skipSerialBusCheck(r, "serialbus/canbus-frame");
+    skipSerialBusCheck(r, "serialbus/canbus-instance-and-devices");
+    skipSerialBusCheck(r, "serialbus/custom-canbus-factory");
+}
+
+void checkModbus(SmokeReporter &r)
+{
+    skipSerialBusCheck(r, "serialbus/modbus-clients-servers-construct");
+    skipSerialBusCheck(r, "serialbus/modbus-reply");
+}
+
 #else
 
 #include <QCanBus>
@@ -38,8 +61,10 @@ void checkModbus(SmokeReporter &r)
 #include <QModbusServer>
 #include <QModbusTcpClient>
 #include <QModbusTcpServer>
+#if defined(QT_FEATURE_modbus_serialport) && QT_FEATURE_modbus_serialport == 1
 #include <QModbusRtuSerialMaster>
 #include <QModbusRtuSerialSlave>
+#endif
 #include <QModbusReply>
 
 void checkCanBus(SmokeReporter &r)
@@ -93,8 +118,10 @@ void checkModbus(SmokeReporter &r)
     r.check("serialbus/modbus-clients-servers-construct", [&](QString &d) {
         QModbusTcpClient tcpClient;
         QModbusTcpServer tcpServer;
+#if defined(QT_FEATURE_modbus_serialport) && QT_FEATURE_modbus_serialport == 1
         QModbusRtuSerialMaster rtuMaster;
         QModbusRtuSerialSlave rtuSlave;
+#endif
         tcpClient.setConnectionParameter(QModbusDevice::NetworkPortParameter, 502);
 
         class AcceptAllObserver : public QModbusTcpConnectionObserver {
@@ -109,10 +136,19 @@ void checkModbus(SmokeReporter &r)
         // transport (TCP, RTU serial) derives from.
         QModbusClient *clientBase = &tcpClient;
         QModbusServer *serverBase = &tcpServer;
-        return clientBase->state() == QModbusDevice::UnconnectedState
-            && serverBase->state() == QModbusDevice::UnconnectedState
-            && rtuMaster.state() == QModbusDevice::UnconnectedState
+        const bool tcpOk = clientBase->state() == QModbusDevice::UnconnectedState
+            && serverBase->state() == QModbusDevice::UnconnectedState;
+#if defined(QT_FEATURE_modbus_serialport) && QT_FEATURE_modbus_serialport == 1
+        return tcpOk && rtuMaster.state() == QModbusDevice::UnconnectedState
             && rtuSlave.state() == QModbusDevice::UnconnectedState;
+#else
+        if (!tcpOk) {
+            d = QStringLiteral("Modbus TCP client/server construction failed");
+            return false;
+        }
+        r.skip(d, QStringLiteral("TCP client/server checked; SDK has no Modbus serial RTU feature"));
+        return false;
+#endif
     });
     r.check("serialbus/modbus-reply", [&](QString &d) {
         QModbusReply reply(QModbusReply::Common, 1);

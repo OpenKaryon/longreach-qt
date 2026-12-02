@@ -1,0 +1,122 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Copyright (C) 2026 OpenKaryon -->
+# Experimental iOS Simulator application bundles
+
+The iOS recipes package the existing applications from `tests/` as static,
+flat `.app` bundles. Android, desktop and iOS use the same application sources,
+UI and selftests. Platform integration lives in the common build helpers and
+capability guards. There is no separate collection of iOS demonstrations.
+
+Qt5.15.19 and Qt6.8.5 build the same eight common applications with LLVM21.1.8,
+x86_64 Simulator and SDK17.2: `qt-selftest`, `widgets-gallery`,
+`graphics-gallery`, `painting-lab`, `multimedia-lab`, `gl-heavy-gallery`,
+`quick-qml-gallery` and `network-gui`. All16 bundles have passed compilation,
+strict Apple linking, packaging and actual Mach-O/plist identity checks.
+Both application stages consumed their installed SDK read-only. The SDKs were
+resumed from recorded caches; exported provenance identifies the Qt5 Qt3D
+component rebuild and the Qt6 exploratory GUI SDK extension.
+
+This establishes build and packaging evidence. Native GUI rendering, input,
+lifecycle and the application selftests still require Simulator validation.
+The earlier [QtCore controls](ios-qtcore.md) have separate native 11/11 results
+for both versions. Physical devices, ARM64 and Qt4 remain separate work.
+Source deployment targets do not establish the lowest working OS.
+
+## Build the SDK, then the shared applications
+
+Use the ready LLVM21 macOS host images, pinned Qt archives and a complete SDK
+from a licensed Xcode15.2 installation described in [ios-qtcore.md](ios-qtcore.md#inputs).
+The normal pinned `llvm-project-21.1.8.src.tar.xz` archive is also required
+(SHA256 `4633a23617fa31a3ea51242586ea7fb1da7140e426bd62fc164261fe036aa142`).
+The recipe builds its unmodified compiler-rt availability helper for iOS
+Simulator, preserving real runtime version checks. Apple SDKs, Xcode and
+runtimes are not distributed here. Build containers run
+offline with read-only inputs. Only the `gpl-enabled` license profile is
+implemented. These experimental targets are outside `build-all`.
+
+For the first four applications, run the SDK and examples stages sequentially:
+
+```sh
+make qt6-ios-simulator IOS_PROFILE=qml IOS_SDK=/path/iphonesim-sdk.tar.xz IOS_SDK_SHA256=<sha256>
+make qt6-ios-simulator-examples IOS_PROFILE=qml IOS_APPS=graphics-gallery,painting-lab,network-gui,quick-qml-gallery IOS_SDK=/path/iphonesim-sdk.tar.xz IOS_SDK_SHA256=<sha256>
+```
+
+Use `qt5-ios-simulator` and `qt5-ios-simulator-examples` for Qt5. Both stages
+must use matching profile, SDK, image and recipe inputs. `IOS_JOBS=3` is the
+default; `IOS_IMAGE` selects a ready image. The direct coordinator also accepts
+external downloads and an output directory:
+
+```sh
+python scripts/build/ios-examples/run.py qt5 --profile qml --apps graphics-gallery,painting-lab,network-gui,quick-qml-gallery --downloads /path/downloads --sdk-archive /path/iphonesim-sdk.tar.xz --sdk-sha256 <sha256> --output /path/output
+```
+
+The direct default stage is `all`; `--stage sdk` and `--stage examples` split
+the phases. A named Docker volume retains each SDK's build objects and installed
+libraries. The examples stage mounts that SDK read-only and uses a separate
+volume. Fingerprints cover source and SDK archive hashes, image identity,
+recipes, common Qt patches and application sources. A changed input selects a
+different cache. Failed containers and logs are retained; successful containers
+are removed after export. The coordinator shares the project's SDK build lock.
+
+Use `full` for `widgets-gallery`, which also exercises MultimediaWidgets.
+Profiles stage module coverage: `widgets` adds SVG (and Qt6 StateMachine/Scxml),
+`qml` adds QML/Quick/Controls, and `full` requests the remaining suite modules.
+`full` is the default and supplies the modules for the common suite. A profile name alone
+does not promise that every upstream module supports iOS. `IOS_APPS` explicitly
+selects existing apps; omitting it requests all eight. Upstream excludes SerialPort on UIKit in both generations and SerialBus
+in Qt6. Qt5 SerialBus can retain CAN/Modbus TCP without its serial RTU feature.
+Qt5 also excludes QPrinter/PrintSupport on UIKit. The shared painting/widgets
+applications retain their raster, text and QtGui PDF writer checks, with named
+SKIPs for missing printer/dialog/preview APIs. These applications are still built.
+The shared checks report unavailable capabilities by name. Other missing
+required modules remain configure errors. Android/desktop module requirements
+are unchanged. `smoke-runner` is desktop-only: the host launches
+installed mobile applications. These build profiles do not introduce different
+application sources.
+
+The export is `artifacts/ios-simulator/<generation>/<fingerprint>/examples.tar`,
+or the selected output directory. It contains `.app` bundles, `apps.json`,
+executable SHA256 values, actual Mach-O metadata, build logs and the native
+runner. The compiler uses the original SDK's libc++ and an explicit Simulator
+platform. Qt5 targets iOS12.0 and Qt6 targets iOS16.0 at build time; runtime
+coverage must be recorded independently. Qt5 deployment12 uses the older
+`LC_VERSION_MIN_IPHONEOS` load command; its x86_64 architecture and Simulator
+bundle platform identify the Simulator ABI. Qt6 uses `LC_BUILD_VERSION` with
+an explicit Simulator platform. The exporter records the actual command.
+Libraries use C++17 and applications
+request C++23; this does not qualify the entire C++23 standard library.
+
+## Run on a Mac
+
+Transfer and extract the archive on a Mac with Xcode15.2 and the iOS17.2
+runtime. Obtain the UUID of an available x86_64 Simulator with
+`xcrun simctl list devices available`. Python3.9+ can run:
+
+```sh
+python3 ios-simulator.py --manifest ./apps.json --device <uuid> --output ./native-run-001 --open-after graphics-gallery
+```
+
+The runner checks bundle IDs and executable hashes, boots only the selected
+device, installs each app and launches its existing `--selftest`. A native PASS
+requires a successful launch exit, one complete summary, matching PASS/FAIL/SKIP
+counts, the expected compiled and runtime Qt versions, no failed checks, and any
+required image artifacts. Named SKIPs remain visible in the report. Timeouts
+are failures; only the selected app is terminated. `--timeout` changes the
+per-app limit (default240 seconds). `--env KEY=VALUE` passes an explicit
+application setting through `SIMCTL_CHILD_`; record such settings with results.
+
+Every launch gets a fresh `LONGREACH_ARTIFACT_RUN` identifier. Shared artifact
+helpers use writable app-private `Documents/longreach/<run-id>` on iOS, leaving
+earlier results intact. The runner copies artifacts and their hashes into a
+fresh output directory, saves per-app reports and `results.json`, and refuses
+to overwrite an existing report directory. Bundle permission descriptions
+identify the existing examples' uses of camera, microphone, Bluetooth,
+location, motion, NFC, photos and local networking; they do not grant permissions.
+
+`--open-after` requests a normal launch for visual checks after selftests.
+Observe actual Simulator rendering, navigation/input and background/resume
+separately: a successful launch request or an offscreen image is insufficient
+proof of those behaviors. Both profiles configure QML without JIT. Record the actual runtime graphics
+backend and any explicit environment choices with native evidence. Unsupported hardware and unavailable APIs must
+report explicit capabilities rather than fabricated results. Shut down the
+selected Simulator when finished with `xcrun simctl shutdown <uuid>`.

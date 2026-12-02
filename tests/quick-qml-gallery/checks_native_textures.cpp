@@ -3,7 +3,7 @@
 //
 // Platform texture interfaces need an initialized scene graph and a real
 // backend. Desktop probes run in a fresh child process and select the API
-// before QApplication exists. Android reuses the initialized APK and its API.
+// before QApplication exists. Packaged mobile apps reuse the initialized application and its API.
 // Both render an image-backed texture and inspect its native handle on the
 // render thread after Qt committed the upload.
 
@@ -141,9 +141,9 @@ static void addBackendCheck(SmokeReporter &r, const QByteArray &backend,
             r.skip(d, QStringLiteral("backend not compiled for this target"));
             return false;
         }
-#if defined(LONGREACH_ANDROID_APK)
-        // An APK's native library is not a desktop executable. Exercise the
-        // same renderer probe in this initialized Android application.
+#if defined(LONGREACH_ANDROID_APK) || defined(Q_OS_IOS)
+        // An installed mobile application cannot spawn itself. Exercise the
+        // same renderer probe in this initialized application.
         const int result = runNativeTextureProbe(backend);
         if (result == 77) {
             r.skip(d, QStringLiteral("selected graphics API is unavailable at runtime"));
@@ -193,7 +193,7 @@ bool configureNativeTextureProbe(const QByteArray &backend)
 
 int runNativeTextureProbe(const QByteArray &backend)
 {
-#if defined(LONGREACH_ANDROID_APK)
+#if defined(LONGREACH_ANDROID_APK) || defined(Q_OS_IOS)
     QEventLoop eventLoop;
 #endif
     std::atomic_bool unavailable { false };
@@ -206,7 +206,7 @@ int runNativeTextureProbe(const QByteArray &backend)
                      [&](QQuickWindow::SceneGraphError, const QString &message) {
         std::fprintf(stderr, "%s\n", qPrintable(message));
         std::fflush(stderr);
-#if defined(LONGREACH_ANDROID_APK)
+#if defined(LONGREACH_ANDROID_APK) || defined(Q_OS_IOS)
         unavailable = true;
         QMetaObject::invokeMethod(&eventLoop, [&eventLoop] { eventLoop.exit(77); },
                                   Qt::QueuedConnection);
@@ -221,7 +221,7 @@ int runNativeTextureProbe(const QByteArray &backend)
     QObject::connect(&updates, &QTimer::timeout, [&]() {
         item.update();
         if (item.complete()) {
-#if defined(LONGREACH_ANDROID_APK)
+#if defined(LONGREACH_ANDROID_APK) || defined(Q_OS_IOS)
             eventLoop.quit();
 #else
             QCoreApplication::quit();
@@ -229,13 +229,13 @@ int runNativeTextureProbe(const QByteArray &backend)
         }
     });
     updates.start(25);
-#if defined(LONGREACH_ANDROID_APK)
+#if defined(LONGREACH_ANDROID_APK) || defined(Q_OS_IOS)
     QTimer::singleShot(7000, &eventLoop, &QEventLoop::quit);
 #else
     QTimer::singleShot(7000, qApp, &QCoreApplication::quit);
 #endif
     window.show();
-#if defined(LONGREACH_ANDROID_APK)
+#if defined(LONGREACH_ANDROID_APK) || defined(Q_OS_IOS)
     const int eventResult = eventLoop.exec();
 #else
     const int eventResult = qApp->exec();

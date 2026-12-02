@@ -24,19 +24,17 @@
 // with it and no check has to remember to ask for them.
 #include "qtcompat.h"
 
-inline QDir smokeArtifactDirectory()
-{
-#if defined(LONGREACH_DONUT_JNI) || defined(LONGREACH_ANDROID_APK)
-    return QDir::current(); // The Activity runner selects app-private storage.
-#else
-    return QDir(QCoreApplication::applicationDirPath());
-#endif
-}
+#include "artifacts.h"
 
 class SmokeReporter
 {
 public:
-    explicit SmokeReporter(const QString &suite) : m_suite(suite) {}
+    explicit SmokeReporter(const QString &suite) : m_suite(suite)
+    {
+        std::printf("OBSERVE: runtime/qt-version - compiled=%s runtime=%s\n",
+                    QT_VERSION_STR, qVersion());
+        std::fflush(stdout);
+    }
     ~SmokeReporter() { if (m_log) std::fclose(m_log); }
     SmokeReporter(const SmokeReporter &) = delete;
     SmokeReporter &operator=(const SmokeReporter &) = delete;

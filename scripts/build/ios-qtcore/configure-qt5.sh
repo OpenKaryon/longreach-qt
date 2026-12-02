@@ -38,7 +38,10 @@ QMAKE_NM = /opt/llvm-21/bin/llvm-nm -P
 QMAKE_STRIP = /opt/llvm-21/bin/llvm-strip
 load(qt_config)
 EOF
-cp "$src/mkspecs/macx-ios-clang/qplatformdefs.h" "$src/mkspecs/longreach-ios-simulator-clang/"
+# Keep unchanged platform headers' timestamps, so cached objects remain reusable.
+if ! cmp -s "$src/mkspecs/macx-ios-clang/qplatformdefs.h" "$src/mkspecs/longreach-ios-simulator-clang/qplatformdefs.h"; then
+    cp "$src/mkspecs/macx-ios-clang/qplatformdefs.h" "$src/mkspecs/longreach-ios-simulator-clang/"
+fi
 # Keep the project's common Qt fixes. The existing patch paths include qtbase/.
 if [ ! -f "$root/qt5-patches-applied" ]; then
     for patch in /repo/patches/qt5/all/*.patch; do
@@ -49,13 +52,18 @@ if [ ! -f "$root/qt5-patches-applied" ]; then
     done
     touch "$root/qt5-patches-applied"
 fi
+profile_args=()
+case "${IOS_BUILD_PROFILE:-core}" in
+    core) profile_args=(-no-gui -no-widgets -no-opengl -no-feature-sql -no-feature-testlib -no-feature-network) ;;
+    examples) profile_args=(-opengl es2 -no-openssl -securetransport -sql-sqlite -qt-sqlite -qt-libpng -qt-libjpeg -qt-freetype -qt-harfbuzz) ;;
+    *) echo "Unknown IOS_BUILD_PROFILE" >&2; exit 2 ;;
+esac
 unset QMAKEFEATURES
 cd "$root/qt5-build"
 "$src/configure" -prefix /build/qt5-sdk -hostprefix /build/qt5-host \
     -platform linux-g++ -xplatform longreach-ios-simulator-clang -sdk iphonesimulator \
     -release -static -opensource -confirm-license -c++std c++17 \
-    -no-gui -no-widgets -no-opengl -no-dbus -no-icu -no-iconv \
-    -no-pch -no-feature-sql -no-feature-testlib -no-feature-network \
+    "${profile_args[@]}" -no-dbus -no-icu -no-iconv -no-pch \
     -qt-zlib -qt-pcre -nomake examples -nomake tests \
     > "$root/qt5-configure.log" 2>&1 || { tail -n 60 "$root/qt5-configure.log"; exit 1; }
 tail -n 45 "$root/qt5-configure.log"

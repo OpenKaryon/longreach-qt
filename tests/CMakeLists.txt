@@ -45,6 +45,7 @@ set(SMOKE_GPL_ONLY_MODULES
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 include(SmokeApp)
 include(ModernCpp)
+include(SelectApps)
 
 # Every module an application might link, found in one umbrella call: Qt 6's
 # per-module packages need it first, and repeating it per application
@@ -82,6 +83,15 @@ foreach(smoke_module IN LISTS SMOKE_MODULES)
     endif()
     find_package(Qt${QT_VERSION_MAJOR} QUIET COMPONENTS ${smoke_module})
 endforeach()
+
+# Qt5 upstream explicitly excludes QPrinter on UIKit. Its absent module
+# must not remove the shared painting/widgets applications from the suite.
+set(SMOKE_NO_PRINTSUPPORT FALSE)
+if(CMAKE_SYSTEM_NAME STREQUAL "iOS" AND QT_VERSION_MAJOR EQUAL 5
+        AND NOT TARGET Qt5::PrintSupport)
+    set(SMOKE_NO_PRINTSUPPORT TRUE)
+    message(STATUS "qt-smoke: Qt5 UIKit has no PrintSupport; retain named printer SKIPs")
+endif()
 
 # The QML plugin scanner, likewise found once.
 find_package(Qt${QT_VERSION_MAJOR}QmlImportScanner QUIET)
@@ -121,15 +131,20 @@ endif()
 
 # One directory per application, named after it: tests/expected-apps.txt.
 # graphics-gallery and smoke-runner need nothing either Qt version lacks.
-add_subdirectory(graphics-gallery)
+if(SMOKE_BUILD_graphics_gallery)
+    add_subdirectory(graphics-gallery)
+endif()
 
-# Android launches each APK from the host; the desktop process supervisor
-# cannot start another APK as an executable. All eight example apps remain
-# mandatory below.
+# Packaged mobile apps are launched by the host; the desktop process supervisor
+# cannot start an installed APK or .app as a child executable. The default
+# still requires all eight example apps below.
 set(SMOKE_OMITTED_APPS "")
-if(ANDROID)
+if(ANDROID OR CMAKE_SYSTEM_NAME STREQUAL "iOS")
+    if(SMOKE_BUILD_APPS AND "smoke-runner" IN_LIST SMOKE_BUILD_APPS)
+        message(FATAL_ERROR "smoke-runner cannot supervise packaged mobile applications")
+    endif()
     list(APPEND SMOKE_OMITTED_APPS smoke-runner)
-else()
+elseif(SMOKE_BUILD_smoke_runner)
     add_subdirectory(smoke-runner)
 endif()
 
@@ -137,7 +152,7 @@ endif()
 # out for a reason not recorded in SMOKE_OMITTED_APPS fails the configure step.
 
 smoke_require_modules(SMOKE_HAVE_WIDGETS Widgets Test)
-if(SMOKE_HAVE_WIDGETS)
+if(SMOKE_BUILD_widgets_gallery AND SMOKE_HAVE_WIDGETS)
     add_subdirectory(widgets-gallery)
 endif()
 
@@ -156,32 +171,50 @@ if(NOT SMOKE_LICENSE_PROFILE STREQUAL "lgpl-friendly")
     list(APPEND SMOKE_CONSOLE_MODULES NetworkAuth)
     list(APPEND SMOKE_CONSOLE_REQUIRED_MODULES NetworkAuth)
 endif()
+# Upstream excludes SerialPort on UIKit and Qt6 SerialBus. Keep every other
+# platform's required module set strict, and retain named checks on iOS.
+if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
+    list(REMOVE_ITEM SMOKE_CONSOLE_REQUIRED_MODULES SerialPort)
+    if(QT_VERSION_MAJOR EQUAL 6)
+        list(REMOVE_ITEM SMOKE_CONSOLE_REQUIRED_MODULES SerialBus)
+    endif()
+    foreach(smoke_serial_module SerialPort SerialBus)
+        smoke_have_qt_module(smoke_have_serial ${smoke_serial_module})
+        if(NOT smoke_have_serial)
+            list(REMOVE_ITEM SMOKE_CONSOLE_MODULES ${smoke_serial_module})
+        endif()
+    endforeach()
+endif()
 smoke_require_modules(SMOKE_HAVE_CONSOLE ${SMOKE_CONSOLE_REQUIRED_MODULES})
-if(SMOKE_HAVE_CONSOLE)
+if(SMOKE_BUILD_qt_selftest AND SMOKE_HAVE_CONSOLE)
     add_subdirectory(qt-selftest)
 endif()
 
 # Qml alone; the app's own CMakeLists asks for Quick, QuickWidgets and
 # QuickControls2 separately.
 smoke_require_modules(SMOKE_HAVE_QUICK_QML Qml)
-if(SMOKE_HAVE_QUICK_QML)
+if(SMOKE_BUILD_quick_qml_gallery AND SMOKE_HAVE_QUICK_QML)
     add_subdirectory(quick-qml-gallery)
 endif()
 
-smoke_require_modules(SMOKE_HAVE_PAINTING_LAB PrintSupport Svg)
-if(SMOKE_HAVE_PAINTING_LAB)
+set(SMOKE_PAINTING_REQUIRED_MODULES PrintSupport Svg)
+if(SMOKE_NO_PRINTSUPPORT)
+    list(REMOVE_ITEM SMOKE_PAINTING_REQUIRED_MODULES PrintSupport)
+endif()
+smoke_require_modules(SMOKE_HAVE_PAINTING_LAB ${SMOKE_PAINTING_REQUIRED_MODULES})
+if(SMOKE_BUILD_painting_lab AND SMOKE_HAVE_PAINTING_LAB)
     add_subdirectory(painting-lab)
 endif()
 
 # Multimedia alone; tests/multimedia-lab/CMakeLists.txt asks for
 # MultimediaWidgets separately.
 smoke_require_modules(SMOKE_HAVE_MULTIMEDIA_LAB Multimedia)
-if(SMOKE_HAVE_MULTIMEDIA_LAB)
+if(SMOKE_BUILD_multimedia_lab AND SMOKE_HAVE_MULTIMEDIA_LAB)
     add_subdirectory(multimedia-lab)
 endif()
 
 smoke_require_modules(SMOKE_HAVE_NETWORK_GUI Network)
-if(SMOKE_HAVE_NETWORK_GUI)
+if(SMOKE_BUILD_network_gui AND SMOKE_HAVE_NETWORK_GUI)
     add_subdirectory(network-gui)
 endif()
 
@@ -194,7 +227,7 @@ if(SMOKE_LICENSE_PROFILE STREQUAL "lgpl-friendly")
 else()
     smoke_require_modules(SMOKE_HAVE_GL_HEAVY 3DCore 3DQuick Charts DataVisualization)
 endif()
-if(SMOKE_HAVE_GL_HEAVY)
+if(SMOKE_BUILD_gl_heavy_gallery AND SMOKE_HAVE_GL_HEAVY)
     add_subdirectory(gl-heavy-gallery)
 endif()
 
@@ -202,6 +235,9 @@ endif()
 # one recorded above.
 file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/expected-apps.txt" smoke_expected REGEX "^[a-z]")
 foreach(smoke_app IN LISTS smoke_expected)
+    if(SMOKE_BUILD_APPS AND NOT smoke_app IN_LIST SMOKE_BUILD_APPS)
+        continue()
+    endif()
     if(NOT TARGET ${smoke_app} AND NOT smoke_app IN_LIST SMOKE_OMITTED_APPS)
         message(FATAL_ERROR "qt-smoke: ${smoke_app} is in expected-apps.txt but was not added; "
                             "the SDK lacks a module it requires")

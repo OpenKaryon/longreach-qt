@@ -29,9 +29,11 @@
 #include <QWaveDecoder>
 #include <QWindowCapture>
 
+#ifdef SMOKE_HAVE_SERIALBUS
 #include <QModbusPdu>
 #include <QModbusRtuSerialClient>
 #include <QModbusRtuSerialServer>
+#endif
 
 #include <QWebSocketHandshakeOptions>
 #include <QNmeaSatelliteInfoSource>
@@ -167,7 +169,7 @@ void checkQt6Multimedia(SmokeReporter &r)
 void checkQt6ProtocolTypes(SmokeReporter &r)
 {
     r.check("serialbus/modbus-pdu-types", [&](QString &d) {
-#if QT_VERSION_MAJOR >= 6
+#if QT_VERSION_MAJOR >= 6 && defined(SMOKE_HAVE_SERIALBUS)
         // A PDU is the wire form of a Modbus message: function code plus data,
         // with request and response as the two directions and an exception
         // response as the error case. All three are value types.
@@ -190,6 +192,9 @@ void checkQt6ProtocolTypes(SmokeReporter &r)
         if (!misses.isEmpty())
             d = misses.join(QLatin1Char(','));
         return misses.isEmpty();
+#elif QT_VERSION_MAJOR >= 6
+        r.skip(d, QStringLiteral("QtSerialBus is unavailable in this SDK (upstream excludes UIKit)"));
+        return false;
 #else
         r.skip(d, QStringLiteral("the Modbus PDU types are Qt 6 only"));
         return false;
@@ -197,7 +202,7 @@ void checkQt6ProtocolTypes(SmokeReporter &r)
     });
 
     r.check("serialbus/modbus-rtu-serial-endpoints", [&](QString &d) {
-#if QT_VERSION_MAJOR >= 6
+#if QT_VERSION_MAJOR >= 6 && defined(SMOKE_HAVE_SERIALBUS)
         // Neither is connected, so no serial port is opened. In Qt 5 these
         // were named ...SerialMaster and ...SerialSlave.
         QModbusRtuSerialClient client;
@@ -212,6 +217,9 @@ void checkQt6ProtocolTypes(SmokeReporter &r)
         if (!ok)
             d = QStringLiteral("Modbus RTU endpoints did not keep their settings");
         return ok;
+#elif QT_VERSION_MAJOR >= 6
+        r.skip(d, QStringLiteral("QtSerialBus is unavailable in this SDK (upstream excludes UIKit)"));
+        return false;
 #else
         r.skip(d, QStringLiteral("QModbusRtuSerialClient/Server are the Qt 6 names"));
         return false;

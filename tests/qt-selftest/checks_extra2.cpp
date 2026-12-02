@@ -39,8 +39,10 @@
 #  include <QAbstractOAuthReplyHandler>
 #endif
 
+#ifdef SMOKE_HAVE_SERIALPORT
 #include <QSerialPort>
 #include <QSerialPortInfo>
+#endif
 
 #include <QJsonObject>
 #include <QElapsedTimer>
@@ -230,6 +232,7 @@ void checkNetworkAuth(SmokeReporter &r)
 void checkSerialPort(SmokeReporter &r)
 {
     r.check("serialport/enumerate-and-construct", [&](QString &d) {
+#ifdef SMOKE_HAVE_SERIALPORT
         const QList<QSerialPortInfo> ports = QSerialPortInfo::availablePorts();
         // No real port is required to exercise the class - construction,
         // configuration, and (a failing) open() all touch real API surface.
@@ -240,6 +243,10 @@ void checkSerialPort(SmokeReporter &r)
         port.setParity(QSerialPort::NoParity);
         port.setStopBits(QSerialPort::OneStop);
         return port.baudRate() == QSerialPort::Baud9600 && port.dataBits() == QSerialPort::Data8;
+#else
+        r.skip(d, QStringLiteral("QtSerialPort is unavailable in this SDK (upstream excludes UIKit)"));
+        return false;
+#endif
     });
 }
 

@@ -10,6 +10,10 @@ import QtQuick.Layouts 1.15
 
 ApplicationWindow {
     id: root
+    objectName: "gallery-window"
+    readonly property bool compact: width < 640
+    property alias currentSection: sectionList.currentIndex
+    readonly property int sectionCount: sectionList.count
     visible: true
     width: 940
     height: 640
@@ -27,18 +31,32 @@ ApplicationWindow {
         }
     }
 
-    SplitView {
+    GallerySplitView {
         anchors.fill: parent
-        orientation: Qt.Horizontal
+        orientation: root.compact ? Qt.Vertical : Qt.Horizontal
 
         Frame {
-            SplitView.preferredWidth: 190
-            SplitView.minimumWidth: 160
-            SplitView.maximumWidth: 260
+            objectName: "gallery-navigation"
+            SplitView.preferredWidth: root.compact ? root.width : 190
+            SplitView.minimumWidth: root.compact ? 0 : 160
+            SplitView.maximumWidth: root.compact ? 100000 : 260
+            SplitView.preferredHeight: root.compact ? 48 : 0
+            SplitView.minimumHeight: root.compact ? 48 : 0
+            SplitView.maximumHeight: root.compact ? 48 : 100000
+            SplitView.fillHeight: !root.compact
             padding: 0
+
+            ComboBox {
+                anchors.fill: parent
+                visible: root.compact
+                model: sectionList.model
+                currentIndex: sectionList.currentIndex
+                onActivated: sectionList.currentIndex = currentIndex
+            }
 
             ListView {
                 id: sectionList
+                visible: !root.compact
                 anchors.fill: parent
                 clip: true
                 currentIndex: 0
@@ -67,25 +85,34 @@ ApplicationWindow {
             }
         }
 
-        StackLayout {
-            currentIndex: sectionList.currentIndex
+        // Keep the layout inside a plain viewport. SplitView sizes the
+        // viewport, while StackLayout retains its own implicit-size tracking.
+        Item {
+            objectName: "gallery-viewport"
             SplitView.fillWidth: true
             SplitView.fillHeight: true
+            StackLayout {
+                anchors.fill: parent
+                id: pages
+                objectName: "gallery-pages"
+                clip: true
+                currentIndex: sectionList.currentIndex
 
-            ControlsTab {}
-            Controls2CatalogTab {}
-            NavigationPopupTab {}
-            PlatformDialogTab {}
-            WindowLabTab {}
-            AccordionViewsTab {}
-            TableViewTab {}
-            InputTextTab {}
-            CanvasShaderTab {}
-            ParticlesTab {}
-            GraphicalEffectsTab {}
-            ShapesTab {}
-            AnimationTab {}
-            ListTab {}
+                ControlsTab {}
+                Controls2CatalogTab {}
+                NavigationPopupTab {}
+                PlatformDialogTab {}
+                WindowLabTab {}
+                AccordionViewsTab {}
+                TableViewTab {}
+                InputTextTab {}
+                CanvasShaderTab {}
+                ParticlesTab {}
+                GraphicalEffectsTab {}
+                ShapesTab {}
+                AnimationTab {}
+                ListTab {}
+            }
         }
     }
 }

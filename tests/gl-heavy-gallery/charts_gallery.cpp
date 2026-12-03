@@ -70,10 +70,12 @@ static QChartView *makeXYChart()
     auto *area = new QAreaSeries(areaUpper);
     area->setName("area");
 
+    // The filled area belongs behind the other series, otherwise its opaque
+    // brush hides every line and scatter point below its upper boundary.
+    chart->addSeries(area);
     chart->addSeries(line);
     chart->addSeries(spline);
     chart->addSeries(scatter);
-    chart->addSeries(area);
     chart->createDefaultAxes();
     chart->legend()->setVisible(true);
     chart->legend()->setAlignment(Qt::AlignBottom);

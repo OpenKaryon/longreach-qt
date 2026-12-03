@@ -1305,9 +1305,9 @@ QWidget *makeWinExtrasTaskbarTab()
     return inScroll(w);
 }
 
-QWidget *buildGallery()
+QWidget *buildGallery(QWidget *parent)
 {
-    auto *tabs = new TwoRowTabWidget;
+    auto *tabs = new TwoRowTabWidget(parent);
     tabs->addPage(makeButtonsTab(),   "Buttons", 0);
     tabs->addPage(makeInputsTab(),    "Inputs", 0);
     tabs->addPage(makeRangesTab(),    "Ranges", 0);
@@ -1380,26 +1380,41 @@ void checkGalleryRendering(SmokeReporter &r)
         return sheet.save(d);
     });
     r.check("gallery/compact-controls-fit", [&](QString &d) {
-        gallery->resize(320, 460);
-        gallery->selectPage(0);
+        // Mobile top-level windows may be maximized regardless of resize().
+        // A child fixture gives every platform the same real compact viewport.
+        QWidget host;
+        host.resize(360, 500);
+        std::unique_ptr<TwoRowTabWidget> compact(
+            static_cast<TwoRowTabWidget *>(buildGallery(&host)));
+        compact->setFixedSize(320, 460);
+        compact->selectPage(0);
+        host.show();
+        compact->show();
+        QScrollArea *scroll = qobject_cast<QScrollArea *>(compact->currentPage());
+        QDialogButtonBox *buttons = scroll ? scroll->findChild<QDialogButtonBox *>() : 0;
+        QPushButton *apply = buttons ? buttons->button(QDialogButtonBox::Apply) : 0;
+        if (!scroll || !apply) {
+            d = QStringLiteral("common Buttons page or Apply button missing");
+            return false;
+        }
+        // Force overflow in this fixture; a taller phone can fit all buttons
+        // without scrolling, which is valid in the ordinary application.
+        scroll->setFixedHeight(240);
         QApplication::processEvents();
-        const QRect bounds = gallery->rect();
+        const QRect bounds = compact->rect();
         bool found = false;
-        bool fits = gallery->width() <= 320;
+        bool fits = compact->width() <= 320;
         QString geometry = QStringLiteral("root=%1x%2 navigation=%3")
-            .arg(gallery->width()).arg(gallery->height()).arg(gallery->navigationFits(bounds.width()));
-        foreach (QPushButton *button, gallery->findChildren<QPushButton *>()) {
+            .arg(compact->width()).arg(compact->height()).arg(compact->navigationFits(bounds.width()));
+        foreach (QPushButton *button, scroll->findChildren<QPushButton *>()) {
             if (button->text() != QLatin1String("Default")) continue;
             found = true;
-            const QPoint position = button->mapTo(gallery.get(), QPoint());
+            const QPoint position = button->mapTo(compact.get(), QPoint());
             fits = fits && position.x() >= 0 && position.x() + button->width() <= bounds.width();
             geometry += QStringLiteral(" Default x=%1 width=%2").arg(position.x()).arg(button->width());
         }
-        fits = fits && gallery->navigationFits(bounds.width());
-        QScrollArea *scroll = qobject_cast<QScrollArea *>(gallery->currentPage());
-        QDialogButtonBox *buttons = scroll ? scroll->findChild<QDialogButtonBox *>() : 0;
-        QPushButton *apply = buttons ? buttons->button(QDialogButtonBox::Apply) : 0;
-        if (!scroll || !apply || scroll->verticalScrollBar()->maximum() <= 0) return false;
+        fits = fits && compact->navigationFits(bounds.width());
+        fits = fits && scroll->verticalScrollBar()->maximum() > 0;
         // Exercise the real child move/backing-store path, not only geometry.
         // A missing native WId used to crash here on the UIKit QPA backend.
         scroll->verticalScrollBar()->setValue(scroll->verticalScrollBar()->maximum());
@@ -1409,9 +1424,10 @@ void checkGalleryRendering(SmokeReporter &r)
         geometry += QStringLiteral(" scroll=%1/%2 apply-visible=%3")
             .arg(scroll->verticalScrollBar()->value()).arg(scroll->verticalScrollBar()->maximum())
             .arg(scroll->viewport()->rect().contains(applyBounds));
-        QImage frame(gallery->size(), QImage::Format_RGB32);
+        r.observe(QStringLiteral("gallery/compact-geometry"), geometry);
+        QImage frame(compact->size(), QImage::Format_RGB32);
         frame.fill(Qt::magenta);
-        gallery->render(&frame);
+        compact->render(&frame);
         d = smokeArtifactDirectory().filePath(QStringLiteral("widgets-gallery-compact.png"));
         const bool saved = frame.save(d);
         d += QLatin1String(" ") + geometry;

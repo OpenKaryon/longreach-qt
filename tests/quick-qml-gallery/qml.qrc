@@ -1,6 +1,10 @@
 <RCC>
     <qresource prefix="/">
         <file>qml/main.qml</file>
+        <file>shaders/canvas.frag</file>
+        <file>shaders/source.frag</file>
+        <file>qml/ResponsiveRow.qml</file>
+        <file>qml/GallerySplitView.qml</file>
         <file>qml/ControlsTab.qml</file>
         <file>qml/Controls2CatalogTab.qml</file>
         <file>qml/NavigationPopupTab.qml</file>

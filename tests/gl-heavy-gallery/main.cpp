@@ -13,11 +13,36 @@
 #include "../common/smokecheck.h"
 #include "gl-heavy.h"
 #include "glcaps.h"
+#include "lazyglpage.h"
 
 #include <QApplication>
 #include <QMainWindow>
 #include <QTabWidget>
 #include <QStatusBar>
+#include <QEventLoop>
+#include <QTimer>
+
+// UIKit can enter the shared main before its foreground notification arrives.
+// Qt6 correctly rejects EAGL calls in the background; let the native event loop
+// deliver activation before either API selftests or the visible GL gallery.
+static bool waitForGlForeground()
+{
+#ifdef Q_OS_IOS
+    if (QGuiApplication::applicationState() != Qt::ApplicationActive) {
+        QEventLoop loop;
+        QObject::connect(qApp, &QGuiApplication::applicationStateChanged, &loop,
+                         [&](Qt::ApplicationState state) {
+            if (state == Qt::ApplicationActive) loop.quit();
+        });
+        QTimer::singleShot(5000, &loop, SLOT(quit()));
+        loop.exec();
+    }
+    qInfo("gl-heavy: application state before GL=%d", int(QGuiApplication::applicationState()));
+    return QGuiApplication::applicationState() == Qt::ApplicationActive;
+#else
+    return true;
+#endif
+}
 
 static bool dataVisVisualBrokenOnThisDriver(const GlCaps &caps)
 {
@@ -63,6 +88,14 @@ static int runSelfTest()
 int main(int argc, char *argv[])
 {
     QApplication app(argc, argv);
+    if (!waitForGlForeground()) {
+        SmokeReporter reporter("gl-heavy");
+        reporter.check("lifecycle/foreground-before-gl", [](QString &detail) {
+            detail = QStringLiteral("application did not become active before the GL deadline");
+            return false;
+        });
+        return reporter.summary();
+    }
 
     if (app.arguments().contains("--selftest"))
         return runSelfTest();
@@ -81,7 +114,8 @@ int main(int argc, char *argv[])
           caps.surfaceSupported() ? "yes" : "no");
     QMainWindow win;
     win.setWindowTitle("Qt gl-heavy Gallery - " QT_VERSION_STR);
-    auto *tabs = new QTabWidget;
+    auto *tabs = new QTabWidget(&win);
+    win.setCentralWidget(tabs);
     tabs->addTab(buildChartsTab(), "Charts");
     if (dataVisVisualBrokenOnThisDriver(caps)) {
         tabs->addTab(makeUnsupportedPlaceholder(
@@ -96,7 +130,8 @@ int main(int argc, char *argv[])
                                  "windows need one.")),
             "DataVisualization");
     } else {
-        tabs->addTab(buildDataVisTab(), "DataVisualization");
+        tabs->addTab(new LazyGlPage(QStringLiteral("DataVisualization"), tabs,
+            [](QWidget *parent) { return buildDataVisTab(parent); }), "DataVisualization");
     }
     if (!caps.qt3dFullySupported()) {
         tabs->addTab(makeUnsupportedPlaceholder(
@@ -106,9 +141,9 @@ int main(int argc, char *argv[])
                            "this visual scene reliably enough for a gallery.")),
             "Qt3D");
     } else {
-        tabs->addTab(buildQt3DTab(), "Qt3D");
+        tabs->addTab(new LazyGlPage(QStringLiteral("Qt3D"), tabs,
+            [](QWidget *parent) { return buildQt3DTab(parent); }), "Qt3D");
     }
-    win.setCentralWidget(tabs);
     win.statusBar()->showMessage(QStringLiteral("gl-heavy gallery - Qt3D / Charts / DataVisualization"));
     win.resize(820, 620);
     win.show();

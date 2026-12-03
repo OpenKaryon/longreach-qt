@@ -7,6 +7,7 @@
 // label. This is the GPU-heavy counterpart of the widgets/graphics galleries.
 #include "gl-heavy.h"
 #include "glcaps.h"
+#include "embeddedwindow.h"
 
 #include <QWidget>
 #include <QVBoxLayout>
@@ -540,7 +541,7 @@ static QWidget *buildCompatQt3DTab()
     auto *lay = new QVBoxLayout(page);
     lay->setContentsMargins(0, 0, 0, 0);
     auto *container = QWidget::createWindowContainer(new Compat3DWindow, page);
-    container->setMinimumSize(400, 300);
+    container->setMinimumSize(160, 200);
     lay->addWidget(container, 1);
     lay->addWidget(new QLabel("Qt3D: mesh/material catalogue, fixed-function XP visual fallback, "
                               "orbit drag, spinning torus."));
@@ -568,25 +569,48 @@ static QWidget *buildCompatQt3DTab()
 
 } // namespace
 
-QWidget *buildQt3DTab()
+QWidget *buildQt3DTab(QWidget *parent)
 {
     if (!glCaps().qt3dFullySupported())
         return buildCompatQt3DTab();
 
-    auto *page = new QWidget;
+    auto *page = new QWidget(parent);
     auto *lay = new QVBoxLayout(page);
     lay->setContentsMargins(0, 0, 0, 0);
 
+#if QT_VERSION_MAJOR >= 6
+    // The showcase uses Qt3D's OpenGL material techniques. Qt6 independently
+    // selects a renderer plugin and a window API: API::OpenGL alone still
+    // leaves the RHI renderer selected. Keep an explicit caller override.
+    if (qEnvironmentVariableIsEmpty("QT3D_RENDERER"))
+        qputenv("QT3D_RENDERER", QByteArrayLiteral("opengl"));
+    auto *view = new Qt3DExtras::Qt3DWindow(nullptr, Qt3DRender::API::OpenGL);
+#else
     auto *view = new Qt3DExtras::Qt3DWindow;
+#endif
+    // Qt3D's render thread creates its context later from the global format.
+    // Keep Qt3DWindow's depth/stencil request: restoring the earlier default
+    // here can create a context without depth and let the floor cover meshes.
+    view->setParent(page->window()->windowHandle());
     view->defaultFrameGraph()->setClearColor(QColor(30, 34, 40));
 
     auto *root = new Qt3DCore::QEntity;
 
     // ---- Camera ----
     Qt3DRender::QCamera *camera = view->camera();
-    camera->lens()->setPerspectiveProjection(45.0f, 16.0f / 9.0f, 0.1f, 1000.0f);
-    camera->setPosition(QVector3D(0, 6, 24));
     camera->setViewCenter(QVector3D(0, 0, 0));
+    const auto fitCatalogue = [view, camera]() {
+        const float aspect = view->height() > 0
+            ? float(qMax(1, view->width())) / view->height() : 16.0f / 9.0f;
+        // Keep the five meshes and their 22-unit label in a narrow viewport.
+        // A resize refits the initial camera; orbit controls remain available.
+        const float distance = qMax(24.0f, 14.0f / (aspect * tanf(kPi / 8.0f)));
+        camera->lens()->setPerspectiveProjection(45.0f, aspect, 0.1f, 1000.0f);
+        camera->setPosition(QVector3D(0, distance * 0.25f, distance));
+    };
+    QObject::connect(view, &QWindow::widthChanged, camera, fitCatalogue);
+    QObject::connect(view, &QWindow::heightChanged, camera, fitCatalogue);
+    fitCatalogue();
 
     auto *camController = new Qt3DExtras::QOrbitCameraController(root);
     camController->setCamera(camera);
@@ -687,7 +711,7 @@ QWidget *buildQt3DTab()
         makeVisibleWithoutLights(fallback, QColor(180, 180, 190));
         torusMaterial = fallback;
     }
-    makeShowcaseEntity(root, torus, torusMaterial, QVector3D(6, 0, 0));
+    auto *spinEntity = makeShowcaseEntity(root, torus, torusMaterial, QVector3D(6, 0, 0));
 
     // ---- Object picking on the cuboid ----
     auto *cuboidEntity = qobject_cast<Qt3DCore::QEntity *>(cuboid->parent());
@@ -703,43 +727,46 @@ QWidget *buildQt3DTab()
     root->addComponent(sceneLayer);
 
     // ---- Label ----
-    // QText2DEntity lays text out at 10pt and scales the glyphs by pointSize / 10,
-    // but not its clip box, so a small point size keeps the text inside it.
+    // Lay text out at a natural font size and scale the entity into world
+    // coordinates. Tiny font sizes lose glyph spacing in older font engines;
+    // the clip box must be specified before the same world-space scale.
     auto *label = new Qt3DExtras::QText2DEntity(root);
-    label->setText("Qt3D mesh + material catalogue");
-    label->setHeight(4.0f);
-    label->setWidth(22.0f);
+    label->setText("Qt3D meshes");
+    label->setHeight(14.0f);
+    label->setWidth(80.0f);
     label->setColor(Qt::white);
-    label->setFont(QFont("Arial", 3));
+    label->setFont(QFont("Arial", 10));
     auto *labelTransform = new Qt3DCore::QTransform;
     labelTransform->setTranslation(QVector3D(-11, 5.0f, 0));
+    labelTransform->setScale(0.3f);
     label->addComponent(labelTransform);
 
     // ---- A logic aspect driving a per-frame spin, wired via QFrameAction ----
-    auto *spinEntity = new Qt3DCore::QEntity(root);
-    auto *spinTransform = new Qt3DCore::QTransform;
-    spinEntity->addComponent(spinTransform);
+    auto *spinTransform = spinEntity->componentsOfType<Qt3DCore::QTransform>().first();
     auto *frameAction = new Qt3DLogic::QFrameAction(root);
     root->addComponent(frameAction);
     QObject::connect(frameAction, &Qt3DLogic::QFrameAction::triggered, spinTransform,
                       [spinTransform](float dt) {
                           spinTransform->setRotation(spinTransform->rotation()
-                              * QQuaternion::fromAxisAndAngle(QVector3D(0, 1, 0), dt * 40.0f));
+                              * QQuaternion::fromAxisAndAngle(QVector3D(1, 1, 0), dt * 40.0f));
                       });
 
     view->setRootEntity(root);
-    view->registerAspect(new Qt3DInput::QInputAspect);
-    view->registerAspect(new Qt3DLogic::QLogicAspect);
+    // Qt3DWindow already registers input/logic aspects and its input settings.
+    // Registering second instances duplicates the engine's frame jobs.
 
-    auto *inputSettings = new Qt3DInput::QInputSettings(root);
-    inputSettings->setEventSource(view);
-    root->addComponent(inputSettings);
-
+    new EmbeddedWindowGeometry(view);
     auto *container = QWidget::createWindowContainer(view, page);
-    container->setMinimumSize(400, 300);
+    container->setMinimumSize(160, 200);
     lay->addWidget(container, 1);
-    lay->addWidget(new QLabel("Qt3D: mesh/material catalogue, 3 light types, "
-                              "orbit camera, object picker, spinning entity."));
+    // Give QFrame its real parent from construction. Reparenting an orphan
+    // label into an already native hierarchy can retain its initial frame
+    // margins on Qt5/UIKit and squeeze wrapped text into a narrow column.
+    auto *description = new QLabel("Qt3D: mesh/material catalogue, 3 light types, "
+                                   "orbit camera, object picker, spinning entity.", page);
+    description->setWordWrap(true);
+    lay->addWidget(description);
+
 
     // Qt3D wants a 3.2 core context and draws only part of the scene below it;
     // say so under the scene.

@@ -7,8 +7,11 @@ import QtQuick.Layouts 1.15
 
 Item {
     id: root
+    readonly property bool shaderReady: shader.status !== ShaderEffect.Error
+    readonly property int shaderStatus: shader.status
+    readonly property string shaderError: shader.log
 
-    RowLayout {
+    ResponsiveRow {
         anchors.fill: parent
         anchors.margins: 12
         spacing: 12
@@ -64,19 +67,12 @@ Item {
 
                 ShaderEffect {
                     id: shader
+                    objectName: "gallery-shader"
                     anchors.centerIn: parent
                     width: Math.min(parent.width, parent.height) * 0.72
                     height: width
                     property real t: 0
-                    fragmentShader: "
-                        uniform lowp float qt_Opacity;
-                        uniform highp float t;
-                        varying highp vec2 qt_TexCoord0;
-                        void main() {
-                            highp vec2 p = qt_TexCoord0 - vec2(0.5, 0.5);
-                            highp float d = length(p);
-                            gl_FragColor = vec4(qt_TexCoord0.x, 0.65 + 0.25 * sin(t + d * 18.0), qt_TexCoord0.y, qt_Opacity);
-                        }"
+                    fragmentShader: "qrc:/shaders/canvas.frag" + appShaderSuffix
                     NumberAnimation on t {
                         from: 0
                         to: 6.28318

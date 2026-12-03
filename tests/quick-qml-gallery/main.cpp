@@ -27,6 +27,7 @@
 #include <QElapsedTimer>
 #include <QImage>
 #include <QQuickWindow>
+#include <QQuickItem>
 #include <QTimer>
 #include <QOperatingSystemVersion>
 #include <QQmlApplicationEngine>
@@ -57,6 +58,22 @@ int runQuick3DExtensionProbe();
 #endif
 
 #if SMOKE_QT5
+// Qt Quick delegates and Control content items follow the visual tree; their
+// QObject ownership can stay in a delegate model or another creation context.
+static QQuickItem *findVisualItem(QQuickItem *root, const QString &name)
+{
+    if (root->objectName() == name) return root;
+    for (QQuickItem *child : root->childItems())
+        if (QQuickItem *found = findVisualItem(child, name)) return found;
+    return nullptr;
+}
+
+static void collectVisualItems(QQuickItem *root, const QString &name, QList<QQuickItem *> &items)
+{
+    if (root->objectName() == name) items.append(root);
+    for (QQuickItem *child : root->childItems()) collectVisualItems(child, name, items);
+}
+
 static int runGallerySelftest(QApplication &app, QQmlApplicationEngine &engine)
 {
     SmokeReporter reporter("quick-qml-gallery-render");
@@ -70,40 +87,206 @@ static int runGallerySelftest(QApplication &app, QQmlApplicationEngine &engine)
     }
 
     int frames = 0;
+    int page = -1;
+    int framesBeforePage = 0;
+    const int sectionCount = window->property("sectionCount").toInt();
+    reporter.check("qml/gallery-section-count", [&](QString &detail) {
+        detail = QStringLiteral("sections=%1").arg(sectionCount);
+        return sectionCount == 14;
+    });
     QElapsedTimer elapsed;
     elapsed.start();
     QTimer timer;
     QObject::connect(window, &QQuickWindow::frameSwapped, &timer, [&] { ++frames; });
     QObject::connect(&timer, &QTimer::timeout, &timer, [&] {
-        if (frames == 0 && elapsed.elapsed() < 20000)
+        if (frames <= framesBeforePage && elapsed.elapsed() < 20000) {
+            window->update();
             return;
-        timer.stop();
-        reporter.check("qml/gallery-first-frame", [&](QString &detail) {
-            detail = QStringLiteral("frames=%1 visible=%2 size=%3x%4")
-                    .arg(frames).arg(window->isVisible()).arg(window->width()).arg(window->height());
-            return frames > 0 && window->isVisible() && window->width() > 0 && window->height() > 0;
+        }
+        if (page < 0) {
+            reporter.check("qml/gallery-first-frame", [&](QString &detail) {
+                detail = QStringLiteral("frames=%1 visible=%2 size=%3x%4 compact=%5")
+                    .arg(frames).arg(window->isVisible()).arg(window->width()).arg(window->height())
+                    .arg(window->property("compact").toBool());
+                return frames > 0 && window->isVisible() && window->width() > 0 && window->height() > 0;
+            });
+            page = 0;
+        }
+        const QString suffix = QStringLiteral("/%1").arg(page, 2, 10, QLatin1Char('0'));
+        auto *pages = findVisualItem(window->contentItem(), QStringLiteral("gallery-pages"));
+        auto *navigation = findVisualItem(window->contentItem(), QStringLiteral("gallery-navigation"));
+        reporter.check(QStringLiteral("qml/gallery-layout") + suffix, [&](QString &detail) {
+            if (!pages || !navigation || pages->childItems().size() != 14) {
+                detail = QStringLiteral("gallery navigation or fourteen real pages missing");
+                return false;
+            }
+            QQuickItem *current = pages->childItems().at(page);
+            const QRectF viewport(QPointF(), QSizeF(window->width(), window->height()));
+            const QRectF pageBounds(pages->mapToScene(QPointF()), QSizeF(pages->width(), pages->height()));
+            const QRectF navBounds(navigation->mapToScene(QPointF()), QSizeF(navigation->width(), navigation->height()));
+            detail = QStringLiteral("page=%1x%2 navigation=%3x%4 frames=%5")
+                .arg(current->width()).arg(current->height()).arg(navigation->width()).arg(navigation->height())
+                .arg(frames - framesBeforePage);
+            reporter.observe(QStringLiteral("qml/gallery-geometry") + suffix,
+                detail + QStringLiteral(" stack=%1x%2 at=%3,%4 window=%5x%6")
+                    .arg(pages->width()).arg(pages->height()).arg(pageBounds.x()).arg(pageBounds.y())
+                    .arg(window->width()).arg(window->height()));
+            return window->property("currentSection").toInt() == page && current->isVisible()
+                && current->width() > 0 && current->height() > 0
+                && viewport.contains(pageBounds) && viewport.contains(navBounds)
+                && !pageBounds.intersects(navBounds) && frames > framesBeforePage;
         });
-        const QImage image = frames > 0 ? window->grabWindow() : QImage();
-        reporter.check("qml/gallery-pixels", [&](QString &detail) {
+        if (page == 0 || page == 2) {
+            const QStringList names = page == 0
+                ? QStringList{QStringLiteral("gallery-primary-button"), QStringLiteral("gallery-text-field"), QStringLiteral("gallery-spin-box")}
+                : QStringList{QStringLiteral("gallery-open-drawer"), QStringLiteral("gallery-open-popup"), QStringLiteral("gallery-open-dialog"), QStringLiteral("gallery-open-menu")};
+            reporter.check(page == 0 ? "qml/gallery-controls-fit" : "qml/gallery-popup-controls-fit", [&](QString &detail) {
+                for (const QString &name : names) {
+                    auto *control = findVisualItem(window->contentItem(), name);
+                    if (!control || !control->isVisible()) {
+                        detail = QStringLiteral("control missing: %1").arg(name);
+                        return false;
+                    }
+                    const QPointF position = control->mapToScene(QPointF());
+                    if (position.x() < 0 || position.x() + control->width() > window->width()) {
+                        detail = QStringLiteral("clipped control: %1 x=%2 width=%3")
+                            .arg(name).arg(position.x()).arg(control->width());
+                        return false;
+                    }
+                }
+                return true;
+            });
+        }
+        if (page == 6) {
+            reporter.check("qml/gallery-table-delegates", [&](QString &detail) {
+                bool alpha = false;
+                QList<QQuickItem *> labels;
+                collectVisualItems(window->contentItem(), QStringLiteral("gallery-table-text"), labels);
+                for (auto *label : labels)
+                    alpha = alpha || (label->isVisible() && label->property("text").toString() == QStringLiteral("Alpha"));
+                auto *first = findVisualItem(window->contentItem(), QStringLiteral("gallery-table-check-0"));
+                auto *second = findVisualItem(window->contentItem(), QStringLiteral("gallery-table-check-1"));
+                detail = QStringLiteral("text delegates=%1 Alpha=%2 first-checkbox=%3 second-checkbox=%4")
+                    .arg(labels.size()).arg(alpha).arg(first != nullptr).arg(second != nullptr);
+                reporter.observe(QStringLiteral("qml/table-delegates"), detail);
+                return alpha && first && second && first->isVisible() && second->isVisible()
+                    && first->property("checked").toBool() && !second->property("checked").toBool();
+            });
+        }
+        const QImage image = frames > framesBeforePage ? window->grabWindow() : QImage();
+        // Observe actual shader output as well as diagnostics. Qt5's batch
+        // compiler can bypass QQuickCustomMaterialShader::compile(), leaving
+        // its status Error and log empty despite a linked, drawing program.
+        // Qt6 can report Compiled before any fragment reaches the window.
+        if ((page == 8 || page == 9) && pages && pages->childItems().size() == 14) {
+            QQuickItem *current = pages->childItems().at(page);
+            reporter.check(QStringLiteral("qml/gallery-shader") + suffix, [&](QString &detail) {
+                auto *shader = findVisualItem(current, QStringLiteral("gallery-shader"));
+                if (!shader || !shader->isVisible() || image.isNull()) {
+                    detail = QStringLiteral("visible shader or captured pixels missing");
+                    return false;
+                }
+                const QRectF logical = shader->mapRectToScene(shader->boundingRect());
+                const qreal scaleX = qreal(image.width()) / window->width();
+                const qreal scaleY = qreal(image.height()) / window->height();
+                const QRect bounds(qRound(logical.x() * scaleX), qRound(logical.y() * scaleY),
+                    qRound(logical.width() * scaleX), qRound(logical.height() * scaleY));
+                if (bounds.isEmpty() || !image.rect().contains(bounds)) return false;
+                int colored = 0;
+                int green = 0;
+                int blue = 0;
+                for (int y = bounds.top(); y <= bounds.bottom(); ++y)
+                    for (int x = bounds.left(); x <= bounds.right(); ++x) {
+                        const QRgb pixel = image.pixel(x, y);
+                        if (qGreen(pixel) > qRed(pixel) + 40 && qGreen(pixel) > qBlue(pixel) + 20) ++green;
+                        if (qBlue(pixel) > qRed(pixel) + 40 && qBlue(pixel) > qGreen(pixel) + 20) ++blue;
+                        if (page == 8 ? (qMax(qRed(pixel), qMax(qGreen(pixel), qBlue(pixel)))
+                                - qMin(qRed(pixel), qMin(qGreen(pixel), qBlue(pixel))) > 70
+                                && qMax(qRed(pixel), qMax(qGreen(pixel), qBlue(pixel))) > 140)
+                            : (qRed(pixel) > 140 && qGreen(pixel) > 120 && qBlue(pixel) < 190))
+                            ++colored;
+                    }
+                const QString log = current->property("shaderError").toString();
+                detail = QStringLiteral("status=%1 shader pixels=%2 green=%3 blue=%4 log=%5")
+                    .arg(current->property("shaderStatus").toInt()).arg(colored).arg(green).arg(blue).arg(log);
+                reporter.observe(QStringLiteral("qml/shader-output") + suffix, detail);
+#if QT_VERSION_MAJOR >= 6
+                const bool diagnosticsOk = current->property("shaderReady").toBool();
+#else
+                const bool diagnosticsOk = log.isEmpty();
+#endif
+                // Require the real fragment output. In particular, Qt5's
+                // magenta error fallback cannot satisfy the gradient bands
+                // or the yellow source-texture check, even with an empty log.
+                return diagnosticsOk && colored > 50 && (page == 9 || (green > 50 && blue > 50));
+            });
+        }
+        if (page == 9) {
+            reporter.check("qml/gallery-particle-pixels", [&](QString &detail) {
+                auto *field = findVisualItem(window->contentItem(), QStringLiteral("gallery-particle-field"));
+                if (!field || image.isNull() || field->width() <= 0 || field->height() <= 0) {
+                    detail = QStringLiteral("particle field or captured pixels are missing");
+                    return false;
+                }
+                const QPointF origin = field->mapToScene(QPointF());
+                const qreal scaleX = qreal(image.width()) / window->width();
+                const qreal scaleY = qreal(image.height()) / window->height();
+                const QRect bounds(qRound(origin.x() * scaleX), qRound(origin.y() * scaleY),
+                    qRound(field->width() * scaleX), qRound(field->height() * scaleY));
+                int cyan = 0;
+                for (int y = qMax(0, bounds.top()); y < qMin(image.height(), bounds.bottom()); ++y)
+                    for (int x = qMax(0, bounds.left()); x < qMin(image.width(), bounds.right()); ++x) {
+                        const QRgb pixel = image.pixel(x, y);
+                        if (qBlue(pixel) > 120 && qGreen(pixel) > qRed(pixel) + 20) ++cyan;
+                    }
+                detail = QStringLiteral("cyan particle pixels=%1").arg(cyan);
+                reporter.observe(QStringLiteral("qml/particle-pixels"), detail);
+                return cyan > 3;
+            });
+        }
+        reporter.check(QStringLiteral("qml/gallery-pixels") + suffix, [&](QString &detail) {
             if (image.isNull()) {
                 detail = QStringLiteral("window capture is empty");
                 return false;
             }
-            const QRgb first = image.pixel(0, 0);
-            for (int y = 0; y < image.height(); y += qMax(1, image.height() / 16))
-                for (int x = 0; x < image.width(); x += qMax(1, image.width() / 16))
-                    if (image.pixel(x, y) != first)
-                        return true;
-            detail = QStringLiteral("window capture is a uniform fill");
+            if (!pages) return false;
+            const QPointF origin = pages->mapToScene(QPointF());
+            const qreal scaleX = qreal(image.width()) / window->width();
+            const qreal scaleY = qreal(image.height()) / window->height();
+            const QRect bounds(qRound(origin.x() * scaleX), qRound(origin.y() * scaleY),
+                               qRound(pages->width() * scaleX), qRound(pages->height() * scaleY));
+            // QImage::copy(null QRect) copies the whole image. Reject an
+            // empty page explicitly so toolbar pixels cannot hide that defect.
+            if (bounds.width() <= 0 || bounds.height() <= 0 || !image.rect().contains(bounds)) {
+                detail = QStringLiteral("page capture bounds are empty or outside the image");
+                return false;
+            }
+            const QImage content = image.copy(bounds);
+            if (content.isNull()) return false;
+            const QRgb first = content.pixel(0, 0);
+            for (int y = 0; y < content.height(); y += qMax(1, content.height() / 32))
+                for (int x = 0; x < content.width(); x += qMax(1, content.width() / 32))
+                    if (content.pixel(x, y) != first) return true;
+            detail = QStringLiteral("gallery page capture is a uniform fill");
             return false;
         });
-        reporter.check("qml/gallery-artifact", [&](QString &) {
-            return !image.isNull()
-                && image.save(smokeArtifactDirectory().filePath(QStringLiteral("quick-gallery.png")));
+        reporter.check(QStringLiteral("qml/gallery-artifact") + suffix, [&](QString &detail) {
+            const QString file = page == 0 ? QStringLiteral("quick-gallery.png")
+                : QStringLiteral("quick-gallery-%1.png").arg(page, 2, 10, QLatin1Char('0'));
+            detail = smokeArtifactDirectory().filePath(file);
+            return !image.isNull() && image.save(detail);
         });
-        app.exit(reporter.summary());
+        if (++page >= sectionCount || sectionCount != 14) {
+            timer.stop();
+            app.exit(reporter.summary());
+            return;
+        }
+        framesBeforePage = frames;
+        elapsed.restart();
+        window->setProperty("currentSection", page);
+        window->update();
     });
-    timer.start(100);
+    timer.start(600);
     window->update();
     return app.exec();
 }
@@ -204,6 +387,8 @@ int main(int argc, char *argv[])
         QQuickStyle::setStyle(QStringLiteral("Basic"));
 #endif
     QQmlApplicationEngine engine;
+    engine.rootContext()->setContextProperty(QStringLiteral("appShaderSuffix"),
+        QT_VERSION_MAJOR >= 6 ? QStringLiteral(".qsb") : QString());
     engine.rootContext()->setContextProperty(QStringLiteral("appLegacyWindowsXp"), isWindowsXpFamily());
     engine.rootContext()->setContextProperty(QStringLiteral("appUnreliableNativeQmlPopups"),
                                              hasUnreliableNativeQmlPopups());

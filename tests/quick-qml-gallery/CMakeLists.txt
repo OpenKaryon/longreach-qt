@@ -71,6 +71,34 @@ if(QT_VERSION_MAJOR EQUAL 5)
 endif()
 smoke_add_app(quick-qml-gallery ${smoke_quick_qml_extra_args})
 
+# Qt 6 ShaderEffect consumes portable shader packages rather than Qt 5's
+# runtime GLSL source. Compile the same two gallery effects for its RHI.
+if(QT_VERSION_MAJOR GREATER_EQUAL 6)
+    # qsb is a host tool already supplied by the cross-build images. Do not
+    # require the target ShaderTools module: some existing Android SDKs omit it.
+    find_program(SMOKE_QSB NAMES qsb
+        HINTS "${QT_HOST_PATH}/bin" "${Qt6_DIR}/../../../bin"
+        NO_CMAKE_FIND_ROOT_PATH)
+    if(NOT SMOKE_QSB)
+        message(FATAL_ERROR "Qt6 gallery shaders need the matching host qsb; set SMOKE_QSB or QT_HOST_PATH")
+    endif()
+    file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/shaders")
+    set(smoke_shader_packages)
+    foreach(effect canvas source)
+        set(shader "${CMAKE_CURRENT_SOURCE_DIR}/shaders/rhi/${effect}.frag")
+        set(package "${CMAKE_CURRENT_BINARY_DIR}/shaders/${effect}.frag.qsb")
+        add_custom_command(OUTPUT "${package}"
+            COMMAND "${SMOKE_QSB}" --qt6 -o "${package}" "${shader}"
+            DEPENDS "${shader}" "${SMOKE_QSB}"
+            VERBATIM)
+        list(APPEND smoke_shader_packages "${package}")
+    endforeach()
+    qt6_add_resources(quick-qml-gallery gallery_shaders
+        PREFIX "/shaders"
+        BASE "${CMAKE_CURRENT_BINARY_DIR}/shaders"
+        FILES ${smoke_shader_packages})
+endif()
+
 # Quick3D needs Qt to have been configured with OpenGL, so it is not present in
 # every SDK this kit produces. Key off the module rather than the platform and
 # let the self-test report a SKIP when it is missing.

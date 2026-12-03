@@ -38,7 +38,7 @@ Item {
         anchors.margins: 12
         spacing: 10
 
-        RowLayout {
+        ResponsiveRow {
             Layout.fillWidth: true
             Button {
                 text: "Append row"
@@ -61,10 +61,10 @@ Item {
             }
         }
 
-        SplitView {
+        GallerySplitView {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            orientation: Qt.Horizontal
+            orientation: root.width < 600 ? Qt.Vertical : Qt.Horizontal
 
             Frame {
                 SplitView.fillWidth: true
@@ -106,48 +106,74 @@ Item {
                         rowSpacing: 1
                         boundsBehavior: Flickable.StopAtBounds
 
-                        delegate: Rectangle {
-                            implicitWidth: column === 0 ? 82 : 132
-                            implicitHeight: 34
-                            color: row === root.selectedRow && column === root.selectedColumn ? "#bbf7d0"
-                                   : row % 2 ? "#f8fafc" : "#ffffff"
-                            border.color: "#d1d5db"
-
-                            DelegateChooser {
-                                role: "column"
-                                DelegateChoice {
-                                    roleValue: 0
+                        delegate: DelegateChooser {
+                            DelegateChoice {
+                                column: 0
+                                Rectangle {
+                                    implicitWidth: 82
+                                    implicitHeight: 44
+                                    color: row === root.selectedRow && column === root.selectedColumn ? "#bbf7d0"
+                                           : row % 2 ? "#f8fafc" : "#ffffff"
+                                    border.color: "#d1d5db"
                                     CheckBox {
+                                        objectName: "gallery-table-check-" + row
                                         anchors.centerIn: parent
-                                        checked: display
+                                        checked: model.display
+                                        onToggled: {
+                                            tableModel.setData(tableModel.index(row, column), "display", checked)
+                                            root.selectedRow = row
+                                            root.selectedColumn = column
+                                        }
                                     }
                                 }
-                                DelegateChoice {
-                                    roleValue: 3
+                            }
+                            DelegateChoice {
+                                column: 3
+                                Rectangle {
+                                    implicitWidth: 132
+                                    implicitHeight: 44
+                                    color: row === root.selectedRow && column === root.selectedColumn ? "#bbf7d0"
+                                           : row % 2 ? "#f8fafc" : "#ffffff"
+                                    border.color: "#d1d5db"
                                     ProgressBar {
+                                        objectName: "gallery-table-progress"
                                         anchors.centerIn: parent
                                         width: parent.width - 16
                                         from: 0
                                         to: 150
-                                        value: Number(display)
+                                        value: Number(model.display)
                                     }
-                                }
-                                DelegateChoice {
-                                    Label {
+                                    MouseArea {
                                         anchors.fill: parent
-                                        anchors.margins: 7
-                                        text: display
-                                        elide: Label.ElideRight
-                                        verticalAlignment: Label.AlignVCenter
+                                        onClicked: {
+                                            root.selectedRow = row
+                                            root.selectedColumn = column
+                                        }
                                     }
                                 }
                             }
-
-                            MouseArea {
-                                anchors.fill: parent
-                                onClicked: {
-                                    root.selectedRow = row
-                                    root.selectedColumn = column
+                            DelegateChoice {
+                                Rectangle {
+                                    implicitWidth: 132
+                                    implicitHeight: 44
+                                    color: row === root.selectedRow && column === root.selectedColumn ? "#bbf7d0"
+                                           : row % 2 ? "#f8fafc" : "#ffffff"
+                                    border.color: "#d1d5db"
+                                    Label {
+                                        objectName: "gallery-table-text"
+                                        anchors.fill: parent
+                                        anchors.margins: 7
+                                        text: model.display
+                                        elide: Label.ElideRight
+                                        verticalAlignment: Label.AlignVCenter
+                                    }
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        onClicked: {
+                                            root.selectedRow = row
+                                            root.selectedColumn = column
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -157,7 +183,9 @@ Item {
 
             Frame {
                 SplitView.preferredWidth: 250
-                SplitView.minimumWidth: 210
+                SplitView.minimumWidth: root.width < 600 ? 0 : 210
+                SplitView.preferredHeight: 160
+                SplitView.maximumHeight: root.width < 600 ? 160 : 100000
                 SplitView.fillHeight: true
 
                 ColumnLayout {

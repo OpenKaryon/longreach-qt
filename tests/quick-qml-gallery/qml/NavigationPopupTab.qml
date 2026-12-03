@@ -11,7 +11,7 @@ Item {
 
     Drawer {
         id: drawer
-        width: Math.min(root.width * 0.45, 280)
+        width: Math.min(root.width - 24, 280)
         height: root.height
         edge: Qt.LeftEdge
         modal: true
@@ -42,7 +42,7 @@ Item {
         id: popup
         x: 28
         y: 82
-        width: 280
+        width: Math.min(root.width - 56, 280)
         height: 150
         modal: false
         focus: true
@@ -101,13 +101,15 @@ Item {
             }
         }
 
-        RowLayout {
+        ResponsiveRow {
+            compactColumns: 2
             spacing: 10
-            Button { text: "Open Drawer"; onClicked: drawer.open() }
-            Button { text: "Open Popup"; onClicked: popup.open() }
-            Button { text: "Open Dialog"; onClicked: dialog.open() }
+            Button { objectName: "gallery-open-drawer"; text: "Open Drawer"; onClicked: drawer.open() }
+            Button { objectName: "gallery-open-popup"; text: "Open Popup"; onClicked: popup.open() }
+            Button { objectName: "gallery-open-dialog"; text: "Open Dialog"; onClicked: dialog.open() }
             Button {
                 id: menuButton
+                objectName: "gallery-open-menu"
                 text: "Open Menu"
                 onClicked: {
                     menu.x = menuButton.x
@@ -118,22 +120,24 @@ Item {
             Label { text: "status: " + root.status; Layout.fillWidth: true; elide: Label.ElideRight }
         }
 
-        RowLayout {
+        ResponsiveRow {
             Layout.fillWidth: true
             Layout.fillHeight: true
             spacing: 12
 
             Frame {
-                Layout.minimumWidth: 300
-                Layout.preferredWidth: 360
-                Layout.maximumWidth: 420
+                Layout.minimumWidth: 0
+                Layout.preferredWidth: root.width < 600 ? 0 : 360
+                Layout.fillWidth: root.width < 600
+                Layout.maximumWidth: root.width < 600 ? root.width : 420
                 Layout.fillHeight: true
                 clip: true
 
                 ColumnLayout {
                     anchors.fill: parent
                     spacing: 8
-                    RowLayout {
+                    ResponsiveRow {
+                        compactColumns: 3
                         Button { text: "Push A"; onClicked: stack.push(pageA) }
                         Button { text: "Push B"; onClicked: stack.push(pageB) }
                         Button { text: "Pop"; enabled: stack.depth > 1; onClicked: stack.pop() }
@@ -148,7 +152,7 @@ Item {
             }
 
             Frame {
-                Layout.minimumWidth: 300
+                Layout.minimumWidth: 0
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true

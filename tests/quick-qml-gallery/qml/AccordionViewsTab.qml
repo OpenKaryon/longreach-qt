@@ -9,11 +9,14 @@ Item {
     id: root
 
     ScrollView {
+        id: pageScroll
         anchors.fill: parent
         clip: true
+        contentWidth: availableWidth
 
         ColumnLayout {
-            width: Math.max(parent.width - 24, 720)
+            width: Math.max(0, pageScroll.availableWidth - 24)
+            x: 12
             spacing: 12
             anchors.margins: 12
 
@@ -60,7 +63,7 @@ Item {
                                         wrapMode: Label.WordWrap
                                         Layout.fillWidth: true
                                     }
-                                    RowLayout {
+                                    ResponsiveRow {
                                         Button { text: "Action" }
                                         CheckBox { text: "Enabled"; checked: true }
                                         Slider { from: 0; to: 10; value: index + 3; Layout.fillWidth: true }
@@ -72,9 +75,9 @@ Item {
                 }
             }
 
-            RowLayout {
+            ResponsiveRow {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 220
+                Layout.preferredHeight: root.width < 600 ? 440 : 220
                 spacing: 12
 
                 GroupBox {

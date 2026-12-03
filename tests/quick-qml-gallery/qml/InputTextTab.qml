@@ -19,9 +19,11 @@ Item {
         id: scroll
         anchors.fill: parent
         clip: true
+        contentWidth: availableWidth
 
         ColumnLayout {
-            width: Math.max(parent.width - 24, 720)
+            width: Math.max(0, scroll.availableWidth - 24)
+            x: 12
             spacing: 12
             anchors.margins: 12
 
@@ -31,7 +33,7 @@ Item {
 
                 GridLayout {
                     anchors.fill: parent
-                    columns: 2
+                    columns: width < 600 ? 1 : 2
                     columnSpacing: 12
                     rowSpacing: 10
 
@@ -50,7 +52,7 @@ Item {
                         text: "TextArea with wrapping, selection and scrollbars.\nLine 2\nLine 3"
                         wrapMode: TextArea.Wrap
                         selectByMouse: true
-                        Layout.columnSpan: 2
+                        Layout.columnSpan: parent.columns
                         Layout.fillWidth: true
                         Layout.preferredHeight: 110
                     }
@@ -101,7 +103,7 @@ Item {
             GroupBox {
                 title: "Mouse, drag and drop visuals"
                 Layout.fillWidth: true
-                Layout.preferredHeight: 190
+                Layout.preferredHeight: root.width < 600 ? 360 : 190
 
                 Item {
                     anchors.fill: parent
@@ -133,15 +135,15 @@ Item {
                         setScrollInteractive(true)
                     }
 
-                    RowLayout {
+                    ResponsiveRow {
                         anchors.fill: parent
                         spacing: 12
 
                         ColumnLayout {
                             id: sourceColumn
 
-                            Layout.minimumWidth: 180
-                            Layout.preferredWidth: 190
+                            Layout.minimumWidth: 100
+                            Layout.preferredWidth: root.width < 600 ? 130 : 190
                             Layout.maximumWidth: 220
                             Layout.fillHeight: true
 
@@ -159,6 +161,9 @@ Item {
 
                                     Text {
                                         anchors.centerIn: parent
+                                        width: parent.width - 12
+                                        wrapMode: Text.WordWrap
+                                        horizontalAlignment: Text.AlignHCenter
                                         text: dragSource.payload
                                     }
 
@@ -193,7 +198,8 @@ Item {
 
                         DropArea {
                             id: dropTarget
-                            Layout.minimumWidth: 320
+                            Layout.minimumWidth: root.width < 600 ? 0 : 320
+                            Layout.minimumHeight: root.width < 600 ? 130 : 0
                             Layout.preferredWidth: 520
                             Layout.fillWidth: true
                             Layout.fillHeight: true
@@ -205,6 +211,8 @@ Item {
                                 border.color: "#16a34a"
                                 Text {
                                     anchors.centerIn: parent
+                                    width: parent.width - 12
+                                    wrapMode: Text.WordWrap
                                     horizontalAlignment: Text.AlignHCenter
                                     text: dropTarget.receivedText.length
                                           ? "Received text:\n" + dropTarget.receivedText

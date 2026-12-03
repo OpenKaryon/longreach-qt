@@ -95,11 +95,14 @@ Item {
     }
 
     ScrollView {
+        id: pageScroll
         anchors.fill: parent
         clip: true
+        contentWidth: availableWidth
 
         ColumnLayout {
-            width: Math.max(parent.width - 24, 720)
+            width: Math.max(0, pageScroll.availableWidth - 24)
+            x: 12
             spacing: 12
             anchors.margins: 12
 
@@ -109,7 +112,7 @@ Item {
 
                 GridLayout {
                     anchors.fill: parent
-                    columns: 3
+                    columns: width < 600 ? 1 : 3
                     columnSpacing: 12
                     rowSpacing: 10
 
@@ -164,7 +167,7 @@ Item {
 
                 ColumnLayout {
                     anchors.fill: parent
-                    RowLayout {
+                    ResponsiveRow {
                         Button {
                             text: "Open platform menu"
                             onClicked: platformMenu.open()

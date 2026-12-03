@@ -8,6 +8,8 @@ import QtQuick 2.15
 import QtQuick.Controls 2.15
 
 Item {
+    id: root
+    readonly property real endX: Math.max(20, width - 70)
     Rectangle {
         id: bouncer
         width: 50; height: 50
@@ -17,8 +19,8 @@ Item {
 
         SequentialAnimation on x {
             loops: Animation.Infinite
-            NumberAnimation { from: 20; to: 400; duration: 1200; easing.type: Easing.InOutCubic }
-            NumberAnimation { from: 400; to: 20; duration: 1200; easing.type: Easing.InOutCubic }
+            NumberAnimation { from: 20; to: root.endX; duration: 1200; easing.type: Easing.InOutCubic }
+            NumberAnimation { from: root.endX; to: 20; duration: 1200; easing.type: Easing.InOutCubic }
         }
     }
 
@@ -54,15 +56,15 @@ Item {
 
     Slider {
         y: 240
-        width: 300
-        from: 20; to: 320
+        width: Math.max(0, root.width - 24)
+        from: 20; to: Math.max(20, root.width - 40)
         onValueChanged: follower.x = value
     }
 
     Label {
         y: 280
         text: "Click the blue circle to pulse it; drag the slider to chase it with the red dot."
-        width: 400
+        width: Math.max(0, root.width - 24)
         wrapMode: Text.WordWrap
     }
 }

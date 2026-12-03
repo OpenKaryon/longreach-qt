@@ -31,9 +31,11 @@ Ubuntu 10.04 / Mac OS X 10.4 for Qt 4.8, Windows 7 / Ubuntu 18.04 / macOS
 x86_64 iOS17.2 Simulator. [Shared application recipes](docs/ios-examples.md)
 build the same eight Android/desktop examples as `.app` bundles for Qt5.15.19
 and Qt6.8.5, including QtGui/UIKit, Widgets and QML, using LLVM21 and an
-owner-provided Simulator17.2 SDK. All16 bundles have build/packaging evidence;
-native GUI, input/lifecycle, other runtimes and device deployment remain
-to be qualified. The [Qt4 legacy Simulator profile](docs/ios-qt4.md) has separate
+owner-provided Simulator17.2 SDK. All eight native API suites pass for each
+version (Qt5:492 PASS/0 FAIL/116 SKIP; Qt6:485/0/99), with separate50/0/0
+checks across fourteen real QML pages each. Ordinary GUI launches and selected
+input/navigation paths were also checked. Other runtimes, full lifecycle,
+hardware and device deployment remain to be qualified. The [Qt4 legacy Simulator profile](docs/ios-qt4.md) has separate
 native common-app results on iOS4.3. The iOS targets are separate from `build-all`.
 
 ## Experimental Android profiles

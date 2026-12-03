@@ -19,6 +19,13 @@ if [ ! -f /build/qt6-patches-applied ]; then
     done
     touch /build/qt6-patches-applied
 fi
+# UIKit-specific changes apply independently of the common-patches marker.
+for patch in /repo/patches/qt6/ios/*.patch; do
+    [ -f "$patch" ] || continue
+    if ! (cd "$src" && git apply -p2 --reverse --check "$patch") 2>/dev/null; then
+        (cd "$src" && git apply -p2 "$patch")
+    fi
+done
 bash /repo/scripts/build/ios-qtcore/write-drivers.sh 16.0
 cat > /build/ios16.cmake <<EOF
 set(CMAKE_SYSTEM_NAME iOS)

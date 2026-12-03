@@ -82,6 +82,8 @@ def main() -> int:
         image_id = output("docker", "image", "inspect", "--format", "{{.Id}}", image)
         files = sorted((ROOT / "scripts/build/ios-qtcore").glob("*"))
         files += sorted((ROOT / f"patches/{args.generation}/all").glob("*.patch"))
+        if args.generation == "qt6":
+            files += sorted((ROOT / "patches/qt6/ios").glob("*.patch"))
         files += [ROOT / "scripts/tests/ios-qtcore/core-probe.cpp"]
         inputs = {str(path.relative_to(ROOT)).replace("\\", "/"): sha256(path)
                   for path in files if path.is_file()}

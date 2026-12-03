@@ -106,6 +106,8 @@ def main():
                       ("sdk.sh", "write-qt5-toolchain.sh", "build-availability.sh")]
         if args.generation == "qt5":
             sdk_paths.append(ROOT / "patches/qt5/linux-arm64-llvm/02-mapbox-clang21.patch")
+        if args.generation == "qt6":
+            sdk_paths += files_below(ROOT / "patches/qt6/ios")
         sdk_inputs = dict(generation=args.generation, profile=args.profile, source_sha256=source_sha,
                           sdk_sha256=sdk_sha, sdk_version="17.2", image_id=image, llvm_source_sha256=LLVM_SOURCE[1],
                           files=input_files(sdk_paths))

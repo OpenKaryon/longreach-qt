@@ -8,9 +8,12 @@ import QtQuick.Particles 2.15
 
 Item {
     id: root
+    readonly property bool shaderReady: textureShader.status !== ShaderEffect.Error
+    readonly property int shaderStatus: textureShader.status
+    readonly property string shaderError: textureShader.log
     property bool running: true
 
-    RowLayout {
+    ResponsiveRow {
         anchors.fill: parent
         anchors.margins: 12
         spacing: 12
@@ -21,6 +24,7 @@ Item {
             Layout.fillHeight: true
 
             Rectangle {
+                objectName: "gallery-particle-field"
                 anchors.fill: parent
                 color: "#0f172a"
                 clip: true
@@ -62,6 +66,8 @@ Item {
                 }
 
                 ImageParticle {
+                    id: particlePainter
+                    source: "qrc:///particleresources/glowdot.png"
                     system: system
                     color: "#7dd3fc"
                     colorVariation: 0.45
@@ -137,6 +143,8 @@ Item {
                 }
 
                 ShaderEffect {
+                    id: textureShader
+                    objectName: "gallery-shader"
                     width: sourceItem.width
                     height: sourceItem.height
                     anchors.right: parent.right
@@ -144,17 +152,7 @@ Item {
                     anchors.margins: 26
                     property variant src: sourceTexture
                     property real pulse: 0
-                    fragmentShader: "
-                        uniform lowp float qt_Opacity;
-                        uniform sampler2D src;
-                        uniform highp float pulse;
-                        varying highp vec2 qt_TexCoord0;
-                        void main() {
-                            highp vec2 uv = qt_TexCoord0;
-                            highp float wave = sin((uv.x + uv.y + pulse) * 18.0) * 0.015;
-                            lowp vec4 c = texture2D(src, uv + vec2(wave, -wave));
-                            gl_FragColor = vec4(c.rgb * vec3(0.75, 0.95, 1.15), c.a * qt_Opacity);
-                        }"
+                    fragmentShader: "qrc:/shaders/source.frag" + appShaderSuffix
                     NumberAnimation on pulse {
                         from: 0
                         to: 6.28318

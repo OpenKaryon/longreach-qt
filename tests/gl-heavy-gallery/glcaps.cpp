@@ -35,6 +35,7 @@ const GlCaps &glCaps()
             return c;
 
         c.contextCreated = true;
+        c.openGLES = ctx.isOpenGLES();
         c.major = ctx.format().majorVersion();
         c.minor = ctx.format().minorVersion();
         c.gpuShader4 = ctx.hasExtension(QByteArrayLiteral("GL_EXT_gpu_shader4"));
@@ -63,10 +64,11 @@ QWidget *makeUnsupportedPlaceholder(const QString &title, const QString &why)
 {
     auto *frame = new QFrame;
     frame->setFrameShape(QFrame::StyledPanel);
-    frame->setMinimumSize(360, 300);
+    frame->setMinimumSize(160, 200);
 
     auto *heading = new QLabel(QStringLiteral("<b>%1</b>").arg(title));
     heading->setTextFormat(Qt::RichText);
+    heading->setWordWrap(true);
 
     auto *body = new QLabel(why);
     body->setWordWrap(true);

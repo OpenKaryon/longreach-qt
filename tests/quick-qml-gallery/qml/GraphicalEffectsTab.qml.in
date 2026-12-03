@@ -9,10 +9,16 @@ import QtQuick.Layouts 1.15
 Item {
     id: root
 
-    GridLayout {
+    ScrollView {
+        id: scroll
         anchors.fill: parent
-        anchors.margins: 12
-        columns: 2
+        contentWidth: availableWidth
+        clip: true
+    GridLayout {
+        width: Math.max(0, scroll.availableWidth - 24)
+        height: Math.max(implicitHeight, scroll.availableHeight - 24)
+        x: 12
+        columns: width < 600 ? 1 : 2
         columnSpacing: 12
         rowSpacing: 12
 
@@ -20,6 +26,7 @@ Item {
             title: "DropShadow / Glow"
             Layout.fillWidth: true
             Layout.fillHeight: true
+            Layout.minimumHeight: 200
 
             Item {
                 anchors.fill: parent
@@ -59,6 +66,7 @@ Item {
             title: "FastBlur / ColorOverlay"
             Layout.fillWidth: true
             Layout.fillHeight: true
+            Layout.minimumHeight: 200
 
             Item {
                 anchors.fill: parent
@@ -99,6 +107,7 @@ Item {
             title: "OpacityMask"
             Layout.fillWidth: true
             Layout.fillHeight: true
+            Layout.minimumHeight: 200
 
             Item {
                 anchors.fill: parent
@@ -137,6 +146,7 @@ Item {
             title: "Brightness / hue"
             Layout.fillWidth: true
             Layout.fillHeight: true
+            Layout.minimumHeight: 200
 
             Item {
                 anchors.fill: parent
@@ -176,4 +186,5 @@ Item {
             }
         }
     }
+}
 }

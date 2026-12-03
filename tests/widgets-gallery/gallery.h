@@ -27,7 +27,7 @@ QWidget *makeModelViewStressTab();
 QWidget *makeClipboardDragDropTab();
 QWidget *makeWinExtrasTaskbarTab();
 
-QWidget *buildGallery();             // assembles all tabs
+QWidget *buildGallery(QWidget *parent = nullptr);             // assembles all tabs
 void checkGalleryRendering(SmokeReporter &r);
 
 // Headless behavioural checks over the widget classes (used by --selftest).

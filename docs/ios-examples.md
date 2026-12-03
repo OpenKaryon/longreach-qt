@@ -12,16 +12,81 @@ x86_64 Simulator and SDK17.2: `qt-selftest`, `widgets-gallery`,
 `graphics-gallery`, `painting-lab`, `multimedia-lab`, `gl-heavy-gallery`,
 `quick-qml-gallery` and `network-gui`. All16 bundles have passed compilation,
 strict Apple linking, packaging and actual Mach-O/plist identity checks.
-Both application stages consumed their installed SDK read-only. The SDKs were
-resumed from recorded caches; exported provenance identifies the Qt5 Qt3D
-component rebuild and the Qt6 exploratory GUI SDK extension.
+Both application stages consumed their installed SDK read-only. Qt5 reused a
+recorded SDK cache including an earlier Qt3D component rebuild. Qt6 used a
+derived prototype SDK: only the installed UIKit plugin changed for the raster
+backing-store fallback below. This is native application evidence against
+those recorded SDKs, not a clean rebuild of both complete SDKs.
 
-This establishes build and packaging evidence. Native GUI rendering, input,
-lifecycle and the application selftests still require Simulator validation.
-The earlier [QtCore controls](ios-qtcore.md) have separate native 11/11 results
-for both versions. Physical devices and ARM64 remain separate work. The [Qt4 legacy profile](ios-qt4.md)
-has separate native common-app results on Simulator4.3.
-Source deployment targets do not establish the lowest working OS.
+## Native Simulator checkpoint — 2026-12-03
+
+On x86_64 iOS17.2, all eight shared applications passed their native API suites:
+
+| Application | Qt5 PASS/FAIL/SKIP | Qt6 PASS/FAIL/SKIP |
+|---|---:|---:|
+| qt-selftest | 273/0/87 | 247/0/86 |
+| widgets-gallery | 87/0/9 | 92/0/4 |
+| graphics-gallery | 32/0/0 | 32/0/0 |
+| painting-lab | 12/0/4 | 17/0/0 |
+| multimedia-lab | 4/0/0 | 4/0/0 |
+| gl-heavy-gallery | 53/0/6 | 55/0/4 |
+| quick-qml-gallery | 24/0/10 | 31/0/5 |
+| network-gui | 7/0/0 | 7/0/0 |
+| **Total** | **492/0/116** | **485/0/99** |
+
+Separate `--gallery-selftest` runs passed50/0/0 for each version, visiting all
+fourteen actual QML pages and saving fourteen native window images. The checks
+cover navigation/page bounds, visible table delegates and their Boolean values,
+nonuniform page content, real shader colors and particle pixels. A negative
+control rejected an otherwise successful application when its expected Qt
+version was deliberately wrong. After the last Qt3D depth-format fix, only the
+changed GL application was rebuilt and rerun for both versions; its counts in
+the table remained unchanged. The other seven applications retained their
+full-run evidence.
+
+All seven GUI applications were also opened normally. Manual observations
+include fitted Widgets buttons/Apply, raster scenes, Cyrillic/CJK text, local
+TCP echo, QML text input/backspace, popup open/close and StackView navigation.
+Charts, all three DataVisualization pages and the five-mesh Qt3D scene render
+inside their pages with working tab navigation. One QML Home/return cycle per
+version retained the selected page/state. These observations do not qualify
+every control, native dialog, gesture or lifecycle transition.
+
+The fixes remain in the common examples and platform integration:
+
+- UIKit raster windows in Qt6 select an OpenGL ES backing store if Metal has
+  no device. ES exposure waits for application activation. Metal-capable hosts
+  retain Metal; explicit Metal surfaces are unchanged.
+- Native GL pages are created on first visibility with the real top-level
+  parent. Embedded windows use their container rectangle; ES capability gates
+  are separate from desktop GL gates. Portrait camera fitting and natural-size
+  text keep the Qt3D catalogue readable. Qt3D's global depth/stencil format is
+  retained until its asynchronous render context is created; restoring the
+  earlier default could omit depth and let the floor cover meshes.
+- Qt6's OpenGL gallery defaults Qt3D to its OpenGL renderer as well as an OpenGL
+  window API, respecting an explicit `QT3D_RENDERER` override. The RHI/OpenGL
+  renderer crashed on this software Simulator host; that SDK backend remains
+  unqualified.
+- The common QML shell and pages reflow in narrow windows. TableView uses real
+  column delegates; particles use their actual texture. Qt6 shader packages
+  are compiled by the matching host `qsb`, without adding a target ShaderTools
+  requirement to existing Android SDKs.
+
+Qt5's batching path can report ShaderEffect Error with an empty log even while
+the linked effect draws. Its render check preserves that status observation
+and requires an empty log plus actual green/blue gradient bands and yellow
+source-texture pixels; a magenta error fallback cannot pass. Qt6 also requires
+non-error diagnostics. This does not claim to fix Qt5's status bookkeeping.
+
+Named SKIPs remain missing capabilities, not implemented features. No physical
+device, ARM64/signing, camera/microphone recording or audible output was
+qualified. Full background/resume/termination coverage and earlier OS floors
+remain open. Build deployment targets do not establish the lowest working OS.
+The earlier [QtCore controls](ios-qtcore.md) have separate native11/11 results
+for both versions; [Qt4](ios-qt4.md) has separate common-app results on iOS4.3.
+Shared Widgets/audio changes also passed a focused Qt4 regression of two apps
+(254 PASS/0 FAIL/129 SKIP); this was not a new full eight-app Qt4 run.
+No new Android runtime qualification is claimed by this followup.
 
 ## Build the SDK, then the shared applications
 
@@ -121,3 +186,11 @@ proof of those behaviors. Both profiles configure QML without JIT. Record the ac
 backend and any explicit environment choices with native evidence. Unsupported hardware and unavailable APIs must
 report explicit capabilities rather than fabricated results. Shut down the
 selected Simulator when finished with `xcrun simctl shutdown <uuid>`.
+
+
+To repeat the QML window check separately, copy `apps.json`, retain its
+`quick-qml-gallery` entry and set its `arguments` to `["--gallery-selftest"]`.
+Set `required_artifacts` to `quick-gallery.png` and `quick-gallery-01.png`
+through `quick-gallery-13.png`, preserving the bundle identity and executable
+hash. Run the same native runner with that manifest and a fresh output directory.
+The API suite and window-render suite report separate summaries.

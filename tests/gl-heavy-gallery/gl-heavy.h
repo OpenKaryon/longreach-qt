@@ -11,9 +11,9 @@ class SmokeReporter;
 class QWidget;
 
 // Visual gallery: each returns a widget the caller puts in a QTabWidget page.
-QWidget *buildQt3DTab();
+QWidget *buildQt3DTab(QWidget *parent = nullptr);
 QWidget *buildChartsTab();
-QWidget *buildDataVisTab();
+QWidget *buildDataVisTab(QWidget *parent = nullptr);
 
 // Headless behavioural / construction checks (--selftest). Qt3D and
 // DataVisualization are QNode-graph APIs - objects can be built and wired

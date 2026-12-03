@@ -170,27 +170,33 @@ void checkAudioValueTypes(SmokeReporter &r)
         // device behind them, so setVolume() has nothing to store and the
         // read-back is meaningless. Detect that instead of asserting into it.
 #if QT_VERSION_MAJOR < 6
-        if (QAudioDeviceInfo::defaultOutputDevice().isNull()
-            && QAudioDeviceInfo::defaultInputDevice().isNull()) {
-            r.skip(d, QStringLiteral("no audio backend on this system"));
+        const QAudioDeviceInfo inputDevice = QAudioDeviceInfo::defaultInputDevice();
+        const QAudioDeviceInfo outputDevice = QAudioDeviceInfo::defaultOutputDevice();
+        r.observe(QStringLiteral("multimedia/default-audio-routes"),
+                  QStringLiteral("input=%1 output=%2").arg(!inputDevice.isNull()).arg(!outputDevice.isNull()));
+        if (outputDevice.isNull() || inputDevice.isNull()) {
+            r.skip(d, QStringLiteral("both default input and output backends are required"));
             return false;
         }
         QAudioFormat fmt; fmt.setSampleRate(8000); fmt.setChannelCount(1); fmt.setSampleSize(8);
-        QAudioInput input(fmt);
-        QAudioOutput output(fmt);
+        QAudioInput input(inputDevice, fmt);
+        QAudioOutput output(outputDevice, fmt);
 #else
         // QAudioInput/QAudioOutput were renamed QAudioSource/QAudioSink in
         // Qt 6 (the old names now mean something else entirely: the input and
         // output *routes* of a capture session).
-        if (QMediaDevices::defaultAudioOutput().isNull()
-            && QMediaDevices::defaultAudioInput().isNull()) {
-            r.skip(d, QStringLiteral("no audio backend on this system"));
+        const QAudioDevice inputDevice = QMediaDevices::defaultAudioInput();
+        const QAudioDevice outputDevice = QMediaDevices::defaultAudioOutput();
+        r.observe(QStringLiteral("multimedia/default-audio-routes"),
+                  QStringLiteral("input=%1 output=%2").arg(!inputDevice.isNull()).arg(!outputDevice.isNull()));
+        if (outputDevice.isNull() || inputDevice.isNull()) {
+            r.skip(d, QStringLiteral("both default input and output backends are required"));
             return false;
         }
         QAudioFormat fmt; fmt.setSampleRate(8000); fmt.setChannelCount(1);
         fmt.setSampleFormat(QAudioFormat::UInt8);
-        QAudioSource input(fmt);
-        QAudioSink output(fmt);
+        QAudioSource input(inputDevice, fmt);
+        QAudioSink output(outputDevice, fmt);
 #endif
         input.setVolume(0.5);
         output.setVolume(0.5);

@@ -6,12 +6,16 @@ import QtQuick.Controls 2.15
 import QtQuick.Layouts 1.15
 
 Item {
+    id: root
     ScrollView {
+        id: pageScroll
         anchors.fill: parent
         clip: true
+        contentWidth: availableWidth
 
         ColumnLayout {
-            width: Math.max(parent.width - 24, 720)
+            width: Math.max(0, pageScroll.availableWidth - 24)
+            x: 12
             spacing: 12
             anchors.margins: 12
 
@@ -21,7 +25,7 @@ Item {
 
                 GridLayout {
                     anchors.fill: parent
-                    columns: 4
+                    columns: width < 600 ? 1 : 4
                     columnSpacing: 12
                     rowSpacing: 10
 
@@ -42,7 +46,7 @@ Item {
 
                 GridLayout {
                     anchors.fill: parent
-                    columns: 3
+                    columns: width < 600 ? 1 : 3
                     columnSpacing: 16
                     rowSpacing: 12
 
@@ -85,9 +89,9 @@ Item {
             GroupBox {
                 title: "Containers and scrolling"
                 Layout.fillWidth: true
-                Layout.preferredHeight: 210
+                Layout.preferredHeight: root.width < 600 ? 420 : 210
 
-                RowLayout {
+                ResponsiveRow {
                     anchors.fill: parent
                     spacing: 12
 
@@ -129,7 +133,7 @@ Item {
 
                 GridLayout {
                     anchors.fill: parent
-                    columns: 2
+                    columns: width < 600 ? 1 : 2
                     columnSpacing: 12
                     rowSpacing: 10
 
@@ -147,7 +151,7 @@ Item {
                         text: "TextArea\nmultiple lines\nselection and cursor"
                         selectByMouse: true
                         wrapMode: TextArea.Wrap
-                        Layout.columnSpan: 2
+                        Layout.columnSpan: parent.columns
                         Layout.fillWidth: true
                         Layout.preferredHeight: 82
                     }

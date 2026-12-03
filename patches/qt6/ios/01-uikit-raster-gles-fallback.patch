@@ -1,0 +1,61 @@
+# SPDX-License-Identifier: LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
+# Copyright (C) 2026 OpenKaryon
+# UIKit: use an ES backing-store layer when Metal has no device, and defer ES
+# exposure until activation. Keeps Metal on capable devices and leaves explicit
+# Metal surfaces unchanged. Applies to pristine Qt6.8.5 qioswindow.mm.
+diff --git a/qtbase/src/plugins/platforms/ios/qioswindow.mm b/qtbase/src/plugins/platforms/ios/qioswindow.mm
+--- a/qtbase/src/plugins/platforms/ios/qioswindow.mm
++++ b/qtbase/src/plugins/platforms/ios/qioswindow.mm
+@@ -23,6 +23,7 @@
+ 
+ #if QT_CONFIG(metal)
+ #import <QuartzCore/CAMetalLayer.h>
++#import <Metal/Metal.h>
+ #endif
+ 
+ #include <QtDebug>
+@@ -42,8 +43,25 @@
+         [m_view retain];
+     } else {
+ #if QT_CONFIG(metal)
+-        if (window->surfaceType() == QSurface::RasterSurface)
+-            window->setSurfaceType(QSurface::MetalSurface);
++        if (window->surfaceType() == QSurface::RasterSurface) {
++#if QT_CONFIG(opengl)
++            // Simulator hosts without a Metal device still have software ES.
++            // Select a compatible native layer before QRhiBackingStore flushes.
++            static const bool metalAvailable = [] {
++                id<MTLDevice> device = MTLCreateSystemDefaultDevice();
++                const bool available = device != nil;
++                [device release];
++                return available;
++            }();
++            if (!metalAvailable) {
++                qInfo("UIKit: no Metal device; using OpenGL ES backing store");
++                window->setSurfaceType(QSurface::OpenGLSurface);
++            } else
++#endif
++            {
++                window->setSurfaceType(QSurface::MetalSurface);
++            }
++        }
+ 
+         if (window->surfaceType() == QSurface::MetalSurface)
+             m_view = [[QUIMetalView alloc] initWithQIOSWindow:this];
+@@ -231,8 +249,14 @@
+ 
+ bool QIOSWindow::isExposed() const
+ {
+-    return qApp->applicationState() != Qt::ApplicationSuspended
+-        && window()->isVisible() && !window()->geometry().isEmpty();
++    // EAGL cannot make a context current before UIKit activation. Reporting
++    // an early expose lets the first backing-store initialization fail while
++    // backgrounded, with no later expose to retry it. Activation must produce
++    // the false-to-true expose transition for OpenGL windows.
++    const Qt::ApplicationState state = qApp->applicationState();
++    const bool renderable = window()->surfaceType() == QSurface::OpenGLSurface
++        ? state == Qt::ApplicationActive : state != Qt::ApplicationSuspended;
++    return renderable && window()->isVisible() && !window()->geometry().isEmpty();
+ }
+ 
+ void QIOSWindow::setWindowState(Qt::WindowStates state)

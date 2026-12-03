@@ -6,6 +6,8 @@
 // 2D QtCharts tab.
 #include "gl-heavy.h"
 #include "glcaps.h"
+#include "embeddedwindow.h"
+#include "lazyglpage.h"
 
 #include <QWidget>
 #include <QApplication>
@@ -49,7 +51,7 @@ using namespace QtDataVisualization;   // no namespace in Qt 6
 QT_END_NAMESPACE
 #endif
 
-static QWidget *wrapContainer(QWindow *win, const char *name)
+static QWidget *wrapContainer(QWindow *win, const char *name, QWidget *parent)
 {
     win->setObjectName(QString::fromLatin1(name));
     QObject::connect(win, &QObject::destroyed, win, [name]() {
@@ -60,12 +62,13 @@ static QWidget *wrapContainer(QWindow *win, const char *name)
         win->hide();
         win->destroy();
     });
-    auto *container = QWidget::createWindowContainer(win);
+    new EmbeddedWindowGeometry(win);
+    auto *container = QWidget::createWindowContainer(win, parent);
     container->setObjectName(QString::fromLatin1(name) + QStringLiteral("-container"));
     QObject::connect(container, &QObject::destroyed, container, [name]() {
         qInfo("[datavis] container destroyed: %s", name);
     });
-    container->setMinimumSize(360, 300);
+    container->setMinimumSize(160, 200);
     return container;
 }
 
@@ -184,9 +187,9 @@ static void applyPortableDefaults(QAbstract3DGraph *graph, const QColor &window)
 
 }
 
-static QWidget *makeBarsTab()
+static QWidget *makeBarsTab(QWidget *parent)
 {
-    auto *graph = new Q3DBars;
+    auto *graph = new Q3DBars(nullptr, parent->window()->windowHandle());
     graph->activeTheme()->setType(glCaps().surfaceSupported()
                                   ? Q3DTheme::ThemeQt
                                   : Q3DTheme::ThemeDigia);
@@ -256,12 +259,12 @@ static QWidget *makeBarsTab()
     graph->scene()->activeCamera()->setCameraPreset(Q3DCamera::CameraPresetIsometricLeftHigh);
     graph->scene()->activeCamera()->setZoomLevel(95.0f);
 
-    return wrapContainer(graph, "bars");
+    return wrapContainer(graph, "bars", parent);
 }
 
-static QWidget *makeScatterTab()
+static QWidget *makeScatterTab(QWidget *parent)
 {
-    auto *graph = new Q3DScatter;
+    auto *graph = new Q3DScatter(nullptr, parent->window()->windowHandle());
     graph->activeTheme()->setType(Q3DTheme::ThemeDigia);
     applyPortableDefaults(graph, QColor(230, 233, 238));
 
@@ -275,10 +278,10 @@ static QWidget *makeScatterTab()
 
     graph->scene()->activeCamera()->setCameraPreset(Q3DCamera::CameraPresetFront);
 
-    return wrapContainer(graph, "scatter");
+    return wrapContainer(graph, "scatter", parent);
 }
 
-static QWidget *makeSurfaceTab()
+static QWidget *makeSurfaceTab(QWidget *parent)
 {
     // Q3DSurface needs more than a GL 2.1 context, and where its shader fails the
     // other graphs sharing the context stop drawing too, so it is not built there.
@@ -298,11 +301,14 @@ static QWidget *makeSurfaceTab()
                 .arg(missing.join(QStringLiteral(", and "))));
     }
 
-    auto *graph = new Q3DSurface;
+    auto *graph = new Q3DSurface(nullptr, parent->window()->windowHandle());
     graph->activeTheme()->setType(Q3DTheme::ThemeEbony);
     applyPortableDefaults(graph, QColor(24, 24, 28));
 
     auto *series = new QSurface3DSeries;
+    // The ES renderer uses the smooth-normal shader path. Desktop flat
+    // shading requires a qualifier absent from its ES2 shader dialect.
+    if (glCaps().openGLES) series->setFlatShadingEnabled(false);
     QSurfaceDataArray *data = new QSurfaceDataArray;
     const int n = 20;
     for (int i = 0; i < n; ++i) {
@@ -317,14 +323,16 @@ static QWidget *makeSurfaceTab()
     graph->addSeries(series);
     new GraphRepainter(graph, QList<QAbstract3DSeries *>() << series);
 
-    return wrapContainer(graph, "surface");
+    return wrapContainer(graph, "surface", parent);
 }
 
-QWidget *buildDataVisTab()
+QWidget *buildDataVisTab(QWidget *parent)
 {
-    auto *tabs = new QTabWidget;
-    tabs->addTab(makeBarsTab(), "Bars (Q3DBars)");
-    tabs->addTab(makeScatterTab(), "Scatter (Q3DScatter)");
+    auto *tabs = new QTabWidget(parent);
+    tabs->addTab(new LazyGlPage(QStringLiteral("Bars"), tabs,
+        [](QWidget *page) { return makeBarsTab(page); }), "Bars (Q3DBars)");
+    tabs->addTab(new LazyGlPage(QStringLiteral("Scatter"), tabs,
+        [](QWidget *page) { return makeScatterTab(page); }), "Scatter (Q3DScatter)");
     if (!glCaps().surfaceSupported()) {
         tabs->addTab(makeUnsupportedPlaceholder(
             QStringLiteral("Q3DSurface visual graph is disabled on this OpenGL driver"),
@@ -334,7 +342,8 @@ QWidget *buildDataVisTab()
                            "graphs in a broken GL state.")),
             "Surface (Q3DSurface)");
     } else {
-        tabs->addTab(makeSurfaceTab(), "Surface (Q3DSurface)");
+        tabs->addTab(new LazyGlPage(QStringLiteral("Surface"), tabs,
+        [](QWidget *page) { return makeSurfaceTab(page); }), "Surface (Q3DSurface)");
     }
     return tabs;
 }

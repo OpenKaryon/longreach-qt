@@ -7,8 +7,10 @@ import QtQuick 2.15
 import QtQuick.Shapes 1.15
 
 Item {
-    Row {
-        anchors.centerIn: parent
+    Flow {
+        width: parent.width - 32
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: 16
         spacing: 30
 
         // Filled + stroked star

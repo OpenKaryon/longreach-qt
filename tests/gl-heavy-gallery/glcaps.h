@@ -23,6 +23,7 @@ class QWidget;
 struct GlCaps
 {
     bool contextCreated = false;
+    bool openGLES = false;
     int major = 0;
     int minor = 0;
     int vertexTextureUnits = 0;   // 0 means no vertex texture fetch at all
@@ -33,16 +34,20 @@ struct GlCaps
 
     int versionValue() const { return major * 10 + minor; }
 
-    // Qt3D's OpenGL renderer wants a 3.2 core context. Below that it still
-    // brings up an aspect engine and draws part of a scene, which is worse than
-    // failing outright: what you get is a window with some entities missing.
-    bool qt3dFullySupported() const { return versionValue() >= 32; }
+    // Keep the conservative desktop gate for the older Mesa pipeline. The
+    // OpenGL ES technique is a different API: ES 3.0 is not desktop GL 3.0.
+    bool qt3dFullySupported() const {
+        return contextCreated && versionValue() >= (openGLES ? 30 : 32);
+    }
 
-    // Q3DSurface's renderer compiles a shader using the flat qualifier and
-    // samples textures in the vertex stage. Without either it renders nothing,
-    // and on Mesa 10.0 it leaves the shared context in a state the sibling
-    // graphs do not recover from.
-    bool surfaceSupported() const { return vertexTextureUnits > 0 && gpuShader4; }
+    // Q3DSurface needs vertex texture fetch. The desktop scene also needs
+    // the flat-shader extension; the ES scene explicitly uses smooth normals.
+    // Keep the older Mesa desktop guard, where a failed surface shader can
+    // leave the sibling graphs in a broken shared-context state.
+    bool surfaceSupported() const {
+        return contextCreated && vertexTextureUnits > 0
+            && (gpuShader4 || (openGLES && versionValue() >= 30));
+    }
 
     QString describe() const;
 };

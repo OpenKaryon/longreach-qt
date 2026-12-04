@@ -27,6 +27,8 @@
 #include <QSslCertificate>
 #include <QSslKey>
 #include <QSslSocket>
+#include <QSslCipher>
+#include <QSslConfiguration>
 #endif
 #include <QUrl>
 #if SMOKE_QT5
@@ -184,8 +186,8 @@ void checkNetwork(SmokeReporter &r)
             return false;
         }
         const QList<QSslCertificate> certs =
-            QSslCertificate::fromData(QByteArray(kTlsLoopbackCert), QSsl::Pem);
-        QSslKey key(QByteArray(kTlsLoopbackKey), QSsl::Rsa, QSsl::Pem, QSsl::PrivateKey);
+            QSslCertificate::fromData(QByteArray(kTlsVerifiedLoopbackCert), QSsl::Pem);
+        QSslKey key(QByteArray(kTlsVerifiedLoopbackKey), QSsl::Rsa, QSsl::Pem, QSsl::PrivateKey);
         if (certs.isEmpty() || certs.first().isNull() || key.isNull()) {
             d = QStringLiteral("embedded certificate/key did not parse");
             return false;
@@ -209,12 +211,22 @@ void checkNetwork(SmokeReporter &r)
         QByteArray reply;
         QString clientError;
         bool clientEncrypted = false;
-        cli.setPeerVerifyMode(QSslSocket::VerifyNone);
+        // The isolated fixture is our explicit trust anchor. Keep peer and
+        // hostname verification enabled, including on OpenSSL/iOS where the
+        // platform does not export its system CA store to this backend.
+        QSslConfiguration tls = cli.sslConfiguration();
+        const QList<QSslCertificate> anchors =
+            QSslCertificate::fromData(QByteArray(kTlsVerifiedLoopbackCa), QSsl::Pem);
+        if (anchors.size() != 1 || anchors.first().isNull()) {
+            d = QStringLiteral("embedded trust anchor did not parse");
+            return false;
+        }
+        tls.setCaCertificates(anchors);
+        cli.setSslConfiguration(tls);
+        cli.setPeerVerifyMode(QSslSocket::VerifyPeer);
         cli.setProtocol(QSsl::TlsV1_2OrLater);
         QObject::connect(&cli, &QSslSocket::encrypted, &cli, [&] { clientEncrypted = true; });
         QObject::connect(&cli, &QSslSocket::readyRead, &cli, [&] { reply += cli.readAll(); });
-        QObject::connect(&cli, QOverload<const QList<QSslError> &>::of(&QSslSocket::sslErrors),
-                         &cli, [&cli](const QList<QSslError> &) { cli.ignoreSslErrors(); });
         QObject::connect(&cli, &QAbstractSocket::errorOccurred,
                          &cli, [&] { clientError = cli.errorString(); });
 
@@ -232,7 +244,12 @@ void checkNetwork(SmokeReporter &r)
                     .arg(QString::fromLatin1(srv.received), QString::fromLatin1(reply));
             return false;
         }
-        return true;
+        const QSslCipher cipher = cli.sessionCipher();
+        d = QStringLiteral("protocol=%1 cipher=%2 bits=%3 backend=%4; VerifyPeer, explicit fixture CA")
+                .arg(int(cli.sessionProtocol())).arg(cipher.name()).arg(cipher.usedBits())
+                .arg(QSslSocket::sslLibraryVersionString());
+        r.observe("net/tls-session", d);
+        return !cipher.isNull() && cipher.usedBits() > 0;
     });
 #endif
     r.check("net/qnam-file-scheme", [&r](QString &d) {

@@ -27,6 +27,7 @@ struct GlCaps
     int major = 0;
     int minor = 0;
     int vertexTextureUnits = 0;   // 0 means no vertex texture fetch at all
+    bool uintElementIndices = false; // ES2 needs GL_OES_element_index_uint
     bool gpuShader4 = false;      // GL_EXT_gpu_shader4, needed by the flat qualifier
     QString vendor;
     QString renderer;
@@ -38,6 +39,12 @@ struct GlCaps
     // OpenGL ES technique is a different API: ES 3.0 is not desktop GL 3.0.
     bool qt3dFullySupported() const {
         return contextCreated && versionValue() >= (openGLES ? 30 : 32);
+    }
+
+    // The ES2 techniques cover the lit mesh catalogue. PBR remains gated
+    // separately because QMetalRoughMaterial only has ES3/desktop GL3 techniques.
+    bool qt3dSceneSupported() const {
+        return contextCreated && (openGLES ? versionValue() >= 20 : versionValue() >= 32);
     }
 
     // Q3DSurface needs vertex texture fetch. The desktop scene also needs

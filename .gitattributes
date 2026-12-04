@@ -34,6 +34,8 @@ Makefile        text eol=lf
 /patches/llvm/ios-legacy/01-legacy-darwin-runtime.patch whitespace=-blank-at-eol,-blank-at-eof
 /patches/qt4/ios/04-qt3support-qpa-platform.patch whitespace=-blank-at-eol,-space-before-tab
 /patches/qt4/ios/12-coretext-registered-fallbacks.patch whitespace=-blank-at-eol,-blank-at-eof
+/patches/qt5/ios-legacy-gui/01-harfbuzz-legacy.patch whitespace=-blank-at-eol,-space-before-tab
+/patches/qt5/ios-legacy-modules/02-platform-modules.patch whitespace=-blank-at-eol,-blank-at-eof
 *.sh            text eol=lf
 
 # Windows-native scripts, should any be added later, need real CRLF to run.

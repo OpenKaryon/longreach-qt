@@ -1,0 +1,266 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 OpenKaryon
+# Experimental original-SDK legacy modules; original upstream authors/licenses are retained.
+
+diff --git a/qtdatavis3d/src/datavisualization/engine/abstract3drenderer.cpp b/qtdatavis3d/src/datavisualization/engine/abstract3drenderer.cpp
+--- a/qtdatavis3d/src/datavisualization/engine/abstract3drenderer.cpp
++++ b/qtdatavis3d/src/datavisualization/engine/abstract3drenderer.cpp
+@@ -337,7 +337,13 @@
+     }
+ 
+     GLint maxFragmentUniformComponents = 0;
++#if defined(QT_OPENGL_ES_2)
++    // GLES reports vectors; the volume-shader guard compares scalar components.
++    glGetIntegerv(GL_MAX_FRAGMENT_UNIFORM_VECTORS, &maxFragmentUniformComponents);
++    maxFragmentUniformComponents *= 4;
++#else
+     glGetIntegerv(GL_MAX_FRAGMENT_UNIFORM_COMPONENTS, &maxFragmentUniformComponents);
++#endif
+     if (maxFragmentUniformComponents > 0
+             && maxFragmentUniformComponents < minVolumeFragmentUniformComponents) {
+         // The texture shaders need colorIndex[256] plus the other uniforms.
+diff --git a/qtdatavis3d/src/datavisualization/engine/bars3drenderer.cpp b/qtdatavis3d/src/datavisualization/engine/bars3drenderer.cpp
+--- a/qtdatavis3d/src/datavisualization/engine/bars3drenderer.cpp
++++ b/qtdatavis3d/src/datavisualization/engine/bars3drenderer.cpp
+@@ -1137,8 +1137,7 @@
+                         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, barObj->elementBuf());
+ 
+                         // Draw the triangles
+-                        glDrawElements(GL_TRIANGLES, barObj->indexCount(), GL_UNSIGNED_INT,
+-                                       (void *)0);
++                        barObj->drawElements(GL_TRIANGLES);
+ 
+                         // Free buffers
+                         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
+diff --git a/qtdatavis3d/src/datavisualization/engine/drawer.cpp b/qtdatavis3d/src/datavisualization/engine/drawer.cpp
+--- a/qtdatavis3d/src/datavisualization/engine/drawer.cpp
++++ b/qtdatavis3d/src/datavisualization/engine/drawer.cpp
+@@ -153,7 +153,7 @@
+     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, object->elementBuf());
+ 
+     // Draw the triangles
+-    glDrawElements(GL_TRIANGLES, object->indexCount(), GL_UNSIGNED_INT, (void*)0);
++    object->drawElements(GL_TRIANGLES);
+ 
+     // Free buffers
+     glBindBuffer(GL_ARRAY_BUFFER, 0);
+@@ -188,7 +188,7 @@
+     glBindBuffer(GL_ARRAY_BUFFER, object->vertexBuf());
+     glVertexAttribPointer(shader->posAtt(), 3, GL_FLOAT, GL_FALSE, 0, (void *)0);
+     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, object->elementBuf());
+-    glDrawElements(GL_TRIANGLES, object->indexCount(), GL_UNSIGNED_INT, (void *)0);
++    object->drawElements(GL_TRIANGLES);
+     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
+     glBindBuffer(GL_ARRAY_BUFFER, 0);
+     glDisableVertexAttribArray(shader->posAtt());
+diff --git a/qtdatavis3d/src/datavisualization/utils/abstractobjecthelper.cpp b/qtdatavis3d/src/datavisualization/utils/abstractobjecthelper.cpp
+--- a/qtdatavis3d/src/datavisualization/utils/abstractobjecthelper.cpp
++++ b/qtdatavis3d/src/datavisualization/utils/abstractobjecthelper.cpp
+@@ -36,6 +36,7 @@
+       m_normalbuffer(0),
+       m_uvbuffer(0),
+       m_elementbuffer(0),
++      m_elementType(GL_UNSIGNED_INT),
+       m_indexCount(0),
+       m_meshDataLoaded(false)
+ {
+@@ -85,4 +86,12 @@
+     return m_indexCount;
+ }
+ 
++void AbstractObjectHelper::drawElements(GLenum mode)
++{
++    if (m_elementType == GL_NONE)
++        glDrawArrays(mode, 0, m_indexCount);
++    else
++        glDrawElements(mode, m_indexCount, m_elementType, nullptr);
++}
++
+ QT_END_NAMESPACE_DATAVISUALIZATION
+diff --git a/qtdatavis3d/src/datavisualization/utils/abstractobjecthelper_p.h b/qtdatavis3d/src/datavisualization/utils/abstractobjecthelper_p.h
+--- a/qtdatavis3d/src/datavisualization/utils/abstractobjecthelper_p.h
++++ b/qtdatavis3d/src/datavisualization/utils/abstractobjecthelper_p.h
+@@ -56,6 +56,7 @@
+     virtual GLuint uvBuf();
+     GLuint elementBuf();
+     GLuint indexCount();
++    void drawElements(GLenum mode);
+ 
+ public:
+     GLuint m_vertexbuffer;
+@@ -63,6 +64,7 @@
+     GLuint m_uvbuffer;
+     GLuint m_elementbuffer;
+ 
++    GLenum m_elementType;
+     GLuint m_indexCount;
+     GLboolean m_meshDataLoaded;
+ };
+diff --git a/qtdatavis3d/src/datavisualization/utils/objecthelper.cpp b/qtdatavis3d/src/datavisualization/utils/objecthelper.cpp
+--- a/qtdatavis3d/src/datavisualization/utils/objecthelper.cpp
++++ b/qtdatavis3d/src/datavisualization/utils/objecthelper.cpp
+@@ -149,27 +149,67 @@
+ 
+     m_indexCount = m_indices.size();
+ 
++    QOpenGLContext *context = QOpenGLContext::currentContext();
++    const bool uintIndices = !context->isOpenGLES()
++            || context->format().majorVersion() >= 3
++            || context->hasExtension(QByteArrayLiteral("GL_OES_element_index_uint"));
++    m_elementType = GL_UNSIGNED_INT;
++    QVector<GLushort> shortIndices;
++    QVector<QVector3D> expandedVertices, expandedNormals;
++    QVector<QVector2D> expandedUVs;
++    if (!uintIndices) {
++        bool fits = true;
++        for (GLuint index : qAsConst(m_indices)) {
++            if (index > 65535) { fits = false; break; }
++        }
++        if (fits) {
++            m_elementType = GL_UNSIGNED_SHORT;
++            shortIndices.reserve(m_indices.size());
++            for (GLuint index : qAsConst(m_indices))
++                shortIndices.append(GLushort(index));
++        } else {
++            // Preserve large custom meshes without truncating their indices.
++            // Keep the original indexed CPU data for the renderer's caches.
++            m_elementType = GL_NONE;
++            expandedVertices.reserve(m_indices.size());
++            expandedNormals.reserve(m_indices.size());
++            expandedUVs.reserve(m_indices.size());
++            for (GLuint index : qAsConst(m_indices)) {
++                expandedVertices.append(m_indexedVertices.at(index));
++                expandedNormals.append(m_indexedNormals.at(index));
++                expandedUVs.append(m_indexedUVs.at(index));
++            }
++        }
++    }
++    const auto &verticesToUpload = m_elementType == GL_NONE ? expandedVertices : m_indexedVertices;
++    const auto &normalsToUpload = m_elementType == GL_NONE ? expandedNormals : m_indexedNormals;
++    const auto &uvsToUpload = m_elementType == GL_NONE ? expandedUVs : m_indexedUVs;
++
+     glGenBuffers(1, &m_vertexbuffer);
+     glBindBuffer(GL_ARRAY_BUFFER, m_vertexbuffer);
+-    glBufferData(GL_ARRAY_BUFFER, m_indexedVertices.size() * sizeof(QVector3D),
+-                 &m_indexedVertices.at(0),
++    glBufferData(GL_ARRAY_BUFFER, verticesToUpload.size() * sizeof(QVector3D),
++                 verticesToUpload.constData(),
+                  GL_STATIC_DRAW);
+ 
+     glGenBuffers(1, &m_normalbuffer);
+     glBindBuffer(GL_ARRAY_BUFFER, m_normalbuffer);
+-    glBufferData(GL_ARRAY_BUFFER, m_indexedNormals.size() * sizeof(QVector3D),
+-                 &m_indexedNormals.at(0),
++    glBufferData(GL_ARRAY_BUFFER, normalsToUpload.size() * sizeof(QVector3D),
++                 normalsToUpload.constData(),
+                  GL_STATIC_DRAW);
+ 
+     glGenBuffers(1, &m_uvbuffer);
+     glBindBuffer(GL_ARRAY_BUFFER, m_uvbuffer);
+-    glBufferData(GL_ARRAY_BUFFER, m_indexedUVs.size() * sizeof(QVector2D),
+-                 &m_indexedUVs.at(0), GL_STATIC_DRAW);
++    glBufferData(GL_ARRAY_BUFFER, uvsToUpload.size() * sizeof(QVector2D),
++                 uvsToUpload.constData(), GL_STATIC_DRAW);
+ 
+     glGenBuffers(1, &m_elementbuffer);
+     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, m_elementbuffer);
+-    glBufferData(GL_ELEMENT_ARRAY_BUFFER, m_indices.size() * sizeof(GLuint),
+-                 &m_indices.at(0), GL_STATIC_DRAW);
++    if (m_elementType == GL_UNSIGNED_SHORT)
++        glBufferData(GL_ELEMENT_ARRAY_BUFFER, shortIndices.size() * sizeof(GLushort),
++                     shortIndices.constData(), GL_STATIC_DRAW);
++    else if (m_elementType == GL_UNSIGNED_INT)
++        glBufferData(GL_ELEMENT_ARRAY_BUFFER, m_indices.size() * sizeof(GLuint),
++                     m_indices.constData(), GL_STATIC_DRAW);
+ 
+     glBindBuffer(GL_ARRAY_BUFFER, 0);
+     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
+diff --git a/qtdatavis3d/src/datavisualization/utils/texturehelper.cpp b/qtdatavis3d/src/datavisualization/utils/texturehelper.cpp
+--- a/qtdatavis3d/src/datavisualization/utils/texturehelper.cpp
++++ b/qtdatavis3d/src/datavisualization/utils/texturehelper.cpp
+@@ -33,6 +33,11 @@
+ #include <QtGui/QImage>
+ #include <QtGui/QPainter>
+ #include <QtCore/QTime>
++
++// Enum used by the CPU pixel converter; this does not enable a driver extension.
++#ifndef GL_BGRA8_EXT
++#define GL_BGRA8_EXT 0x93A1
++#endif
+ 
+ QT_BEGIN_NAMESPACE_DATAVISUALIZATION
+ 
+diff --git a/qtpurchasing/src/purchasing/inapppurchase/mac/qmacinapppurchasebackend.mm b/qtpurchasing/src/purchasing/inapppurchase/mac/qmacinapppurchasebackend.mm
+--- a/qtpurchasing/src/purchasing/inapppurchase/mac/qmacinapppurchasebackend.mm
++++ b/qtpurchasing/src/purchasing/inapppurchase/mac/qmacinapppurchasebackend.mm
+@@ -37,7 +37,7 @@
+ @interface QT_MANGLE_NAMESPACE(InAppPurchaseManager) : NSObject <SKProductsRequestDelegate, SKPaymentTransactionObserver>
+ {
+     QMacInAppPurchaseBackend *backend;
+-    NSMutableArray<SKPaymentTransaction *> *pendingTransactions;
++    NSMutableArray *pendingTransactions;
+ }
+ 
+ -(void)requestProductData:(NSString *)identifier;
+@@ -50,7 +50,7 @@
+ -(id)initWithBackend:(QMacInAppPurchaseBackend *)iapBackend {
+     if (self = [super init]) {
+         backend = iapBackend;
+-        pendingTransactions = [[NSMutableArray<SKPaymentTransaction *> alloc] init];
++        pendingTransactions = [[NSMutableArray alloc] init];
+         [[SKPaymentQueue defaultQueue] addTransactionObserver:self];
+         qRegisterMetaType<QMacInAppPurchaseProduct*>("QMacInAppPurchaseProduct*");
+         qRegisterMetaType<QMacInAppPurchaseTransaction*>("QMacInAppPurchaseTransaction*");
+@@ -67,7 +67,7 @@
+ 
+ -(void)requestProductData:(NSString *)identifier
+ {
+-    NSSet<NSString *> *productId = [NSSet<NSString *> setWithObject:identifier];
++    NSSet *productId = [NSSet setWithObject:identifier];
+     SKProductsRequest *productsRequest = [[SKProductsRequest alloc] initWithProductIdentifiers:productId];
+     productsRequest.delegate = self;
+     [productsRequest start];
+@@ -75,7 +75,7 @@
+ 
+ -(void)processPendingTransactions
+ {
+-    NSMutableArray<SKPaymentTransaction *> *registeredTransactions = [NSMutableArray<SKPaymentTransaction *> array];
++    NSMutableArray *registeredTransactions = [NSMutableArray array];
+ 
+     for (SKPaymentTransaction *transaction in pendingTransactions) {
+         QInAppTransaction::TransactionStatus status = [QT_MANGLE_NAMESPACE(InAppPurchaseManager) statusFromTransaction:transaction];
+@@ -102,7 +102,7 @@
+ //SKProductsRequestDelegate
+ -(void)productsRequest:(SKProductsRequest *)request didReceiveResponse:(SKProductsResponse *)response
+ {
+-    NSArray<SKProduct *> *products = response.products;
++    NSArray *products = response.products;
+-    SKProduct *product = [products count] == 1 ? [[products firstObject] retain] : nil;
++    SKProduct *product = [products count] == 1 ? [[products objectAtIndex:0] retain] : nil;
+ 
+     if (product == nil) {
+@@ -151,7 +151,7 @@
+ }
+ 
+ //SKPaymentTransactionObserver
+-- (void)paymentQueue:(SKPaymentQueue *)queue updatedTransactions:(NSArray<SKPaymentTransaction *> *)transactions
++- (void)paymentQueue:(SKPaymentQueue *)queue updatedTransactions:(NSArray *)transactions
+ {
+     Q_UNUSED(queue);
+     for (SKPaymentTransaction *transaction in transactions) {
+diff --git a/qtpurchasing/src/purchasing/inapppurchase/mac/qmacinapppurchasetransaction.mm b/qtpurchasing/src/purchasing/inapppurchase/mac/qmacinapppurchasetransaction.mm
+--- a/qtpurchasing/src/purchasing/inapppurchase/mac/qmacinapppurchasetransaction.mm
++++ b/qtpurchasing/src/purchasing/inapppurchase/mac/qmacinapppurchasetransaction.mm
+@@ -58,9 +58,12 @@
+             m_errorString = QStringLiteral("Payment Not Allowed");
+             break;
+ #if defined(Q_OS_IOS) || defined(Q_OS_TVOS)
++// Legacy SDKs can report other native errors through localizedDescription below.
++#if QT_IOS_PLATFORM_SDK_EQUAL_OR_ABOVE(70000) || defined(Q_OS_TVOS)
+         case SKErrorStoreProductNotAvailable:
+             m_errorString = QStringLiteral("Store Product Not Available");
+             break;
++#endif
+ #if QT_IOS_PLATFORM_SDK_EQUAL_OR_ABOVE(90300) || QT_TVOS_PLATFORM_SDK_EQUAL_OR_ABOVE(90200)
+         case SKErrorCloudServicePermissionDenied:
+             m_errorString = QStringLiteral("Cloud Service Permission Denied");

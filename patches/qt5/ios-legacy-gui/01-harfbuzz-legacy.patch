@@ -1,0 +1,86 @@
+# SPDX-License-Identifier: MIT
+# Copyright (C) 2026 OpenKaryon
+# Experimental original-SDK legacy GUI backports; TLS-enabled UIKit/GUI backports; qualification is recorded separately.
+
+diff --git a/qtbase/src/3rdparty/harfbuzz-ng/src/hb-coretext-shape.cc b/qtbase/src/3rdparty/harfbuzz-ng/src/hb-coretext-shape.cc
+--- a/qtbase/src/3rdparty/harfbuzz-ng/src/hb-coretext-shape.cc
++++ b/qtbase/src/3rdparty/harfbuzz-ng/src/hb-coretext-shape.cc
+@@ -457,7 +457,8 @@
+ /* What's the iOS equivalent of this check?
+  * The symbols was introduced in iOS 7.0.
+  * At any rate, our fallback is safe and works fine. */
+-#if !(defined(TARGET_OS_IPHONE) && TARGET_OS_IPHONE) && MAC_OS_X_VERSION_MIN_REQUIRED < 1090
++#if (!(defined(TARGET_OS_IPHONE) && TARGET_OS_IPHONE) && MAC_OS_X_VERSION_MIN_REQUIRED < 1090) \
++    || (TARGET_OS_IPHONE && __IPHONE_OS_VERSION_MAX_ALLOWED < 70000)
+ #  define kCTLanguageAttributeName CFSTR ("NSLanguage")
+ #endif
+ 	CFStringRef lang = CFStringCreateWithCStringNoCopy (kCFAllocatorDefault,
+diff --git a/qtbase/src/3rdparty/harfbuzz-ng/src/hb-coretext.cc b/qtbase/src/3rdparty/harfbuzz-ng/src/hb-coretext.cc
+--- a/qtbase/src/3rdparty/harfbuzz-ng/src/hb-coretext.cc
++++ b/qtbase/src/3rdparty/harfbuzz-ng/src/hb-coretext.cc
+@@ -34,7 +34,9 @@
+ 
+ #include "hb-coretext.hh"
+ 
++#if !TARGET_OS_IPHONE || __IPHONE_OS_VERSION_MAX_ALLOWED >= 70000
+ extern "C" CFArrayRef CTFontManagerCreateFontDescriptorsFromData(CFDataRef data) CT_AVAILABLE(macos(10.13), ios(7.0), watchos(2.0), tvos(9.0));
++#endif
+ 
+ /**
+  * SECTION:hb-coretext
+@@ -206,10 +208,20 @@
+ 
+   if (unlikely (named_instance_index != 0))
+   {
++#if TARGET_OS_IPHONE && __IPHONE_OS_VERSION_MAX_ALLOWED < 70000
++    // This OS has no data-descriptor API for named variable-font instances.
++    // Ordinary CGFont-backed faces and the CoreText shaper remain available.
++    return nullptr;
++#else
++# if TARGET_OS_IPHONE && __IPHONE_OS_VERSION_MIN_REQUIRED < 70000
++    if (!__builtin_available (iOS 7.0, *))
++      return nullptr;
++# endif
+     auto ct_font_desc_array = CTFontManagerCreateFontDescriptorsFromData (CFDataCreate (kCFAllocatorDefault, (const UInt8 *) blob_data, blob_length));
+     if (unlikely (!ct_font_desc_array))
+       return nullptr;
+     return create_cg_font (ct_font_desc_array, named_instance_index);
++#endif
+   }
+ 
+   hb_blob_reference (blob);
+@@ -252,7 +264,8 @@
+   if (CFStringHasPrefix (cg_postscript_name, CFSTR (".SFNSText")) ||
+       CFStringHasPrefix (cg_postscript_name, CFSTR (".SFNSDisplay")))
+   {
+-#if !(defined(TARGET_OS_IPHONE) && TARGET_OS_IPHONE) && MAC_OS_X_VERSION_MIN_REQUIRED < 1080
++#if (!(defined(TARGET_OS_IPHONE) && TARGET_OS_IPHONE) && MAC_OS_X_VERSION_MIN_REQUIRED < 1080) \
++    || (TARGET_OS_IPHONE && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000)
+ # define kCTFontUIFontSystem kCTFontSystemFontType
+ # define kCTFontUIFontEmphasizedSystem kCTFontEmphasizedSystemFontType
+ #endif
+@@ -396,6 +409,16 @@
+ hb_coretext_face_create_from_file_or_fail (const char   *file_name,
+ 					   unsigned int  index)
+ {
++#if TARGET_OS_IPHONE && __IPHONE_OS_VERSION_MIN_REQUIRED < 70000
++  // Loading the real file through CGDataProvider/CGFont predates the newer
++  // CTFontManager descriptor API and preserves the actual CoreText face.
++  hb_blob_t *blob = hb_blob_create_from_file_or_fail (file_name);
++  if (unlikely (!blob))
++    return nullptr;
++  hb_face_t *face = hb_coretext_face_create_from_blob_or_fail (blob, index);
++  hb_blob_destroy (blob);
++  return face;
++#else
+   auto url = CFURLCreateFromFileSystemRepresentation (nullptr,
+ 						      (const UInt8 *) file_name,
+ 						      strlen (file_name),
+@@ -430,6 +453,7 @@
+   hb_face_set_index (face, index);
+ 
+   return face;
++#endif
+ }
+ 
+ /**

@@ -274,6 +274,10 @@ static QWidget *makeScatterTab(QWidget *parent)
         data << QScatterDataItem(QVector3D(qSin(i * 0.3) * 5, (i % 10) * 0.5, qCos(i * 0.3) * 5));
     series->dataProxy()->addItems(data);
     graph->addSeries(series);
+    series->setColorStyle(Q3DTheme::ColorStyleUniform);
+    series->setBaseColor(QColor(80, 160, 230));
+    graph->activeTheme()->setLightStrength(1.0f);
+    graph->activeTheme()->setAmbientLightStrength(0.65f);
     new GraphRepainter(graph, QList<QAbstract3DSeries *>() << series);
 
     graph->scene()->activeCamera()->setCameraPreset(Q3DCamera::CameraPresetFront);

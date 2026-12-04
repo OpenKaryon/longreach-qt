@@ -1,0 +1,1536 @@
+# SPDX-License-Identifier: LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
+# Copyright (C) 2026 OpenKaryon
+# Experimental original-SDK legacy GUI backports; TLS-enabled UIKit/GUI backports; qualification is recorded separately.
+
+diff --git a/qtbase/mkspecs/features/uikit/qt.prf b/qtbase/mkspecs/features/uikit/qt.prf
+--- a/qtbase/mkspecs/features/uikit/qt.prf
++++ b/qtbase/mkspecs/features/uikit/qt.prf
+@@ -26,7 +26,11 @@
+         # Passing -e to the linker changes the entrypoint from _main to our custom
+         # wrapper that calls UIApplicationMain and dispatches back to main() once
+         # the application has started up and is ready to initialize QApplication.
+-        QMAKE_LFLAGS += -Wl,-e,_qt_main_wrapper
++        versionAtLeast(QMAKE_IOS_DEPLOYMENT_TARGET, 6.0) {
++            QMAKE_LFLAGS += -Wl,-e,_qt_main_wrapper
++        } else {
++            DEFINES += QT_NEEDS_QMAIN
++        }
+     }
+ }
+ 
+diff --git a/qtbase/src/corelib/global/qoperatingsystemversion_darwin.mm b/qtbase/src/corelib/global/qoperatingsystemversion_darwin.mm
+--- a/qtbase/src/corelib/global/qoperatingsystemversion_darwin.mm
++++ b/qtbase/src/corelib/global/qoperatingsystemversion_darwin.mm
+@@ -39,11 +39,13 @@
+ 
+ #include "qoperatingsystemversion_p.h"
+ #import <Foundation/Foundation.h>
++#include <QtCore/private/qcore_mac_p.h>
+ 
+ QT_BEGIN_NAMESPACE
+ 
+ QOperatingSystemVersion QOperatingSystemVersion::current()
+ {
++    QMacAutoReleasePool pool;
+ #if defined(Q_OS_IOS)
+     QOperatingSystemVersion v;
+     v.m_os = currentType();
+diff --git a/qtbase/src/corelib/io/qstandardpaths_mac.mm b/qtbase/src/corelib/io/qstandardpaths_mac.mm
+--- a/qtbase/src/corelib/io/qstandardpaths_mac.mm
++++ b/qtbase/src/corelib/io/qstandardpaths_mac.mm
+@@ -168,6 +168,7 @@
+ 
+ QString QStandardPaths::writableLocation(StandardLocation type)
+ {
++    QMacAutoReleasePool pool;
+     QString location = baseWritableLocation(type, NSUserDomainMask, true);
+     if (isTestModeEnabled())
+         location = location.replace(QDir::homePath(), QDir::homePath() + QLatin1String("/.qttest"));
+@@ -177,6 +178,7 @@
+ 
+ QStringList QStandardPaths::standardLocations(StandardLocation type)
+ {
++    QMacAutoReleasePool pool;
+     QStringList dirs;
+ 
+ #if defined(QT_PLATFORM_UIKIT)
+@@ -223,6 +225,7 @@
+ #ifndef QT_BOOTSTRAPPED
+ QString QStandardPaths::displayName(StandardLocation type)
+ {
++    QMacAutoReleasePool pool;
+     // Use "Home" instead of the user's Unix username
+     if (QStandardPaths::HomeLocation == type)
+         return QCoreApplication::translate("QStandardPaths", "Home");
+diff --git a/qtbase/src/gui/image/qimage_darwin.mm b/qtbase/src/gui/image/qimage_darwin.mm
+--- a/qtbase/src/gui/image/qimage_darwin.mm
++++ b/qtbase/src/gui/image/qimage_darwin.mm
+@@ -90,7 +90,7 @@
+     convert the QImage to a supported formate first, for example
+     Format_ARGB32_Premultiplied.
+ 
+-    The CGImageRef color space is set to the sRGB color space.
++    The CGImageRef color space is set to sRGB, or DeviceRGB before iOS 9.
+ 
+     \sa QtMac::toNSImage()
+ */
+@@ -111,7 +111,7 @@
+     QCFType<CGDataProviderRef> dataProvider =
+         CGDataProviderCreateWithData(new QImage(*this), bits(), sizeInBytes(), deleter);
+ 
+-    QCFType<CGColorSpaceRef> colorSpace =  CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
++    QCFType<CGColorSpaceRef> colorSpace = qt_mac_createRGBColorSpace();
+ 
+     const size_t bitsPerComponent = 8;
+     const size_t bitsPerPixel = 32;
+diff --git a/qtbase/src/gui/opengl/qopengl.h b/qtbase/src/gui/opengl/qopengl.h
+--- a/qtbase/src/gui/opengl/qopengl.h
++++ b/qtbase/src/gui/opengl/qopengl.h
+@@ -80,6 +80,16 @@
+    include the extension in their drivers.
+ */
+ typedef void* GLeglImageOES;
++
++// Older Apple ES2 headers omit sync API types. They are required to declare
++// QOpenGLExtraFunctions, whose optional entry points are resolved dynamically.
++// This does not advertise ES3 or add functions missing from the driver.
++#  if !defined(GL_APPLE_sync) && !defined(GL_ES_VERSION_3_0)
++typedef qint64 GLint64;
++typedef quint64 GLuint64;
++typedef struct __GLsync *GLsync;
++#  endif
++
+ 
+ # elif !defined(Q_OS_DARWIN) // "uncontrolled" ES2 platforms
+ 
+diff --git a/qtbase/src/gui/painting/qcoregraphics.mm b/qtbase/src/gui/painting/qcoregraphics.mm
+--- a/qtbase/src/gui/painting/qcoregraphics.mm
++++ b/qtbase/src/gui/painting/qcoregraphics.mm
+@@ -50,6 +50,18 @@
+ QT_USE_NAMESPACE
+ 
+ QT_BEGIN_NAMESPACE
++
++CGColorSpaceRef qt_mac_createRGBColorSpace()
++{
++#if !defined(Q_OS_IOS) || __IPHONE_OS_VERSION_MAX_ALLOWED >= 90000
++    if (__builtin_available(iOS 9.0, *)) {
++        if (CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB))
++            return space;
++    }
++#endif
++    return CGColorSpaceCreateDeviceRGB();
++}
++
+ 
+ // ---------------------- Images ----------------------
+ 
+@@ -466,7 +478,7 @@
+ 
+ void QMacCGContext::initialize(const QImage *image, QPainter *painter)
+ {
+-    QCFType<CGColorSpaceRef> colorSpace = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
++    QCFType<CGColorSpaceRef> colorSpace = qt_mac_createRGBColorSpace();
+     context = CGBitmapContextCreate((void *)image->bits(), image->width(), image->height(), 8,
+                                     image->bytesPerLine(), colorSpace, qt_mac_bitmapInfoForImage(*image));
+ 
+diff --git a/qtbase/src/gui/painting/qcoregraphics_p.h b/qtbase/src/gui/painting/qcoregraphics_p.h
+--- a/qtbase/src/gui/painting/qcoregraphics_p.h
++++ b/qtbase/src/gui/painting/qcoregraphics_p.h
+@@ -67,6 +67,8 @@
+ QT_BEGIN_NAMESPACE
+ 
+ Q_GUI_EXPORT CGBitmapInfo qt_mac_bitmapInfoForImage(const QImage &image);
++// Returns a retained space; pre-iOS9 uses the native DeviceRGB space.
++Q_GUI_EXPORT CGColorSpaceRef qt_mac_createRGBColorSpace();
+ 
+ #ifdef HAVE_APPKIT
+ Q_GUI_EXPORT QPixmap qt_mac_toQPixmap(const NSImage *image, const QSizeF &size);
+diff --git a/qtbase/src/gui/rhi/qrhi.cpp b/qtbase/src/gui/rhi/qrhi.cpp
+--- a/qtbase/src/gui/rhi/qrhi.cpp
++++ b/qtbase/src/gui/rhi/qrhi.cpp
+@@ -48,7 +48,7 @@
+ #ifdef Q_OS_WIN
+ #include "qrhid3d11_p_p.h"
+ #endif
+-#if defined(Q_OS_MACOS) || defined(Q_OS_IOS)
++#if (defined(Q_OS_MACOS) || defined(Q_OS_IOS)) && !defined(QT_NO_RHI_METAL)
+ #include "qrhimetal_p_p.h"
+ #endif
+ 
+@@ -4251,7 +4251,7 @@
+         break;
+ #endif
+     case Metal:
+-#if defined(Q_OS_MACOS) || defined(Q_OS_IOS)
++#if (defined(Q_OS_MACOS) || defined(Q_OS_IOS)) && !defined(QT_NO_RHI_METAL)
+         r->d = new QRhiMetal(static_cast<QRhiMetalInitParams *>(params),
+                              static_cast<QRhiMetalNativeHandles *>(importDevice));
+         break;
+diff --git a/qtbase/src/gui/rhi/qrhigles2.cpp b/qtbase/src/gui/rhi/qrhigles2.cpp
+--- a/qtbase/src/gui/rhi/qrhigles2.cpp
++++ b/qtbase/src/gui/rhi/qrhigles2.cpp
+@@ -223,6 +223,14 @@
+ 
+ #ifndef GL_DRAW_FRAMEBUFFER
+ #define GL_DRAW_FRAMEBUFFER               0x8CA9
++#endif
++
++// ES2 headers may expose these standard blend equations only as EXT names.
++#ifndef GL_MIN
++#define GL_MIN 0x8007
++#endif
++#ifndef GL_MAX
++#define GL_MAX 0x8008
+ #endif
+ 
+ #ifndef GL_MAX_DRAW_BUFFERS
+diff --git a/qtbase/src/gui/rhi/rhi.pri b/qtbase/src/gui/rhi/rhi.pri
+--- a/qtbase/src/gui/rhi/rhi.pri
++++ b/qtbase/src/gui/rhi/rhi.pri
+@@ -43,7 +43,9 @@
+     LIBS += -ld3d11 -ldxgi -ldxguid
+ }
+ 
+-macos|ios {
++# Metal was introduced in the iOS 8 SDK. GLES remains available below it.
++ios:!versionAtLeast(QMAKE_MAC_SDK_VERSION, 8.0): DEFINES += QT_NO_RHI_METAL
++macos|ios:!contains(DEFINES, QT_NO_RHI_METAL) {
+     HEADERS += \
+         rhi/qrhimetal_p.h \
+         rhi/qrhimetal_p_p.h
+diff --git a/qtbase/src/platformsupport/clipboard/qmacmime.mm b/qtbase/src/platformsupport/clipboard/qmacmime.mm
+--- a/qtbase/src/platformsupport/clipboard/qmacmime.mm
++++ b/qtbase/src/platformsupport/clipboard/qmacmime.mm
+@@ -510,6 +510,7 @@
+     return ret;
+ }
+ 
++#if !defined(Q_OS_IOS) || __IPHONE_OS_VERSION_MIN_REQUIRED >= 70000
+ class QMacPasteboardMimeRtfText : public QMacInternalPasteboardMime {
+ public:
+     QMacPasteboardMimeRtfText() : QMacInternalPasteboardMime(MIME_ALL) { }
+@@ -584,6 +585,8 @@
+     ret << QByteArray::fromNSData(rtfData);
+     return ret;
+ }
++
++#endif
+ 
+ class QMacPasteboardMimeFileUri : public QMacInternalPasteboardMime {
+ public:
+@@ -899,7 +902,9 @@
+         new QMacPasteboardMimeTiff;
+         new QMacPasteboardMimePlainTextFallback;
+         new QMacPasteboardMimeUnicodeText;
++#if !defined(Q_OS_IOS) || __IPHONE_OS_VERSION_MIN_REQUIRED >= 70000
+         new QMacPasteboardMimeRtfText;
++#endif
+         new QMacPasteboardMimeHTMLText;
+         new QMacPasteboardMimeFileUri;
+         new QMacPasteboardMimeUrl;
+diff --git a/qtbase/src/platformsupport/fontdatabases/mac/qcoretextfontdatabase.mm b/qtbase/src/platformsupport/fontdatabases/mac/qcoretextfontdatabase.mm
+--- a/qtbase/src/platformsupport/fontdatabases/mac/qcoretextfontdatabase.mm
++++ b/qtbase/src/platformsupport/fontdatabases/mac/qcoretextfontdatabase.mm
+@@ -45,10 +45,11 @@
+ #import <AppKit/AppKit.h>
+ #import <IOKit/graphics/IOGraphicsLib.h>
+ #elif defined(QT_PLATFORM_UIKIT)
+-#import <UIKit/UIFont.h>
++#import <UIKit/UIKit.h>
+ #endif
+ 
+ #include <QtCore/qelapsedtimer.h>
++#include <QtCore/qfile.h>
+ 
+ #include "qcoretextfontdatabase_p.h"
+ #include "qfontengine_coretext_p.h"
+@@ -126,9 +127,14 @@
+     if (lcQpaFonts().isDebugEnabled())
+         elapsed.start();
+ 
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MIN_REQUIRED < 70000
++    for (NSString *familyName in [UIFont familyNames])
++        QPlatformFontDatabase::registerFontFamily(QString::fromNSString(familyName));
++#else
+     QCFType<CFArrayRef> familyNames = CTFontManagerCopyAvailableFontFamilyNames();
+     for (NSString *familyName in familyNames.as<const NSArray *>())
+         QPlatformFontDatabase::registerFontFamily(QString::fromNSString(familyName));
++#endif
+ 
+     // Some fonts has special handling since macOS Catalina: It is available
+     // on the platform, so that it may be used by applications directly, but does not
+@@ -489,6 +495,16 @@
+     QCFType<CTFontDescriptorRef> descriptor = QCFType<CTFontDescriptorRef>::constructFromGet(
+         static_cast<CTFontDescriptorRef>(usrPtr));
+ 
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MIN_REQUIRED < 70000
++    if (NSValue *value = descriptorAttribute<NSValue>(descriptor, (CFStringRef)kQtFontDataAttribute)) {
++        const QByteArray &data = *static_cast<QByteArray *>(value.pointerValue);
++        QCFType<CFDataRef> ownedData = CFDataCreate(nullptr, (const UInt8 *)data.constData(), data.size());
++        QCFType<CGDataProviderRef> provider = CGDataProviderCreateWithCFData(ownedData);
++        QCFType<CGFontRef> graphicsFont = CGFontCreateWithDataProvider(provider);
++        return graphicsFont ? new QCoreTextFontEngine(graphicsFont, fontDef) : nullptr;
++    }
++#endif
++
+     // Since we do not pass in the destination DPI to CoreText when making
+     // the font, we need to pass in a point size which is scaled to include
+     // the DPI. The default DPI for the screen is 72, thus the scale factor
+@@ -515,7 +531,7 @@
+         return QFontEngineFT::create(*fontData, fontDef.pixelSize,
+             static_cast<QFont::HintingPreference>(fontDef.hintingPreference));
+     } else if (NSURL *url = descriptorAttribute<NSURL>(descriptor, kCTFontURLAttribute)) {
+-        Q_ASSERT(url.fileURL);
++        Q_ASSERT([url isFileURL]);
+         QFontEngine::FaceId faceId;
+         faceId.filename = QString::fromNSString(url.path).toUtf8();
+         return QFontEngineFT::create(fontDef, faceId);
+@@ -552,8 +568,25 @@
+         return nullptr;
+     }
+ 
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MIN_REQUIRED < 60000
++    // The font's cascade attribute predates the newer language-list API.
++    CFArrayRef cascadeList = CFArrayRef(CTFontCopyAttribute(font, kCTFontCascadeListAttribute));
++    if (!cascadeList || !CFArrayGetCount(cascadeList)) {
++        if (cascadeList)
++            CFRelease(cascadeList);
++        // Enumerate real installed families; the caller orders them by script.
++        CFMutableArrayRef families = CFArrayCreateMutable(nullptr, 0, &kCFTypeArrayCallBacks);
++        for (NSString *name in [UIFont familyNames]) {
++            QCFType<CTFontDescriptorRef> fallback = descriptorForFamily(QString::fromNSString(name));
++            if (fallback)
++                CFArrayAppendValue(families, fallback);
++        }
++        cascadeList = families;
++    }
++#else
+     CFArrayRef cascadeList = CFArrayRef(CTFontCopyDefaultCascadeListForLanguages(font,
+         (CFArrayRef)[NSUserDefaults.standardUserDefaults stringArrayForKey:@"AppleLanguages"]));
++#endif
+ 
+     if (!cascadeList) {
+         qCWarning(lcQpaFonts) << "Failed to create fallback cascade list for" << descriptor;
+@@ -590,7 +623,13 @@
+     static const CGFloat kDefaultSizeForRequestedUIType = 0.0;
+     QCFType<CTFontRef> ctFont = CTFontCreateUIFontForLanguage(
+         uiType, kDefaultSizeForRequestedUIType, nullptr);
+-    return CTFontCopyFontDescriptor(ctFont);
++#if defined(Q_OS_IOS)
++    if (!ctFont) {
++        UIFont *fallback = [UIFont systemFontOfSize:[UIFont systemFontSize]];
++        ctFont = CTFontCreateWithName((CFStringRef)[fallback fontName], [fallback pointSize], nullptr);
++    }
++#endif
++    return ctFont ? CTFontCopyFontDescriptor(ctFont) : nullptr;
+ }
+ 
+ CTFontDescriptorRef descriptorForStyle(QFont::StyleHint styleHint)
+@@ -633,7 +672,8 @@
+             CFMutableArrayRef tmp = CFArrayCreateMutable(kCFAllocatorDefault, 0, &kCFTypeArrayCallBacks);
+             CFArrayAppendValue(tmp, styleDescriptor);
+             QCFType<CFArrayRef> styleFallbacks = fallbacksForDescriptor(styleDescriptor);
+-            CFArrayAppendArray(tmp, styleFallbacks, CFRangeMake(0, CFArrayGetCount(styleFallbacks)));
++            if (styleFallbacks)
++                CFArrayAppendArray(tmp, styleFallbacks, CFRangeMake(0, CFArrayGetCount(styleFallbacks)));
+             fallbackFonts = tmp;
+         }
+     }
+@@ -720,6 +760,35 @@
+ {
+     QCFType<CFArrayRef> fonts;
+ 
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MIN_REQUIRED < 70000
++    QByteArray data = fontData;
++    if (data.isEmpty()) {
++        QFile file(fileName);
++        if (!file.open(QIODevice::ReadOnly))
++            return QStringList();
++        data = file.readAll();
++    }
++    QCFType<CFDataRef> ownedData = CFDataCreate(nullptr, (const UInt8 *)data.constData(), data.size());
++    QCFType<CGDataProviderRef> provider = CGDataProviderCreateWithCFData(ownedData);
++    QCFType<CGFontRef> graphicsFont = CGFontCreateWithDataProvider(provider);
++    if (!graphicsFont)
++        return QStringList();
++    QCFType<CTFontRef> font = CTFontCreateWithGraphicsFont(graphicsFont, 0, nullptr, nullptr);
++    if (!font)
++        return QStringList();
++    QCFType<CTFontDescriptorRef> descriptor = CTFontCopyFontDescriptor(font);
++    if (!descriptor)
++        return QStringList();
++    QScopedPointer<QByteArray> storedData(new QByteArray(data));
++    NSDictionary *attributes = @{ kQtFontDataAttribute : [NSValue valueWithPointer:storedData.data()] };
++    descriptor = CTFontDescriptorCreateCopyWithAttributes(descriptor, (CFDictionaryRef)attributes);
++    if (!descriptor)
++        return QStringList();
++    storedData.take(); // Owned by releaseHandle() after population below.
++    CFMutableArrayRef array = CFArrayCreateMutable(nullptr, 0, &kCFTypeArrayCallBacks);
++    CFArrayAppendValue(array, descriptor);
++    fonts = array;
++#else
+     if (!fontData.isEmpty()) {
+         QCFType<CFDataRef> fontDataReference = fontData.toRawCFData();
+         if (QCFType<CTFontDescriptorRef> descriptor = CTFontManagerCreateFontDescriptorFromData(fontDataReference)) {
+@@ -735,6 +804,7 @@
+         QCFType<CFURLRef> fontURL = QUrl::fromLocalFile(fileName).toCFURL();
+         fonts = CTFontManagerCreateFontDescriptorsFromURL(fontURL);
+     }
++#endif
+ 
+     if (!fonts)
+         return QStringList();
+@@ -838,7 +908,8 @@
+ 
+ static CTFontDescriptorRef fontDescriptorFromTheme(QPlatformTheme::Font f)
+ {
+-#if defined(QT_PLATFORM_UIKIT)
++#if defined(QT_PLATFORM_UIKIT) && __IPHONE_OS_VERSION_MAX_ALLOWED >= 70000
++    if (__builtin_available(iOS 7.0, *)) {
+     // Use Dynamic Type to resolve theme fonts if possible, to get
+     // correct font sizes and style based on user configuration.
+     NSString *textStyle = 0;
+@@ -870,6 +941,7 @@
+         UIFontDescriptor *desc = [UIFontDescriptor preferredFontDescriptorWithTextStyle:textStyle];
+         return static_cast<CTFontDescriptorRef>(CFBridgingRetain(desc));
+     }
++    }
+ #endif // Q_OS_IOS, Q_OS_TVOS, Q_OS_WATCHOS
+ 
+     // macOS default case and iOS fallback case
+diff --git a/qtbase/src/platformsupport/fontdatabases/mac/qfontengine_coretext.mm b/qtbase/src/platformsupport/fontdatabases/mac/qfontengine_coretext.mm
+--- a/qtbase/src/platformsupport/fontdatabases/mac/qfontengine_coretext.mm
++++ b/qtbase/src/platformsupport/fontdatabases/mac/qfontengine_coretext.mm
+@@ -72,6 +72,17 @@
+ #define kCTFontWeightBold NSFontWeightBold
+ #define kCTFontWeightHeavy NSFontWeightHeavy
+ #define kCTFontWeightBlack NSFontWeightBlack
++#elif defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MIN_REQUIRED < 80200
++// CoreText normalized weight coordinates; no UIKit weight globals before 8.2.
++#define kCTFontWeightUltraLight (-0.8)
++#define kCTFontWeightThin (-0.6)
++#define kCTFontWeightLight (-0.4)
++#define kCTFontWeightRegular 0.0
++#define kCTFontWeightMedium 0.23
++#define kCTFontWeightSemibold 0.3
++#define kCTFontWeightBold 0.4
++#define kCTFontWeightHeavy 0.56
++#define kCTFontWeightBlack 0.62
+ #elif defined(QT_PLATFORM_UIKIT)
+ #define kCTFontWeightUltraLight UIFontWeightUltraLight
+ #define kCTFontWeightThin UIFontWeightThin
+@@ -783,7 +794,7 @@
+     if (!im.width() || !im.height())
+         return im;
+ 
+-    QCFType<CGColorSpaceRef> colorspace = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
++    QCFType<CGColorSpaceRef> colorspace = qt_mac_createRGBColorSpace();
+     QCFType<CGContextRef> ctx = CGBitmapContextCreate(im.bits(), im.width(), im.height(),
+                                              8, im.bytesPerLine(), colorspace,
+                                              qt_mac_bitmapInfoForImage(im));
+diff --git a/qtbase/src/platformsupport/fontdatabases/mac/qfontengine_coretext_p.h b/qtbase/src/platformsupport/fontdatabases/mac/qfontengine_coretext_p.h
+--- a/qtbase/src/platformsupport/fontdatabases/mac/qfontengine_coretext_p.h
++++ b/qtbase/src/platformsupport/fontdatabases/mac/qfontengine_coretext_p.h
+@@ -61,6 +61,22 @@
+ #include <CoreText/CoreText.h>
+ #include <CoreGraphics/CoreGraphics.h>
+ #endif
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000
++// CoreText renamed these existing enum values in newer SDKs.
++#define kCTFontUIFontEmphasizedSystem kCTFontEmphasizedSystemFontType
++#define kCTFontUIFontMenuItem kCTFontMenuItemFontType
++#define kCTFontUIFontMiniSystem kCTFontMiniSystemFontType
++#define kCTFontUIFontPushButton kCTFontPushButtonFontType
++#define kCTFontUIFontSmallSystem kCTFontSmallSystemFontType
++#define kCTFontUIFontSmallToolbar kCTFontSmallToolbarFontType
++#define kCTFontUIFontSystem kCTFontSystemFontType
++#define kCTFontUIFontToolTip kCTFontToolTipFontType
++#define kCTFontUIFontUserFixedPitch kCTFontUserFixedPitchFontType
++#define kCTFontUIFontViews kCTFontViewsFontType
++#define kCTFontUIFontWindowTitle kCTFontWindowTitleFontType
++#define kCTFontOrientationHorizontal kCTFontHorizontalOrientation
++#endif
++
+ 
+ QT_BEGIN_NAMESPACE
+ 
+diff --git a/qtbase/src/plugins/platforms/ios/kernel.pro b/qtbase/src/plugins/platforms/ios/kernel.pro
+--- a/qtbase/src/plugins/platforms/ios/kernel.pro
++++ b/qtbase/src/plugins/platforms/ios/kernel.pro
+@@ -76,3 +76,11 @@
+ PLUGIN_CLASS_NAME = QIOSIntegrationPlugin
+ !equals(TARGET, $$QT_DEFAULT_QPA_PLUGIN): PLUGIN_EXTENDS = -
+ load(qt_plugin)
++
++# Import original QuartzCore declarations before the Qt slots macro.
++QMAKE_CXXFLAGS += -include $$PWD/qioslegacycompat.h
++# UIKit before iOS8 has no document picker or UIAlertController. Let Qt's
++# existing cross-platform dialogs handle these requests.
++!versionAtLeast(QMAKE_MAC_SDK_VERSION, 8.0) {
++    OBJECTIVE_SOURCES -= qiosfiledialog.mm qiosdocumentpickercontroller.mm qiosmessagedialog.mm
++}
+diff --git a/qtbase/src/plugins/platforms/ios/optional/nsphotolibrarysupport/qiosfileengineassetslibrary.mm b/qtbase/src/plugins/platforms/ios/optional/nsphotolibrarysupport/qiosfileengineassetslibrary.mm
+--- a/qtbase/src/plugins/platforms/ios/optional/nsphotolibrarysupport/qiosfileengineassetslibrary.mm
++++ b/qtbase/src/plugins/platforms/ios/optional/nsphotolibrarysupport/qiosfileengineassetslibrary.mm
+@@ -58,6 +58,10 @@
+ 
+ static bool ensureAuthorizationDialogNotBlocked()
+ {
++#if __IPHONE_OS_VERSION_MAX_ALLOWED < 60000
++    // Explicit photo-library authorization was added in iOS6.
++    return true;
++#else
+     if ([ALAssetsLibrary authorizationStatus] != ALAuthorizationStatusNotDetermined)
+         return true;
+ 
+@@ -79,6 +83,7 @@
+     }
+ 
+     return true;
++#endif
+ }
+ 
+ // -------------------------------------------------------------------------
+@@ -232,6 +237,7 @@
+             m_assetLibrary = [[ALAssetsLibrary alloc] init];
+             [m_assetLibrary assetForURL:url resultBlock:^(ALAsset *asset) {
+ 
++#if __IPHONE_OS_VERSION_MAX_ALLOWED >= 50000
+                 if (!asset) {
+                     // When an asset couldn't be loaded, chances are that it belongs to ALAssetsGroupPhotoStream.
+                     // Such assets can be stored in the cloud and might need to be downloaded first. Unfortunately,
+@@ -240,13 +246,14 @@
+                     QIOSAssetEnumerator e(m_assetLibrary, ALAssetsGroupPhotoStream);
+                     while (e.hasNext()) {
+                         ALAsset *a = e.next();
+-                        QString url = QUrl::fromNSURL([a valueForProperty:ALAssetPropertyAssetURL]).toString();
++                        QString url = QUrl::fromNSURL([[a defaultRepresentation] url]).toString();
+                         if (url == assetUrl) {
+                             asset = a;
+                             break;
+                         }
+                     }
+                 }
++#endif
+ 
+                 if (!asset)
+                     engine->setError(QFile::OpenError, QLatin1String("could not open image"));
+@@ -309,7 +316,7 @@
+         // creating a new ALAsset just to verify its existence, which will be especially
+         // costly for assets belonging to ALAssetsGroupPhotoStream.
+         ALAsset *asset = m_enumerator->next();
+-        QString url = QUrl::fromNSURL([asset valueForProperty:ALAssetPropertyAssetURL]).toString();
++        QString url = QUrl::fromNSURL([[asset defaultRepresentation] url]).toString();
+         g_iteratorCurrentUrl.setLocalData(url);
+         return url;
+     }
+@@ -383,8 +390,10 @@
+     if (type & FlagsMask)
+         flags |= ExistsFlag;
+     if (type & PermsMask) {
++#if __IPHONE_OS_VERSION_MAX_ALLOWED >= 60000
+         ALAuthorizationStatus status = [ALAssetsLibrary authorizationStatus];
+         if (status != ALAuthorizationStatusRestricted && status != ALAuthorizationStatusDenied)
++#endif
+             flags |= ReadOwnerPerm | ReadUserPerm | ReadGroupPerm | ReadOtherPerm;
+     }
+     if (type & TypesMask)
+diff --git a/qtbase/src/plugins/platforms/ios/optional/nsphotolibrarysupport/qiosimagepickercontroller.mm b/qtbase/src/plugins/platforms/ios/optional/nsphotolibrarysupport/qiosimagepickercontroller.mm
+--- a/qtbase/src/plugins/platforms/ios/optional/nsphotolibrarysupport/qiosimagepickercontroller.mm
++++ b/qtbase/src/plugins/platforms/ios/optional/nsphotolibrarysupport/qiosimagepickercontroller.mm
+@@ -59,7 +59,7 @@
+ - (void)imagePickerController:(UIImagePickerController *)picker didFinishPickingMediaWithInfo:(NSDictionary *)info
+ {
+     Q_UNUSED(picker);
+-    NSURL *url = info[UIImagePickerControllerReferenceURL];
++    NSURL *url = [info objectForKey:UIImagePickerControllerReferenceURL];
+     QUrl fileUrl = QUrl::fromLocalFile(QString::fromNSString(url.description));
+     m_fileDialog->selectedFilesChanged(QList<QUrl>() << fileUrl);
+     emit m_fileDialog->accept();
+diff --git a/qtbase/src/plugins/platforms/ios/qiosapplicationdelegate.mm b/qtbase/src/plugins/platforms/ios/qiosapplicationdelegate.mm
+--- a/qtbase/src/plugins/platforms/ios/qiosapplicationdelegate.mm
++++ b/qtbase/src/plugins/platforms/ios/qiosapplicationdelegate.mm
+@@ -50,7 +50,8 @@
+ 
+ @implementation QIOSApplicationDelegate
+ 
+-- (BOOL)application:(UIApplication *)application continueUserActivity:(NSUserActivity *)userActivity restorationHandler:(void (^)(NSArray<id<UIUserActivityRestoring>> *restorableObjects))restorationHandler
++#if __IPHONE_OS_VERSION_MAX_ALLOWED >= 80000
++- (BOOL)application:(UIApplication *)application continueUserActivity:(NSUserActivity *)userActivity restorationHandler:(void (^)(NSArray *restorableObjects))restorationHandler
+ {
+     Q_UNUSED(application);
+     Q_UNUSED(restorationHandler);
+@@ -69,11 +70,21 @@
+ 
+     return NO;
+ }
++#endif
+ 
+-- (BOOL)application:(UIApplication *)application openURL:(NSURL *)url options:(NSDictionary<UIApplicationOpenURLOptionsKey, id> *)options
++#if __IPHONE_OS_VERSION_MAX_ALLOWED >= 90000
++- (BOOL)application:(UIApplication *)application openURL:(NSURL *)url options:(NSDictionary *)options
++#else
++- (BOOL)application:(UIApplication *)application openURL:(NSURL *)url sourceApplication:(NSString *)sourceApplication annotation:(id)annotation
++#endif
+ {
+     Q_UNUSED(application);
++#if __IPHONE_OS_VERSION_MAX_ALLOWED >= 90000
+     Q_UNUSED(options);
++#else
++    Q_UNUSED(sourceApplication);
++    Q_UNUSED(annotation);
++#endif
+ 
+     if (!QGuiApplication::instance())
+         return NO;
+diff --git a/qtbase/src/plugins/platforms/ios/qiosapplicationstate.mm b/qtbase/src/plugins/platforms/ios/qiosapplicationstate.mm
+--- a/qtbase/src/plugins/platforms/ios/qiosapplicationstate.mm
++++ b/qtbase/src/plugins/platforms/ios/qiosapplicationstate.mm
+@@ -52,19 +52,24 @@
+ 
+ static void qRegisterApplicationStateNotifications()
+ {
++    QMacAutoReleasePool pool;
+     NSNotificationCenter *notificationCenter = [NSNotificationCenter defaultCenter];
+     NSOperationQueue *mainQueue = [NSOperationQueue mainQueue];
+ 
+     // Map between notifications and corresponding application state. Note that
+     // there's no separate notification for moving to UIApplicationStateInactive,
+     // so we use UIApplicationWillResignActiveNotification as an intermediate.
+-    using NotificationMap = QMap<NSNotificationName, UIApplicationState>;
+-    static auto notifications = qt_apple_isApplicationExtension() ? NotificationMap{
++    using NotificationMap = QMap<NSString *, UIApplicationState>;
++    static auto notifications =
++#if __IPHONE_OS_VERSION_MAX_ALLOWED >= 80000
++    qt_apple_isApplicationExtension() ? NotificationMap{
+         { NSExtensionHostWillEnterForegroundNotification, UIApplicationStateInactive },
+         { NSExtensionHostDidBecomeActiveNotification, UIApplicationStateActive },
+         { NSExtensionHostWillResignActiveNotification, UIApplicationStateInactive },
+         { NSExtensionHostDidEnterBackgroundNotification, UIApplicationStateBackground },
+-    } : NotificationMap{
++    } :
++#endif
++    NotificationMap{
+         { UIApplicationWillEnterForegroundNotification, UIApplicationStateInactive },
+         { UIApplicationDidBecomeActiveNotification, UIApplicationStateActive },
+         { UIApplicationWillResignActiveNotification, UIApplicationStateInactive },
+diff --git a/qtbase/src/plugins/platforms/ios/qiosbackingstore.mm b/qtbase/src/plugins/platforms/ios/qiosbackingstore.mm
+--- a/qtbase/src/plugins/platforms/ios/qiosbackingstore.mm
++++ b/qtbase/src/plugins/platforms/ios/qiosbackingstore.mm
+@@ -85,7 +85,10 @@
+     }
+ 
+     static QPlatformTextureList emptyTextureList;
+-    composeAndFlush(window, region, offset, &emptyTextureList, false);
++    // Preserve the backing-store alpha when UIKit composites this layer.
++    // Clearing alpha to one makes transparent corners opaque black.
++    composeAndFlush(window, region, offset, &emptyTextureList,
++                    window->format().alphaBufferSize() > 0);
+ }
+ 
+ QT_END_NAMESPACE
+diff --git a/qtbase/src/plugins/platforms/ios/qiosclipboard.mm b/qtbase/src/plugins/platforms/ios/qiosclipboard.mm
+--- a/qtbase/src/plugins/platforms/ios/qiosclipboard.mm
++++ b/qtbase/src/plugins/platforms/ios/qiosclipboard.mm
+@@ -147,7 +147,7 @@
+ {
+     QStringList foundMimeTypes;
+     UIPasteboard *pb = [UIPasteboard pasteboardWithQClipboardMode:m_mode];
+-    NSArray<NSString *> *pasteboardTypes = [pb pasteboardTypes];
++    NSArray *pasteboardTypes = [pb pasteboardTypes];
+ 
+     for (NSUInteger i = 0; i < [pasteboardTypes count]; ++i) {
+         QString uti = QString::fromNSString([pasteboardTypes objectAtIndex:i]);
+@@ -162,7 +162,7 @@
+ QVariant QIOSMimeData::retrieveData(const QString &mimeType, QVariant::Type) const
+ {
+     UIPasteboard *pb = [UIPasteboard pasteboardWithQClipboardMode:m_mode];
+-    NSArray<NSString *> *pasteboardTypes = [pb pasteboardTypes];
++    NSArray *pasteboardTypes = [pb pasteboardTypes];
+ 
+     foreach (QMacInternalPasteboardMime *converter,
+              QMacInternalPasteboardMime::all(QMacInternalPasteboardMime::MIME_ALL)) {
+@@ -211,12 +211,12 @@
+ 
+     UIPasteboard *pb = [UIPasteboard pasteboardWithQClipboardMode:mode];
+     if (!mimeData) {
+-        pb.items = [NSArray<NSDictionary<NSString *, id> *> array];
++        pb.items = [NSArray array];
+         return;
+     }
+ 
+     mimeData->deleteLater();
+-    NSMutableDictionary<NSString *, id> *pbItem = [NSMutableDictionary<NSString *, id> dictionaryWithCapacity:mimeData->formats().size()];
++    NSMutableDictionary *pbItem = [NSMutableDictionary dictionaryWithCapacity:mimeData->formats().size()];
+ 
+     foreach (const QString &mimeType, mimeData->formats()) {
+         foreach (QMacInternalPasteboardMime *converter,
+diff --git a/qtbase/src/plugins/platforms/ios/qioscontext.mm b/qtbase/src/plugins/platforms/ios/qioscontext.mm
+--- a/qtbase/src/plugins/platforms/ios/qioscontext.mm
++++ b/qtbase/src/plugins/platforms/ios/qioscontext.mm
+@@ -50,6 +50,7 @@
+ #import <OpenGLES/EAGL.h>
+ #import <OpenGLES/ES2/glext.h>
+ #import <QuartzCore/CAEAGLLayer.h>
++#import <QuartzCore/CATransaction.h>
+ 
+ QT_BEGIN_NAMESPACE
+ 
+@@ -64,7 +65,12 @@
+     m_format.setRenderableType(QSurfaceFormat::OpenGLES);
+ 
+     EAGLSharegroup *shareGroup = m_sharedContext ? [m_sharedContext->m_eaglContext sharegroup] : nil;
+-    const int preferredVersion = m_format.majorVersion() == 1 ? kEAGLRenderingAPIOpenGLES1 : kEAGLRenderingAPIOpenGLES3;
++    const int preferredVersion = m_format.majorVersion() == 1 ? kEAGLRenderingAPIOpenGLES1 :
++#if __IPHONE_OS_VERSION_MAX_ALLOWED >= 70000
++        kEAGLRenderingAPIOpenGLES3;
++#else
++        kEAGLRenderingAPIOpenGLES2;
++#endif
+     for (int version = preferredVersion; !m_eaglContext && version >= m_format.majorVersion(); --version)
+         m_eaglContext = [[EAGLContext alloc] initWithAPI:EAGLRenderingAPI(version) sharegroup:shareGroup];
+ 
+@@ -237,6 +243,13 @@
+     [EAGLContext setCurrentContext:m_eaglContext];
+     glBindRenderbuffer(GL_RENDERBUFFER, framebufferObject.colorRenderbuffer);
+     [m_eaglContext presentRenderbuffer:GL_RENDERBUFFER];
++#if __IPHONE_OS_VERSION_MAX_ALLOWED < 50000
++    // This UIKit does not publish implicit layer transactions for render
++    // workers without a CFRunLoop. Publish the drawable after presentation,
++    // otherwise Qt3D can render valid captures behind an unchanged white view.
++    if (![NSThread isMainThread])
++        [CATransaction flush];
++#endif
+ }
+ 
+ QIOSContext::FramebufferObject &QIOSContext::backingFramebufferObjectFor(QPlatformSurface *surface) const
+diff --git a/qtbase/src/plugins/platforms/ios/qioseventdispatcher.mm b/qtbase/src/plugins/platforms/ios/qioseventdispatcher.mm
+--- a/qtbase/src/plugins/platforms/ios/qioseventdispatcher.mm
++++ b/qtbase/src/plugins/platforms/ios/qioseventdispatcher.mm
+@@ -251,13 +251,24 @@
+     kJumpedFromUserMainTrampoline,
+ };
+ 
++#if __IPHONE_OS_VERSION_MIN_REQUIRED < 60000
++// Pre-LC_MAIN executables enter via crt1.o, which calls the actual main().
++// GUI applications rename their ordinary entry point to qMain, as on Win32.
++int qMain(int argc, char *argv[]);
++extern "C" int main(int argc, char *argv[])
++{
++    return qt_main_wrapper(argc, argv);
++}
++#else
+ extern "C" int main(int argc, char *argv[]);
++#endif
+ 
+ static void __attribute__((noinline, noreturn)) user_main_trampoline()
+ {
+-    NSArray<NSString *> *arguments = [[NSProcessInfo processInfo] arguments];
++    NSArray *arguments = [[NSProcessInfo processInfo] arguments];
+     int argc = arguments.count;
+-    char **argv = new char*[argc];
++    char **argv = new char*[argc + 1];
++    argv[argc] = nullptr;
+ 
+     for (int i = 0; i < argc; ++i) {
+         NSString *arg = [arguments objectAtIndex:i];
+@@ -270,7 +281,11 @@
+             qFatal("Could not convert argv[%d] to C string", i);
+     }
+ 
++#if __IPHONE_OS_VERSION_MIN_REQUIRED < 60000
++    int exitCode = qMain(argc, argv);
++#else
+     int exitCode = main(argc, argv);
++#endif
+     delete[] argv;
+ 
+     logActivity.applicationDidFinishLaunching.enter();
+@@ -305,6 +320,7 @@
+ 
+ + (void)load
+ {
++    QT_PREPEND_NAMESPACE(QMacAutoReleasePool) pool;
+     [[NSNotificationCenter defaultCenter]
+         addObserver:self
+         selector:@selector(applicationDidFinishLaunching:)
+@@ -348,8 +364,9 @@
+         // can return from this function and let UIApplicationMain finish its job.
+         // This results in running Qt's application eventloop as a nested runloop.
+         qCDebug(lcEventDispatcher) << "Scheduling main() on next run-loop pass";
+-        CFRunLoopTimerRef userMainTimer = CFRunLoopTimerCreateWithHandler(kCFAllocatorDefault,
+-             CFAbsoluteTimeGetCurrent(), 0, 0, 0, ^(CFRunLoopTimerRef) { user_main_trampoline(); });
++        CFRunLoopTimerRef userMainTimer = CFRunLoopTimerCreate(kCFAllocatorDefault,
++             CFAbsoluteTimeGetCurrent(), 0, 0, 0,
++             [](CFRunLoopTimerRef, void *) { user_main_trampoline(); }, nullptr);
+         CFRunLoopAddTimer(CFRunLoopGetMain(), userMainTimer, kCFRunLoopCommonModes);
+         CFRelease(userMainTimer);
+         return;
+diff --git a/qtbase/src/plugins/platforms/ios/qiosinputcontext.mm b/qtbase/src/plugins/platforms/ios/qiosinputcontext.mm
+--- a/qtbase/src/plugins/platforms/ios/qiosinputcontext.mm
++++ b/qtbase/src/plugins/platforms/ios/qiosinputcontext.mm
+@@ -135,7 +135,13 @@
+             name:UIKeyboardDidHideNotification object:nil];
+         [notificationCenter addObserver:self
+             selector:@selector(keyboardDidChangeFrame:)
+-            name:UIKeyboardDidChangeFrameNotification object:nil];
++            name:
++#if __IPHONE_OS_VERSION_MAX_ALLOWED >= 50000
++            UIKeyboardDidChangeFrameNotification
++#else
++            UIKeyboardDidShowNotification
++#endif
++ object:nil];
+ #endif
+     }
+ 
+@@ -580,7 +586,7 @@
+ 
+             // Raise all known windows to above the status-bar if we're scrolling the screen,
+             // while keeping the relative window level between the windows the same.
+-            NSArray<UIWindow *> *applicationWindows = [qt_apple_sharedApplication() windows];
++            NSArray *applicationWindows = [qt_apple_sharedApplication() windows];
+             static QHash<UIWindow *, UIWindowLevel> originalWindowLevels;
+             for (UIWindow *window in applicationWindows) {
+                 if (keyboardScrollIsActive && !originalWindowLevels.contains(window))
+diff --git a/qtbase/src/plugins/platforms/ios/qiosintegration.mm b/qtbase/src/plugins/platforms/ios/qiosintegration.mm
+--- a/qtbase/src/plugins/platforms/ios/qiosintegration.mm
++++ b/qtbase/src/plugins/platforms/ios/qiosintegration.mm
+@@ -100,7 +100,7 @@
+ void QIOSIntegration::initialize()
+ {
+     UIScreen *mainScreen = [UIScreen mainScreen];
+-    NSMutableArray<UIScreen *> *screens = [[[UIScreen screens] mutableCopy] autorelease];
++    NSMutableArray *screens = [[[UIScreen screens] mutableCopy] autorelease];
+     if (![screens containsObject:mainScreen]) {
+         // Fallback for iOS 7.1 (QTBUG-42345)
+         [screens insertObject:mainScreen atIndex:0];
+@@ -115,8 +115,10 @@
+     m_touchDevice = new QTouchDevice;
+     m_touchDevice->setType(QTouchDevice::TouchScreen);
+     QTouchDevice::Capabilities touchCapabilities = QTouchDevice::Position | QTouchDevice::NormalizedPosition;
++#if __IPHONE_OS_VERSION_MAX_ALLOWED >= 90000
+     if (mainScreen.traitCollection.forceTouchCapability == UIForceTouchCapabilityAvailable)
+         touchCapabilities |= QTouchDevice::Pressure;
++#endif
+     m_touchDevice->setCapabilities(touchCapabilities);
+     QWindowSystemInterface::registerTouchDevice(m_touchDevice);
+ #if QT_CONFIG(tabletevent)
+diff --git a/qtbase/src/plugins/platforms/ios/qioslegacycompat.h b/qtbase/src/plugins/platforms/ios/qioslegacycompat.h
+new file mode 100644
+--- /dev/null
++++ b/qtbase/src/plugins/platforms/ios/qioslegacycompat.h
+@@ -0,0 +1,19 @@
++// SPDX-License-Identifier: LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
++// Copyright (C) 2026 OpenKaryon
++#pragma once
++#ifdef __OBJC__
++#pragma push_macro("slots")
++#undef slots
++#import <UIKit/UIKit.h>
++#import <QuartzCore/QuartzCore.h>
++#pragma pop_macro("slots")
++#if __IPHONE_OS_VERSION_MAX_ALLOWED < 60000
++#define UIInterfaceOrientationUnknown UIInterfaceOrientation(0)
++#define NSWritingDirection UITextWritingDirection
++#define NSWritingDirectionLeftToRight UITextWritingDirectionLeftToRight
++#define NSWritingDirectionRightToLeft UITextWritingDirectionRightToLeft
++#endif
++#ifndef TARGET_OS_SIMULATOR
++#define TARGET_OS_SIMULATOR TARGET_IPHONE_SIMULATOR
++#endif
++#endif
+diff --git a/qtbase/src/plugins/platforms/ios/qiosmenu.mm b/qtbase/src/plugins/platforms/ios/qiosmenu.mm
+--- a/qtbase/src/plugins/platforms/ios/qiosmenu.mm
++++ b/qtbase/src/plugins/platforms/ios/qiosmenu.mm
+@@ -91,7 +91,7 @@
+ - (void)setVisibleMenuItems:(const QIOSMenuItemList &)visibleMenuItems
+ {
+     m_visibleMenuItems = visibleMenuItems;
+-    NSMutableArray<UIMenuItem *> *menuItemArray = [NSMutableArray<UIMenuItem *> arrayWithCapacity:m_visibleMenuItems.size()];
++    NSMutableArray *menuItemArray = [NSMutableArray arrayWithCapacity:m_visibleMenuItems.size()];
+     // Create an array of UIMenuItems, one for each visible QIOSMenuItem. Each
+     // UIMenuItem needs a callback assigned, so we assign one of the placeholder methods
+     // added to UIWindow (QIOSMenuActionTargets) below. Each method knows its own index, which
+diff --git a/qtbase/src/plugins/platforms/ios/qiosscreen.mm b/qtbase/src/plugins/platforms/ios/qiosscreen.mm
+--- a/qtbase/src/plugins/platforms/ios/qiosscreen.mm
++++ b/qtbase/src/plugins/platforms/ios/qiosscreen.mm
+@@ -177,9 +177,25 @@
+ 
+ @interface UIScreen (Compatibility)
+ @property (nonatomic, readonly) CGRect qt_applicationFrame;
++@property (nonatomic, readonly) CGRect qt_nativeBounds;
+ @end
+ 
+ @implementation UIScreen (Compatibility)
++- (CGRect)qt_nativeBounds
++{
++#if __IPHONE_OS_VERSION_MAX_ALLOWED >= 80000
++    if (__builtin_available(iOS 8.0, *))
++        return self.nativeBounds;
++#endif
++    CGRect result = self.bounds;
++    CGFloat scale = self.scale;
++    result.origin.x *= scale;
++    result.origin.y *= scale;
++    result.size.width *= scale;
++    result.size.height *= scale;
++    return result;
++}
++
+ - (CGRect)qt_applicationFrame
+ {
+ #ifdef Q_OS_IOS
+@@ -208,6 +224,7 @@
+     [super sendEvent:event];
+ }
+ 
++#if __IPHONE_OS_VERSION_MAX_ALLOWED >= 120000
+ - (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection
+ {
+     [super traitCollectionDidChange:previousTraitCollection];
+@@ -221,6 +238,7 @@
+         }
+     }
+ }
++#endif
+ 
+ @end
+ 
+@@ -385,7 +403,7 @@
+         // before being output on the physical display. We have to take this into account when
+         // computing the physical size. Note that unlike the native bounds, the physical size
+         // follows the primary orientation of the screen.
+-        const QRectF physicalGeometry = mapBetween(nativeOrientation(), primaryOrientation, QRectF::fromCGRect(m_uiScreen.nativeBounds).toRect());
++        const QRectF physicalGeometry = mapBetween(nativeOrientation(), primaryOrientation, QRectF::fromCGRect([m_uiScreen qt_nativeBounds]).toRect());
+ 
+         static const qreal millimetersPerInch = 25.4;
+         m_physicalSize = physicalGeometry.size() / m_physicalDpi * millimetersPerInch;
+@@ -491,14 +509,18 @@
+ 
+ qreal QIOSScreen::refreshRate() const
+ {
+-    return m_uiScreen.maximumFramesPerSecond;
++#if __IPHONE_OS_VERSION_MAX_ALLOWED >= 100000
++    if (__builtin_available(iOS 10.0, *))
++        return m_uiScreen.maximumFramesPerSecond;
++#endif
++    return m_displayLink.duration > 0 ? 1.0 / m_displayLink.duration : 60.0;
+ }
+ 
+ Qt::ScreenOrientation QIOSScreen::nativeOrientation() const
+ {
+     CGRect nativeBounds =
+ #if defined(Q_OS_IOS)
+-        m_uiScreen.nativeBounds;
++        [m_uiScreen qt_nativeBounds];
+ #else
+         m_uiScreen.bounds;
+ #endif
+@@ -576,7 +598,12 @@
+     // translated the graphics context, and are potentially drawing into a smaller
+     // context than the full window, the resulting image will be a subsection of the
+     // full screen.
+-    [m_uiWindow drawViewHierarchyInRect:m_uiWindow.bounds afterScreenUpdates:NO];
++#if __IPHONE_OS_VERSION_MAX_ALLOWED >= 70000
++    if (__builtin_available(iOS 7.0, *))
++        [m_uiWindow drawViewHierarchyInRect:m_uiWindow.bounds afterScreenUpdates:NO];
++    else
++#endif
++        [m_uiWindow.layer renderInContext:context];
+ 
+     UIImage *screenshot = UIGraphicsGetImageFromCurrentImageContext();
+     UIGraphicsEndImageContext();
+diff --git a/qtbase/src/plugins/platforms/ios/qiostextinputoverlay.mm b/qtbase/src/plugins/platforms/ios/qiostextinputoverlay.mm
+--- a/qtbase/src/plugins/platforms/ios/qiostextinputoverlay.mm
++++ b/qtbase/src/plugins/platforms/ios/qiostextinputoverlay.mm
+@@ -285,7 +285,19 @@
+      // the focal point with the requested offset.
+      executeBlockWithoutAnimation(^{
+          if (_pendingSnapshotUpdate) {
+-             UIView *newSnapshot = [_targetView snapshotViewAfterScreenUpdates:NO];
++             UIView *newSnapshot = nil;
++#if __IPHONE_OS_VERSION_MAX_ALLOWED >= 70000
++             if (__builtin_available(iOS 7.0, *))
++                 newSnapshot = [_targetView snapshotViewAfterScreenUpdates:NO];
++             else
++#endif
++             {
++                 UIGraphicsBeginImageContextWithOptions(_targetView.bounds.size, NO, 0.0);
++                 [_targetView.layer renderInContext:UIGraphicsGetCurrentContext()];
++                 UIImage *image = UIGraphicsGetImageFromCurrentImageContext();
++                 UIGraphicsEndImageContext();
++                 newSnapshot = [[[UIImageView alloc] initWithImage:image] autorelease];
++             }
+              [_snapshotView.layer removeFromSuperlayer];
+              [_snapshotView release];
+              _snapshotView = [newSnapshot retain];
+@@ -308,7 +320,10 @@
+ 
+ // -------------------------------------------------------------------------
+ 
+-@interface QIOSHandleLayer : CALayer <CAAnimationDelegate>
++@interface QIOSHandleLayer : CALayer
++#if __IPHONE_OS_VERSION_MAX_ALLOWED >= 100000
++    <CAAnimationDelegate>
++#endif
+ @property (nonatomic, assign) CGRect cursorRectangle;
+ @property (nonatomic, assign) CGFloat handleScale;
+ @property (nonatomic, assign) BOOL visible;
+diff --git a/qtbase/src/plugins/platforms/ios/qiostextresponder.h b/qtbase/src/plugins/platforms/ios/qiostextresponder.h
+--- a/qtbase/src/plugins/platforms/ios/qiostextresponder.h
++++ b/qtbase/src/plugins/platforms/ios/qiostextresponder.h
+@@ -61,7 +61,9 @@
+ // UITextInputTraits
+ @property(nonatomic) UITextAutocapitalizationType autocapitalizationType;
+ @property(nonatomic) UITextAutocorrectionType autocorrectionType;
++#if __IPHONE_OS_VERSION_MAX_ALLOWED >= 50000
+ @property(nonatomic) UITextSpellCheckingType spellCheckingType;
++#endif
+ @property(nonatomic) BOOL enablesReturnKeyAutomatically;
+ @property(nonatomic) UIKeyboardAppearance keyboardAppearance;
+ @property(nonatomic) UIKeyboardType keyboardType;
+diff --git a/qtbase/src/plugins/platforms/ios/qiostextresponder.mm b/qtbase/src/plugins/platforms/ios/qiostextresponder.mm
+--- a/qtbase/src/plugins/platforms/ios/qiostextresponder.mm
++++ b/qtbase/src/plugins/platforms/ios/qiostextresponder.mm
+@@ -132,7 +132,7 @@
+ 
+ - (void)layoutSubviews
+ {
+-    UIView *view = [self.subviews firstObject];
++    UIView *view = ([self.subviews count] ? [self.subviews objectAtIndex:0] : nil);
+     view.frame = self.bounds;
+ 
+     // FIXME: During orientation changes the size and position
+@@ -142,7 +142,7 @@
+ 
+ - (CGSize)sizeThatFits:(CGSize)size
+ {
+-    return [[self.subviews firstObject] sizeThatFits:size];
++    return [([self.subviews count] ? [self.subviews objectAtIndex:0] : nil) sizeThatFits:size];
+ }
+ 
+ // By keeping the responder (QIOSTextInputResponder in this case)
+@@ -211,8 +211,10 @@
+     self.secureTextEntry = BOOL(hints & Qt::ImhHiddenText);
+     self.autocorrectionType = (hints & Qt::ImhNoPredictiveText) ?
+                 UITextAutocorrectionTypeNo : UITextAutocorrectionTypeDefault;
++#if __IPHONE_OS_VERSION_MAX_ALLOWED >= 50000
+     self.spellCheckingType = (hints & Qt::ImhNoPredictiveText) ?
+                 UITextSpellCheckingTypeNo : UITextSpellCheckingTypeDefault;
++#endif
+ 
+     if (hints & Qt::ImhUppercaseOnly)
+         self.autocapitalizationType = UITextAutocapitalizationTypeAllCharacters;
+@@ -242,6 +244,7 @@
+         self.inputAccessoryView = [[[WrapperView alloc] initWithView:accessoryView] autorelease];
+ 
+ #ifndef Q_OS_TVOS
++#if __IPHONE_OS_VERSION_MAX_ALLOWED >= 90000
+     if (platformData.value(kImePlatformDataHideShortcutsBar).toBool()) {
+         // According to the docs, leadingBarButtonGroups/trailingBarButtonGroups should be set to nil to hide the shortcuts bar.
+         // However, starting with iOS 10, the API has been surrounded with NS_ASSUME_NONNULL, which contradicts this and causes
+@@ -252,6 +255,7 @@
+         self.inputAssistantItem.trailingBarButtonGroups = nil;
+ #pragma clang diagnostic pop
+     }
++#endif
+ #endif
+ 
+     self.undoManager.groupsByEvent = NO;
+@@ -548,6 +552,7 @@
+ 
+ // -------------------------------------------------------------------------
+ 
++#if __IPHONE_OS_VERSION_MAX_ALLOWED >= 70000
+ - (void)keyCommandTriggered:(UIKeyCommand *)keyCommand
+ {
+     Qt::Key key = Qt::Key_unknown;
+@@ -574,7 +579,7 @@
+     [self sendKeyPressRelease:key modifiers:modifiers];
+ }
+ 
+-- (void)addKeyCommandsToArray:(NSMutableArray<UIKeyCommand *> *)array key:(NSString *)key
++- (void)addKeyCommandsToArray:(NSMutableArray *)array key:(NSString *)key
+ {
+     SEL s = @selector(keyCommandTriggered:);
+     [array addObject:[UIKeyCommand keyCommandWithInput:key modifierFlags:0 action:s]];
+@@ -585,19 +590,19 @@
+     [array addObject:[UIKeyCommand keyCommandWithInput:key modifierFlags:UIKeyModifierCommand|UIKeyModifierShift action:s]];
+ }
+ 
+-- (NSArray<UIKeyCommand *> *)keyCommands
++- (NSArray *)keyCommands
+ {
+     // Since keyCommands is called for every key
+     // press/release, we cache the result
+     static dispatch_once_t once;
+-    static NSMutableArray<UIKeyCommand *> *array;
++    static NSMutableArray *array;
+ 
+     dispatch_once(&once, ^{
+         // We let Qt move the cursor around when the arrow keys are being used. This
+         // is normally implemented through UITextInput, but since IM in Qt have poor
+         // support for moving the cursor vertically, and even less support for selecting
+         // text across multiple paragraphs, we do this through key events.
+-        array = [NSMutableArray<UIKeyCommand *> new];
++        array = [NSMutableArray new];
+         [self addKeyCommandsToArray:array key:UIKeyInputUpArrow];
+         [self addKeyCommandsToArray:array key:UIKeyInputDownArrow];
+         [self addKeyCommandsToArray:array key:UIKeyInputLeftArrow];
+@@ -606,6 +611,8 @@
+ 
+     return array;
+ }
++
++#endif
+ 
+ #endif // QT_NO_SHORTCUT
+ 
+@@ -859,13 +866,13 @@
+     return startRect.united(endRect).toCGRect();
+ }
+ 
+-- (NSArray<UITextSelectionRect *> *)selectionRectsForRange:(UITextRange *)range
++- (NSArray *)selectionRectsForRange:(UITextRange *)range
+ {
+     Q_UNUSED(range);
+     // This method is supposed to return a rectangle for each line with selection. Since we don't
+     // expose an API in Qt/IM for getting this information, and since we never seems to be getting
+     // a call from UIKit for this, we return an empty array until a need arise.
+-    return [[NSArray<UITextSelectionRect *> new] autorelease];
++    return [[NSArray new] autorelease];
+ }
+ 
+ - (CGRect)caretRectForPosition:(UITextPosition *)position
+@@ -960,7 +967,7 @@
+     UIFont *uifont = [UIFont fontWithName:qfont.family().toNSString() size:qfont.pointSize()];
+     if (!uifont)
+         return @{};
+-    return @{NSFontAttributeName: uifont};
++    return @{UITextInputTextFontKey: uifont};
+ }
+ #endif
+ 
+diff --git a/qtbase/src/plugins/platforms/ios/qiostheme.mm b/qtbase/src/plugins/platforms/ios/qiostheme.mm
+--- a/qtbase/src/plugins/platforms/ios/qiostheme.mm
++++ b/qtbase/src/plugins/platforms/ios/qiostheme.mm
+@@ -80,6 +80,7 @@
+     Q_DECL_IMPORT QPalette qt_fusionPalette(void);
+     s_systemPalette = qt_fusionPalette();
+ 
++#if __IPHONE_OS_VERSION_MAX_ALLOWED >= 130000
+     if (@available(ios 13.0, *)) {
+         s_systemPalette.setBrush(QPalette::Window, qt_mac_toQBrush(UIColor.systemGroupedBackgroundColor.CGColor));
+         s_systemPalette.setBrush(QPalette::Active, QPalette::WindowText, qt_mac_toQBrush(UIColor.labelColor.CGColor));
+@@ -98,7 +99,9 @@
+ 
+         s_systemPalette.setBrush(QPalette::Highlight, QColor(11, 70, 150, 60));
+         s_systemPalette.setBrush(QPalette::HighlightedText, qt_mac_toQBrush(UIColor.labelColor.CGColor));
+-    } else {
++    } else
++#endif
++    {
+         s_systemPalette.setBrush(QPalette::Highlight, QColor(204, 221, 237));
+         s_systemPalette.setBrush(QPalette::HighlightedText, Qt::black);
+     }
+@@ -134,7 +137,11 @@
+     switch (type) {
+     case FileDialog:
+     case MessageDialog:
++#if __IPHONE_OS_VERSION_MIN_REQUIRED < 80000
++        return false;
++#else
+         return !qt_apple_isApplicationExtension();
++#endif
+     default:
+         return false;
+     }
+@@ -143,7 +150,7 @@
+ QPlatformDialogHelper *QIOSTheme::createPlatformDialogHelper(QPlatformTheme::DialogType type) const
+ {
+     switch (type) {
+-#ifndef Q_OS_TVOS
++#if !defined(Q_OS_TVOS) && __IPHONE_OS_VERSION_MIN_REQUIRED >= 80000
+     case FileDialog:
+         return new QIOSFileDialog();
+         break;
+diff --git a/qtbase/src/plugins/platforms/ios/qiosviewcontroller.mm b/qtbase/src/plugins/platforms/ios/qiosviewcontroller.mm
+--- a/qtbase/src/plugins/platforms/ios/qiosviewcontroller.mm
++++ b/qtbase/src/plugins/platforms/ios/qiosviewcontroller.mm
+@@ -343,6 +343,11 @@
+ #endif
+ }
+ 
++- (BOOL)shouldAutorotateToInterfaceOrientation:(UIInterfaceOrientation)orientation
++{
++    return [self shouldAutorotate] && ([self supportedInterfaceOrientations] & (1u << orientation));
++}
++
+ - (NSUInteger)supportedInterfaceOrientations
+ {
+     // As documented by Apple in the iOS 6.0 release notes, setStatusBarOrientation:animated:
+@@ -351,7 +356,10 @@
+     // this mode when auto-rotation is disabled due to an explicit content orientation being
+     // set on the focus window. Note that this is counter to what the documentation for
+     // supportedInterfaceOrientations says, which states that the method should not return 0.
+-    return [self shouldAutorotate] ? UIInterfaceOrientationMaskAll : 0;
++    return [self shouldAutorotate] ? ((1u << UIInterfaceOrientationPortrait)
++        | (1u << UIInterfaceOrientationPortraitUpsideDown)
++        | (1u << UIInterfaceOrientationLandscapeLeft)
++        | (1u << UIInterfaceOrientationLandscapeRight)) : 0;
+ }
+ 
+ - (void)willRotateToInterfaceOrientation:(UIInterfaceOrientation)orientation duration:(NSTimeInterval)duration
+@@ -469,16 +477,32 @@
+     if (focusWindow->flags() & Qt::MaximizeUsingFullscreenGeometryHint)
+         self.preferredStatusBarStyle = UIStatusBarStyleDefault;
+     else
++#if __IPHONE_OS_VERSION_MAX_ALLOWED >= 70000
+         self.preferredStatusBarStyle = UIStatusBarStyleLightContent;
+-
+-    if (self.preferredStatusBarStyle != oldStatusBarStyle)
+-        [self setNeedsStatusBarAppearanceUpdate];
++#else
++        self.preferredStatusBarStyle = UIStatusBarStyleBlackOpaque;
++#endif
++
++    if (self.preferredStatusBarStyle != oldStatusBarStyle) {
++#if __IPHONE_OS_VERSION_MAX_ALLOWED >= 70000
++        if (__builtin_available(iOS 7.0, *))
++            [self setNeedsStatusBarAppearanceUpdate];
++        else
++#endif
++            [qt_apple_sharedApplication() setStatusBarStyle:self.preferredStatusBarStyle];
++    }
+ 
+     bool currentStatusBarVisibility = self.prefersStatusBarHidden;
+     self.prefersStatusBarHidden = focusWindow->windowState() == Qt::WindowFullScreen;
+ 
+     if (self.prefersStatusBarHidden != currentStatusBarVisibility) {
+-        [self setNeedsStatusBarAppearanceUpdate];
++#if __IPHONE_OS_VERSION_MAX_ALLOWED >= 70000
++        if (__builtin_available(iOS 7.0, *))
++            [self setNeedsStatusBarAppearanceUpdate];
++        else
++#endif
++            [qt_apple_sharedApplication() setStatusBarHidden:self.prefersStatusBarHidden
++                withAnimation:self.preferredStatusBarUpdateAnimation];
+         [self.view setNeedsLayout];
+     }
+ 
+@@ -523,7 +547,10 @@
+             self.lockedOrientation = UIInterfaceOrientationUnknown;
+ 
+             // And finally let iOS rotate the root view to match the device orientation
+-            [UIViewController attemptRotationToDeviceOrientation];
++#if __IPHONE_OS_VERSION_MAX_ALLOWED >= 50000
++            if ([UIViewController respondsToSelector:@selector(attemptRotationToDeviceOrientation)])
++                [UIViewController attemptRotationToDeviceOrientation];
++#endif
+         }
+     }
+ #endif
+diff --git a/qtbase/src/plugins/platforms/ios/qioswindow.mm b/qtbase/src/plugins/platforms/ios/qioswindow.mm
+--- a/qtbase/src/plugins/platforms/ios/qioswindow.mm
++++ b/qtbase/src/plugins/platforms/ios/qioswindow.mm
+@@ -52,7 +52,7 @@
+ #include <qpa/qplatformintegration.h>
+ 
+ #import <QuartzCore/CAEAGLLayer.h>
+-#ifdef Q_OS_IOS
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED >= 80000
+ #import <QuartzCore/CAMetalLayer.h>
+ #endif
+ 
+@@ -64,7 +64,7 @@
+     : QPlatformWindow(window)
+     , m_windowLevel(0)
+ {
+-#ifdef Q_OS_IOS
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED >= 80000
+     if (window->surfaceType() == QSurface::MetalSurface)
+         m_view = [[QUIMetalView alloc] initWithQIOSWindow:this];
+     else
+@@ -149,7 +149,7 @@
+     } else if (!visible && [m_view isActiveWindow]) {
+         // Our window was active/focus window but now hidden, so relinquish
+         // focus to the next possible window in the stack.
+-        NSArray<UIView *> *subviews = m_view.viewController.view.subviews;
++        NSArray *subviews = m_view.viewController.view.subviews;
+         for (int i = int(subviews.count) - 1; i >= 0; --i) {
+             UIView *view = [subviews objectAtIndex:i];
+             if (view.hidden)
+@@ -311,7 +311,7 @@
+     if (!isQtApplication())
+         return;
+ 
+-    NSArray<UIView *> *subviews = m_view.superview.subviews;
++    NSArray *subviews = m_view.superview.subviews;
+     if (subviews.count == 1)
+         return;
+ 
+diff --git a/qtbase/src/plugins/platforms/ios/quiaccessibilityelement.mm b/qtbase/src/plugins/platforms/ios/quiaccessibilityelement.mm
+--- a/qtbase/src/plugins/platforms/ios/quiaccessibilityelement.mm
++++ b/qtbase/src/plugins/platforms/ios/quiaccessibilityelement.mm
+@@ -172,7 +172,9 @@
+     } else if (accessibleRole == QAccessible::Graphic) {
+         traits |= UIAccessibilityTraitImage;
+     } else if (accessibleRole == QAccessible::Heading) {
++#if __IPHONE_OS_VERSION_MAX_ALLOWED >= 60000
+         traits |= UIAccessibilityTraitHeader;
++#endif
+     } else if (accessibleRole == QAccessible::Link) {
+         traits |= UIAccessibilityTraitLink;
+     } else if (accessibleRole == QAccessible::StaticText) {
+@@ -233,10 +235,14 @@
+     case UIAccessibilityScrollDirectionDown:
+         action->doAction(QAccessibleActionInterface::scrollDownAction());
+         return YES;
++#if __IPHONE_OS_VERSION_MAX_ALLOWED >= 50000
+     case UIAccessibilityScrollDirectionNext:
++#endif
+         action->doAction(QAccessibleActionInterface::nextPageAction());
+         return YES;
++#if __IPHONE_OS_VERSION_MAX_ALLOWED >= 50000
+     case UIAccessibilityScrollDirectionPrevious:
++#endif
+         action->doAction(QAccessibleActionInterface::previousPageAction());
+         return YES;
+     }
+diff --git a/qtbase/src/plugins/platforms/ios/quiview.h b/qtbase/src/plugins/platforms/ios/quiview.h
+--- a/qtbase/src/plugins/platforms/ios/quiview.h
++++ b/qtbase/src/plugins/platforms/ios/quiview.h
+@@ -70,7 +70,7 @@
+ @property (nonatomic, readonly) UIEdgeInsets qt_safeAreaInsets;
+ @end
+ 
+-#ifdef Q_OS_IOS
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED >= 80000
+ @interface QUIMetalView : QUIView
+ @end
+ #endif
+diff --git a/qtbase/src/plugins/platforms/ios/quiview.mm b/qtbase/src/plugins/platforms/ios/quiview.mm
+--- a/qtbase/src/plugins/platforms/ios/quiview.mm
++++ b/qtbase/src/plugins/platforms/ios/quiview.mm
+@@ -60,7 +60,7 @@
+     QHash<NSUInteger, QWindowSystemInterface::TouchPoint> m_activeTouches;
+     UITouch *m_activePencilTouch;
+     int m_nextTouchId;
+-    NSMutableArray<UIAccessibilityElement *> *m_accessibleElements;
++    NSMutableArray *m_accessibleElements;
+ }
+ 
+ + (void)load
+@@ -92,7 +92,11 @@
+ {
+     if (self = [self initWithFrame:window->geometry().toCGRect()]) {
+         self.platformWindow = window;
+-        m_accessibleElements = [[NSMutableArray<UIAccessibilityElement *> alloc] init];
++        // CAEAGLLayer defaults to opaque. Honor the requested alpha buffer so
++        // translucent Qt windows can composite over the existing views.
++        self.opaque = window->format().alphaBufferSize() <= 0;
++        self.layer.opaque = self.opaque;
++        m_accessibleElements = [[NSMutableArray alloc] init];
+     }
+ 
+     return self;
+@@ -131,6 +135,7 @@
+             self.layer.borderWidth = 1.0;
+         }
+ 
++#if __IPHONE_OS_VERSION_MAX_ALLOWED >= 110000
+         if (qEnvironmentVariableIsSet("QT_IOS_DEBUG_WINDOW_SAFE_AREAS")) {
+             UIView *safeAreaOverlay = [[UIView alloc] initWithFrame:CGRectZero];
+             [safeAreaOverlay setBackgroundColor:[UIColor colorWithRed:0.3 green:0.7 blue:0.9 alpha:0.3]];
+@@ -142,6 +147,7 @@
+             [safeAreaOverlay.rightAnchor constraintEqualToAnchor:self.safeAreaLayoutGuide.rightAnchor].active = YES;
+             [safeAreaOverlay.bottomAnchor constraintEqualToAnchor:self.safeAreaLayoutGuide.bottomAnchor].active = YES;
+         }
++#endif
+     }
+ 
+     return self;
+@@ -348,6 +354,7 @@
+ 
+ // -------------------------------------------------------------------------
+ 
++#if __IPHONE_OS_VERSION_MAX_ALLOWED >= 90000
+ - (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection
+ {
+     [super traitCollectionDidChange: previousTraitCollection];
+@@ -362,6 +369,7 @@
+ 
+     touchDevice->setCapabilities(touchCapabilities);
+ }
++#endif
+ 
+ -(BOOL)pointInside:(CGPoint)point withEvent:(UIEvent *)event
+ {
+@@ -375,9 +383,9 @@
+     QIOSIntegration *iosIntegration = QIOSIntegration::instance();
+     bool supportsPressure = QIOSIntegration::instance()->touchDevice()->capabilities() & QTouchDevice::Pressure;
+ 
+-#if QT_CONFIG(tabletevent)
++#if QT_CONFIG(tabletevent) && __IPHONE_OS_VERSION_MAX_ALLOWED >= 90000
+     if (m_activePencilTouch && [touches containsObject:m_activePencilTouch]) {
+-        NSArray<UITouch *> *cTouches = [event coalescedTouchesForTouch:m_activePencilTouch];
++        NSArray *cTouches = [event coalescedTouchesForTouch:m_activePencilTouch];
+         int i = 0;
+         for (UITouch *cTouch in cTouches) {
+             QPointF localViewPosition = QPointF::fromCGPoint([cTouch preciseLocationInView:self]);
+@@ -438,13 +446,16 @@
+             touchPoint.normalPosition = QPointF(globalScreenPosition.x() / screenSize.width(),
+                                                 globalScreenPosition.y() / screenSize.height());
+ 
++#if __IPHONE_OS_VERSION_MAX_ALLOWED >= 90000
+             if (supportsPressure) {
+                 // Note: iOS  will deliver touchesBegan with a touch force of 0, which
+                 // we will reflect/propagate as a 0 pressure, but there is no clear
+                 // alternative, as we don't want to wait for a touchedMoved before
+                 // sending a touch press event to Qt, just to have a valid pressure.
+                 touchPoint.pressure = uiTouch.force / uiTouch.maximumPossibleForce;
+-            } else {
++            } else
++#endif
++            {
+                 // We don't claim that our touch device supports QTouchDevice::Pressure,
+                 // but fill in a meaningful value in case clients use it anyway.
+                 touchPoint.pressure = (state == Qt::TouchPointReleased) ? 0.0 : 1.0;
+@@ -480,7 +491,7 @@
+     // points to QWindowSystemInterface::TouchPoints, and assigns each TouchPoint
+     // an id for use by Qt.
+     for (UITouch *touch in touches) {
+-#if QT_CONFIG(tabletevent)
++#if QT_CONFIG(tabletevent) && __IPHONE_OS_VERSION_MAX_ALLOWED >= 90000
+         if (touch.type == UITouchTypeStylus) {
+             if (Q_UNLIKELY(m_activePencilTouch)) {
+                 qWarning("ignoring additional Pencil while first is still active");
+@@ -492,7 +503,7 @@
+             Q_ASSERT(!m_activeTouches.contains(touch.hash));
+ #endif
+             m_activeTouches[touch.hash].id = m_nextTouchId++;
+-#if QT_CONFIG(tabletevent)
++#if QT_CONFIG(tabletevent) && __IPHONE_OS_VERSION_MAX_ALLOWED >= 90000
+         }
+ #endif
+     }
+@@ -520,7 +531,7 @@
+     // Remove ended touch points from the active set:
+ #ifndef Q_OS_TVOS
+     for (UITouch *touch in touches) {
+-#if QT_CONFIG(tabletevent)
++#if QT_CONFIG(tabletevent) && __IPHONE_OS_VERSION_MAX_ALLOWED >= 90000
+         if (touch.type == UITouchTypeStylus) {
+             m_activePencilTouch = nil;
+         } else
+@@ -582,6 +593,7 @@
+         self.platformWindow->window(), ulong(timestamp * 1000), iosIntegration->touchDevice());
+ }
+ 
++#if __IPHONE_OS_VERSION_MAX_ALLOWED >= 90000
+ - (int)mapPressTypeToKey:(UIPress*)press
+ {
+     switch (press.type) {
+@@ -614,23 +626,25 @@
+     return handled;
+ }
+ 
+-- (void)pressesBegan:(NSSet<UIPress *> *)presses withEvent:(UIPressesEvent *)event
++- (void)pressesBegan:(NSSet *)presses withEvent:(UIPressesEvent *)event
+ {
+     if (![self processPresses:presses withType:QEvent::KeyPress])
+         [super pressesBegan:presses withEvent:event];
+ }
+ 
+-- (void)pressesChanged:(NSSet<UIPress *> *)presses withEvent:(UIPressesEvent *)event
++- (void)pressesChanged:(NSSet *)presses withEvent:(UIPressesEvent *)event
+ {
+     if (![self processPresses:presses withType:QEvent::KeyPress])
+         [super pressesChanged:presses withEvent:event];
+ }
+ 
+-- (void)pressesEnded:(NSSet<UIPress *> *)presses withEvent:(UIPressesEvent *)event
++- (void)pressesEnded:(NSSet *)presses withEvent:(UIPressesEvent *)event
+ {
+     if (![self processPresses:presses withType:QEvent::KeyRelease])
+         [super pressesEnded:presses withEvent:event];
+ }
++
++#endif
+ 
+ - (BOOL)canPerformAction:(SEL)action withSender:(id)sender
+ {
+@@ -654,6 +668,7 @@
+ #endif
+ }
+ 
++#if __IPHONE_OS_VERSION_MAX_ALLOWED >= 110000
+ - (void)addInteraction:(id<UIInteraction>)interaction
+ {
+     if ([NSStringFromClass(interaction.class) isEqualToString:@"UITextInteraction"])
+@@ -661,7 +676,9 @@
+ 
+     [super addInteraction:interaction];
+ }
+-
++#endif
++
++#if __IPHONE_OS_VERSION_MAX_ALLOWED >= 130000
+ - (UIEditingInteractionConfiguration)editingInteractionConfiguration
+ {
+     // We only want the three-finger-tap edit menu to be available when there's
+@@ -673,6 +690,7 @@
+     return QIOSInputContext::instance()->inputMethodAccepted() ?
+         UIEditingInteractionConfigurationDefault : UIEditingInteractionConfigurationNone;
+ }
++#endif
+ 
+ @end
+ 
+@@ -708,12 +726,30 @@
+ 
+ - (UIEdgeInsets)qt_safeAreaInsets
+ {
+-    return self.safeAreaInsets;
++#if __IPHONE_OS_VERSION_MAX_ALLOWED >= 110000
++    if (__builtin_available(iOS 11.0, *))
++        return self.safeAreaInsets;
++#endif
++    // Before safeAreaInsets, the screen's applicationFrame excludes the real
++    // status bar. Convert it into this view's coordinates so QWidget can apply
++    // its existing safe-area layout, including for fullscreen-geometry windows.
++    UIWindow *window = [self isKindOfClass:[UIWindow class]] ? static_cast<UIWindow *>(self) : self.window;
++    if (!window)
++        return UIEdgeInsetsZero;
++    CGRect available = [window convertRect:window.screen.applicationFrame fromWindow:nil];
++    available = [self convertRect:available fromView:window];
++    available = CGRectIntersection(self.bounds, available);
++    if (CGRectIsNull(available))
++        return UIEdgeInsetsZero;
++    return UIEdgeInsetsMake(qMax(CGFloat(0), CGRectGetMinY(available) - CGRectGetMinY(self.bounds)),
++        qMax(CGFloat(0), CGRectGetMinX(available) - CGRectGetMinX(self.bounds)),
++        qMax(CGFloat(0), CGRectGetMaxY(self.bounds) - CGRectGetMaxY(available)),
++        qMax(CGFloat(0), CGRectGetMaxX(self.bounds) - CGRectGetMaxX(available)));
+ }
+ 
+ @end
+ 
+-#ifdef Q_OS_IOS
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED >= 80000
+ @implementation QUIMetalView
+ 
+ + (Class)layerClass
+diff --git a/qtbase/src/plugins/platforms/ios/quiview_accessibility.mm b/qtbase/src/plugins/platforms/ios/quiview_accessibility.mm
+--- a/qtbase/src/plugins/platforms/ios/quiview_accessibility.mm
++++ b/qtbase/src/plugins/platforms/ios/quiview_accessibility.mm
+@@ -110,7 +110,7 @@
+     [self initAccessibility];
+     if (NSUInteger(index) >= [m_accessibleElements count])
+         return nil;
+-    return m_accessibleElements[index];
++    return [m_accessibleElements objectAtIndex:index];
+ }
+ 
+ - (NSInteger)indexOfAccessibilityElement:(id)element

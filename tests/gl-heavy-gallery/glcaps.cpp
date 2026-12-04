@@ -38,6 +38,8 @@ const GlCaps &glCaps()
         c.openGLES = ctx.isOpenGLES();
         c.major = ctx.format().majorVersion();
         c.minor = ctx.format().minorVersion();
+        c.uintElementIndices = !c.openGLES || c.major >= 3
+                || ctx.hasExtension(QByteArrayLiteral("GL_OES_element_index_uint"));
         c.gpuShader4 = ctx.hasExtension(QByteArrayLiteral("GL_EXT_gpu_shader4"));
 
         QOpenGLFunctions *f = ctx.functions();

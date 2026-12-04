@@ -107,9 +107,10 @@ int main(int argc, char *argv[])
     qInfo("gl-heavy: OpenGL %d.%d | %s | %s | %s",
           caps.major, caps.minor, qPrintable(caps.vendor),
           qPrintable(caps.renderer), qPrintable(caps.version));
-    qInfo("gl-heavy: vertex texture units=%d, GL_EXT_gpu_shader4=%s, "
-          "Qt3D fully supported=%s, Q3DSurface supported=%s",
+    qInfo("gl-heavy: vertex texture units=%d, GL_EXT_gpu_shader4=%s, uint indices=%s, "
+          "Qt3D scene=%s, PBR material=%s, Q3DSurface supported=%s",
           caps.vertexTextureUnits, caps.gpuShader4 ? "yes" : "no",
+          caps.uintElementIndices ? "yes" : "no", caps.qt3dSceneSupported() ? "yes" : "no",
           caps.qt3dFullySupported() ? "yes" : "no",
           caps.surfaceSupported() ? "yes" : "no");
     QMainWindow win;
@@ -133,7 +134,7 @@ int main(int argc, char *argv[])
         tabs->addTab(new LazyGlPage(QStringLiteral("DataVisualization"), tabs,
             [](QWidget *parent) { return buildDataVisTab(parent); }), "DataVisualization");
     }
-    if (!caps.qt3dFullySupported()) {
+    if (!caps.qt3dSceneSupported()) {
         tabs->addTab(makeUnsupportedPlaceholder(
             QStringLiteral("Qt3D visual gallery is disabled on this OpenGL driver"),
             QStringLiteral("The Qt3D API is still covered by --selftest. "
@@ -147,5 +148,10 @@ int main(int argc, char *argv[])
     win.statusBar()->showMessage(QStringLiteral("gl-heavy gallery - Qt3D / Charts / DataVisualization"));
     win.resize(820, 620);
     win.show();
+    if (app.arguments().contains("--gallery-selftest")) {
+        QTimer::singleShot(0, &app, [&]() {
+            app.exit(runGlGallerySelfTest(win, *tabs, !dataVisVisualBrokenOnThisDriver(caps)));
+        });
+    }
     return app.exec();
 }

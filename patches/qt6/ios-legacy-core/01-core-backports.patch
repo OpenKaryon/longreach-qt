@@ -1,0 +1,486 @@
+# SPDX-License-Identifier: LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
+# Copyright (C) 2026 OpenKaryon
+# Experimental legacy iOS Core backports; see the recorded native scope.
+diff --git a/qtbase/src/corelib/CMakeLists.txt b/qtbase/src/corelib/CMakeLists.txt
+--- a/qtbase/src/corelib/CMakeLists.txt
++++ b/qtbase/src/corelib/CMakeLists.txt
+@@ -712,9 +712,16 @@
+ )
+ if(APPLE)
+     set_source_files_properties(io/qfilesystemengine_unix.cpp PROPERTIES LANGUAGE OBJCXX)
+-    qt_internal_extend_target(Core CONDITION
+-        PUBLIC_LIBRARIES ${FWUniformTypeIdentifiers}
+-    )
++    if(IOS AND CMAKE_OSX_DEPLOYMENT_TARGET VERSION_LESS "14.0")
++        # Older iOS uses the real MobileCoreServices UTI API.
++        if(FWUniformTypeIdentifiers)
++            qt_internal_extend_target(Core
++                PUBLIC_LIBRARIES "-Wl,-weak_framework,UniformTypeIdentifiers")
++        endif()
++    else()
++        qt_internal_extend_target(Core
++            PUBLIC_LIBRARIES ${FWUniformTypeIdentifiers})
++    endif()
+ endif()
+ 
+ qt_internal_extend_target(Core CONDITION UNIX AND NOT WASM
+diff --git a/qtbase/src/corelib/global/qoperatingsystemversion_darwin.mm b/qtbase/src/corelib/global/qoperatingsystemversion_darwin.mm
+--- a/qtbase/src/corelib/global/qoperatingsystemversion_darwin.mm
++++ b/qtbase/src/corelib/global/qoperatingsystemversion_darwin.mm
+@@ -18,6 +18,41 @@
+ 
+ QOperatingSystemVersionBase QOperatingSystemVersionBase::current_impl()
+ {
++#if defined(Q_OS_IOS)
++    QOperatingSystemVersionBase v;
++    v.m_os = currentType();
++#if !defined(Q_OS_IOS) || __IPHONE_OS_VERSION_MAX_ALLOWED >= 80000
++    if (@available(iOS 8.0, *)) {
++        const NSOperatingSystemVersion osv = NSProcessInfo.processInfo.operatingSystemVersion;
++        v.m_major = int(osv.majorVersion);
++        v.m_minor = int(osv.minorVersion);
++        v.m_micro = int(osv.patchVersion);
++        return v;
++    }
++#endif
++    v.m_major = v.m_minor = v.m_micro = -1;
++    NSString *root = @"/";
++#if TARGET_IPHONE_SIMULATOR
++    // A Simulator's filesystem is not the host filesystem. Without its root,
++    // report unknown instead of accidentally returning the host macOS version.
++    NSDictionary *environment = NSProcessInfo.processInfo.environment;
++    root = [environment objectForKey:@"IPHONE_SIMULATOR_ROOT"];
++    if (![root length])
++        root = [environment objectForKey:@"DYLD_ROOT_PATH"];
++    if (![root length])
++        return v;
++#endif
++    NSDictionary *systemVersion = [NSDictionary dictionaryWithContentsOfFile:
++        [root stringByAppendingPathComponent:@"System/Library/CoreServices/SystemVersion.plist"]];
++    NSString *productVersion = [systemVersion objectForKey:@"ProductVersion"];
++    if ([productVersion length]) {
++        NSArray *parts = [productVersion componentsSeparatedByString:@"."];
++        v.m_major = [[parts objectAtIndex:0] intValue];
++        v.m_minor = parts.count > 1 ? [[parts objectAtIndex:1] intValue] : 0;
++        v.m_micro = parts.count > 2 ? [[parts objectAtIndex:2] intValue] : 0;
++    }
++    return v;
++#else
+     NSOperatingSystemVersion osv = NSProcessInfo.processInfo.operatingSystemVersion;
+     QVersionNumber versionNumber(osv.majorVersion, osv.minorVersion, osv.patchVersion);
+ 
+@@ -52,6 +87,7 @@
+     operatingSystemVersion.m_micro = versionNumber.microVersion();
+ 
+     return operatingSystemVersion;
++#endif
+ }
+ 
+ QT_END_NAMESPACE
+diff --git a/qtbase/src/corelib/global/qrandom.cpp b/qtbase/src/corelib/global/qrandom.cpp
+--- a/qtbase/src/corelib/global/qrandom.cpp
++++ b/qtbase/src/corelib/global/qrandom.cpp
+@@ -191,7 +191,14 @@
+ static void fallback_fill(quint32 *ptr, qsizetype left) noexcept
+ {
+     // BSDs have arc4random(4) and these work even in chroot(2)
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MIN_REQUIRED < 60000
++    // Keep using the operating system PRNG on old Simulator hosts whose libc
++    // has arc4random but no arc4random_buf export.
++    for (qsizetype i = 0; i < left; ++i)
++        ptr[i] = arc4random();
++#else
+     arc4random_buf(ptr, left * sizeof(*ptr));
++#endif
+ }
+ #else
+ Q_CONSTINIT static QBasicAtomicInteger<unsigned> seed = Q_BASIC_ATOMIC_INITIALIZER(0U);
+diff --git a/qtbase/src/corelib/global/qsysinfo.cpp b/qtbase/src/corelib/global/qsysinfo.cpp
+--- a/qtbase/src/corelib/global/qsysinfo.cpp
++++ b/qtbase/src/corelib/global/qsysinfo.cpp
+@@ -1029,7 +1029,11 @@
+ {
+ #if defined(Q_OS_DARWIN) && __has_include(<IOKit/IOKitLib.h>)
+     char uuid[UuidStringLen + 1];
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MIN_REQUIRED < 150000
++    io_service_t service = IOServiceGetMatchingService(kIOMasterPortDefault, IOServiceMatching("IOPlatformExpertDevice"));
++#else
+     io_service_t service = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOPlatformExpertDevice"));
++#endif
+     QCFString stringRef = (CFStringRef)IORegistryEntryCreateCFProperty(service, CFSTR(kIOPlatformUUIDKey), kCFAllocatorDefault, 0);
+     CFStringGetCString(stringRef, uuid, sizeof(uuid), kCFStringEncodingMacRoman);
+     return QByteArray(uuid);
+diff --git a/qtbase/src/corelib/io/qfilesystemengine_unix.cpp b/qtbase/src/corelib/io/qfilesystemengine_unix.cpp
+--- a/qtbase/src/corelib/io/qfilesystemengine_unix.cpp
++++ b/qtbase/src/corelib/io/qfilesystemengine_unix.cpp
+@@ -40,10 +40,14 @@
+ #if defined(Q_OS_DARWIN)
+ # include <QtCore/private/qcore_mac_p.h>
+ # include <CoreFoundation/CFBundle.h>
+-# include <UniformTypeIdentifiers/UTType.h>
+-# include <UniformTypeIdentifiers/UTCoreTypes.h>
++# if !defined(Q_OS_IOS) || __IPHONE_OS_VERSION_MAX_ALLOWED >= 140000
++#  include <UniformTypeIdentifiers/UTType.h>
++#  include <UniformTypeIdentifiers/UTCoreTypes.h>
++# endif
+ # include <Foundation/Foundation.h>
+-# include <sys/clonefile.h>
++# if !defined(Q_OS_IOS) || __IPHONE_OS_VERSION_MAX_ALLOWED >= 100000
++#  include <sys/clonefile.h>
++# endif
+ # include <copyfile.h>
+ #endif
+ 
+@@ -135,9 +139,26 @@
+ 
+     if (suffix.length() > 0) {
+         // First step: is it a bundle?
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MIN_REQUIRED < 140000
++# if __IPHONE_OS_VERSION_MAX_ALLOWED >= 140000
++        if (@available(iOS 14.0, *)) {
++            const auto *utType = [UTType typeWithFilenameExtension:suffix.toNSString()];
++            if ([utType conformsToType:UTTypeBundle])
++                return true;
++        } else
++# endif
++        {
++            QCFType<CFStringRef> extension = suffix.toCFString();
++            QCFType<CFStringRef> type = UTTypeCreatePreferredIdentifierForTag(
++                kUTTagClassFilenameExtension, extension, nullptr);
++            if (type && UTTypeConformsTo(type, kUTTypeBundle))
++                return true;
++        }
++#else
+         const auto *utType = [UTType typeWithFilenameExtension:suffix.toNSString()];
+         if ([utType conformsToType:UTTypeBundle])
+             return true;
++#endif
+ 
+         // Second step: check if an application knows the package type
+         QCFType<CFStringRef> path = entry.filePath().toCFString();
+@@ -1632,12 +1653,21 @@
+ //static
+ bool QFileSystemEngine::copyFile(const QFileSystemEntry &source, const QFileSystemEntry &target, QSystemError &error)
+ {
+-#if defined(Q_OS_DARWIN)
++#if defined(Q_OS_DARWIN) && (!defined(Q_OS_IOS) || __IPHONE_OS_VERSION_MAX_ALLOWED >= 100000)
++# if defined(Q_OS_IOS)
++    if (@available(iOS 10.0, *)) {
++# endif
+     if (::clonefile(source.nativeFilePath().constData(),
+                     target.nativeFilePath().constData(), 0) == 0)
+         return true;
+     error = QSystemError(errno, QSystemError::StandardLibraryError);
+     return false;
++# if defined(Q_OS_IOS)
++    }
++    // Let QFile's existing ordinary copy path handle older filesystems.
++    error = QSystemError(ENOSYS, QSystemError::StandardLibraryError);
++    return false;
++# endif
+ #else
+     Q_UNUSED(source);
+     Q_UNUSED(target);
+diff --git a/qtbase/src/corelib/kernel/qcore_foundation.mm b/qtbase/src/corelib/kernel/qcore_foundation.mm
+--- a/qtbase/src/corelib/kernel/qcore_foundation.mm
++++ b/qtbase/src/corelib/kernel/qcore_foundation.mm
+@@ -23,6 +23,13 @@
+ #import <CoreGraphics/CoreGraphics.h>
+ #endif
+ 
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000
++@protocol LongreachNSUUIDCompat <NSObject>
++- (void)getUUIDBytes:(unsigned char *)bytes;
++- (id)initWithUUIDBytes:(const unsigned char *)bytes;
++@end
++#endif
++
+ QT_BEGIN_NAMESPACE
+ 
+ /*!
+@@ -317,7 +324,11 @@
+     if (!uuid)
+         return QUuid();
+     uuid_t bytes;
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000
++    [(id<LongreachNSUUIDCompat>)uuid getUUIDBytes:bytes];
++#else
+     [uuid getUUIDBytes:bytes];
++#endif
+     return QUuid::fromRfc4122(QByteArrayView(reinterpret_cast<const char *>(bytes), sizeof(bytes)));
+ }
+ 
+@@ -337,7 +348,15 @@
+     static_assert(sizeof bytes == sizeof(uuid_t));
+     uuid_t u;
+     memcpy(&u, &bytes, sizeof(uuid_t));
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000
++    Class uuidClass = NSClassFromString(@"NSUUID");
++    if (!uuidClass)
++        return nil;
++    id<LongreachNSUUIDCompat> uuid = (id<LongreachNSUUIDCompat>)[uuidClass alloc];
++    return (NSUUID *)[[uuid initWithUUIDBytes:u] autorelease];
++#else
+     return [[[NSUUID alloc] initWithUUIDBytes:u] autorelease];
++#endif
+ }
+ 
+ // ----------------------------------------------------------------------------
+diff --git a/qtbase/src/corelib/kernel/qcore_mac.mm b/qtbase/src/corelib/kernel/qcore_mac.mm
+--- a/qtbase/src/corelib/kernel/qcore_mac.mm
++++ b/qtbase/src/corelib/kernel/qcore_mac.mm
+@@ -18,6 +18,26 @@
+ #include <cxxabi.h>
+ #include <objc/runtime.h>
+ #include <mach-o/dyld.h>
++
++#ifndef LC_VERSION_MIN_MACOSX
++# define LC_VERSION_MIN_MACOSX 0x24
++struct version_min_command { uint32_t cmd, cmdsize, version, sdk; };
++#endif
++#ifndef LC_VERSION_MIN_IPHONEOS
++# define LC_VERSION_MIN_IPHONEOS 0x25
++#endif
++#ifndef LC_VERSION_MIN_TVOS
++# define LC_VERSION_MIN_TVOS 0x2f
++#endif
++#ifndef LC_VERSION_MIN_WATCHOS
++# define LC_VERSION_MIN_WATCHOS 0x30
++#endif
++#ifndef LC_BUILD_VERSION
++# define LC_BUILD_VERSION 0x32
++// Stable on-disk layout, verified against the genuine SDK17.2 loader.h.
++struct build_version_command { uint32_t cmd, cmdsize, platform, minos, sdk, ntools; };
++#endif
++
+ #include <sys/sysctl.h>
+ #include <spawn.h>
+ 
+@@ -616,9 +636,9 @@
+ 
+     if (current < required) {
+         NSDictionary *plist = NSBundle.mainBundle.infoDictionary;
+-        NSString *applicationName = plist[@"CFBundleDisplayName"];
++        NSString *applicationName = [plist objectForKey:@"CFBundleDisplayName"];
+         if (!applicationName)
+-            applicationName = plist[@"CFBundleName"];
++            applicationName = [plist objectForKey:@"CFBundleName"];
+         if (!applicationName)
+             applicationName = NSProcessInfo.processInfo.processName;
+ 
+@@ -665,7 +685,7 @@
+ QT_END_NAMESPACE
+ @implementation QT_MANGLE_NAMESPACE(KeyValueObserver)
+ - (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(id)object
+-        change:(NSDictionary<NSKeyValueChangeKey, id> *)change context:(void *)context
++        change:(NSDictionary *)change context:(void *)context
+ {
+     Q_UNUSED(keyPath);
+     Q_UNUSED(object);
+diff --git a/qtbase/src/corelib/kernel/qcore_mac_p.h b/qtbase/src/corelib/kernel/qcore_mac_p.h
+--- a/qtbase/src/corelib/kernel/qcore_mac_p.h
++++ b/qtbase/src/corelib/kernel/qcore_mac_p.h
+@@ -20,6 +20,8 @@
+ #include <QtCore/qoperatingsystemversion.h>
+ 
+ #include <optional>
++
++struct mach_header;
+ 
+ #ifdef Q_OS_MACOS
+ #include <mach/port.h>
+@@ -228,7 +230,8 @@
+ 
+ // --------------------------------------------------------------------------
+ 
+-#if !defined(QT_BOOTSTRAPPED)
++#if !defined(QT_BOOTSTRAPPED) && (!defined(Q_OS_IOS) \
++    || (__IPHONE_OS_VERSION_MIN_REQUIRED >= 100000 && __IPHONE_OS_VERSION_MAX_ALLOWED >= 100000))
+ #define QT_USE_APPLE_UNIFIED_LOGGING
+ 
+ QT_END_NAMESPACE
+@@ -253,7 +256,8 @@
+ 
+ // --------------------------------------------------------------------------
+ 
+-#if !defined(QT_BOOTSTRAPPED)
++#if !defined(QT_BOOTSTRAPPED) && (!defined(Q_OS_IOS) \
++    || (__IPHONE_OS_VERSION_MIN_REQUIRED >= 100000 && __IPHONE_OS_VERSION_MAX_ALLOWED >= 100000))
+ 
+ QT_END_NAMESPACE
+ #include <os/activity.h>
+@@ -324,6 +328,26 @@
+ 
+ #define QT_APPLE_SCOPED_LOG_ACTIVITY(...) QAppleLogActivity scopedLogActivity = QT_APPLE_LOG_ACTIVITY(__VA_ARGS__).enter();
+ 
++#elif !defined(QT_BOOTSTRAPPED)
++
++// Old iOS has no activity scopes. Qt messages still use the stderr backend.
++class Q_CORE_EXPORT QAppleLogActivity
++{
++public:
++    QAppleLogActivity() {}
++    ~QAppleLogActivity() {}
++    QAppleLogActivity(const QAppleLogActivity &) = delete;
++    QAppleLogActivity &operator=(const QAppleLogActivity &) = delete;
++    QAppleLogActivity(QAppleLogActivity &&) {}
++    QAppleLogActivity &operator=(QAppleLogActivity &&) { return *this; }
++    QAppleLogActivity &&enter() { return std::move(*this); }
++    void leave() {}
++};
++#define QT_APPLE_LOG_ACTIVITY(...) QAppleLogActivity()
++#define QT_APPLE_LOG_ACTIVITY_WITH_PARENT(...) QAppleLogActivity()
++#define QT_APPLE_SCOPED_LOG_ACTIVITY(...) \
++    QAppleLogActivity scopedLogActivity = QT_APPLE_LOG_ACTIVITY(__VA_ARGS__).enter();
++
+ #endif // !defined(QT_BOOTSTRAPPED)
+ 
+ // -------------------------------------------------------------------------
+@@ -335,7 +359,7 @@
+ 
+ #if defined( __OBJC__)
+     template<typename Functor>
+-    QMacNotificationObserver(NSObject *object, NSNotificationName name, Functor callback) {
++    QMacNotificationObserver(NSObject *object, NSString *name, Functor callback) {
+         observer = [[NSNotificationCenter defaultCenter] addObserverForName:name
+             object:object queue:nil usingBlock:^(NSNotification *notification) {
+                 if constexpr (std::is_invocable_v<Functor, NSNotification *>)
+diff --git a/qtbase/src/corelib/kernel/qeventdispatcher_cf.mm b/qtbase/src/corelib/kernel/qeventdispatcher_cf.mm
+--- a/qtbase/src/corelib/kernel/qeventdispatcher_cf.mm
++++ b/qtbase/src/corelib/kernel/qeventdispatcher_cf.mm
+@@ -85,7 +85,7 @@
+ {
+     for (NSString *key in dictionary) {
+         if (CFStringHasSuffix((CFStringRef)key, CFSTR("RunLoopMode")))
+-            return (CFStringRef)dictionary[key];
++            return (CFStringRef)[dictionary objectForKey:key];
+     }
+ 
+     return nil;
+diff --git a/qtbase/src/corelib/plugin/qmachparser.cpp b/qtbase/src/corelib/plugin/qmachparser.cpp
+--- a/qtbase/src/corelib/plugin/qmachparser.cpp
++++ b/qtbase/src/corelib/plugin/qmachparser.cpp
+@@ -7,6 +7,10 @@
+ 
+ #include <mach-o/loader.h>
+ #include <mach-o/fat.h>
++
++#ifndef LC_ENCRYPTION_INFO_64
++#define LC_ENCRYPTION_INFO_64 0x2c
++#endif
+ 
+ QT_BEGIN_NAMESPACE
+ 
+diff --git a/qtbase/src/corelib/text/qlocale_mac.mm b/qtbase/src/corelib/text/qlocale_mac.mm
+--- a/qtbase/src/corelib/text/qlocale_mac.mm
++++ b/qtbase/src/corelib/text/qlocale_mac.mm
+@@ -45,10 +45,10 @@
+         return [str stringByReplacingOccurrencesOfString:@"    " withString:@""];
+     };
+ 
+-    bool allowMixedLocalizations = [NSBundle.mainBundle.infoDictionary[@"CFBundleAllowMixedLocalizations"] boolValue];
++    bool allowMixedLocalizations = [[NSBundle.mainBundle.infoDictionary objectForKey:@"CFBundleAllowMixedLocalizations"] boolValue];
+ 
+     NSBundle *foundation = [NSBundle bundleForClass:NSBundle.class];
+-    qCDebug(lcLocale).nospace() << "Launched with locale \"" << NSLocale.currentLocale.localeIdentifier
++    qCDebug(lcLocale).nospace() << "Launched with locale \"" << [NSLocale.currentLocale localeIdentifier]
+         << "\" based on user's preferred languages " << singleLineDescription(NSLocale.preferredLanguages)
+         << ", main bundle localizations " << singleLineDescription(NSBundle.mainBundle.localizations)
+         << ", and allowing mixed localizations " << allowMixedLocalizations
+@@ -78,7 +78,7 @@
+         = CFDateFormatterCreate(0, QCFType<CFLocaleRef>(CFLocaleCopyCurrent()),
+                                 kCFDateFormatterNoStyle,  kCFDateFormatterNoStyle);
+ 
+-    CFDateFormatterKey formatterType;
++    CFStringRef formatterType;
+     switch (type) {
+         case QSystemLocale::MonthNameLong:
+             formatterType = kCFDateFormatterMonthSymbols;
+@@ -121,7 +121,7 @@
+         = CFDateFormatterCreate(0, QCFType<CFLocaleRef>(CFLocaleCopyCurrent()),
+                                 kCFDateFormatterNoStyle,  kCFDateFormatterNoStyle);
+ 
+-    CFDateFormatterKey formatterType;
++    CFStringRef formatterType;
+     switch (type) {
+     case QSystemLocale::DayNameLong:
+         formatterType = kCFDateFormatterWeekdaySymbols;
+diff --git a/qtbase/src/corelib/thread/qwaitcondition_unix.cpp b/qtbase/src/corelib/thread/qwaitcondition_unix.cpp
+--- a/qtbase/src/corelib/thread/qwaitcondition_unix.cpp
++++ b/qtbase/src/corelib/thread/qwaitcondition_unix.cpp
+@@ -21,6 +21,7 @@
+ 
+ QT_BEGIN_NAMESPACE
+ 
++#if !defined(Q_OS_IOS) || __IPHONE_OS_VERSION_MIN_REQUIRED >= 100000
+ static constexpr clockid_t SteadyClockClockId =
+ #if !defined(CLOCK_MONOTONIC)
+         // we don't know how to set the monotonic clock
+@@ -45,6 +46,7 @@
+         CLOCK_REALTIME
+ #endif
+         ;
++#endif
+ 
+ static void qt_report_pthread_error(int code, const char *where, const char *what)
+ {
+@@ -72,8 +74,14 @@
+ static void qt_abstime_for_timeout(timespec *ts, QDeadlineTimer deadline)
+ {
+     using namespace std::chrono;
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MIN_REQUIRED < 100000
++    // Darwin condition variables use absolute wall-clock deadlines. Old iOS
++    // has no clockid_t API; convert QDeadlineTimer through system_clock directly.
++    using Clock = system_clock;
++#else
+     using Clock =
+         std::conditional_t<SteadyClockClockId == CLOCK_REALTIME, system_clock, steady_clock>;
++#endif
+     auto timePoint = deadline.deadline<Clock>();
+     if (timePoint < Clock::time_point{})
+         *ts = {};
+diff --git a/qtbase/src/corelib/time/qdatetime.cpp b/qtbase/src/corelib/time/qdatetime.cpp
+--- a/qtbase/src/corelib/time/qdatetime.cpp
++++ b/qtbase/src/corelib/time/qdatetime.cpp
+@@ -30,6 +30,9 @@
+ #endif
+ 
+ #include <cmath>
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MIN_REQUIRED < 100000
++#include <sys/time.h>
++#endif
+ #ifdef Q_OS_WIN
+ #  include <qt_windows.h>
+ #endif
+@@ -5554,17 +5557,31 @@
+ 
+ qint64 QDateTime::currentMSecsSinceEpoch() noexcept
+ {
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MIN_REQUIRED < 100000
++    struct timeval when;
++    if (gettimeofday(&when, nullptr) == 0)
++        return qint64(when.tv_sec) * MSECS_PER_SEC + (when.tv_usec + 500) / 1000;
++#else
++
+     struct timespec when;
+     if (clock_gettime(CLOCK_REALTIME, &when) == 0) // should always succeed
+         return when.tv_sec * MSECS_PER_SEC + (when.tv_nsec + 500'000) / 1'000'000;
++#endif
+     Q_UNREACHABLE_RETURN(0);
+ }
+ 
+ qint64 QDateTime::currentSecsSinceEpoch() noexcept
+ {
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MIN_REQUIRED < 100000
++    struct timeval when;
++    if (gettimeofday(&when, nullptr) == 0)
++        return when.tv_sec;
++#else
++
+     struct timespec when;
+     if (clock_gettime(CLOCK_REALTIME, &when) == 0) // should always succeed
+         return when.tv_sec;
++#endif
+     Q_UNREACHABLE_RETURN(0);
+ }
+ #else

@@ -39,6 +39,7 @@ Item {
         spacing: 10
 
         ResponsiveRow {
+            compactColumns: width >= 240 ? 2 : 1
             Layout.fillWidth: true
             Button {
                 text: "Append row"
@@ -67,6 +68,8 @@ Item {
             orientation: root.width < 600 ? Qt.Vertical : Qt.Horizontal
 
             Frame {
+                // Keep the header and two real rows visible in short portraits.
+                SplitView.minimumHeight: root.width < 600 ? 121 : 0
                 SplitView.fillWidth: true
                 SplitView.fillHeight: true
                 padding: 0
@@ -184,7 +187,7 @@ Item {
             Frame {
                 SplitView.preferredWidth: 250
                 SplitView.minimumWidth: root.width < 600 ? 0 : 210
-                SplitView.preferredHeight: 160
+                SplitView.preferredHeight: root.width < 600 ? Math.min(160, Math.max(120, root.height / 3)) : 160
                 SplitView.maximumHeight: root.width < 600 ? 160 : 100000
                 SplitView.fillHeight: true
 

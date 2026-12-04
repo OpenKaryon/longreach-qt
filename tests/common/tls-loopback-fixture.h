@@ -4,6 +4,7 @@
 // Public test certificate and key, used only for isolated loopback tests.
 #ifndef TLS_LOOPBACK_FIXTURE_H
 #define TLS_LOOPBACK_FIXTURE_H
+#if !defined(QT_VERSION) || QT_VERSION < 0x050000
 static const char kTlsLoopbackCert[] =
 "-----BEGIN CERTIFICATE-----\n"
 "MIIC1zCCAb+gAwIBAgIUWRjoGEKM/FJO7rPxc4eYM8i/mFUwDQYJKoZIhvcNAQEL\n"
@@ -53,5 +54,92 @@ static const char kTlsLoopbackKey[] =
 "zXsS6naaOzPhN3cCTBmqkUzNZJRspln7NDFNUHShIecz114oDEmvZVzv9lQsv9AR\n"
 "5+MYK6qBW85NgsL3UyK6k/g=\n"
 "-----END PRIVATE KEY-----\n";
+
+
+#endif // legacy Qt4 fixture
+
+#if defined(QT_VERSION) && QT_VERSION >= 0x050000
+// Qt5/Qt6 verified loopback: dedicated CA, localhost SAN and serverAuth EKU.
+// Leaf validity: 2026-11-01 through 2028-11-01 UTC (731 days). Regenerate
+// before expiry. All material is test-only; the server key is intentionally
+// public. The CA private key is not retained. The Qt4 fixture above is unchanged.
+static const char kTlsVerifiedLoopbackCa[] =
+"-----BEGIN CERTIFICATE-----\n"
+"MIIDMTCCAhmgAwIBAgIUM+vuNKEHh/QzC5YkRk44Susm6ZkwDQYJKoZIhvcNAQEL\n"
+"BQAwLzEtMCsGA1UEAwwkT3BlbkthcnlvbiBpc29sYXRlZCBsb29wYmFjayB0ZXN0\n"
+"IENBMB4XDTIwMDEwMTAwMDAwMFoXDTQwMDEwMTAwMDAwMFowLzEtMCsGA1UEAwwk\n"
+"T3BlbkthcnlvbiBpc29sYXRlZCBsb29wYmFjayB0ZXN0IENBMIIBIjANBgkqhkiG\n"
+"9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtRjhz6hEb59tjUcgLaBtMFQp4AQ7EQsnLx72\n"
+"cW/DwbtWhQ03ePqY8+7ASZ928j8ipQ47462OZFFlI7dlCWHluMCewMZhYGvffb+P\n"
+"q5H5fJ5J2XCkUy6zSYPVVnUchY3FKwK2yMauGLF/H6ecSrz9kTg0nkfOaQ8eGUMh\n"
+"XW4Bzx3odPlr8X1CjFALg1cwflLSpxr99oGZ9uhoUkRfUYyFmb5PtJpMqYwscss0\n"
+"pBsZZdjQKjlOWPe55GP7krmXquF2eMuJ+7BFWw1/F07MWQGbyaaa8sIMqJtlwzoh\n"
+"K+3hW5cAsjoHCuOVjns7J4YbiAQlp3CIW9e7it8W1Za3TyxJlwIDAQABo0UwQzAS\n"
+"BgNVHRMBAf8ECDAGAQH/AgEAMA4GA1UdDwEB/wQEAwIBBjAdBgNVHQ4EFgQURwIW\n"
+"yX/TGuaO5E5tkS7m5TSAg8EwDQYJKoZIhvcNAQELBQADggEBAEH4MPaIAkfPBgaf\n"
+"7j2j53PkBdgAS8wqIOoLgFT2NwzCmxZ3iTxkgS/XiU6G7sJ29fAOJnADJLJHQ5F+\n"
+"Wr7QDa+gvAjsNXn5DJWsh5z0Tny6fImE7s+IUuQ0uvRhK1g1kxZvo1FAlW1FEAnk\n"
+"VersfRC16aE+Gjtf6REtHJK9hn17zkiT9IYZ0tHwgGTqvCSJ93gwgcG9Eow5RJEG\n"
+"KzQFHIKzgyrlJQ8DP6siWgkesaQ2wqpkco5YgmIALfCiGRKp6HtxSfaJWkkOzQUt\n"
+"G2Zkiy9YYGtEbDjVmHH2Ilo5WI1UKmR4dMQOcx1TUmBF4ckGrVl49nf4TrTEOKPs\n"
+"krljIPI=\n"
+"-----END CERTIFICATE-----\n"
+;
+
+static const char kTlsVerifiedLoopbackCert[] =
+"-----BEGIN CERTIFICATE-----\n"
+"MIIDQzCCAiugAwIBAgIUNoD4pDO21AHB1eGgO9V+YCDMxS4wDQYJKoZIhvcNAQEL\n"
+"BQAwLzEtMCsGA1UEAwwkT3BlbkthcnlvbiBpc29sYXRlZCBsb29wYmFjayB0ZXN0\n"
+"IENBMB4XDTI2MTEwMTAwMDAwMFoXDTI4MTEwMTAwMDAwMFowFDESMBAGA1UEAwwJ\n"
+"bG9jYWxob3N0MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAuzmvaI1a\n"
+"0quuduv+86/k+pj5i68XvJfj1PexB9FQtaF7zx+lP5vPq6dDfJVx1mjOcWhsfVnI\n"
+"9C0kak0s6Mk+L+bPKAEw9tgCLH5rbz5OEVxRi6Y1K5Gy+l8NsTcIkHNYytXrIOhF\n"
+"zcmFUJdPySq7AdMwbBAKCoOLwB8wVrNshRHLirS7bGnO90Qu3jIUO2XfpTUCJpL5\n"
+"Na5Ntv7eohsQP9Dx7/UbZVZ5t/oXcUcWR79POk1EInHtdXzvEX7fneTg1P6AvpYn\n"
+"g6Lr7qE/J9IFWmQgJ6jiy84hmzDzJAvFAZ3JNzthDb+pJN7wMzNDs5ydGqcbtzmV\n"
+"DDqpo0J6Ck1CtwIDAQABo3IwcDAMBgNVHRMBAf8EAjAAMA4GA1UdDwEB/wQEAwIF\n"
+"oDAaBgNVHREEEzARgglsb2NhbGhvc3SHBH8AAAEwEwYDVR0lBAwwCgYIKwYBBQUH\n"
+"AwEwHwYDVR0jBBgwFoAURwIWyX/TGuaO5E5tkS7m5TSAg8EwDQYJKoZIhvcNAQEL\n"
+"BQADggEBABMRoW6J89w7E0eRD28iKqzTdGRuc9aCZKfoTS0uIO498Uj3THTtFvO9\n"
+"r9GRb6GNu85TAuKdHPHXp7B3zxU77mP8QaaPl666wz0f80F9n4znSGxjOodHCiOh\n"
+"jvlLD4X2U7dpn2Pvj0qIdRReVWJtywObS1cFJ98rLD9AySkWI8WRxzFzOHXenYKO\n"
+"NFOF49JlrMC7B6l8h1UmnQ5T+cCFU2sXsERNCUdeTZz+89odYohxKzSUWUkdXngz\n"
+"oiJVUZCTGBvMOm1dhuxwWQDkmujOFDYpXea+heFwPwRBUlws5og8zQqA3qVHfSsC\n"
+"qY23AZWO0PfZFHzy6Pbj4v/S5hiJyTw=\n"
+"-----END CERTIFICATE-----\n"
+;
+
+static const char kTlsVerifiedLoopbackKey[] =
+"-----BEGIN PRIVATE KEY-----\n"
+"MIIEvAIBADANBgkqhkiG9w0BAQEFAASCBKYwggSiAgEAAoIBAQC7Oa9ojVrSq652\n"
+"6/7zr+T6mPmLrxe8l+PU97EH0VC1oXvPH6U/m8+rp0N8lXHWaM5xaGx9Wcj0LSRq\n"
+"TSzoyT4v5s8oATD22AIsfmtvPk4RXFGLpjUrkbL6Xw2xNwiQc1jK1esg6EXNyYVQ\n"
+"l0/JKrsB0zBsEAoKg4vAHzBWs2yFEcuKtLtsac73RC7eMhQ7Zd+lNQImkvk1rk22\n"
+"/t6iGxA/0PHv9RtlVnm3+hdxRxZHv086TUQice11fO8Rft+d5ODU/oC+lieDouvu\n"
+"oT8n0gVaZCAnqOLLziGbMPMkC8UBnck3O2ENv6kk3vAzM0OznJ0apxu3OZUMOqmj\n"
+"QnoKTUK3AgMBAAECggEAF/jG/+zYEVD1uc32AFnn8xAiz3g/4p/+BgwgHhShBV3O\n"
+"Pj2v3lOYWkLvI09NL+Xjx5CBEjxXPFsKpmkIPtau1YTzcYypf3Q2ibThaPEXdNCX\n"
+"CPmN0EIg95QJFZoqyLgEHpXCO8iRpiDPJtD2NcHOB5SfRrl3rP3yfEsMrjqImAbw\n"
+"ShDoTnzo4KIXxPUxixpNieNrfP4C6QExUqRy+5FvHJHODny6awbOWDTVNilBCzTi\n"
+"DxmD7dM7Rh0ZgIluxj7Rs29v/K+od/etZBgbrFWu4XEroI0sHpTkhhZXWTq0yJiV\n"
+"gNLr8nxMec75jpZoQVwcYLiq6sXOojkLfIKypnPJ8QKBgQDmhdDXgGkTHLvs3kSD\n"
+"2tUd1/tUOzBlwrGccC9xVC3ng6lKiF9fHiHRNk//MIMapUpj4ng2nSKMEjuNFTZS\n"
+"TcC7e7jYvBV/S97CFSr3ktIAdZuF3KCAoV3pZVz/DRfqkYn13gjD1yfx3TYvgLsk\n"
+"IMCFYak6vON4IC7NZzEdV9EN0QKBgQDP6tsFeVifQDZPe5rFApwYwnjv3FbjonRu\n"
+"u6DY4ZGSqNsa1XzDIn4I2J4l7lk31CBc1E3AueLdU8Qh8cfG+nnoAlg/lM4+vegc\n"
+"kz3/u1FY/GU8MuWK+mR9stRcuc3VoOzbwE1+abOlvpt8WLcJQ5PxiqNZ+brDO14S\n"
+"3kEc4SZCBwKBgBGmiVkW0fTOrGz0j9ZwuQSx9uJ6Lbh88dCCnn9U7LbfU+ULEBJe\n"
+"YkR8nh9x/Xfa1BlVy9KSsYR8GOcyipg+r9UrIfomXJcEnifKKyINsdqrJp9XR0rS\n"
+"EDjAtCArRnuFbUTQHWexX7ObNnzopGudvl/4HFcNA3W9MRg1IIOYp78hAoGAdejs\n"
+"WIhed8GEi0K/nKZEO85dozlDlUhV205Qg244jgFwcCFN5aOz8fRWi5BFzGFiEQLd\n"
+"LUS9oWKVweJJt0/ovmhF/5i19eLgtQPTjyl9kodgKel7P3uMbbRytjswvcvLRzwh\n"
+"NmVfWclkh/oPoxNN3RcQWEBFZ95NFUoxht0wQxUCgYBvqUd0ftI8ht87UYPVDQlS\n"
+"rM75xRam0gHd/kD/Vk1K8nPs2K1pUUkC/43cfvCX+Y/ALrOVx73g373leeTQm1aK\n"
+"avhQum3BWBbebjZgGe7c73iGrUgG7SdckA45/QXFh79i3cTZUg7NKx1H1Ep6OvrW\n"
+"UVdgJCUvXY1DaDPJw/fF7w==\n"
+"-----END PRIVATE KEY-----\n"
+;
+
+#endif // Qt5/Qt6 verified fixture
 
 #endif

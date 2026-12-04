@@ -13,10 +13,11 @@ import shutil
 import subprocess
 import sys
 import time
+import tempfile
 import uuid
 
 root = os.path.abspath(os.path.dirname(__file__))
-manifest = json.load(open(os.path.join(root, 'payload.json')))
+manifest = json.load(open(os.path.join(root, sys.argv[1] if len(sys.argv) == 2 else 'payload.json')))
 assert manifest['apps'] and len(set(item['name'] for item in manifest['apps'])) == len(manifest['apps'])
 for name, expected in manifest['files'].items():
     assert not name.startswith('/') and '..' not in name.split('/')
@@ -31,7 +32,7 @@ for item in manifest['apps']:
     info = plistlib.readPlist(os.path.join(root, item['bundle'], 'Info.plist'))
     assert info['CFBundleExecutable'] == item['name']
     assert info['CFBundleIdentifier'] == item['bundle_id']
-    assert re.match('^' + re.escape('org.openkaryon.longreach-qt.qt4.') + r'[a-f0-9]{32}\.[a-z0-9-]+$', item['bundle_id'])
+    assert re.match('^' + re.escape('org.openkaryon.longreach-qt.qt' + str(manifest.get('qt_major', 4)) + '.') + r'[a-f0-9]{32}\.[a-z0-9-]+$', item['bundle_id'])
     assert info['CFBundleSupportedPlatforms'] == ['iPhoneSimulator'] and info['MinimumOSVersion'] == '4.3'
 run_id = uuid.uuid4().hex
 output = os.path.join(root, 'results-' + run_id)
@@ -73,14 +74,62 @@ def alive(pid):
             return False
         raise
 
+def crash_report_snapshot():
+    paths = []
+    for directory in ['~/Library/Logs/DiagnosticReports', '~/Library/Logs/CrashReporter']:
+        paths += glob.glob(os.path.join(os.path.expanduser(directory), '*.crash'))
+    result = {}
+    for path in paths:
+        try:
+            with open(path, 'rb') as stream:
+                result[path] = hashlib.sha256(stream.read()).hexdigest()
+        except IOError:
+            pass  # A report can be rotated between enumeration and opening.
+    return result
+
+
+def collect_new_crash_reports(before, pid, case):
+    found = {}
+    if not pid:
+        return found
+    # CrashReporter writes after process exit. Poll a bounded number of times;
+    # guest wall-clock jumps must not extend this observation indefinitely.
+    for attempt in range(15):
+        for path, digest in crash_report_snapshot().items():
+            if before.get(path) == digest:
+                continue
+            try:
+                with open(path, 'rb') as stream:
+                    raw = stream.read()
+            except IOError:
+                continue
+            process = re.search(br'^Process:\s+.*?\[(\d+)\]\s*$', raw, re.M)
+            if not process or int(process.group(1)) != pid:
+                continue
+            digest = hashlib.sha256(raw).hexdigest()
+            filename = digest[:16] + '-' + os.path.basename(path)
+            directory = os.path.join(case, 'crash-reports')
+            if not os.path.isdir(directory):
+                os.mkdir(directory)
+            with open(os.path.join(directory, filename), 'wb') as stream:
+                stream.write(raw)
+            found[path] = {'file': filename, 'sha256': digest, 'pid': pid}
+        if found:
+            break
+        time.sleep(0.2)
+    return found
+
+
 for item in manifest['apps']:
     name = item['name']
     assert re.match(r'^[a-z0-9-]+$', name)
     assert item['bundle'] == name + '.app'
     case = os.path.join(output, name)
     os.mkdir(case)
-    temporary = os.path.join(case, 'tmp')
-    os.mkdir(temporary)
+    # Darwin AF_UNIX paths are short. A results directory plus a UUID socket
+    # name can exceed sun_path before any actual local-transport API is tested.
+    # mkdtemp creates an owned 0700 directory; retain it and record its location.
+    temporary = tempfile.mkdtemp(prefix='lrqt-', dir='/tmp')
     native_result = os.path.join(case, 'native-result.json')
     artifact_run_id = hashlib.sha256((run_id + ':' + name).encode('ascii')).hexdigest()[:32]
     stdout = os.path.join(case, 'application.stdout')
@@ -94,6 +143,7 @@ for item in manifest['apps']:
     environment['LONGREACH_NATIVE_RESULT'] = native_result
     environment['LONGREACH_ARTIFACT_RUN'] = artifact_run_id
     environment['TMPDIR'] = temporary + '/'
+    crashes_before = crash_report_snapshot()
     started = time.time()
     timed_out = False
     with open(launch_log, 'wb') as stream:
@@ -151,7 +201,8 @@ for item in manifest['apps']:
                     artifacts[filename] = {'source': source, 'sha256': hashlib.sha256(open(destination, 'rb').read()).hexdigest()}
     runtime_identity = re.findall(r'^OBSERVE: runtime/qt-version - compiled=(\S+) runtime=(\S+)$', text, re.M)
     runtime_ok = 'qt_version' not in item or runtime_identity == [(item['qt_version'], item['qt_version'])]
-    passed = (runtime_ok and not timed_out and process.returncode == 0 and len(final) == 1
+    crashes = collect_new_crash_reports(crashes_before, pid, case)
+    passed = (not crashes and runtime_ok and not timed_out and process.returncode == 0 and len(final) == 1
               and final[0][0] == '1' and final[0][3] == '0' and gone
               and native is not None and native['application_main_return'] == 0
               and native['pid'] == pid and observed == expected and parsed_summary == expected
@@ -162,6 +213,8 @@ for item in manifest['apps']:
               'observed_process_gone_without_collector_kill': gone,
               'counts': counts, 'summary': parsed_summary, 'expected_counts': expected,
               'passed': bool(passed), 'artifact_run_id': artifact_run_id, 'artifacts': artifacts,
+              'crash_reports': crashes, 'crash_observation_limit_seconds': 3,
+              'temporary_directory': temporary,
               'compiled_runtime_qt_identity': runtime_identity, 'runtime_identity_matches': runtime_ok, 'files': {}}
     for filename in ['application.stdout', 'application.stderr', 'session.log', 'native-result.json']:
         path = os.path.join(case, filename)
@@ -169,6 +222,8 @@ for item in manifest['apps']:
             result['files'][filename] = hashlib.sha256(open(path, 'rb').read()).hexdigest()
     for filename, artifact in artifacts.items():
         result['files']['artifacts/' + filename] = artifact['sha256']
+    for crash in crashes.values():
+        result['files']['crash-reports/' + crash['file']] = crash['sha256']
     record['applications'].append(result)
     json.dump(record, open(os.path.join(output, 'results.json'), 'w'), indent=2)
     print(name, 'PASS' if passed else 'FAIL', observed, 'main=', native, 'pid_gone=', gone)

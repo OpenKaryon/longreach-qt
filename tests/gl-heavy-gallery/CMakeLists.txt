@@ -15,6 +15,7 @@ smoke_add_app(gl-heavy-gallery
     SOURCES
         main.cpp
         glcaps.cpp
+        render_selftest.cpp
         qt3d_scene.cpp
         qt3d_selftest.cpp
         qt3d_extra_selftest.cpp

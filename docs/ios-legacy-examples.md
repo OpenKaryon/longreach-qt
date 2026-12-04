@@ -1,0 +1,113 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Copyright (C) 2026 OpenKaryon -->
+# Experimental Qt5 examples on the original iOS4.3 Simulator
+
+All eight shared test applications have run with Qt5.15.19 / LLVM21.1.8 on
+an original i386 iOS4.3 Simulator, hosted by Snow Leopard10.6.8 / Xcode3.2.6.
+The final native API run is **506 PASS / 0 FAIL / 103 SKIP**. A separate
+14-page rendered QML gallery is **50 / 0 / 0**. A separate rendered GL
+gallery is **4 / 0 / 0**: Bars, Scatter, return to Bars and Qt3D. All 609
+named API checks and the required artifact hashes were verified. Each selftest records main=0,
+matching PID and natural process disappearance without collector termination.
+Apple's old session API does not expose the application OS exit code.
+
+The applications remain the same shared examples. The common TableView layout
+keeps two rows visible on short portrait screens. Shared native entry glue
+accepts explicit per-launch result/artifact/temp paths because old Simulator
+sessions can reuse a previous environment. Its optional
+`--longreach-return-grace-ms=1000` lets very short selftests remain alive long
+enough for the Simulator launch notification. The default is zero; the grace
+neither changes assertions nor converts failures. Values must be in 0..5000.
+
+## Patch order and provenance
+
+These experimental series are outside the ordinary modern iOS profiles.
+The public legacy build coordinator is not integrated yet.
+
+1. Prepare the real original SDK and the patched LLVM21/static C++ runtime as
+   described in [the Qt4 profile](ios-qt4.md). Keep original SDK/providers immutable.
+2. Apply the project's common Qt5 qtbase patches, then
+   `patches/qt5/ios-legacy-core/01-core-backports.patch`, then
+   `patches/qt5/ios-legacy-gui/*.patch` in filename order. These patches use
+   `qtbase/` paths: use `git apply -p2` from the qtbase source directory.
+3. Extract the selected modules from the pinned Qt5.15.19 source archive and
+   apply the existing common module patches. Reuse the exact existing
+   `patches/qt5/linux-arm64-llvm/02-mapbox-clang21.patch` and
+   `patches/qt5/macos-llvm/01-qtscript-use-ceil-helper.patch` for their modules.
+   Apply `patches/qt5/ios-legacy-modules/*.patch` from the extracted archive root.
+4. Configure the genuine i386-apple-ios4.3-simulator target with its pre-LC_MAIN
+   CRT, static C++17 libraries and C++23 applications. The mkspec must supply the
+   real SDK/deployment/architecture and per-i386 SIMD flags; the modern profile
+   and its x86_64/SDK17.2 defaults are not interchangeable with this experiment.
+
+The early AVFoundation implementation comes from official qt/qtmultimedia
+v5.2.0, Git tree `ea9f9788d502d4a4307a464d87a00be198df09ad`.
+The patch retains original copyright/license files and a per-file upstream
+Git-blob/SHA256 manifest. The legacy backend is selected only for iOS SDK<6;
+the modern backend source is retained. It uses real AVPlayerLayer widgets and
+CPU CVPixelBuffer camera frames. Missing MIME enumeration means unknown support,
+not a fabricated codec list. The legacy iOS backend does not advertise an
+unimplemented VideoSurface capability. Capture callbacks are detached and the
+serial callback queue is drained before C++ destruction. Empty audio/video
+lists are handled without first-element access.
+
+The final consolidated GUI patches replayed exactly across 40 files, and module
+patches across 80 files including 54 added upstream legacy files. Resulting
+source bytes matched the incrementally built source. This is patch replay
+verification, not a clean rebuild of the entire final GUI SDK.
+
+Final source review then fixed a stray `>` in the SDK>=8 Objective-C callback
+signature and replaced StoreKit's newer `firstObject` message with the guarded
+legacy `objectAtIndex:0` equivalent. The callback declaration passed an isolated
+Clang syntax check, with the original typo failing its negative control. These
+two review edits are recorded separately from the native payload: the callback
+branch is excluded on SDK4.3 and StoreKit purchases were not exercised.
+
+## Scope and remaining work
+
+4.3 is the earliest runtime qualified on this available stand; an earlier iOS
+or the absolute support minimum does not follow from this result.
+
+- Ordinary GUI paths include Widgets, CJK/native keyboard input, QML TableView
+  editing and local TCP echo. Charts rendered on the actual old software driver.
+- Shaped-window native composition now preserves alpha. DataVisualization Bars
+  and Scatter render real coloured geometry; its compact axis-label legibility
+  is outside the numerical frame check. Q3DSurface remains unavailable because
+  the actual ES2 driver reports zero vertex texture units.
+- Qt3D's ES2 material techniques render the five-mesh catalogue and text. The
+  torus uses Phong below ES3 because PBR has no ES2 technique. The patches fix
+  offscreen-helper initialization/cleanup, unspecified framebuffer channel bits,
+  the private ES2 text atlas and shaders without standard derivatives.
+  Legacy UIKit render workers explicitly publish Core Animation transactions
+  after present. Ordinary opening, camera drag and tab return were checked
+  separately from framebuffer capture: capture alone missed the white view.
+- Static OpenSSL3.5.7 is qualified for a verified local TLS1.3 exchange using
+  TLS_AES_256_GCM_SHA384 and an explicit fixture CA, with VerifyPeer and hostname
+  verification. System/public CA discovery and production TLS distribution are
+  not qualified. The common Qt5/Qt6 leaf fixture expires on 2028-11-01 and must
+  be rotated before then. Qt4 fixture material is preserved unchanged.
+- Speech has no native AVSpeechSynthesizer engine before iOS7; CoreBluetooth is
+  absent in SDK4.3 and CoreMotion magnetic-field APIs start with iOS5. No physical
+  sensor, camera, Bluetooth/NFC/GPS, audible sound or device/signing claim is made.
+- Upstream Qt5 UIKit has no PrintSupport. The temporary-volume StorageInfo query
+  returned unavailable data and remains an explicit named skip.
+- Final clean GUI rebuild, a reproducible public coordinator, modern Qt5/Qt6 and
+  Android regressions, complete lifecycle/dialog/gesture coverage and ARM/device
+  qualification remain open. No source-specific iOS example fork was added.
+
+The legacy collector uses a short, owned 0700 temporary directory so Darwin's
+AF_UNIX path limit does not turn local-socket or RemoteObjects checks into skips.
+It records fresh matching-PID crash reports during a bounded three-second window.
+Original failed runs, including the capture/ordinary-window discrepancy, remain
+in the local evidence archive; they are not converted into successful results.
+
+For the pinned TLS archives and genuine i386 compiler, use
+`scripts/build/ios-qtcore/build-legacy-tls.sh` (see its usage). It verifies the
+OpenSSL/LLVM archive hashes, keeps threading and OS entropy, builds static
+libraries and compiler-rt generic atomics with a matching i686 CPU baseline,
+and records installed-library hashes. Configure Qt with `-openssl-linked`
+and link `ssl`, `crypto` and `longreach-atomic`; keep the original SDK immutable.
+This component does not replace the still-pending public GUI build coordinator.
+
+Screenshots, SDKs, binaries, full logs and native JSON are local artifacts, not
+repository content. Keep only source/patches and compact coverage summaries in Git.

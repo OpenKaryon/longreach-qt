@@ -95,16 +95,6 @@ Qt3DCore::QEntity *makeShowcaseEntity(Qt3DCore::QEntity *parent, Qt3DRender::QGe
 }
 
 
-// Where the driver cannot run Qt3D's modern pipeline the lights do not reach
-// the GL2 shaders and lit materials go black; raising the ambient term keeps
-// the meshes visible (the Gooch material needs no light anyway).
-static void makeVisibleWithoutLights(Qt3DExtras::QPhongMaterial *m, const QColor &c)
-{
-    if (glCaps().qt3dFullySupported())
-        return;
-    m->setAmbient(c.darker(150));
-}
-
 #if !SMOKE_OPENGL_ES
 class Compat3DWindow : public QOpenGLWindow
 {
@@ -571,7 +561,7 @@ static QWidget *buildCompatQt3DTab()
 
 QWidget *buildQt3DTab(QWidget *parent)
 {
-    if (!glCaps().qt3dFullySupported())
+    if (!glCaps().qt3dSceneSupported())
         return buildCompatQt3DTab();
 
     auto *page = new QWidget(parent);
@@ -588,6 +578,7 @@ QWidget *buildQt3DTab(QWidget *parent)
 #else
     auto *view = new Qt3DExtras::Qt3DWindow;
 #endif
+    view->setObjectName(QStringLiteral("qt3d-showcase"));
     // Qt3D's render thread creates its context later from the global format.
     // Keep Qt3DWindow's depth/stencil request: restoring the earlier default
     // here can create a context without depth and let the floor cover meshes.
@@ -656,7 +647,6 @@ QWidget *buildQt3DTab(QWidget *parent)
     // QPerVertexColorMaterial itself still comes from the headless self-test.
     auto *floorMaterial = new Qt3DExtras::QPhongMaterial;
     floorMaterial->setDiffuse(QColor(70, 74, 80));
-    makeVisibleWithoutLights(floorMaterial, QColor(70, 74, 80));
     makeShowcaseEntity(root, plane, floorMaterial, QVector3D(0, -2, 0));
 
     // ---- Mesh x material showcase row ----
@@ -666,7 +656,6 @@ QWidget *buildQt3DTab(QWidget *parent)
     cuboid->setZExtent(2.0f);
     auto *phong = new Qt3DExtras::QPhongMaterial;
     phong->setDiffuse(QColor(200, 80, 60));
-    makeVisibleWithoutLights(phong, QColor(200, 80, 60));
     makeShowcaseEntity(root, cuboid, phong, QVector3D(-10, 0, 0));
 
     auto *sphere = new Qt3DExtras::QSphereMesh;
@@ -681,8 +670,6 @@ QWidget *buildQt3DTab(QWidget *parent)
     auto *phongAlpha = new Qt3DExtras::QPhongAlphaMaterial;
     phongAlpha->setDiffuse(QColor(80, 100, 220));
     phongAlpha->setAlpha(0.7f);
-    phongAlpha->setAmbient(glCaps().qt3dFullySupported() ? phongAlpha->ambient()
-                                                         : QColor(80, 100, 220).darker(150));
     makeShowcaseEntity(root, cylinder, phongAlpha, QVector3D(-2, 0, 0));
 
     auto *cone = new Qt3DExtras::QConeMesh;
@@ -690,8 +677,6 @@ QWidget *buildQt3DTab(QWidget *parent)
     cone->setLength(2.5f);
     auto *diffSpec = new Qt3DExtras::QDiffuseSpecularMaterial;
     diffSpec->setDiffuse(QColor(220, 190, 60));
-    if (!glCaps().qt3dFullySupported())
-        diffSpec->setAmbient(QColor(220, 190, 60).darker(150));
     makeShowcaseEntity(root, cone, diffSpec, QVector3D(2, 0, 0));
 
     auto *torus = new Qt3DExtras::QTorusMesh;
@@ -708,7 +693,6 @@ QWidget *buildQt3DTab(QWidget *parent)
     } else {
         auto *fallback = new Qt3DExtras::QPhongMaterial;
         fallback->setDiffuse(QColor(180, 180, 190));
-        makeVisibleWithoutLights(fallback, QColor(180, 180, 190));
         torusMaterial = fallback;
     }
     auto *spinEntity = makeShowcaseEntity(root, torus, torusMaterial, QVector3D(6, 0, 0));
@@ -768,18 +752,12 @@ QWidget *buildQt3DTab(QWidget *parent)
     lay->addWidget(description);
 
 
-    // Qt3D wants a 3.2 core context and draws only part of the scene below it;
-    // say so under the scene.
     if (!glCaps().qt3dFullySupported()) {
         auto *warning = new QLabel(
-            QStringLiteral("This driver reports OpenGL %1.%2; Qt3D's renderer targets 3.2 core. "
-                           "What you see above is whatever survives on the older pipeline - "
-                           "expect missing meshes, missing textures and unlit materials. "
-                           "The scene graph itself is built in full either way, and the "
-                           "--selftest checks exercise it headlessly.")
-                .arg(glCaps().major).arg(glCaps().minor));
+            QStringLiteral("OpenGL ES2: the torus uses Phong lighting because the PBR "
+                           "material requires OpenGL ES3. The other meshes use their "
+                           "native ES2 material techniques."), page);
         warning->setWordWrap(true);
-        warning->setEnabled(false);
         lay->addWidget(warning);
     }
     return page;

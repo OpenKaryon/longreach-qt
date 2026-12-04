@@ -1,0 +1,592 @@
+# SPDX-License-Identifier: LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
+# Copyright (C) 2026 OpenKaryon
+# Experimental original-SDK legacy modules; original upstream authors/licenses are retained.
+
+diff --git a/qt3d/src/extras/shaders/es2/distancefieldtext.frag b/qt3d/src/extras/shaders/es2/distancefieldtext.frag
+--- a/qt3d/src/extras/shaders/es2/distancefieldtext.frag
++++ b/qt3d/src/extras/shaders/es2/distancefieldtext.frag
+@@ -1,5 +1,7 @@
+ #define FP highp
++#ifdef GL_OES_standard_derivatives
+ #extension GL_OES_standard_derivatives: enable
++#endif
+ 
+ uniform FP sampler2D distanceFieldTexture;
+ uniform FP float minAlpha;
+@@ -14,10 +16,16 @@
+ {
+     // determine the scale of the glyph texture within pixel-space coordinates
+     // (that is, how many pixels are drawn for each texel)
++#ifdef GL_OES_standard_derivatives
+     FP vec2 texelDeltaX = abs(dFdx(texCoord));
+     FP vec2 texelDeltaY = abs(dFdy(texCoord));
+     FP float avgTexelDelta = textureSize * 0.5 * (texelDeltaX.x + texelDeltaX.y + texelDeltaY.x + texelDeltaY.y);
+     FP float texScale = 1.0 / avgTexelDelta;
++#else
++    // Core ES2 still renders the same signed-distance glyphs, with a fixed
++    // smoothing width when screen-space derivatives are unavailable.
++    FP float texScale = 1.0;
++#endif
+ 
+     // scaled to interval [0.0, 0.15]
+     FP float devScaleMin = 0.00;
+diff --git a/qt3d/src/extras/text/qdistancefieldglyphcache.cpp b/qt3d/src/extras/text/qdistancefieldglyphcache.cpp
+--- a/qt3d/src/extras/text/qdistancefieldglyphcache.cpp
++++ b/qt3d/src/extras/text/qdistancefieldglyphcache.cpp
+@@ -119,6 +119,22 @@
+     const QPainterPath path = font.pathForGlyph(glyph);
+     const QDistanceField dfield(font, glyph, doubleResolution);
+     m_distanceFieldImage = dfield.toImage(QImage::Format_Alpha8);
++#ifdef QT_OPENGL_ES_2
++    // Core ES2 has no R8 textures. Use a colour atlas for these glyphs rather
++    // than changing the sampling semantics of unrelated R8 textures globally.
++    QImage rgba(m_distanceFieldImage.size(), QImage::Format_RGBA8888);
++    for (int y = 0; y < rgba.height(); ++y) {
++        const uchar *src = m_distanceFieldImage.constScanLine(y);
++        uchar *dst = rgba.scanLine(y);
++        for (int x = 0; x < rgba.width(); ++x) {
++            dst[4 * x] = src[x];
++            dst[4 * x + 1] = 0;
++            dst[4 * x + 2] = 0;
++            dst[4 * x + 3] = 255;
++        }
++    }
++    m_distanceFieldImage = rgba;
++#endif
+ 
+     // scale bounding rect down (as in QSGDistanceFieldGlyphCache::glyphData())
+     const QRectF pathBound = path.boundingRect();
+@@ -201,8 +217,13 @@
+         QTextureAtlas *atlas = new QTextureAtlas();
+         atlas->setWidth(size);
+         atlas->setHeight(size);
++#ifdef QT_OPENGL_ES_2
++        atlas->setFormat(Qt3DRender::QAbstractTexture::RGBA8_UNorm);
++        atlas->setPixelFormat(QOpenGLTexture::RGBA);
++#else
+         atlas->setFormat(Qt3DRender::QAbstractTexture::R8_UNorm);
+         atlas->setPixelFormat(QOpenGLTexture::Red);
++#endif
+         atlas->setMinificationFilter(Qt3DRender::QAbstractTexture::Linear);
+         atlas->setMagnificationFilter(Qt3DRender::QAbstractTexture::Linear);
+         atlas->setParent(m_parentNode);
+diff --git a/qt3d/src/plugins/renderers/opengl/graphicshelpers/graphicshelperes3.cpp b/qt3d/src/plugins/renderers/opengl/graphicshelpers/graphicshelperes3.cpp
+--- a/qt3d/src/plugins/renderers/opengl/graphicshelpers/graphicshelperes3.cpp
++++ b/qt3d/src/plugins/renderers/opengl/graphicshelpers/graphicshelperes3.cpp
+@@ -47,6 +47,13 @@
+ QT_BEGIN_NAMESPACE
+ 
+ // ES 3.0+
++// Complete enum vocabulary only; helper selection still requires a real ES3 context.
++#ifndef GL_MAP_READ_BIT
++#define GL_MAP_READ_BIT                   0x0001
++#endif
++#ifndef GL_MAP_WRITE_BIT
++#define GL_MAP_WRITE_BIT                  0x0002
++#endif
+ #ifndef GL_SAMPLER_3D
+ #define GL_SAMPLER_3D                     0x8B5F
+ #endif
+diff --git a/qt3d/src/plugins/renderers/opengl/graphicshelpers/submissioncontext.cpp b/qt3d/src/plugins/renderers/opengl/graphicshelpers/submissioncontext.cpp
+--- a/qt3d/src/plugins/renderers/opengl/graphicshelpers/submissioncontext.cpp
++++ b/qt3d/src/plugins/renderers/opengl/graphicshelpers/submissioncontext.cpp
+@@ -414,10 +414,17 @@
+ void SubmissionContext::resolveRenderTargetFormat()
+ {
+     const QSurfaceFormat format = m_gl->format();
+-    const uint a = (format.alphaBufferSize() == -1) ? 0 : format.alphaBufferSize();
+-    const uint r = format.redBufferSize();
+-    const uint g = format.greenBufferSize();
+-    const uint b = format.blueBufferSize();
++    GLint a = format.alphaBufferSize();
++    GLint r = format.redBufferSize();
++    GLint g = format.greenBufferSize();
++    GLint b = format.blueBufferSize();
++    // Older QPA implementations retain unspecified (-1) channel sizes in the
++    // context format. Query the actual bound framebuffer after makeCurrent,
++    // before choosing a readback format; do not turn -1 into unsigned bits.
++    if (r < 0) m_gl->functions()->glGetIntegerv(GL_RED_BITS, &r);
++    if (g < 0) m_gl->functions()->glGetIntegerv(GL_GREEN_BITS, &g);
++    if (b < 0) m_gl->functions()->glGetIntegerv(GL_BLUE_BITS, &b);
++    if (a < 0) m_gl->functions()->glGetIntegerv(GL_ALPHA_BITS, &a);
+ 
+ #define RGBA_BITS(r,g,b,a) (r | (g << 6) | (b << 12) | (a << 18))
+ 
+diff --git a/qt3d/src/plugins/renderers/opengl/renderer/renderer.cpp b/qt3d/src/plugins/renderers/opengl/renderer/renderer.cpp
+--- a/qt3d/src/plugins/renderers/opengl/renderer/renderer.cpp
++++ b/qt3d/src/plugins/renderers/opengl/renderer/renderer.cpp
+@@ -505,7 +505,9 @@
+         // the offscreen surface on the main thread because on some platforms
+         // (MS Windows), an offscreen surface is just a hidden QWindow.
+         m_format = m_glContext->format();
+-        QMetaObject::invokeMethod(m_offscreenHelper, "createOffscreenSurface");
++        QMutexLocker surfaceLock(&m_offscreenSurfaceMutex);
++        if (m_offscreenHelper)
++            QMetaObject::invokeMethod(m_offscreenHelper, "createOffscreenSurface", Qt::QueuedConnection);
+     }
+ 
+     // Awake setScenegraphRoot in case it was waiting
+@@ -934,8 +936,14 @@
+ */
+ void Renderer::setOffscreenSurfaceHelper(OffscreenSurfaceHelper *helper)
+ {
++    // The render thread can initialize before QRenderAspect has installed the
++    // helper. Serialize both orders and queue creation only after the actual
++    // context format is known; never invoke a null helper.
++    QMutexLocker initialized(&m_hasBeenInitializedMutex);
+     QMutexLocker locker(&m_offscreenSurfaceMutex);
+     m_offscreenHelper = helper;
++    if (m_submissionContext)
++        QMetaObject::invokeMethod(helper, "createOffscreenSurface", Qt::QueuedConnection);
+ }
+ 
+ QSurfaceFormat Renderer::format()
+diff --git a/qt3d/src/render/backend/offscreensurfacehelper.cpp b/qt3d/src/render/backend/offscreensurfacehelper.cpp
+--- a/qt3d/src/render/backend/offscreensurfacehelper.cpp
++++ b/qt3d/src/render/backend/offscreensurfacehelper.cpp
+@@ -69,6 +69,8 @@
+ void OffscreenSurfaceHelper::createOffscreenSurface()
+ {
+     Q_ASSERT(QThread::currentThread() == QCoreApplication::instance()->thread());
++    if (m_offscreenSurface)
++        return;
+     m_offscreenSurface = new QOffscreenSurface;
+     m_offscreenSurface->setParent(this);
+     m_offscreenSurface->setFormat(m_renderer->format());
+diff --git a/qtconnectivity/src/bluetooth/bluetooth.pro b/qtconnectivity/src/bluetooth/bluetooth.pro
+--- a/qtconnectivity/src/bluetooth/bluetooth.pro
++++ b/qtconnectivity/src/bluetooth/bluetooth.pro
+@@ -180,7 +180,7 @@
+     HEADERS += qbluetoothsocket_osx_p.h \
+                        qbluetoothtransferreply_osx_p.h \
+                        qlowenergycontroller_darwin_p.h
+-} else:ios|tvos {
++} else:if(ios|tvos):versionAtLeast(QMAKE_MAC_SDK_VERSION, 5.0) {
+     DEFINES += QT_IOS_BLUETOOTH
+     LIBS_PRIVATE += -framework Foundation -framework CoreBluetooth
+ 
+diff --git a/qtconnectivity/src/bluetooth/qbluetoothdevicediscoveryagent_p.h b/qtconnectivity/src/bluetooth/qbluetoothdevicediscoveryagent_p.h
+--- a/qtconnectivity/src/bluetooth/qbluetoothdevicediscoveryagent_p.h
++++ b/qtconnectivity/src/bluetooth/qbluetoothdevicediscoveryagent_p.h
+@@ -59,7 +59,7 @@
+ #include <QtCore/QTimer>
+ #endif
+ 
+-#ifdef Q_OS_DARWIN
++#if defined(QT_OSX_BLUETOOTH) || defined(QT_IOS_BLUETOOTH)
+ #include "osx/btdelegates_p.h"
+ #include "osx/btraii_p.h"
+ #endif // Q_OS_DARWIN
+@@ -113,7 +113,7 @@
+ 
+ class QBluetoothDeviceDiscoveryAgentPrivate
+ #if defined(QT_ANDROID_BLUETOOTH) || defined(QT_WINRT_BLUETOOTH) || defined(QT_WIN_BLUETOOTH) \
+-            || defined(Q_OS_DARWIN)
++            || defined(QT_OSX_BLUETOOTH) || defined(QT_IOS_BLUETOOTH)
+     : public QObject
+ #if defined(Q_OS_MACOS)
+     , public DarwinBluetooth::DeviceInquiryDelegate
+@@ -237,7 +237,7 @@
+     QTimer *leScanTimer;
+ #endif
+ 
+-#ifdef Q_OS_DARWIN
++#if defined(QT_OSX_BLUETOOTH) || defined(QT_IOS_BLUETOOTH)
+ 
+     void startLE();
+ 
+diff --git a/qtconnectivity/src/bluetooth/qlowenergycontroller.cpp b/qtconnectivity/src/bluetooth/qlowenergycontroller.cpp
+--- a/qtconnectivity/src/bluetooth/qlowenergycontroller.cpp
++++ b/qtconnectivity/src/bluetooth/qlowenergycontroller.cpp
+@@ -63,7 +63,7 @@
+ #endif
+ #elif defined(QT_WIN_BLUETOOTH)
+ #include "qlowenergycontroller_win_p.h"
+-#elif defined(Q_OS_DARWIN)
++#elif defined(QT_OSX_BLUETOOTH) || defined(QT_IOS_BLUETOOTH)
+ #include "qlowenergycontroller_darwin_p.h"
+ #else
+ #include "qlowenergycontroller_dummy_p.h"
+@@ -335,7 +335,7 @@
+ #elif defined(QT_WIN_BLUETOOTH)
+     Q_UNUSED(role);
+     return new QLowEnergyControllerPrivateWin32();
+-#elif defined(Q_OS_DARWIN)
++#elif defined(QT_OSX_BLUETOOTH) || defined(QT_IOS_BLUETOOTH)
+     Q_UNUSED(role)
+     return new QLowEnergyControllerPrivateDarwin();
+ #else
+diff --git a/qtgamepad/src/plugins/gamepads/gamepads.pro b/qtgamepad/src/plugins/gamepads/gamepads.pro
+--- a/qtgamepad/src/plugins/gamepads/gamepads.pro
++++ b/qtgamepad/src/plugins/gamepads/gamepads.pro
+@@ -3,5 +3,8 @@
+ qtConfig(sdl2): SUBDIRS += sdl2
+ !android: qtConfig(evdev): SUBDIRS += evdev
+ win32: SUBDIRS += xinput
+-darwin: !watchos: SUBDIRS += darwin
++darwin: !watchos {
++    # The public iOS GameController framework starts with iOS 7.
++    !ios|versionAtLeast(QMAKE_MAC_SDK_VERSION, 7.0): SUBDIRS += darwin
++}
+ android: !android-embedded: SUBDIRS += android
+diff --git a/qtlocation/src/plugins/position/corelocation/qgeopositioninfosource_cl.mm b/qtlocation/src/plugins/position/corelocation/qgeopositioninfosource_cl.mm
+--- a/qtlocation/src/plugins/position/corelocation/qgeopositioninfosource_cl.mm
++++ b/qtlocation/src/plugins/position/corelocation/qgeopositioninfosource_cl.mm
+@@ -150,9 +150,9 @@
+     if (!m_locationManager) {
+         m_locationManager = [[CLLocationManager alloc] init];
+ 
+-#if defined(Q_OS_IOS) || defined(Q_OS_WATCHOS)
+-        if (__builtin_available(watchOS 4.0, *)) {
+-            NSDictionary<NSString *, id> *infoDict = [[NSBundle mainBundle] infoDictionary];
++#if (defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED >= 90000) || defined(Q_OS_WATCHOS)
++        if (__builtin_available(iOS 9.0, watchOS 4.0, *)) {
++            NSDictionary *infoDict = [[NSBundle mainBundle] infoDictionary];
+             if (id value = [infoDict objectForKey:@"UIBackgroundModes"]) {
+                 if ([value isKindOfClass:[NSArray class]]) {
+                     NSArray *modes = static_cast<NSArray *>(value);
+@@ -171,7 +171,7 @@
+         m_locationManager.delegate = [[PositionLocationDelegate alloc] initWithInfoSource:this];
+     }
+ 
+-#ifndef Q_OS_MACOS
++#if !defined(Q_OS_MACOS) && (!defined(Q_OS_IOS) || __IPHONE_OS_VERSION_MAX_ALLOWED >= 80000)
+     // -requestAlwaysAuthorization is available on iOS (>= 8.0) and watchOS (>= 2.0).
+     // This method requires both NSLocationAlwaysAndWhenInUseUsageDescription and
+     // NSLocationWhenInUseUsageDescription entries present in Info.plist (otherwise,
+@@ -186,7 +186,8 @@
+     // which authorization type to request (as both need to be present).
+     // Use an explicit plugin parameter instead.
+ 
+-    NSDictionary<NSString *, id> *infoDict = NSBundle.mainBundle.infoDictionary;
++    if (__builtin_available(iOS 8.0, *)) {
++    NSDictionary *infoDict = NSBundle.mainBundle.infoDictionary;
+     const bool hasAlwaysUseUsage = !![infoDict objectForKey:@"NSLocationAlwaysAndWhenInUseUsageDescription"];
+     const bool hasWhenInUseUsage = !![infoDict objectForKey:@"NSLocationWhenInUseUsageDescription"];
+ #ifndef Q_OS_TVOS
+@@ -208,7 +209,8 @@
+ #endif
+         [m_locationManager requestWhenInUseAuthorization];
+     }
+-#endif // !Q_OS_MACOS
++    }
++#endif // Explicit authorization starts with iOS 8; older systems prompt on startUpdatingLocation.
+ 
+     return (m_locationManager != nullptr);
+ }
+@@ -273,11 +275,15 @@
+ 
+ void QGeoPositionInfoSourceCL::changeAuthorizationStatus(CLAuthorizationStatus status)
+ {
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 80000
++    if (status == kCLAuthorizationStatusAuthorized) {
++#else
+     if (status == kCLAuthorizationStatusAuthorizedAlways
+ #ifndef Q_OS_MACOS
+         || status == kCLAuthorizationStatusAuthorizedWhenInUse
+ #endif
+     ) {
++#endif
+         if (m_updatesWanted)
+             startUpdates();
+     }
+diff --git a/qtmultimedia/src/plugins/coreaudio/coreaudiosessionmanager.mm b/qtmultimedia/src/plugins/coreaudio/coreaudiosessionmanager.mm
+--- a/qtmultimedia/src/plugins/coreaudio/coreaudiosessionmanager.mm
++++ b/qtmultimedia/src/plugins/coreaudio/coreaudiosessionmanager.mm
+@@ -40,10 +40,16 @@
+ #include "coreaudiosessionmanager.h"
+ #import <AVFoundation/AVAudioSession.h>
+ #import <Foundation/Foundation.h>
++#if __IPHONE_OS_VERSION_MAX_ALLOWED < 60000
++#import <AudioToolbox/AudioServices.h>
++#endif
+ 
+ QT_BEGIN_NAMESPACE
+ 
+ @interface CoreAudioSessionObserver : NSObject
++#if __IPHONE_OS_VERSION_MAX_ALLOWED < 60000
++    <AVAudioSessionDelegate>
++#endif
+ {
+     CoreAudioSessionManager *m_sessionManager;
+     AVAudioSession *m_audioSession;
+@@ -76,6 +82,9 @@
+         self->m_sessionManager = sessionManager;
+         self->m_audioSession = [AVAudioSession sharedInstance];
+ 
++#if __IPHONE_OS_VERSION_MAX_ALLOWED < 60000
++        self->m_audioSession.delegate = self;
++#else
+         //Set up observers
+         [[NSNotificationCenter defaultCenter] addObserver:self
+                                                  selector:@selector(audioSessionInterruption:)
+@@ -90,6 +99,8 @@
+                                                      name:AVAudioSessionRouteChangeNotification
+                                                    object:self->m_audioSession];
+ 
++#endif
++
+         return self;
+ }
+ 
+@@ -99,6 +110,10 @@
+     qDebug() << Q_FUNC_INFO;
+ #endif
+ 
++#if __IPHONE_OS_VERSION_MAX_ALLOWED < 60000
++    if (self->m_audioSession.delegate == self)
++        self->m_audioSession.delegate = nil;
++#else
+     [[NSNotificationCenter defaultCenter] removeObserver:self
+                                                     name:AVAudioSessionInterruptionNotification
+                                                   object:self->m_audioSession];
+@@ -109,6 +124,8 @@
+                                                     name:AVAudioSessionRouteChangeNotification
+                                                   object:self->m_audioSession];
+ 
++#endif
++
+     [super dealloc];
+ }
+ 
+@@ -116,7 +133,7 @@
+ {
+     NSError *error = nil;
+     BOOL success = [self->m_audioSession setActive:YES error:&error];
+-    if (![self->m_audioSession setActive:YES error:&error]) {
++    if (!success) {
+ #ifdef QT_DEBUG_COREAUDIO
+         qDebug("audio session activation failed: %s", [[error localizedDescription] UTF8String]);
+     } else {
+@@ -139,6 +156,29 @@
+     return success;
+ }
+ 
++#if __IPHONE_OS_VERSION_MAX_ALLOWED < 60000
++// Genuine pre-notification AVAudioSession callbacks.
++-(void)beginInterruption
++{
++    emit m_sessionManager->activeChanged();
++}
++-(void)endInterruptionWithFlags:(NSUInteger)flags
++{
++    if (flags & AVAudioSessionInterruptionFlags_ShouldResume)
++        [self activateAudio];
++    emit m_sessionManager->activeChanged();
++}
++-(void)endInterruption
++{
++    [self activateAudio];
++    emit m_sessionManager->activeChanged();
++}
++-(void)inputIsAvailableChanged:(BOOL)available
++{
++    Q_UNUSED(available);
++    emit m_sessionManager->inputDevicesAvailableChanged();
++}
++#else
+ -(void)audioSessionInterruption:(NSNotification *)notification
+ {
+     NSNumber *type = [[notification userInfo] valueForKey:AVAudioSessionInterruptionTypeKey];
+@@ -207,6 +247,8 @@
+     }
+ 
+ }
++
++#endif
+ 
+ @end //implementation CoreAudioSessionObserver
+ 
+@@ -266,20 +308,53 @@
+ #endif
+         break;
+     case CoreAudioSessionManager::MultiRoute:
++#if __IPHONE_OS_VERSION_MAX_ALLOWED >= 60000
+         targetCategory = AVAudioSessionCategoryMultiRoute;
++#endif
+         break;
+     }
+ 
+     if (targetCategory == nil)
+         return false;
+ 
++#if __IPHONE_OS_VERSION_MAX_ALLOWED < 60000
++    if (int(options) & ~int(MixWithOthers | DuckOthers | AllowBluetooth | DefaultToSpeaker))
++        return false;
++    if (category != PlayAndRecord && (options & (AllowBluetooth | DefaultToSpeaker)))
++        return false;
++    if (category != Playback && category != PlayAndRecord
++            && (options & (MixWithOthers | DuckOthers)))
++        return false;
++    if (![[m_sessionObserver audioSession] setCategory:targetCategory error:nil])
++        return false;
++    if (category == Playback || category == PlayAndRecord) {
++        UInt32 mix = (options & (MixWithOthers | DuckOthers)) != 0;
++        UInt32 duck = (options & DuckOthers) != 0;
++        if (AudioSessionSetProperty(kAudioSessionProperty_OverrideCategoryMixWithOthers, sizeof(mix), &mix) != noErr
++                || AudioSessionSetProperty(kAudioSessionProperty_OtherMixableAudioShouldDuck, sizeof(duck), &duck) != noErr)
++            return false;
++    }
++    if (category == PlayAndRecord) {
++        UInt32 bluetooth = (options & AllowBluetooth) != 0;
++        UInt32 speaker = (options & DefaultToSpeaker) != 0;
++        if (AudioSessionSetProperty(kAudioSessionProperty_OverrideCategoryEnableBluetoothInput, sizeof(bluetooth), &bluetooth) != noErr
++                || AudioSessionSetProperty(kAudioSessionProperty_OverrideCategoryDefaultToSpeaker, sizeof(speaker), &speaker) != noErr)
++            return false;
++    }
++    return true;
++#else
+     return [[m_sessionObserver audioSession] setCategory:targetCategory
+                                              withOptions:(AVAudioSessionCategoryOptions)options
+                                                    error:nil];
++#endif
+ }
+ 
+ bool CoreAudioSessionManager::setMode(CoreAudioSessionManager::AudioSessionModes mode)
+ {
++#if __IPHONE_OS_VERSION_MAX_ALLOWED < 50000
++    // Prior to explicit modes, only the system's default mode exists.
++    return mode == Default;
++#else
+     NSString *targetMode = nil;
+     switch (mode) {
+     case CoreAudioSessionManager::Default:
+@@ -306,7 +381,7 @@
+         return false;
+ 
+     return [[m_sessionObserver audioSession] setMode:targetMode error:nil];
+-
++#endif
+ }
+ 
+ CoreAudioSessionManager::AudioSessionCategorys CoreAudioSessionManager::category()
+@@ -328,8 +403,10 @@
+     } else if (category == AVAudioSessionCategoryAudioProcessing) {
+         localCategory = AudioProcessing;
+ #endif
++#if __IPHONE_OS_VERSION_MAX_ALLOWED >= 60000
+     } else if (category == AVAudioSessionCategoryMultiRoute) {
+         localCategory = MultiRoute;
++#endif
+     }
+ 
+     return localCategory;
+@@ -337,6 +414,9 @@
+ 
+ CoreAudioSessionManager::AudioSessionModes CoreAudioSessionManager::mode()
+ {
++#if __IPHONE_OS_VERSION_MAX_ALLOWED < 50000
++    return Default;
++#else
+     NSString *mode = [[m_sessionObserver audioSession] mode];
+     AudioSessionModes localMode = Default;
+ 
+@@ -355,6 +435,7 @@
+     }
+ 
+     return localMode;
++#endif
+ }
+ 
+ QList<QByteArray> CoreAudioSessionManager::inputDevices()
+@@ -379,12 +460,23 @@
+ 
+ float CoreAudioSessionManager::currentIOBufferDuration()
+ {
++#if __IPHONE_OS_VERSION_MAX_ALLOWED < 60000
++    Float32 duration = 0;
++    UInt32 size = sizeof(duration);
++    return AudioSessionGetProperty(kAudioSessionProperty_CurrentHardwareIOBufferDuration, &size, &duration) == noErr
++        ? duration : 0;
++#else
+     return [[m_sessionObserver audioSession] IOBufferDuration];
++#endif
+ }
+ 
+ float CoreAudioSessionManager::preferredSampleRate()
+ {
++#if __IPHONE_OS_VERSION_MAX_ALLOWED < 60000
++    return [[m_sessionObserver audioSession] preferredHardwareSampleRate];
++#else
+     return [[m_sessionObserver audioSession] preferredSampleRate];
++#endif
+ }
+ 
+ #ifdef QT_DEBUG_COREAUDIO
+diff --git a/qtsensors/src/plugins/sensors/ios/ios.pro b/qtsensors/src/plugins/sensors/ios/ios.pro
+--- a/qtsensors/src/plugins/sensors/ios/ios.pro
++++ b/qtsensors/src/plugins/sensors/ios/ios.pro
+@@ -21,13 +21,18 @@
+         HEADERS += \
+             iosaccelerometer.h \
+             iosgyroscope.h \
+-            iosmagnetometer.h \
+             iosmotionmanager.h
+         OBJECTIVE_SOURCES += \
+             iosaccelerometer.mm \
+             iosgyroscope.mm \
+-            iosmagnetometer.mm \
+             iosmotionmanager.mm
++
++        # CoreMotion magnetic-field APIs start with iOS 5.
++        versionAtLeast(QMAKE_MAC_SDK_VERSION, 5.0) {
++            HEADERS += iosmagnetometer.h
++            OBJECTIVE_SOURCES += iosmagnetometer.mm
++            DEFINES += HAVE_MAGNETOMETER
++        }
+ 
+         DEFINES += HAVE_COREMOTION
+         LIBS += -framework CoreMotion
+diff --git a/qtsensors/src/plugins/sensors/ios/iosmotionmanager.mm b/qtsensors/src/plugins/sensors/ios/iosmotionmanager.mm
+--- a/qtsensors/src/plugins/sensors/ios/iosmotionmanager.mm
++++ b/qtsensors/src/plugins/sensors/ios/iosmotionmanager.mm
+@@ -50,7 +50,10 @@
+     static dispatch_once_t staticToken;
+     dispatch_once(&staticToken, ^{
+         sharedManager = [[CMMotionManager alloc] init];
+-        sharedManager.showsDeviceMovementDisplay = YES;
++#if __IPHONE_OS_VERSION_MAX_ALLOWED >= 50000
++        if (__builtin_available(iOS 5.0, *))
++            sharedManager.showsDeviceMovementDisplay = YES;
++#endif
+     });
+     return sharedManager;
+ }
+diff --git a/qtsensors/src/plugins/sensors/ios/main.mm b/qtsensors/src/plugins/sensors/ios/main.mm
+--- a/qtsensors/src/plugins/sensors/ios/main.mm
++++ b/qtsensors/src/plugins/sensors/ios/main.mm
+@@ -65,8 +65,10 @@
+         QSensorManager::registerBackend(QAccelerometer::type, IOSAccelerometer::id, this);
+         if ([QIOSMotionManager sharedManager].gyroAvailable)
+             QSensorManager::registerBackend(QGyroscope::type, IOSGyroscope::id, this);
++#ifdef HAVE_MAGNETOMETER
+         if ([QIOSMotionManager sharedManager].magnetometerAvailable)
+             QSensorManager::registerBackend(QMagnetometer::type, IOSMagnetometer::id, this);
++#endif
+ #endif
+ #ifdef HAVE_COMPASS
+         if ([CLLocationManager headingAvailable])
+@@ -85,8 +87,10 @@
+             return new IOSAccelerometer(sensor);
+         if (sensor->identifier() == IOSGyroscope::id)
+             return new IOSGyroscope(sensor);
++#ifdef HAVE_MAGNETOMETER
+         if (sensor->identifier() == IOSMagnetometer::id)
+             return new IOSMagnetometer(sensor);
++#endif
+ #endif
+ #ifdef HAVE_COMPASS
+         if (sensor->identifier() == IOSCompass::id)
+diff --git a/qtspeech/src/plugins/tts/tts.pro b/qtspeech/src/plugins/tts/tts.pro
+--- a/qtspeech/src/plugins/tts/tts.pro
++++ b/qtspeech/src/plugins/tts/tts.pro
+@@ -11,7 +11,8 @@
+ winrt: SUBDIRS += winrt
+ 
+ osx: SUBDIRS += osx
+-uikit: SUBDIRS += ios
++# AVSpeechSynthesizer is a public API starting with iOS 7.
++uikit:versionAtLeast(QMAKE_MAC_SDK_VERSION, 7.0): SUBDIRS += ios
+ 
+ android: SUBDIRS += android
+ 

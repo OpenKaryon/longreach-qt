@@ -1,0 +1,2626 @@
+# SPDX-License-Identifier: LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
+# Copyright (C) 2026 OpenKaryon
+# Experimental original-SDK5/i386 iOS backports; see docs/ios-qt6-legacy-gui.md.
+
+diff --git a/qtdeclarative/src/quickcontrols/ios/qquickiostheme.mm b/qtdeclarative/src/quickcontrols/ios/qquickiostheme.mm
+--- a/qtdeclarative/src/quickcontrols/ios/qquickiostheme.mm
++++ b/qtdeclarative/src/quickcontrols/ios/qquickiostheme.mm
+@@ -35,7 +35,8 @@
+     QColor darkGray;
+ 
+     bool isDarkSystemTheme = QGuiApplication::styleHints()->colorScheme() == Qt::ColorScheme::Dark;
+-#ifdef Q_OS_IOS
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED >= 130000
++    if (__builtin_available(iOS 13.0, *)) {
+     UIUserInterfaceStyle style = isDarkSystemTheme ? UIUserInterfaceStyleDark : UIUserInterfaceStyleLight;
+     UITraitCollection *traitCollection = [UITraitCollection traitCollectionWithUserInterfaceStyle:style];
+ 
+@@ -50,7 +51,10 @@
+     lightGray = qt_mac_toQColor([UIColor.systemGray6Color resolvedColorWithTraitCollection:traitCollection].CGColor);
+     gray = qt_mac_toQColor([UIColor.opaqueSeparatorColor resolvedColorWithTraitCollection:traitCollection].CGColor);
+     darkGray = qt_mac_toQColor([UIColor.systemGrayColor resolvedColorWithTraitCollection:traitCollection].CGColor);
+-#else
++    } else
++#endif
++    {
++    // Use the style's existing portable palette before native dynamic colours.
+     window = isDarkSystemTheme ? QColor(qRgba(0, 0, 0, 255)) : QColor(qRgba(242, 242, 247, 255));
+     base = isDarkSystemTheme ? QColor(qRgba(28, 28, 30, 255)) : QColor(Qt::white);
+     text = isDarkSystemTheme ? QColor(Qt::white) : QColor(Qt::black);
+@@ -60,9 +64,9 @@
+     disabledButton = isDarkSystemTheme ? QColor(qRgba(118, 118, 128, 61)) : QColor(qRgba(118, 118, 128, 31));
+     white = QColor(Qt::white);
+     lightGray = isDarkSystemTheme ? QColor(qRgba(28, 28, 30, 255)) : QColor(qRgba(242, 242, 247, 255));
+-    gray = isDarkSystemTheme ? QColor(qRgba(56, 56, 58, 255)) : QColor(qRgba(198, 198, 200, 2555));
++    gray = isDarkSystemTheme ? QColor(qRgba(56, 56, 58, 255)) : QColor(qRgba(198, 198, 200, 255));
+     darkGray = QColor(qRgba(142, 142, 147, 255));
+-#endif
++    }
+     systemPalette.setColor(QPalette::Window, window);
+     systemPalette.setColor(QPalette::Base, base);
+ 
+diff --git a/qtpositioning/src/plugins/position/corelocation/qgeopositioninfosource_cl.mm b/qtpositioning/src/plugins/position/corelocation/qgeopositioninfosource_cl.mm
+--- a/qtpositioning/src/plugins/position/corelocation/qgeopositioninfosource_cl.mm
++++ b/qtpositioning/src/plugins/position/corelocation/qgeopositioninfosource_cl.mm
+@@ -8,7 +8,9 @@
+ #include <QtCore/qglobal.h>
+ #include <QtCore/private/qglobal_p.h>
+ #include <QtCore/qtimezone.h>
++#if QT_CONFIG(permissions)
+ #include <QtCore/QPermission>
++#endif
+ #include <QtCore/QCoreApplication>
+ 
+ 
+@@ -30,6 +32,7 @@
+     return self;
+ }
+ 
++#if !defined(Q_OS_IOS) || __IPHONE_OS_VERSION_MAX_ALLOWED >= 140000
+ - (void)locationManagerDidChangeAuthorization: (CLLocationManager *)manager
+ {
+     // Since Qt 6.6 the application requests the desired permissions.
+@@ -37,6 +40,13 @@
+     // instantiation, and later if authorization status changes.
+     m_positionInfoSource->changeAuthorizationStatus([manager authorizationStatus]);
+ }
++#else
++- (void)locationManager:(CLLocationManager *)manager didChangeAuthorizationStatus:(CLAuthorizationStatus)status
++{
++    Q_UNUSED(manager);
++    m_positionInfoSource->changeAuthorizationStatus(status);
++}
++#endif
+ 
+ - (void)locationManager:(CLLocationManager *)manager didUpdateToLocation:(CLLocation *)newLocation fromLocation:(CLLocation *)oldLocation
+ {
+@@ -59,12 +69,14 @@
+         location.setAttribute(QGeoPositionInfo::VerticalAccuracy, newLocation.verticalAccuracy);
+     if (newLocation.course >= 0) {
+         location.setAttribute(QGeoPositionInfo::Direction, newLocation.course);
++#if !defined(Q_OS_IOS) || __IPHONE_OS_VERSION_MAX_ALLOWED >= 130400
+         if (__builtin_available(iOS 13.4, macOS 10.15.4, *)) {
+             if (newLocation.courseAccuracy >= 0) {
+                 location.setAttribute(QGeoPositionInfo::DirectionAccuracy,
+                                       newLocation.courseAccuracy);
+             }
+         }
++#endif
+     }
+     if (newLocation.speed >= 0)
+         location.setAttribute(QGeoPositionInfo::GroundSpeed, newLocation.speed);
+@@ -123,7 +135,7 @@
+     if (!m_locationManager) {
+         m_locationManager = [[CLLocationManager alloc] init];
+ 
+-#if defined(Q_OS_IOS)
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED >= 90000
+         NSDictionary<NSString *, id> *infoDict = [[NSBundle mainBundle] infoDictionary];
+         if (id value = [infoDict objectForKey:@"UIBackgroundModes"]) {
+             if ([value isKindOfClass:[NSArray class]]) {
+@@ -142,7 +154,21 @@
+         m_locationManager.delegate = [[PositionLocationDelegate alloc] initWithInfoSource:this];
+     }
+ 
++#if QT_CONFIG(permissions)
+     return qApp->checkPermission(QLocationPermission{}) == Qt::PermissionStatus::Granted;
++#elif defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 80000
++    // Before iOS 8 the real CoreLocation start operation presents the system
++    // authorization prompt. NotDetermined must reach that operation; it is
++    // not reported as Granted. Denial/restriction is still enforced here and
++    // by the native delegate's error callback.
++    const CLAuthorizationStatus status = [CLLocationManager authorizationStatus];
++    return [CLLocationManager locationServicesEnabled]
++        && status != kCLAuthorizationStatusDenied
++        && status != kCLAuthorizationStatusRestricted;
++#else
++    qWarning("CoreLocation requires Qt permissions support on this platform");
++    return false;
++#endif
+ }
+ 
+ void QGeoPositionInfoSourceCL::setTimeoutInterval(int msec)
+@@ -196,7 +222,9 @@
+ 
+ void QGeoPositionInfoSourceCL::changeAuthorizationStatus(CLAuthorizationStatus status)
+ {
+-#ifndef Q_OS_MACOS
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 80000
++    if (status == kCLAuthorizationStatusAuthorized
++#elif !defined(Q_OS_MACOS)
+     if (status == kCLAuthorizationStatusAuthorizedAlways
+         || status == kCLAuthorizationStatusAuthorizedWhenInUse
+ #else
+diff --git a/qtmultimedia/src/multimedia/darwin/qavfcamerabase.mm b/qtmultimedia/src/multimedia/darwin/qavfcamerabase.mm
+--- a/qtmultimedia/src/multimedia/darwin/qavfcamerabase.mm
++++ b/qtmultimedia/src/multimedia/darwin/qavfcamerabase.mm
+@@ -2,6 +2,9 @@
+ // SPDX-License-Identifier: LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
+ 
+ #include "qavfcamerabase_p.h"
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000
++#include "qavfcamerabase_legacy.inc"
++#else
+ #include <QtMultimedia/private/qavfcameradebug_p.h>
+ #include <QtMultimedia/private/qavfcamerautility_p.h>
+ #include <QtMultimedia/private/qavfhelpers_p.h>
+@@ -1032,3 +1035,5 @@
+ 
+ 
+ #include "moc_qavfcamerabase_p.cpp"
++
++#endif
+diff --git a/qtmultimedia/src/multimedia/darwin/qavfcamerabase_legacy.inc b/qtmultimedia/src/multimedia/darwin/qavfcamerabase_legacy.inc
+new file mode 100644
+--- /dev/null
++++ b/qtmultimedia/src/multimedia/darwin/qavfcamerabase_legacy.inc
+@@ -0,0 +1,172 @@
++// Copyright (C) 2016 The Qt Company Ltd and/or its subsidiary(-ies).
++// Copyright (C) 2026 OpenKaryon
++// SPDX-License-Identifier: LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
++// Native SDK5 camera controls. Unsupported manual controls retain Qt defaults
++// and are not advertised. Device formats/FPS cannot be enumerated by this API;
++// an empty QCameraFormat selects the real capture session's default preset.
++#include <QtMultimedia/private/qavfcamerautility_p.h>
++#include <QtMultimedia/private/qavfcameradebug_p.h>
++QT_USE_NAMESPACE
++
++QAVFCameraBase::QAVFCameraBase(QCamera *camera) : QPlatformCamera(camera) {}
++QAVFCameraBase::~QAVFCameraBase() = default;
++bool QAVFCameraBase::isActive() const { return m_active; }
++void QAVFCameraBase::setActive(bool active)
++{
++    if (m_active == active || (active && !checkCameraPermission()))
++        return;
++    m_active = active;
++    onActiveChanged(active);
++    emit activeChanged(active);
++}
++void QAVFCameraBase::setCamera(const QCameraDevice &camera)
++{
++    if (m_cameraDevice == camera)
++        return;
++    m_cameraDevice = camera;
++    onCameraDeviceChanged(camera);
++    setCameraFormat({});
++    updateSupportedFeatures();
++    updateCameraConfiguration();
++}
++bool QAVFCameraBase::setCameraFormat(const QCameraFormat &format)
++{
++    if (!format.isNull())
++        return false; // SDK5 has session presets, not AVCaptureDeviceFormat.
++    if (!tryApplyCameraFormat(format))
++        return false;
++    m_cameraFormat = format;
++    return true;
++}
++AVCaptureDevice *QAVFCameraBase::device() const
++{
++    return m_cameraDevice.isNull() ? nil : [AVCaptureDevice deviceWithUniqueID:
++        [NSString stringWithUTF8String:m_cameraDevice.id().constData()]];
++}
++bool QAVFCameraBase::checkCameraPermission()
++{
++    // iOS5 predates camera privacy authorization. Still require an actual
++    // native device; capture-session failures remain native errors.
++    return device() != nil;
++}
++void QAVFCameraBase::updateSupportedFeatures()
++{
++    QCamera::Features features;
++    if (device().focusPointOfInterestSupported)
++        features |= QCamera::Feature::CustomFocusPoint;
++    supportedFeaturesChanged(features);
++    minimumZoomFactorChanged(1);
++    maximumZoomFactorChanged(1);
++    minIsoChanged(-1);
++    maxIsoChanged(-1);
++    minExposureTimeChanged(-1);
++    maxExposureTimeChanged(-1);
++}
++void QAVFCameraBase::updateCameraConfiguration()
++{
++    forceSetFocusMode(focusMode());
++    applyFlashSettings();
++    setTorchMode(torchMode());
++    setExposureMode(exposureMode());
++    setWhiteBalanceMode(whiteBalanceMode());
++}
++bool QAVFCameraBase::isFocusModeSupported(QCamera::FocusMode mode) const
++{
++    return mode == QCamera::FocusModeAuto
++        && (!device() || [device() isFocusModeSupported:AVCaptureFocusModeContinuousAutoFocus]);
++}
++void QAVFCameraBase::forceSetFocusMode(QCamera::FocusMode mode)
++{
++    AVCaptureDevice *d = device();
++    if (!d || !isFocusModeSupported(mode))
++        return;
++    AVFConfigurationLock lock(d);
++    if (lock) {
++        d.focusMode = AVCaptureFocusModeContinuousAutoFocus;
++        focusModeChanged(mode);
++    }
++}
++void QAVFCameraBase::setFocusMode(QCamera::FocusMode mode) { forceSetFocusMode(mode); }
++void QAVFCameraBase::setCustomFocusPoint(const QPointF &point)
++{
++    AVCaptureDevice *d = device();
++    if (!d || !d.focusPointOfInterestSupported || point.x() < 0 || point.x() > 1
++        || point.y() < 0 || point.y() > 1)
++        return;
++    AVFConfigurationLock lock(d);
++    if (lock) {
++        d.focusPointOfInterest = CGPointMake(point.x(), point.y());
++        customFocusPointChanged(point);
++    }
++}
++static AVCaptureFlashMode qt_legacyFlash(QCamera::FlashMode mode)
++{
++    return mode == QCamera::FlashOn ? AVCaptureFlashModeOn
++        : mode == QCamera::FlashAuto ? AVCaptureFlashModeAuto : AVCaptureFlashModeOff;
++}
++bool QAVFCameraBase::isFlashModeSupported(QCamera::FlashMode mode) const
++{
++    return mode == QCamera::FlashOff || (device() && [device() isFlashModeSupported:qt_legacyFlash(mode)]);
++}
++void QAVFCameraBase::setFlashMode(QCamera::FlashMode mode)
++{
++    AVCaptureDevice *d = device();
++    // FlashOff is a valid logical default even on devices without flash.
++    // The native setter still rejects it; query the actual device first.
++    if (!d || ![d isFlashModeSupported:qt_legacyFlash(mode)]) return;
++    AVFConfigurationLock lock(d);
++    if (lock) { d.flashMode = qt_legacyFlash(mode); flashModeChanged(mode); }
++}
++void QAVFCameraBase::applyFlashSettings() { setFlashMode(flashMode()); }
++bool QAVFCameraBase::isFlashReady() const { return device() && device().flashAvailable; }
++static AVCaptureTorchMode qt_legacyTorch(QCamera::TorchMode mode)
++{
++    return mode == QCamera::TorchOn ? AVCaptureTorchModeOn
++        : mode == QCamera::TorchAuto ? AVCaptureTorchModeAuto : AVCaptureTorchModeOff;
++}
++bool QAVFCameraBase::isTorchModeSupported(QCamera::TorchMode mode) const
++{
++    return mode == QCamera::TorchOff || (device() && [device() isTorchModeSupported:qt_legacyTorch(mode)]);
++}
++void QAVFCameraBase::setTorchMode(QCamera::TorchMode mode)
++{
++    AVCaptureDevice *d = device();
++    if (!d || ![d isTorchModeSupported:qt_legacyTorch(mode)]) return;
++    AVFConfigurationLock lock(d);
++    if (lock) { d.torchMode = qt_legacyTorch(mode); torchModeChanged(mode); }
++}
++bool QAVFCameraBase::isExposureModeSupported(QCamera::ExposureMode mode) const
++{
++    return mode == QCamera::ExposureAuto && (!device()
++        || [device() isExposureModeSupported:AVCaptureExposureModeContinuousAutoExposure]);
++}
++void QAVFCameraBase::setExposureMode(QCamera::ExposureMode mode)
++{
++    AVCaptureDevice *d = device();
++    if (!d || !isExposureModeSupported(mode)) return;
++    AVFConfigurationLock lock(d);
++    if (lock) { d.exposureMode = AVCaptureExposureModeContinuousAutoExposure; exposureModeChanged(mode); }
++}
++bool QAVFCameraBase::isWhiteBalanceModeSupported(QCamera::WhiteBalanceMode mode) const
++{
++    return mode == QCamera::WhiteBalanceAuto && (!device()
++        || [device() isWhiteBalanceModeSupported:AVCaptureWhiteBalanceModeContinuousAutoWhiteBalance]);
++}
++void QAVFCameraBase::setWhiteBalanceMode(QCamera::WhiteBalanceMode mode)
++{
++    AVCaptureDevice *d = device();
++    if (!d || !isWhiteBalanceModeSupported(mode)) return;
++    AVFConfigurationLock lock(d);
++    if (lock) { d.whiteBalanceMode = AVCaptureWhiteBalanceModeContinuousAutoWhiteBalance; whiteBalanceModeChanged(mode); }
++}
++// The SDK exposes no setters/queries for these newer controls. These methods
++// follow QPlatformCamera's unsupported-feature contract without changing state.
++void QAVFCameraBase::setFocusDistance(float value) { QPlatformCamera::setFocusDistance(value); }
++void QAVFCameraBase::zoomTo(float factor, float rate) { QPlatformCamera::zoomTo(factor, rate); }
++void QAVFCameraBase::setExposureCompensation(float value) { QPlatformCamera::setExposureCompensation(value); }
++void QAVFCameraBase::setManualIsoSensitivity(int value) { QPlatformCamera::setManualIsoSensitivity(value); }
++void QAVFCameraBase::setManualExposureTime(float value) { QPlatformCamera::setManualExposureTime(value); }
++void QAVFCameraBase::setColorTemperature(int value) { QPlatformCamera::setColorTemperature(value); }
++int QAVFCameraBase::isoSensitivity() const { return -1; }
++float QAVFCameraBase::exposureTime() const { return -1; }
++#include "moc_qavfcamerabase_p.cpp"
+diff --git a/qtmultimedia/src/multimedia/darwin/qavfcamerautility.mm b/qtmultimedia/src/multimedia/darwin/qavfcamerautility.mm
+--- a/qtmultimedia/src/multimedia/darwin/qavfcamerautility.mm
++++ b/qtmultimedia/src/multimedia/darwin/qavfcamerautility.mm
+@@ -45,6 +45,7 @@
+     return newRange;
+ }
+ 
++#if !(defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000)
+ namespace {
+ 
+ inline bool qt_area_sane(const QSize &size)
+@@ -453,6 +454,8 @@
+     return true;
+ }
+ 
++#endif
++
+ void qt_set_framerate_limits(AVCaptureConnection *videoConnection, qreal minFPS, qreal maxFPS)
+ {
+     Q_ASSERT(videoConnection);
+@@ -484,6 +487,19 @@
+         videoConnection.videoMaxFrameDuration = maxDuration;
+ }
+ 
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000
++void qt_set_framerate_limits(AVCaptureDevice *device, AVCaptureConnection *connection, qreal minFPS, qreal maxFPS)
++{
++    Q_UNUSED(device);
++    if (connection)
++        qt_set_framerate_limits(connection, minFPS, maxFPS);
++}
++AVFPSRange qt_current_framerates(AVCaptureDevice *device, AVCaptureConnection *connection)
++{
++    Q_UNUSED(device);
++    return connection ? qt_connection_framerates(connection) : AVFPSRange{};
++}
++#else
+ CMTime qt_adjusted_frame_duration(AVFrameRateRange *range, qreal fps)
+ {
+     Q_ASSERT(range);
+@@ -593,6 +609,8 @@
+     return fps;
+ }
+ 
++#endif
++
+ QList<AudioValueRange> qt_supported_sample_rates_for_format(int codecId)
+ {
+     UInt32 format = codecId;
+diff --git a/qtmultimedia/src/multimedia/darwin/qavfcamerautility_p.h b/qtmultimedia/src/multimedia/darwin/qavfcamerautility_p.h
+--- a/qtmultimedia/src/multimedia/darwin/qavfcamerautility_p.h
++++ b/qtmultimedia/src/multimedia/darwin/qavfcamerautility_p.h
+@@ -31,6 +31,7 @@
+ 
+ // In case we have SDK below 10.7/7.0:
+ @class AVCaptureDeviceFormat;
++@class AVFrameRateRange;
+ 
+ QT_BEGIN_NAMESPACE
+ 
+diff --git a/qtmultimedia/src/multimedia/darwin/qavfhelpers.mm b/qtmultimedia/src/multimedia/darwin/qavfhelpers.mm
+--- a/qtmultimedia/src/multimedia/darwin/qavfhelpers.mm
++++ b/qtmultimedia/src/multimedia/darwin/qavfhelpers.mm
+@@ -21,12 +21,20 @@
+     { kCVPixelFormatType_420YpCbCr8PlanarFullRange, PixelFormat::Format_YUV420P, ColorRange::ColorRange_Full },
+     { kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, PixelFormat::Format_NV12, ColorRange::ColorRange_Video },
+     { kCVPixelFormatType_420YpCbCr8BiPlanarFullRange, PixelFormat::Format_NV12, ColorRange::ColorRange_Full },
++#if !(defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000)
+     { kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange, PixelFormat::Format_P010, ColorRange::ColorRange_Video },
++#endif
++#if !(defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000)
+     { kCVPixelFormatType_420YpCbCr10BiPlanarFullRange, PixelFormat::Format_P010, ColorRange::ColorRange_Full },
++#endif
+     { kCVPixelFormatType_422YpCbCr8, PixelFormat::Format_UYVY, ColorRange::ColorRange_Video },
+     { kCVPixelFormatType_422YpCbCr8_yuvs, PixelFormat::Format_YUYV, ColorRange::ColorRange_Video },
++#if !(defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000)
+     { kCVPixelFormatType_OneComponent8, PixelFormat::Format_Y8, ColorRange::ColorRange_Unknown },
++#endif
++#if !(defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000)
+     { kCVPixelFormatType_OneComponent16, PixelFormat::Format_Y16, ColorRange::ColorRange_Unknown },
++#endif
+ 
+     // The cases with kCMVideoCodecType_JPEG/kCMVideoCodecType_JPEG_OpenDML as cv pixel format should be investigated.
+     // Matching kCMVideoCodecType_JPEG_OpenDML to ColorRange_Full is a little hack to distinguish between
+@@ -86,6 +94,32 @@
+     auto colorSpace = QVideoFrameFormat::ColorSpace_Undefined;
+     auto colorTransfer = QVideoFrameFormat::ColorTransfer_Unknown;
+ 
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000
++    if (CFTypeRef value = CVBufferGetAttachment(buffer, kCVImageBufferYCbCrMatrixKey, nullptr)) {
++        if (CFEqual(value, kCVImageBufferYCbCrMatrix_ITU_R_709_2))
++            colorSpace = QVideoFrameFormat::ColorSpace_BT709;
++        else if (CFEqual(value, kCVImageBufferYCbCrMatrix_ITU_R_601_4)
++                 || CFEqual(value, kCVImageBufferYCbCrMatrix_SMPTE_240M_1995))
++            colorSpace = QVideoFrameFormat::ColorSpace_BT601;
++    }
++    if (CFTypeRef value = CVBufferGetAttachment(buffer, kCVImageBufferTransferFunctionKey, nullptr)) {
++        if (CFEqual(value, kCVImageBufferTransferFunction_ITU_R_709_2))
++            colorTransfer = QVideoFrameFormat::ColorTransfer_BT709;
++        else if (CFEqual(value, kCVImageBufferTransferFunction_SMPTE_240M_1995))
++            colorTransfer = QVideoFrameFormat::ColorTransfer_BT601;
++        else if (CFEqual(value, kCVImageBufferTransferFunction_UseGamma)) {
++            CFTypeRef gamma = CVBufferGetAttachment(buffer, kCVImageBufferGammaLevelKey, nullptr);
++            float g = 0;
++            if (gamma && CFGetTypeID(gamma) == CFNumberGetTypeID()
++                && CFNumberGetValue(static_cast<CFNumberRef>(gamma), kCFNumberFloat32Type, &g)) {
++                if (g >= 0.8 && g < 1.5) colorTransfer = QVideoFrameFormat::ColorTransfer_Linear;
++                else if (g >= 1.5 && g < 2.1) colorTransfer = QVideoFrameFormat::ColorTransfer_BT709;
++                else if (g >= 2.1 && g < 2.5) colorTransfer = QVideoFrameFormat::ColorTransfer_Gamma22;
++                else if (g >= 2.5 && g < 3.2) colorTransfer = QVideoFrameFormat::ColorTransfer_Gamma28;
++            }
++        }
++    }
++#else
+     if (auto cSpace =
+                 QCFString(CVBufferCopyAttachment(buffer, kCVImageBufferYCbCrMatrixKey, nullptr))) {
+         if (CFEqual(cSpace, kCVImageBufferYCbCrMatrix_ITU_R_709_2)) {
+@@ -134,6 +168,8 @@
+         }
+     }
+ 
++#endif
++
+     format.setColorRange(colorRangeForCVPixelFormat(cvPixelFormat));
+     format.setColorSpace(colorSpace);
+     format.setColorTransfer(colorTransfer);
+diff --git a/qtmultimedia/src/multimedia/darwin/qavfvideodevices.mm b/qtmultimedia/src/multimedia/darwin/qavfvideodevices.mm
+--- a/qtmultimedia/src/multimedia/darwin/qavfvideodevices.mm
++++ b/qtmultimedia/src/multimedia/darwin/qavfvideodevices.mm
+@@ -32,6 +32,12 @@
+ // Thread-safe
+ [[nodiscard]] QList<AVCaptureDevice*> qEnumerateAVCaptureDevices()
+ {
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000
++    QList<AVCaptureDevice *> devices;
++    for (AVCaptureDevice *device in [AVCaptureDevice devicesWithMediaType:AVMediaTypeVideo])
++        devices.push_back(device);
++    return devices;
++#else
+     // List of all capture device types that we want to discover. Seems that this is the
+     // only way to discover all types. This filter is mandatory and has no "unspecified"
+     // option like AVCaptureDevicePosition(Unspecified) has. Order of the list is important
+@@ -79,6 +85,7 @@
+     for (AVCaptureDevice* device in discoverySession.devices)
+         avCaptureDevices.push_back(device);
+     return avCaptureDevices;
++#endif
+ }
+ 
+ // Given a list of AVCaptureDevices, returns a list of all the QCameraDevices
+@@ -91,8 +98,10 @@
+     QList<QCameraDevice> cameras;
+ 
+     for (AVCaptureDevice *device : videoDevices) {
++#if !(defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000)
+         if ([device isSuspended])
+             continue;
++#endif
+ 
+         auto info = std::make_unique<QCameraDevicePrivate>();
+         if ([videoDevices[0].uniqueID isEqualToString:device.uniqueID])
+@@ -104,6 +113,7 @@
+         qCDebug(qLcAvfVideoDevices) << "Handling camera info" << info->description
+             << (info->isDefault ? "(default)" : "");
+ 
++#if !(defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000)
+         QSet<QSize> photoResolutions;
+         QList<QCameraFormat> videoFormats;
+ 
+@@ -174,6 +184,12 @@
+         }
+         info->videoFormats = videoFormats;
+         info->photoResolutions = photoResolutions.values();
++
++#else
++        // SDK5 exposes session presets, but no enumerable device formats or FPS ranges.
++        // Preserve the actual camera with an unknown format list instead of inventing modes.
++        Q_UNUSED(isCvPixelFormatSupported);
++#endif
+ 
+         cameras.append(info.release()->create());
+     }
+@@ -258,6 +274,7 @@
+ 
+     clearObservedAvCaptureDevices();
+ 
++#if !(defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000)
+     for (AVCaptureDevice *captureDevice : avCaptureDevices) {
+         ObservedAVCaptureDevice observedDevice;
+ 
+@@ -282,6 +299,9 @@
+ 
+         m_observedAvCaptureDevices.push_back(std::move(observedDevice));
+     }
++#else
++    Q_UNUSED(avCaptureDevices); // No suspended KVO property on the old capture devices.
++#endif
+ }
+ 
+ QT_END_NAMESPACE
+diff --git a/qtmultimedia/src/multimedia/darwin/qcoreaudiosessionmanager.mm b/qtmultimedia/src/multimedia/darwin/qcoreaudiosessionmanager.mm
+--- a/qtmultimedia/src/multimedia/darwin/qcoreaudiosessionmanager.mm
++++ b/qtmultimedia/src/multimedia/darwin/qcoreaudiosessionmanager.mm
+@@ -4,10 +4,45 @@
+ #include "qcoreaudiosessionmanager_p.h"
+ #import <AVFoundation/AVAudioSession.h>
+ #import <Foundation/Foundation.h>
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000
++#include <AudioToolbox/AudioServices.h>
++#include <QtCore/qmutex.h>
++#endif
+ 
+ QT_BEGIN_NAMESPACE
+ 
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000
++// The C callback may already be in flight when the listener is removed.
++// Keep its one-per-process context alive and serialize posting with teardown.
++// QObject discards queued deliveries when the manager is destroyed.
++struct LegacyAudioRouteContext {
++    QMutex mutex;
++    CoreAudioSessionManager *manager = nullptr;
++};
++static LegacyAudioRouteContext &qt_legacyAudioRouteContext()
++{
++    static auto *context = new LegacyAudioRouteContext;
++    return *context;
++}
++static void qt_legacyAudioSessionChanged(LegacyAudioRouteContext &context, int notifications)
++{
++    const QMutexLocker lock(&context.mutex);
++    if (auto *manager = context.manager) {
++        QMetaObject::invokeMethod(manager, [manager, notifications] {
++            if (notifications & 1) emit manager->routeChanged();
++            if (notifications & 2) emit manager->devicesAvailableChanged();
++            if (notifications & 4) emit manager->activeChanged();
++        }, Qt::QueuedConnection);
++    }
++}
++static void qt_audioRouteChanged(void *opaque, AudioSessionPropertyID, UInt32, const void *)
++{
++    qt_legacyAudioSessionChanged(*static_cast<LegacyAudioRouteContext *>(opaque), 3);
++}
++@interface CoreAudioSessionObserver : NSObject <AVAudioSessionDelegate>
++#else
+ @interface CoreAudioSessionObserver : NSObject
++#endif
+ {
+     CoreAudioSessionManager *m_sessionManager;
+     AVAudioSession *m_audioSession;
+@@ -40,6 +75,19 @@
+         self->m_sessionManager = sessionManager;
+         self->m_audioSession = [AVAudioSession sharedInstance];
+ 
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000
++        auto &context = qt_legacyAudioRouteContext();
++        {
++            const QMutexLocker lock(&context.mutex);
++            Q_ASSERT(!context.manager);
++            context.manager = sessionManager;
++        }
++        self->m_audioSession.delegate = self;
++        const OSStatus status = AudioSessionAddPropertyListener(
++            kAudioSessionProperty_AudioRouteChange, qt_audioRouteChanged, &context);
++        if (status != noErr)
++            qWarning("Could not register legacy audio route listener: %d", int(status));
++#else
+         //Set up observers
+         [[NSNotificationCenter defaultCenter] addObserver:self
+                                                  selector:@selector(audioSessionInterruption:)
+@@ -54,6 +102,8 @@
+                                                      name:AVAudioSessionRouteChangeNotification
+                                                    object:self->m_audioSession];
+ 
++#endif
++
+         return self;
+ }
+ 
+@@ -63,6 +113,17 @@
+     qDebug() << Q_FUNC_INFO;
+ #endif
+ 
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000
++    auto &context = qt_legacyAudioRouteContext();
++    {
++        const QMutexLocker lock(&context.mutex);
++        context.manager = nullptr; // Wait for any callback that is posting now.
++    }
++    AudioSessionRemovePropertyListenerWithUserData(
++        kAudioSessionProperty_AudioRouteChange, qt_audioRouteChanged, &context);
++    if (m_audioSession.delegate == self)
++        m_audioSession.delegate = nil;
++#else
+     [[NSNotificationCenter defaultCenter] removeObserver:self
+                                                     name:AVAudioSessionInterruptionNotification
+                                                   object:self->m_audioSession];
+@@ -73,6 +134,8 @@
+                                                     name:AVAudioSessionRouteChangeNotification
+                                                   object:self->m_audioSession];
+ 
++#endif
++
+     [super dealloc];
+ }
+ 
+@@ -103,6 +166,23 @@
+     return success;
+ }
+ 
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000
++-(void)beginInterruption
++{
++    qt_legacyAudioSessionChanged(qt_legacyAudioRouteContext(), 4);
++}
++-(void)endInterruptionWithFlags:(NSUInteger)flags
++{
++    if (flags & AVAudioSessionInterruptionFlags_ShouldResume)
++        [self activateAudio];
++    qt_legacyAudioSessionChanged(qt_legacyAudioRouteContext(), 4);
++}
++-(void)inputIsAvailableChanged:(BOOL)available
++{
++    Q_UNUSED(available);
++    qt_legacyAudioSessionChanged(qt_legacyAudioRouteContext(), 2);
++}
++#else
+ -(void)audioSessionInterruption:(NSNotification *)notification
+ {
+     NSNumber *type = [[notification userInfo] valueForKey:AVAudioSessionInterruptionTypeKey];
+@@ -172,6 +252,8 @@
+ 
+     m_sessionManager->devicesAvailableChanged();
+ }
++
++#endif
+ 
+ @end //implementation CoreAudioSessionObserver
+ 
+@@ -226,16 +308,43 @@
+         targetCategory = AVAudioSessionCategoryPlayAndRecord;
+         break;
+     case CoreAudioSessionManager::MultiRoute:
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000
++        return false; // Multiroute was introduced after this SDK.
++#else
+         targetCategory = AVAudioSessionCategoryMultiRoute;
++#endif
+         break;
+     }
+ 
+     if (targetCategory == nil)
+         return false;
+ 
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000
++    if (![[m_sessionObserver audioSession] setCategory:targetCategory error:nil])
++        return false;
++    const struct { AudioSessionPropertyID key; UInt32 value; } properties[] = {
++        { kAudioSessionProperty_OverrideCategoryMixWithOthers, !!(options & MixWithOthers) },
++        { kAudioSessionProperty_OtherMixableAudioShouldDuck, !!(options & DuckOthers) }
++    };
++    for (const auto &property : properties) {
++        if (AudioSessionSetProperty(property.key, sizeof(property.value), &property.value) != noErr)
++            return false;
++    }
++    if (category == PlayAndRecord) {
++        UInt32 bluetooth = !!(options & AllowBluetooth);
++        UInt32 speaker = !!(options & DefaultToSpeaker);
++        if (AudioSessionSetProperty(kAudioSessionProperty_OverrideCategoryEnableBluetoothInput, sizeof(bluetooth), &bluetooth) != noErr
++            || AudioSessionSetProperty(kAudioSessionProperty_OverrideCategoryDefaultToSpeaker, sizeof(speaker), &speaker) != noErr)
++            return false;
++    } else if (options & (AllowBluetooth | DefaultToSpeaker)) {
++        return false;
++    }
++    return true;
++#else
+     return [[m_sessionObserver audioSession] setCategory:targetCategory
+                                              withOptions:(AVAudioSessionCategoryOptions)options
+                                                    error:nil];
++#endif
+ }
+ 
+ bool CoreAudioSessionManager::setMode(CoreAudioSessionManager::AudioSessionModes mode)
+@@ -258,7 +367,11 @@
+         targetMode = AVAudioSessionModeMeasurement;
+         break;
+     case CoreAudioSessionManager::MoviePlayback:
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000
++        return false; // MoviePlayback mode is absent in SDK5.
++#else
+         targetMode = AVAudioSessionModeMoviePlayback;
++#endif
+         break;
+     }
+ 
+@@ -284,9 +397,12 @@
+         localCategory = Record;
+     } else if (category == AVAudioSessionCategoryPlayAndRecord) {
+         localCategory = PlayAndRecord;
+-    } else if (category == AVAudioSessionCategoryMultiRoute) {
++    }
++#if !(defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000)
++    else if (category == AVAudioSessionCategoryMultiRoute) {
+         localCategory = MultiRoute;
+     }
++#endif
+ 
+     return localCategory;
+ }
+@@ -306,9 +422,12 @@
+         localMode = VideoRecording;
+     } else if (mode == AVAudioSessionModeMeasurement) {
+         localMode = Measurement;
+-    } else if (mode == AVAudioSessionModeMoviePlayback) {
++    }
++#if !(defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000)
++    else if (mode == AVAudioSessionModeMoviePlayback) {
+         localMode = MoviePlayback;
+     }
++#endif
+ 
+     return localMode;
+ }
+@@ -335,12 +454,24 @@
+ 
+ float CoreAudioSessionManager::currentIOBufferDuration()
+ {
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000
++    Float32 duration = 0;
++    UInt32 size = sizeof(duration);
++    if (AudioSessionGetProperty(kAudioSessionProperty_CurrentHardwareIOBufferDuration, &size, &duration) != noErr)
++        return 0;
++    return duration;
++#else
+     return [[m_sessionObserver audioSession] IOBufferDuration];
++#endif
+ }
+ 
+ float CoreAudioSessionManager::preferredSampleRate()
+ {
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000
++    return [[m_sessionObserver audioSession] preferredHardwareSampleRate];
++#else
+     return [[m_sessionObserver audioSession] preferredSampleRate];
++#endif
+ }
+ 
+ #ifdef QT_DEBUG_COREAUDIO
+diff --git a/qtmultimedia/src/multimedia/darwin/qcoreaudioutils.cpp b/qtmultimedia/src/multimedia/darwin/qcoreaudioutils.cpp
+--- a/qtmultimedia/src/multimedia/darwin/qcoreaudioutils.cpp
++++ b/qtmultimedia/src/multimedia/darwin/qcoreaudioutils.cpp
+@@ -14,6 +14,13 @@
+ QT_BEGIN_NAMESPACE
+ 
+ namespace QCoreAudioUtils {
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000
++// Channel-label vocabulary from the original Apple SDK17 CoreAudioBaseTypes.h.
++// Native AudioUnit configuration still determines supported channel layouts.
++static constexpr AudioChannelLabel kAudioChannelLabel_LeftTopMiddle = 49;
++static constexpr AudioChannelLabel kAudioChannelLabel_CenterTopMiddle = kAudioChannelLabel_TopCenterSurround;
++static constexpr AudioChannelLabel kAudioChannelLabel_RightTopMiddle = 51;
++#endif
+ 
+ QAudioFormat toQAudioFormat(AudioStreamBasicDescription const& sf)
+ {
+diff --git a/qtmultimedia/src/multimedia/darwin/qcoreaudioutils_p.h b/qtmultimedia/src/multimedia/darwin/qcoreaudioutils_p.h
+--- a/qtmultimedia/src/multimedia/darwin/qcoreaudioutils_p.h
++++ b/qtmultimedia/src/multimedia/darwin/qcoreaudioutils_p.h
+@@ -24,7 +24,11 @@
+ #include <QtMultimedia/qaudioformat.h>
+ #include <QtMultimedia/qaudiodevice.h>
+ 
++#if __has_include(<CoreAudioTypes/CoreAudioTypes.h>)
+ #include <CoreAudioTypes/CoreAudioTypes.h>
++#else
++#include <AudioToolbox/AudioFormat.h>
++#endif
+ #ifdef Q_OS_MACOS
+ #  include <CoreAudio/AudioHardwareBase.h>
+ #endif
+diff --git a/qtmultimedia/src/multimedia/darwin/qdarwinaudiodevices.mm b/qtmultimedia/src/multimedia/darwin/qdarwinaudiodevices.mm
+--- a/qtmultimedia/src/multimedia/darwin/qdarwinaudiodevices.mm
++++ b/qtmultimedia/src/multimedia/darwin/qdarwinaudiodevices.mm
+@@ -170,6 +170,9 @@
+                 [AVCaptureDevice defaultDeviceWithMediaType:AVMediaTypeAudio];
+ 
+         // TODO: Support Bluetooth and USB devices
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000
++        NSArray *captureDevices = [AVCaptureDevice devicesWithMediaType:AVMediaTypeAudio];
++#else
+         AVCaptureDeviceDiscoverySession *captureDeviceDiscoverySession =
+                 [AVCaptureDeviceDiscoverySession
+                         discoverySessionWithDeviceTypes:@[ AVCaptureDeviceTypeBuiltInMicrophone ]
+@@ -177,6 +180,7 @@
+                                                position:AVCaptureDevicePositionUnspecified];
+ 
+         NSArray *captureDevices = [captureDeviceDiscoverySession devices];
++#endif
+         for (AVCaptureDevice *device in captureDevices) {
+             const bool isDefault =
+                     defaultDevice && [defaultDevice.uniqueID isEqualToString:device.uniqueID];
+diff --git a/qtmultimedia/src/multimedia/darwin/qdarwinaudiosink.mm b/qtmultimedia/src/multimedia/darwin/qdarwinaudiosink.mm
+--- a/qtmultimedia/src/multimedia/darwin/qdarwinaudiosink.mm
++++ b/qtmultimedia/src/multimedia/darwin/qdarwinaudiosink.mm
+@@ -27,6 +27,8 @@
+ 
+ #include <variant>
+ 
++#include <limits>
++
+ QT_BEGIN_NAMESPACE
+ 
+ ////////////////////////////////////////////////////////////////////////////////////////////////////
+@@ -245,9 +247,11 @@
+ {
+     Q_ASSERT(int64_t(ioData->mBuffers[0].mDataByteSize) == m_format.bytesForFrames(numberOfFrames));
+ 
++    if (ioData->mBuffers[0].mDataByteSize > quint64(std::numeric_limits<qsizetype>::max()))
++        return kAudioUnitErr_InvalidParameter;
+     QSpan audioBufferSpan{
+         reinterpret_cast<std::byte *>(ioData->mBuffers[0].mData),
+-        ioData->mBuffers[0].mDataByteSize,
++        qsizetype(ioData->mBuffers[0].mDataByteSize),
+     };
+ 
+     QPlatformAudioSinkStream::process(audioBufferSpan, numberOfFrames);
+@@ -262,9 +266,11 @@
+ 
+     Q_ASSERT(int64_t(ioData->mBuffers[0].mDataByteSize) == m_format.bytesForFrames(numberOfFrames));
+ 
++    if (ioData->mBuffers[0].mDataByteSize > quint64(std::numeric_limits<qsizetype>::max()))
++        return kAudioUnitErr_InvalidParameter;
+     QSpan<std::byte> inputSpan{
+         reinterpret_cast<std::byte *>(ioData->mBuffers[0].mData),
+-        ioData->mBuffers[0].mDataByteSize,
++        qsizetype(ioData->mBuffers[0].mDataByteSize),
+     };
+ 
+     runAudioCallback(*m_audioCallback, inputSpan, m_format);
+diff --git a/qtmultimedia/src/multimedia/darwin/qdarwinaudiosource.mm b/qtmultimedia/src/multimedia/darwin/qdarwinaudiosource.mm
+--- a/qtmultimedia/src/multimedia/darwin/qdarwinaudiosource.mm
++++ b/qtmultimedia/src/multimedia/darwin/qdarwinaudiosource.mm
+@@ -23,6 +23,8 @@
+ #  include <QtMultimedia/private/qcoreaudiosessionmanager_p.h>
+ #endif
+ 
++#include <limits>
++
+ QT_BEGIN_NAMESPACE
+ 
+ QCoreAudioSourceStream::QCoreAudioSourceStream(QAudioDevice audioDevice,
+@@ -249,9 +251,11 @@
+         return status;
+     }
+ 
++    if (m_bufferList.mBuffers[0].mDataByteSize > quint64(std::numeric_limits<qsizetype>::max()))
++        return kAudioUnitErr_InvalidParameter;
+     QSpan<const std::byte> inputSpan{
+         reinterpret_cast<const std::byte *>(m_bufferList.mBuffers[0].mData),
+-        m_bufferList.mBuffers[0].mDataByteSize,
++        qsizetype(m_bufferList.mBuffers[0].mDataByteSize),
+     };
+ 
+     QPlatformAudioSourceStream::process(inputSpan, inNumberFrames);
+@@ -281,9 +285,11 @@
+         return status;
+     }
+ 
++    if (m_bufferList.mBuffers[0].mDataByteSize > quint64(std::numeric_limits<qsizetype>::max()))
++        return kAudioUnitErr_InvalidParameter;
+     QSpan<const std::byte> inputSpan{
+         reinterpret_cast<const std::byte *>(m_bufferList.mBuffers[0].mData),
+-        m_bufferList.mBuffers[0].mDataByteSize,
++        qsizetype(m_bufferList.mBuffers[0].mDataByteSize),
+     };
+ 
+     using namespace QtMultimediaPrivate;
+diff --git a/qtmultimedia/src/multimedia/video/qvideowindow.cpp b/qtmultimedia/src/multimedia/video/qvideowindow.cpp
+--- a/qtmultimedia/src/multimedia/video/qvideowindow.cpp
++++ b/qtmultimedia/src/multimedia/video/qvideowindow.cpp
+@@ -16,7 +16,7 @@
+ 
+ static QSurface::SurfaceType platformSurfaceType()
+ {
+-#if defined(Q_OS_DARWIN)
++#if defined(Q_OS_DARWIN) && QT_CONFIG(metal)
+     return QSurface::MetalSurface;
+ #elif defined (Q_OS_WIN)
+     return QSurface::Direct3DSurface;
+@@ -145,7 +145,7 @@
+     }
+ #endif
+ 
+-#if defined(Q_OS_MACOS) || defined(Q_OS_IOS)
++#if (defined(Q_OS_MACOS) || defined(Q_OS_IOS)) && QT_CONFIG(metal)
+     if (m_graphicsApi == QRhi::Metal) {
+         QRhiMetalInitParams params;
+         m_rhi.reset(QRhi::create(QRhi::Metal, &params, rhiFlags));
+diff --git a/qtmultimedia/src/plugins/multimedia/darwin/avfaudiodecoder.mm b/qtmultimedia/src/plugins/multimedia/darwin/avfaudiodecoder.mm
+--- a/qtmultimedia/src/plugins/multimedia/darwin/avfaudiodecoder.mm
++++ b/qtmultimedia/src/plugins/multimedia/darwin/avfaudiodecoder.mm
+@@ -81,6 +81,7 @@
+     return QAudioBuffer(abuf, qtFormat, qint64(sampleStartTimeSecs * 1000000));
+ }
+ 
++#if !(defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000)
+ @interface AVFResourceReaderDelegate : NSObject <AVAssetResourceLoaderDelegate> {
+     AVFAudioDecoder *m_decoder;
+     QMutex m_mutex;
+@@ -147,6 +148,8 @@
+ 
+ @end
+ 
++#endif
++
+ namespace {
+ 
+ NSDictionary *av_audio_settings_for_format(const QAudioFormat &format)
+@@ -172,7 +175,7 @@
+ QAudioFormat qt_format_for_audio_track(AVAssetTrack *track)
+ {
+     QAudioFormat format;
+-    CMFormatDescriptionRef desc =  (__bridge CMFormatDescriptionRef)track.formatDescriptions[0];
++    CMFormatDescriptionRef desc =  (__bridge CMFormatDescriptionRef)[track.formatDescriptions objectAtIndex:0];
+     const AudioStreamBasicDescription* const asbd =
+         CMAudioFormatDescriptionGetStreamBasicDescription(desc);
+     format = QCoreAudioUtils::toQAudioFormat(*asbd);
+@@ -207,7 +210,9 @@
+     m_readingQueue = dispatch_queue_create("reader_queue", DISPATCH_QUEUE_SERIAL);
+     m_decodingQueue = dispatch_queue_create("decoder_queue", DISPATCH_QUEUE_SERIAL);
+ 
++#if !(defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000)
+     m_readerDelegate = [[AVFResourceReaderDelegate alloc] initWithDecoder:this];
++#endif
+ }
+ 
+ AVFAudioDecoder::~AVFAudioDecoder()
+@@ -236,6 +241,7 @@
+     [m_asset release];
+     m_asset = nil;
+ 
++    m_legacySourceFile.reset();
+     m_source = fileName;
+ 
+     if (!m_source.isEmpty()) {
+@@ -264,6 +270,16 @@
+     m_device = device;
+ 
+     if (m_device) {
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000
++        m_legacySourceFile = qt_legacyMediaFile(m_device);
++        if (!m_legacySourceFile) {
++            processInvalidMedia(QAudioDecoder::ResourceError,
++                tr("SDK5 audio decoding requires a readable, finite seekable source device"));
++        } else {
++            m_asset = [[AVURLAsset alloc] initWithURL:QUrl::fromLocalFile(m_legacySourceFile->fileName()).toNSURL()
++                                            options:nil];
++        }
++#else
+         const QString ext = QMimeDatabase().mimeTypeForData(m_device).preferredSuffix();
+         const QString url = u"iodevice:///iodevice."_s + ext;
+         NSString *urlString = url.toNSString();
+@@ -274,6 +290,7 @@
+         // use decoding queue instead of reading queue in order to fix random stucks.
+         // Anyway, decoding queue is empty in the moment.
+         [m_asset.resourceLoader setDelegate:m_readerDelegate queue:m_decodingQueue];
++#endif
+     }
+ 
+     sourceChanged();
+@@ -281,6 +298,10 @@
+ 
+ void AVFAudioDecoder::start()
+ {
++    if (!m_asset) {
++        processInvalidMedia(QAudioDecoder::ResourceError, tr("No valid native audio source"));
++        return;
++    }
+     if (m_decodingContext) {
+         qCDebug(qLcAVFAudioDecoder()) << "AVFAudioDecoder has been already started";
+         return;
+@@ -408,7 +429,7 @@
+     Q_ASSERT(m_asset);
+     Q_ASSERT(QThread::currentThread() == thread());
+ 
+-    NSArray<AVAssetTrack *> *tracks = [m_asset tracksWithMediaType:AVMediaTypeAudio];
++    NSArray *tracks = [m_asset tracksWithMediaType:AVMediaTypeAudio];
+     if (!tracks.count) {
+         processInvalidMedia(QAudioDecoder::FormatError, tr("No audio tracks found"));
+         return;
+diff --git a/qtmultimedia/src/plugins/multimedia/darwin/avfaudiodecoder_p.h b/qtmultimedia/src/plugins/multimedia/darwin/avfaudiodecoder_p.h
+--- a/qtmultimedia/src/plugins/multimedia/darwin/avfaudiodecoder_p.h
++++ b/qtmultimedia/src/plugins/multimedia/darwin/avfaudiodecoder_p.h
+@@ -31,6 +31,8 @@
+ Q_FORWARD_DECLARE_OBJC_CLASS(AVAssetReader);
+ Q_FORWARD_DECLARE_OBJC_CLASS(AVAssetReaderTrackOutput);
+ Q_FORWARD_DECLARE_OBJC_CLASS(AVFResourceReaderDelegate);
++
++#include "avflegacyiodevice_p.h"
+ 
+ QT_BEGIN_NAMESPACE
+ 
+@@ -83,6 +85,7 @@
+     std::atomic<int> m_buffersCounter = 0;
+     QQueue<QAudioBuffer> m_cachedBuffers;
+ 
++    std::unique_ptr<QTemporaryFile> m_legacySourceFile;
+     AVURLAsset *m_asset = nullptr;
+ 
+     AVFResourceReaderDelegate *m_readerDelegate = nullptr;
+diff --git a/qtmultimedia/src/plugins/multimedia/darwin/avflegacyiodevice_p.h b/qtmultimedia/src/plugins/multimedia/darwin/avflegacyiodevice_p.h
+new file mode 100644
+--- /dev/null
++++ b/qtmultimedia/src/plugins/multimedia/darwin/avflegacyiodevice_p.h
+@@ -0,0 +1,39 @@
++// Copyright (C) 2026 OpenKaryon
++// SPDX-License-Identifier: LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
++#pragma once
++#include <QtCore/qtemporaryfile.h>
++#include <QtCore/qiodevice.h>
++#include <QtCore/qdir.h>
++#include <QtCore/qmimedatabase.h>
++#include <memory>
++#include <utility>
++// Old AVURLAsset has no resource-loader delegate. Preserve real finite,
++// seekable QIODevice input through an owned file, without unbounded RAM use.
++// Sequential/live input is explicitly unsupported by this old native path.
++static std::unique_ptr<QTemporaryFile> qt_legacyMediaFile(QIODevice *device)
++{
++    if (!device || !device->isOpen() || !device->isReadable() || device->isSequential())
++        return {};
++    const qint64 position = device->pos();
++    qint64 remaining = device->size();
++    if (position < 0 || remaining < 0 || !device->seek(0)) return {};
++    QString suffix = QMimeDatabase().mimeTypeForData(device).preferredSuffix();
++    for (QChar c : std::as_const(suffix)) {
++        if (!c.isLetterOrNumber()) { suffix = QStringLiteral("bin"); break; }
++    }
++    auto file = std::make_unique<QTemporaryFile>(QDir::tempPath()
++        + QStringLiteral("/longreach-media-XXXXXX.") + suffix);
++    bool okay = file->open();
++    char bytes[32768];
++    while (okay && remaining > 0) {
++        const qint64 count = device->read(bytes, qMin(remaining, qint64(sizeof(bytes))));
++        if (count < 0) { okay = false; break; }
++        if (count == 0) { okay = false; break; }
++        if (file->write(bytes, count) != count) { okay = false; break; }
++        remaining -= count;
++    }
++    okay = device->seek(position) && okay;
++    okay = okay && file->flush();
++    file->close();
++    return okay ? std::move(file) : nullptr;
++}
+diff --git a/qtmultimedia/src/plugins/multimedia/darwin/avfvideobuffer.mm b/qtmultimedia/src/plugins/multimedia/darwin/avfvideobuffer.mm
+--- a/qtmultimedia/src/plugins/multimedia/darwin/avfvideobuffer.mm
++++ b/qtmultimedia/src/plugins/multimedia/darwin/avfvideobuffer.mm
+@@ -3,8 +3,10 @@
+ 
+ #include "avfvideobuffer_p.h"
+ #include <rhi/qrhi.h>
++#if QT_CONFIG(metal)
+ #include <CoreVideo/CVMetalTexture.h>
+ #include <CoreVideo/CVMetalTextureCache.h>
++#endif
+ #include <QtGui/qopenglcontext.h>
+ #include <QtCore/qloggingcategory.h>
+ 
+@@ -12,25 +14,37 @@
+ #include <QtMultimedia/private/qavfhelpers_p.h>
+ 
+ #import <AVFoundation/AVFoundation.h>
++#if QT_CONFIG(metal)
+ #import <Metal/Metal.h>
++#endif
+ 
+ QT_USE_NAMESPACE
+ 
+ Q_LOGGING_CATEGORY(qLcVideoBuffer, "qt.multimedia.darwin.videobuffer")
+ 
+ AVFVideoBuffer::AVFVideoBuffer(AVFVideoSinkInterface *sink, QCFType<CVImageBufferRef> buffer)
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000
++    : QHwVideoBuffer(QVideoFrame::NoHandle, nullptr),
++#else
+     : QHwVideoBuffer(sink->rhi() ? QVideoFrame::RhiTextureHandle : QVideoFrame::NoHandle,
+                      sink->rhi()),
++#endif
+       sink(sink),
+       m_buffer(std::move(buffer))
+ {
+ //    m_type = QVideoFrame::NoHandle;
+ //    qDebug() << "RHI" << m_rhi;
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000
++    const bool rhiIsOpenGL = false; // CPU map/upload, no unqualified native zero-copy handles.
++#else
+     const bool rhiIsOpenGL = sink && sink->rhi() && sink->rhi()->backend() == QRhi::OpenGLES2;
++#endif
+     m_format = QAVFHelpers::videoFormatForImageBuffer(m_buffer, rhiIsOpenGL);
+ 
++#if QT_CONFIG(metal)
+     if (m_rhi && m_rhi->backend() == QRhi::Metal)
+         metalCache = CVMetalTextureCacheRef(CFRetain(sink->cvMetalTextureCache));
++#endif
+ }
+ 
+ AVFVideoBuffer::~AVFVideoBuffer()
+@@ -81,6 +95,7 @@
+     }
+ }
+ 
++#if QT_CONFIG(metal)
+ static MTLPixelFormat rhiTextureFormatToMetalFormat(QRhiTexture::Format f)
+ {
+     switch (f) {
+@@ -112,6 +127,8 @@
+ }
+ 
+ 
++#endif
++
+ quint64 AVFVideoBuffer::textureHandle(QRhi &, int plane)
+ {
+     auto *textureDescription = QVideoTextureHelper::textureDescription(m_format.pixelFormat());
+@@ -121,6 +138,7 @@
+         return 0;
+     if (!m_rhi)
+         return 0;
++#if QT_CONFIG(metal)
+     if (m_rhi->backend() == QRhi::Metal) {
+         if (!cvMetalTexture[plane]) {
+             size_t width = CVPixelBufferGetWidth(m_buffer);
+@@ -155,7 +173,9 @@
+         }
+ 
+         return cvMetalTexture[plane] ? quint64(CVMetalTextureGetTexture(cvMetalTexture[plane])) : 0;
+-    } else if (m_rhi->backend() == QRhi::OpenGLES2) {
++    } else
++#endif
++    if (m_rhi->backend() == QRhi::OpenGLES2) {
+ #if QT_CONFIG(opengl)
+ #ifdef Q_OS_MACOS
+         CVOpenGLTextureCacheFlush(sink->cvOpenGLTextureCache, 0);
+diff --git a/qtmultimedia/src/plugins/multimedia/darwin/avfvideobuffer_p.h b/qtmultimedia/src/plugins/multimedia/darwin/avfvideobuffer_p.h
+--- a/qtmultimedia/src/plugins/multimedia/darwin/avfvideobuffer_p.h
++++ b/qtmultimedia/src/plugins/multimedia/darwin/avfvideobuffer_p.h
+@@ -24,8 +24,15 @@
+ 
+ #include <CoreVideo/CVImageBuffer.h>
+ 
++#if QT_CONFIG(metal)
+ #import "Metal/Metal.h"
+ #import "MetalKit/MetalKit.h"
++#endif
++#if defined(Q_OS_IOS)
++#include <CoreVideo/CVOpenGLESTexture.h>
++#include <CoreVideo/CVOpenGLESTextureCache.h>
++#import <OpenGLES/EAGL.h>
++#endif
+ 
+ QT_BEGIN_NAMESPACE
+ 
+@@ -46,9 +53,13 @@
+ private:
+     AVFVideoSinkInterface *sink = nullptr;
+ 
++#if QT_CONFIG(metal)
+     QCFType<CVMetalTextureCacheRef> metalCache;
++#endif
+     QCFType<CVImageBufferRef> m_buffer;
++#if QT_CONFIG(metal)
+     QCFType<CVMetalTextureRef> cvMetalTexture[3];
++#endif
+ #if defined(Q_OS_MACOS)
+     QCFType<CVOpenGLTextureRef> cvOpenGLTexture;
+ #elif defined(Q_OS_IOS)
+diff --git a/qtmultimedia/src/plugins/multimedia/darwin/avfvideosink.mm b/qtmultimedia/src/plugins/multimedia/darwin/avfvideosink.mm
+--- a/qtmultimedia/src/plugins/multimedia/darwin/avfvideosink.mm
++++ b/qtmultimedia/src/plugins/multimedia/darwin/avfvideosink.mm
+@@ -56,7 +56,9 @@
+ 
+ void AVFVideoSinkInterface::freeTextureCaches()
+ {
++#if QT_CONFIG(metal)
+     cvMetalTextureCache = {};
++#endif
+ #if defined(Q_OS_MACOS)
+     cvOpenGLTextureCache = {};
+ #elif defined(Q_OS_IOS)
+@@ -89,6 +91,7 @@
+ 
+     if (!rhi)
+         return;
++#if QT_CONFIG(metal)
+     if (rhi->backend() == QRhi::Metal) {
+         const auto *metal = static_cast<const QRhiMetalNativeHandles *>(rhi->nativeHandles());
+ 
+@@ -103,7 +106,9 @@
+             qWarning() << "Metal texture cache creation failed";
+             m_rhi = nullptr;
+         }
+-    } else if (rhi->backend() == QRhi::OpenGLES2) {
++    } else
++#endif
++    if (rhi->backend() == QRhi::OpenGLES2) {
+ #if QT_CONFIG(opengl)
+ #ifdef Q_OS_MACOS
+         const auto *gl = static_cast<const QRhiGles2NativeHandles *>(rhi->nativeHandles());
+@@ -183,10 +188,18 @@
+            @(kCVPixelFormatType_422YpCbCr8_yuvs),
+            @(kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange),
+            @(kCVPixelFormatType_420YpCbCr8BiPlanarFullRange),
++#if !(defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000)
+            @(kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange),
++#endif
++#if !(defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000)
+            @(kCVPixelFormatType_420YpCbCr10BiPlanarFullRange),
++#endif
++#if !(defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000)
+            @(kCVPixelFormatType_OneComponent8),
++#endif
++#if !(defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000)
+            @(kCVPixelFormatType_OneComponent16),
++#endif
+            @(kCVPixelFormatType_420YpCbCr8Planar),
+            @(kCVPixelFormatType_420YpCbCr8PlanarFullRange)
+        ]
+diff --git a/qtmultimedia/src/plugins/multimedia/darwin/avfvideosink_p.h b/qtmultimedia/src/plugins/multimedia/darwin/avfvideosink_p.h
+--- a/qtmultimedia/src/plugins/multimedia/darwin/avfvideosink_p.h
++++ b/qtmultimedia/src/plugins/multimedia/darwin/avfvideosink_p.h
+@@ -27,8 +27,15 @@
+ #include <CoreVideo/CVImageBuffer.h>
+ #include <CoreVideo/CVPixelBuffer.h>
+ 
++#if QT_CONFIG(metal)
+ #import "Metal/Metal.h"
+ #import "MetalKit/MetalKit.h"
++#endif
++#if defined(Q_OS_IOS)
++#include <CoreVideo/CVOpenGLESTexture.h>
++#include <CoreVideo/CVOpenGLESTextureCache.h>
++#import <OpenGLES/EAGL.h>
++#endif
+ 
+ QT_BEGIN_NAMESPACE
+ 
+@@ -74,7 +81,9 @@
+     void nativeSizeChanged() { updateLayerBounds(); }
+     QSize nativeSize() const { return m_sink ? m_sink->nativeSize() : QSize(); }
+ 
++#if QT_CONFIG(metal)
+     QCFType<CVMetalTextureCacheRef> cvMetalTextureCache;
++#endif
+ #if defined(Q_OS_MACOS)
+     QCFType<CVOpenGLTextureCacheRef> cvOpenGLTextureCache;
+ #elif defined(Q_OS_IOS)
+diff --git a/qtmultimedia/src/plugins/multimedia/darwin/camera/avfaudiopreviewdelegate.mm b/qtmultimedia/src/plugins/multimedia/darwin/camera/avfaudiopreviewdelegate.mm
+--- a/qtmultimedia/src/plugins/multimedia/darwin/camera/avfaudiopreviewdelegate.mm
++++ b/qtmultimedia/src/plugins/multimedia/darwin/camera/avfaudiopreviewdelegate.mm
+@@ -8,6 +8,7 @@
+ 
+ QT_USE_NAMESPACE
+ 
++#if !(defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000)
+ @implementation AVFAudioPreviewDelegate
+ {
+ @private
+@@ -98,3 +99,5 @@
+ }
+ 
+ @end
++
++#endif
+diff --git a/qtmultimedia/src/plugins/multimedia/darwin/camera/avfcamerasession.mm b/qtmultimedia/src/plugins/multimedia/darwin/camera/avfcamerasession.mm
+--- a/qtmultimedia/src/plugins/multimedia/darwin/camera/avfcamerasession.mm
++++ b/qtmultimedia/src/plugins/multimedia/darwin/camera/avfcamerasession.mm
+@@ -18,7 +18,9 @@
+ #include <QtCore/qdatetime.h>
+ #include <QtCore/qurl.h>
+ #include <QtCore/qelapsedtimer.h>
++#if QT_CONFIG(permissions)
+ #include <QtCore/qpermissions.h>
++#endif
+ #include <QtCore/qpointer.h>
+ 
+ #include <private/qplatformaudioinput_p.h>
+@@ -165,6 +167,13 @@
+ 
+ void AVFCameraSession::updateCameraFormat(const QCameraFormat &format)
+ {
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000
++    if (!format.isNull()) {
++        qWarning("Explicit AVCaptureDeviceFormat selection is unavailable in SDK5");
++        return;
++    }
++    m_cameraFormat = format; // Keep the genuine native session default preset.
++#else
+     m_cameraFormat = format;
+ 
+     AVCaptureDevice *captureDevice = videoCaptureDevice();
+@@ -174,6 +183,8 @@
+     AVCaptureDeviceFormat *newFormat = qt_convert_to_capture_device_format(captureDevice, format);
+     if (newFormat)
+         qt_set_active_format(captureDevice, newFormat, false);
++
++#endif
+ }
+ 
+ void AVFCameraSession::setVideoOutput(AVFCameraRenderer *output)
+@@ -396,6 +407,17 @@
+ 
+ FourCharCode AVFCameraSession::defaultCodec()
+ {
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000
++    if (!m_defaultCodec && m_videoInput) {
++        for (AVCaptureInputPort *port in m_videoInput.ports) {
++            if ([port.mediaType isEqualToString:AVMediaTypeVideo] && port.formatDescription) {
++                m_defaultCodec = CMVideoFormatDescriptionGetCodecType(port.formatDescription);
++                break;
++            }
++        }
++    }
++    return m_defaultCodec;
++#else
+     if (!m_defaultCodec) {
+         if (AVCaptureDevice *device = videoCaptureDevice()) {
+             AVCaptureDeviceFormat *format = device.activeFormat;
+@@ -405,6 +427,8 @@
+         }
+     }
+     return m_defaultCodec;
++
++#endif
+ }
+ 
+ void AVFCameraSession::setVideoSink(QVideoSink *sink)
+@@ -476,10 +500,14 @@
+     [m_audioPreviewDelegate release];
+     m_audioPreviewDelegate = nil;
+     if (!deviceId.isEmpty()) {
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000
++        qWarning("Live microphone-to-speaker monitoring is unavailable in this SDK5 backend");
++#else
+         m_audioPreviewDelegate = [[AVFAudioPreviewDelegate alloc] init];
+         [m_audioPreviewDelegate setupWithCaptureSession:this
+                                 audioOutputDevice:[NSString stringWithUTF8String:
+                                                         deviceId.constData()]];
++#endif
+     }
+ }
+ 
+@@ -491,22 +519,34 @@
+ 
+ bool AVFCameraSession::checkCameraPermission()
+ {
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000
++    // No camera/microphone privacy authorization API exists in SDK5.
++    // Require a genuine native device; capture failures remain native errors.
++    return [AVCaptureDevice defaultDeviceWithMediaType:AVMediaTypeVideo] != nil;
++#else
+     const QCameraPermission permission;
+     const bool granted = qApp->checkPermission(permission) == Qt::PermissionStatus::Granted;
+     if (!granted)
+         qWarning() << "Access to camera not granted";
+ 
+     return granted;
++#endif
+ }
+ 
+ bool AVFCameraSession::checkMicrophonePermission()
+ {
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000
++    // No camera/microphone privacy authorization API exists in SDK5.
++    // Require a genuine native device; capture failures remain native errors.
++    return [AVCaptureDevice defaultDeviceWithMediaType:AVMediaTypeAudio] != nil;
++#else
+     const QMicrophonePermission permission;
+     const bool granted = qApp->checkPermission(permission) == Qt::PermissionStatus::Granted;
+     if (!granted)
+         qWarning() << "Access to microphone not granted";
+ 
+     return granted;
++#endif
+ }
+ 
+ #include "moc_avfcamerasession_p.cpp"
+diff --git a/qtmultimedia/src/plugins/multimedia/darwin/camera/avfimagecapture.mm b/qtmultimedia/src/plugins/multimedia/darwin/camera/avfimagecapture.mm
+--- a/qtmultimedia/src/plugins/multimedia/darwin/camera/avfimagecapture.mm
++++ b/qtmultimedia/src/plugins/multimedia/darwin/camera/avfimagecapture.mm
+@@ -29,7 +29,13 @@
+     m_stillImageOutput = [[AVCaptureStillImageOutput alloc] init];
+ 
+     NSDictionary *outputSettings = [[NSDictionary alloc] initWithObjectsAndKeys:
+-                                        AVVideoCodecTypeJPEG, AVVideoCodecKey, nil];
++
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000
++                                        AVVideoCodecJPEG, AVVideoCodecKey
++#else
++                                        AVVideoCodecTypeJPEG, AVVideoCodecKey
++#endif
++, nil];
+ 
+     [m_stillImageOutput setOutputSettings:outputSettings];
+     [outputSettings release];
+@@ -239,6 +245,17 @@
+ 
+ QImageEncoderSettings AVFImageCapture::imageSettings() const
+ {
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000
++    QImageEncoderSettings settings;
++    settings.setFormat(QImageCapture::JPEG);
++    if (!videoCaptureDeviceIsValid()) return settings;
++    NSString *preset = m_service->session()->captureSession().sessionPreset;
++    if ([preset isEqualToString:AVCaptureSessionPreset640x480]) settings.setResolution(QSize(640, 480));
++    else if ([preset isEqualToString:AVCaptureSessionPreset1280x720]) settings.setResolution(QSize(1280, 720));
++    else if ([preset isEqualToString:AVCaptureSessionPreset1920x1080]) settings.setResolution(QSize(1920, 1080));
++    // Photo/High presets have device-dependent dimensions. Do not invent a size.
++    return settings;
++#else
+     QImageEncoderSettings settings;
+ 
+     if (!videoCaptureDeviceIsValid())
+@@ -270,6 +287,8 @@
+     settings.setFormat(QImageCapture::JPEG);
+ 
+     return settings;
++
++#endif
+ }
+ 
+ void AVFImageCapture::setImageSettings(const QImageEncoderSettings &settings)
+@@ -283,6 +302,24 @@
+ 
+ bool AVFImageCapture::applySettings()
+ {
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000
++    if (!videoCaptureDeviceIsValid()) return false;
++    if (m_settings.format() != QImageCapture::UnspecifiedFormat && m_settings.format() != QImageCapture::JPEG)
++        return false;
++    const QSize size = m_settings.resolution();
++    NSString *preset = nil;
++    if (!size.isValid() || size.isEmpty()) preset = AVCaptureSessionPresetPhoto;
++    else if (size == QSize(640, 480)) preset = AVCaptureSessionPreset640x480;
++    else if (size == QSize(1280, 720)) preset = AVCaptureSessionPreset1280x720;
++    else if (size == QSize(1920, 1080)) preset = AVCaptureSessionPreset1920x1080;
++    AVCaptureSession *session = m_service->session()->captureSession();
++    if (!preset || ![session canSetSessionPreset:preset]) return false;
++    if ([session.sessionPreset isEqualToString:preset]) return false;
++    [session beginConfiguration];
++    session.sessionPreset = preset;
++    [session commitConfiguration];
++    return true;
++#else
+     if (!videoCaptureDeviceIsValid())
+         return false;
+ 
+@@ -337,6 +374,8 @@
+ #endif
+ 
+     return activeFormatChanged;
++
++#endif
+ }
+ 
+ void AVFImageCapture::setCaptureSession(QPlatformMediaCaptureSession *session)
+@@ -374,8 +413,12 @@
+         return false;
+ 
+     AVCaptureDevice *captureDevice = m_service->session()->videoCaptureDevice();
++#if !(defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000)
+     if (!captureDevice.formats || !captureDevice.formats.count)
+         return false;
++#else
++    Q_UNUSED(captureDevice);
++#endif
+ 
+     return true;
+ }
+diff --git a/qtmultimedia/src/plugins/multimedia/darwin/camera/avfmediaassetwriter.mm b/qtmultimedia/src/plugins/multimedia/darwin/camera/avfmediaassetwriter.mm
+--- a/qtmultimedia/src/plugins/multimedia/darwin/camera/avfmediaassetwriter.mm
++++ b/qtmultimedia/src/plugins/multimedia/darwin/camera/avfmediaassetwriter.mm
+@@ -145,7 +145,13 @@
+             qCDebug(qLcCamera) << Q_FUNC_INFO << "failed to create video queue";
+             return false;
+         }
+-        dispatch_set_target_queue(m_videoQueue, dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0));
++        dispatch_set_target_queue(m_videoQueue, dispatch_get_global_queue(
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000
++                    DISPATCH_QUEUE_PRIORITY_DEFAULT,
++#else
++                    QOS_CLASS_USER_INITIATED,
++#endif
++                    0));
+     }
+ 
+     m_audioQueue.reset();
+@@ -185,7 +191,7 @@
+     return true;
+ }
+ 
+-- (void)setMetaData:(AVFileType)fileType
++- (void)setMetaData:(NSString *)fileType
+ {
+     m_assetWriter.data().metadata = AVFMetaData::toAVMetadataForFormat(m_delegate->metaData(), fileType);
+ }
+@@ -476,9 +482,14 @@
+     if (m_videoQueue)
+     {
+         Q_ASSERT(session->videoCaptureDevice() && session->videoOutput() && session->videoOutput()->videoDataOutput());
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000
++        m_cameraWriterInput.reset([[AVAssetWriterInput alloc] initWithMediaType:AVMediaTypeVideo
++                                                               outputSettings:m_videoSettings]);
++#else
+         m_cameraWriterInput.reset([[AVAssetWriterInput alloc] initWithMediaType:AVMediaTypeVideo
+                                                           outputSettings:m_videoSettings
+                                                           sourceFormatHint:session->videoCaptureDevice().activeFormat.formatDescription]);
++#endif
+ 
+         if (m_cameraWriterInput && [m_assetWriter canAddInput:m_cameraWriterInput]) {
+             [m_assetWriter addInput:m_cameraWriterInput];
+diff --git a/qtmultimedia/src/plugins/multimedia/darwin/camera/avfmediaencoder.mm b/qtmultimedia/src/plugins/multimedia/darwin/camera/avfmediaencoder.mm
+--- a/qtmultimedia/src/plugins/multimedia/darwin/camera/avfmediaencoder.mm
++++ b/qtmultimedia/src/plugins/multimedia/darwin/camera/avfmediaencoder.mm
+@@ -250,13 +250,14 @@
+     auto codec = encoderSettings.mediaFormat().videoCodec();
+     NSString *c = QDarwinFormatInfo::videoFormatForCodec(codec);
+     [videoSettings setObject:c forKey:AVVideoCodecKey];
+-    [c release];
++    // videoFormatForCodec returns an autoreleased NSString.
+ 
+     // -- Resolution
+ 
+     int w = encoderSettings.videoResolution().width();
+     int h = encoderSettings.videoResolution().height();
+ 
++#if !(defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000)
+     if (AVCaptureDeviceFormat *currentFormat = device.activeFormat) {
+         CMFormatDescriptionRef formatDesc = currentFormat.formatDescription;
+         CMVideoDimensions dim = CMVideoFormatDescriptionGetDimensions(formatDesc);
+@@ -319,6 +320,7 @@
+             h = qMin(h, dim.height);
+         }
+     }
++#endif
+ 
+     if (w > 0 && h > 0) {
+         // Width and height must be divisible by 2
+diff --git a/qtmultimedia/src/plugins/multimedia/darwin/common/avfmetadata.mm b/qtmultimedia/src/plugins/multimedia/darwin/common/avfmetadata.mm
+--- a/qtmultimedia/src/plugins/multimedia/darwin/common/avfmetadata.mm
++++ b/qtmultimedia/src/plugins/multimedia/darwin/common/avfmetadata.mm
+@@ -21,6 +21,7 @@
+ 
+ QT_USE_NAMESPACE
+ 
++#if !(defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000)
+ struct AVMetadataIDs {
+     AVMetadataIdentifier common;
+     AVMetadataIdentifier iTunes;
+@@ -132,14 +133,18 @@
+     return identifier;
+ }
+ 
++#endif
++
+ static std::optional<QMediaMetaData::Key> toKey(AVMetadataItem *item)
+ {
++#if !(defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000)
+     static_assert(sizeof(keyToAVMetaDataID) / sizeof(AVMetadataIDs) == QMediaMetaData::NumMetaData);
++#endif
+ 
+     // The item identifier may be different than the ones we support,
+     // so check by common key first, as it will get the metadata
+     // irrespective of the format.
+-    AVMetadataKey commonKey = item.commonKey;
++    NSString *commonKey = item.commonKey;
+     if (commonKey.length != 0) {
+         if ([commonKey isEqualToString:AVMetadataCommonKeyTitle]) {
+             return QMediaMetaData::Title;
+@@ -164,6 +169,7 @@
+         }
+     }
+ 
++#if !(defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000)
+     // Check by identifier if no common key found
+     // No need to check for the common keySpace since there's no common key
+     enum keySpaces { iTunes, QuickTime, QuickTimeUserData, IsoUserData, ID3, Other } itemKeySpace;
+@@ -209,6 +215,7 @@
+             return QMediaMetaData::Key(key);
+     }
+ 
++#endif
+     return std::nullopt;
+ }
+ 
+@@ -233,7 +240,11 @@
+ #ifdef QT_DEBUG_AVF
+     qDebug() << Q_FUNC_INFO;
+ #endif
++    #if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000
++    QMediaMetaData metadata = fromAVMetadata([asset commonMetadata]);
++#else
+     QMediaMetaData metadata = fromAVMetadata([asset metadata]);
++#endif
+ 
+     // add duration
+     const CMTime time = [asset duration];
+@@ -245,7 +256,11 @@
+ 
+ QMediaMetaData AVFMetaData::fromAssetTrack(AVAssetTrack *asset)
+ {
++    #if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000
++    QMediaMetaData metadata = fromAVMetadata([asset commonMetadata]);
++#else
+     QMediaMetaData metadata = fromAVMetadata([asset metadata]);
++#endif
+     if ([asset.mediaType isEqualToString:AVMediaTypeAudio]) {
+         if (metadata.value(QMediaMetaData::Language).isNull()) {
+             auto *languageCode = asset.languageCode;
+@@ -270,6 +285,7 @@
+             metadata.insert(QMediaMetaData::Orientation, int(angle));
+         }
+ 
++#if !(defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000)
+         // add HDR content
+         if (metadata.value(QMediaMetaData::HasHdrContent).isNull()) {
+             auto hasHdrContent = false;
+@@ -286,10 +302,37 @@
+ 
+             metadata.insert(QMediaMetaData::HasHdrContent, hasHdrContent);
+         }
++#endif
+     }
+     return metadata;
+ }
+ 
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000
++NSMutableArray *AVFMetaData::toAVMetadataForFormat(QMediaMetaData metadata, NSString *format)
++{
++    Q_UNUSED(format);
++    NSMutableArray *items = [NSMutableArray array];
++    const struct { QMediaMetaData::Key qt; NSString *av; } keys[] = {
++        {QMediaMetaData::Title, AVMetadataCommonKeyTitle},
++        {QMediaMetaData::Author, AVMetadataCommonKeyAuthor},
++        {QMediaMetaData::Description, AVMetadataCommonKeyDescription},
++        {QMediaMetaData::Publisher, AVMetadataCommonKeyPublisher},
++        {QMediaMetaData::Copyright, AVMetadataCommonKeyCopyrights},
++        {QMediaMetaData::AlbumTitle, AVMetadataCommonKeyAlbumName},
++        {QMediaMetaData::ContributingArtist, AVMetadataCommonKeyArtist}
++    };
++    for (const auto &key : keys) {
++        const QString value = metadata.value(key.qt).toString();
++        if (value.isEmpty()) continue;
++        AVMutableMetadataItem *item = [AVMutableMetadataItem metadataItem];
++        item.keySpace = AVMetadataKeySpaceCommon;
++        item.key = key.av;
++        item.value = value.toNSString();
++        [items addObject:item];
++    }
++    return items;
++}
++#else
+ static AVMutableMetadataItem *setAVMetadataItemForKey(QMediaMetaData::Key key, const QVariant &value,
+                                                       AVMetadataKeySpace keySpace = AVMetadataKeySpaceCommon)
+ {
+@@ -373,7 +416,7 @@
+     return item;
+ }
+ 
+-NSMutableArray<AVMetadataItem *> *AVFMetaData::toAVMetadataForFormat(QMediaMetaData metadata, AVFileType format)
++NSMutableArray *AVFMetaData::toAVMetadataForFormat(QMediaMetaData metadata, NSString *format)
+ {
+     NSMutableArray<AVMetadataKeySpace> *keySpaces = [NSMutableArray<AVMetadataKeySpace> array];
+     if (format == AVFileTypeAppleM4A) {
+@@ -399,3 +442,5 @@
+     return avMetaDataArr;
+ }
+ 
++
++#endif
+diff --git a/qtmultimedia/src/plugins/multimedia/darwin/common/avfmetadata_p.h b/qtmultimedia/src/plugins/multimedia/darwin/common/avfmetadata_p.h
+--- a/qtmultimedia/src/plugins/multimedia/darwin/common/avfmetadata_p.h
++++ b/qtmultimedia/src/plugins/multimedia/darwin/common/avfmetadata_p.h
+@@ -29,7 +29,7 @@
+ public:
+     static QMediaMetaData fromAsset(AVAsset *asset);
+     static QMediaMetaData fromAssetTrack(AVAssetTrack *asset);
+-    static NSMutableArray<AVMetadataItem *> *toAVMetadataForFormat(QMediaMetaData metaData, AVFileType format);
++    static NSMutableArray *toAVMetadataForFormat(QMediaMetaData metaData, NSString *format);
+ };
+ 
+ QT_END_NAMESPACE
+diff --git a/qtmultimedia/src/plugins/multimedia/darwin/mediaplayer/avfmediaplayer.mm b/qtmultimedia/src/plugins/multimedia/darwin/mediaplayer/avfmediaplayer.mm
+--- a/qtmultimedia/src/plugins/multimedia/darwin/mediaplayer/avfmediaplayer.mm
++++ b/qtmultimedia/src/plugins/multimedia/darwin/mediaplayer/avfmediaplayer.mm
+@@ -13,10 +13,31 @@
+ #include <QFileInfo>
+ #include <QtCore/qmath.h>
+ #include <QtCore/qmutex.h>
++#include "avflegacyiodevice_p.h"
++#ifdef Q_OS_IOS
++#include <QtMultimedia/private/qcoreaudiosessionmanager_p.h>
++#endif
+ 
+ #import <AVFoundation/AVFoundation.h>
+ 
+ QT_USE_NAMESPACE
++
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000
++static void qt_legacyPlayerVolume(AVPlayerItem *item, float volume)
++{
++    if (!item) return;
++    NSMutableArray *parameters = [NSMutableArray array];
++    for (AVPlayerItemTrack *track in item.tracks) {
++        if (![track.assetTrack.mediaType isEqualToString:AVMediaTypeAudio]) continue;
++        AVMutableAudioMixInputParameters *parameter = [AVMutableAudioMixInputParameters audioMixInputParametersWithTrack:track.assetTrack];
++        [parameter setVolume:volume atTime:kCMTimeZero];
++        [parameters addObject:parameter];
++    }
++    AVMutableAudioMix *mix = [AVMutableAudioMix audioMix];
++    mix.inputParameters = parameters;
++    item.audioMix = mix;
++}
++#endif
+ 
+ //AVAsset Keys
+ static NSString* const AVF_TRACKS_KEY       = @"tracks";
+@@ -40,7 +61,11 @@
+ static void *AVFMediaPlayerObserverCurrentItemObservationContext = &AVFMediaPlayerObserverCurrentItemObservationContext;
+ static void *AVFMediaPlayerObserverCurrentItemDurationObservationContext = &AVFMediaPlayerObserverCurrentItemDurationObservationContext;
+ 
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000
++@interface AVFMediaPlayerObserver : NSObject
++#else
+ @interface AVFMediaPlayerObserver : NSObject<AVAssetResourceLoaderDelegate>
++#endif
+ 
+ @property (readonly, getter=player) AVPlayer* m_player;
+ @property (readonly, getter=playerItem) AVPlayerItem* m_playerItem;
+@@ -58,7 +83,9 @@
+                          change:(NSDictionary *)change context:(void *)context;
+ - (void) detatchSession;
+ - (void) dealloc;
++#if !(defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000)
+ - (BOOL) resourceLoader:(AVAssetResourceLoader *)resourceLoader shouldWaitForLoadingOfRequestedResource:(AVAssetResourceLoadingRequest *)loadingRequest;
++#endif
+ @end
+ 
+ #ifdef Q_OS_IOS
+@@ -77,6 +104,7 @@
+     NSURL *m_URL;
+     BOOL m_bufferIsLikelyToKeepUp;
+     NSData *m_data;
++    std::unique_ptr<QTemporaryFile> m_legacySourceFile;
+     NSString *m_mimeType;
+ #ifdef Q_OS_IOS
+     BOOL m_activated;
+@@ -144,11 +172,26 @@
+ 
+         // use __block to avoid maintaining strong references on variables captured by the
+         // following block callback
+-#if defined(Q_OS_IOS)
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED >= 80000
+         BOOL isAccessing = [m_URL startAccessingSecurityScopedResource];
+ #endif
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000
++        NSURL *assetURL = m_URL;
++        m_legacySourceFile.reset();
++        if ([m_URL.scheme isEqualToString:@"iodevice"]) {
++            m_legacySourceFile = qt_legacyMediaFile(m_session->mediaStream());
++            if (!m_legacySourceFile) {
++                qWarning("SDK5 media playback requires a readable finite seekable source device");
++                [self assetFailedToPrepareForPlayback:nil];
++                return;
++            }
++            assetURL = QUrl::fromLocalFile(m_legacySourceFile->fileName()).toNSURL();
++        }
++        __block AVURLAsset *asset = [[AVURLAsset URLAssetWithURL:assetURL options:nil] retain];
++#else
+         __block AVURLAsset *asset = [[AVURLAsset URLAssetWithURL:m_URL options:nil] retain];
+         [asset.resourceLoader setDelegate:self queue:dispatch_get_main_queue()];
++#endif
+ 
+         __block NSArray *requestedKeys = [[NSArray arrayWithObjects:AVF_TRACKS_KEY, AVF_PLAYABLE_KEY, nil] retain];
+ 
+@@ -159,7 +202,7 @@
+          ^{
+              dispatch_async( dispatch_get_main_queue(),
+                            ^{
+-#if defined(Q_OS_IOS)
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED >= 80000
+                                  if (isAccessing)
+                                     [m_URL stopAccessingSecurityScopedResource];
+ #endif
+@@ -288,8 +331,12 @@
+     //Set the initial audio ouptut settings on new player object
+     if (self.session) {
+         auto *audioOutput = m_session->m_audioOutput;
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000
++        qt_legacyPlayerVolume(m_playerItem, audioOutput && !audioOutput->muted ? audioOutput->volume : 0);
++#else
+         m_player.volume = (audioOutput ? audioOutput->volume : 1.);
+         m_player.muted = (audioOutput ? audioOutput->muted : true);
++#endif
+         m_session->updateAudioOutputDevice();
+     }
+ 
+@@ -316,7 +363,11 @@
+                           options:0
+                           context:AVFMediaPlayerObserverCurrentItemDurationObservationContext];
+ #if defined(Q_OS_IOS)
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000
++    CoreAudioSessionManager::instance().setCategory(CoreAudioSessionManager::Playback, CoreAudioSessionManager::MixWithOthers);
++#else
+     [[AVAudioSession sharedInstance] setCategory:AVAudioSessionCategoryPlayback withOptions:AVAudioSessionCategoryOptionMixWithOthers error:nil];
++#endif
+     [self setSessionActive:YES];
+ #endif
+ }
+@@ -449,6 +500,7 @@
+     [super dealloc];
+ }
+ 
++#if !(defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000)
+ - (BOOL) resourceLoader:(AVAssetResourceLoader *)resourceLoader shouldWaitForLoadingOfRequestedResource:(AVAssetResourceLoadingRequest *)loadingRequest
+ {
+     Q_UNUSED(resourceLoader);
+@@ -489,6 +541,7 @@
+ 
+     return YES;
+ }
++#endif
+ @end
+ 
+ AVFMediaPlayer::AVFMediaPlayer(QMediaPlayer *player)
+@@ -928,8 +981,12 @@
+ #endif
+ 
+     AVPlayer *player = [m_observer player];
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000
++    qt_legacyPlayerVolume([m_observer playerItem], m_audioOutput && !m_audioOutput->muted ? volume : 0);
++#else
+     if (player)
+         player.volume = volume;
++#endif
+ }
+ 
+ void AVFMediaPlayer::setMuted(bool muted)
+@@ -939,8 +996,12 @@
+ #endif
+ 
+     AVPlayer *player = [m_observer player];
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000
++    qt_legacyPlayerVolume([m_observer playerItem], !muted && m_audioOutput ? m_audioOutput->volume : 0);
++#else
+     if (player)
+         player.muted = muted;
++#endif
+ }
+ 
+ void AVFMediaPlayer::updateAudioOutputDevice()
+@@ -1178,7 +1239,7 @@
+                 return;
+             auto *options = group.options;
+             if (options.count)
+-                [playerItem selectMediaOption:options.firstObject inMediaSelectionGroup:group];
++                [playerItem selectMediaOption:[options objectAtIndex:0] inMediaSelectionGroup:group];
+         }
+     }
+     for (int i = 0; i < t.count(); ++i)
+diff --git a/qtmultimedia/src/plugins/multimedia/darwin/mediaplayer/avfvideorenderercontrol.mm b/qtmultimedia/src/plugins/multimedia/darwin/mediaplayer/avfvideorenderercontrol.mm
+--- a/qtmultimedia/src/plugins/multimedia/darwin/mediaplayer/avfvideorenderercontrol.mm
++++ b/qtmultimedia/src/plugins/multimedia/darwin/mediaplayer/avfvideorenderercontrol.mm
+@@ -20,6 +20,7 @@
+ 
+ QT_USE_NAMESPACE
+ 
++#if !(defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000)
+ @interface SubtitleDelegate : NSObject <AVPlayerItemLegibleOutputPushDelegate>
+ {
+     AVFVideoRendererControl *m_renderer;
+@@ -61,6 +62,8 @@
+ @end
+ 
+ 
++#endif
++
+ AVFVideoRendererControl::AVFVideoRendererControl(QObject *parent)
+     : QObject(parent)
+ {
+@@ -76,12 +79,17 @@
+ #endif
+     m_displayLink->stop();
+     m_displayLink->disconnect(this);
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000
++    [m_legacyGenerator release];
++    [m_legacyAsset release];
++#else
+     if (m_videoOutput)
+         [m_videoOutput release];
+     if (m_subtitleOutput)
+         [m_subtitleOutput release];
+     if (m_subtitleDelegate)
+         [m_subtitleDelegate release];
++#endif
+ }
+ 
+ void AVFVideoRendererControl::reconfigure()
+@@ -106,6 +114,7 @@
+     if (m_layer == layer)
+         return;
+ 
++#if !(defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000)
+     AVPlayerLayer *plLayer = playerLayer();
+     if (plLayer) {
+         if (m_videoOutput)
+@@ -114,6 +123,8 @@
+         if (m_subtitleOutput)
+             [[[plLayer player] currentItem] removeOutput:m_subtitleOutput];
+     }
++
++#endif
+ 
+     if (!layer && m_sink)
+         m_sink->setVideoFrame(QVideoFrame());
+@@ -174,6 +185,44 @@
+         return nullptr;
+     }
+ 
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000
++    AVPlayerItem *item = [[layer player] currentItem];
++    if (!item || !item.asset || !CMTIME_IS_NUMERIC(item.currentTime)) return nullptr;
++    if (m_legacyAsset != item.asset) {
++        [m_legacyGenerator release];
++        [m_legacyAsset release];
++        m_legacyAsset = [item.asset retain];
++        m_legacyGenerator = [[AVAssetImageGenerator alloc] initWithAsset:m_legacyAsset];
++        // Rotation/mirroring is applied once on the QVideoFrame by the caller.
++        m_legacyGenerator.appliesPreferredTrackTransform = NO;
++        m_legacyGenerator.requestedTimeToleranceBefore = kCMTimeZero;
++        m_legacyGenerator.requestedTimeToleranceAfter = kCMTimeZero;
++    }
++    // SDK5 predates AVPlayerItemVideoOutput. Obtain a real decoded frame from
++    // the native image generator, then use Qt's ordinary CPU-buffer upload.
++    QCFType<CGImageRef> image([m_legacyGenerator copyCGImageAtTime:item.currentTime actualTime:nullptr error:nil]);
++    if (!image) return nullptr;
++    width = CGImageGetWidth(image); height = CGImageGetHeight(image);
++    if (!width || !height || width > 32767 || height > 32767 || width * height > 0x1fffffff)
++        return nullptr;
++    CVPixelBufferRef nativeBuffer = nullptr;
++    NSDictionary *attributes = [NSDictionary dictionaryWithObjectsAndKeys:
++        [NSNumber numberWithBool:YES], (NSString *)kCVPixelBufferCGImageCompatibilityKey,
++        [NSNumber numberWithBool:YES], (NSString *)kCVPixelBufferCGBitmapContextCompatibilityKey, nil];
++    if (CVPixelBufferCreate(kCFAllocatorDefault, width, height, kCVPixelFormatType_32BGRA,
++                           (CFDictionaryRef)attributes, &nativeBuffer) != kCVReturnSuccess)
++        return nullptr;
++    QCFType<CVPixelBufferRef> buffer(nativeBuffer);
++    if (CVPixelBufferLockBaseAddress(buffer, 0) != kCVReturnSuccess) return nullptr;
++    QCFType<CGColorSpaceRef> colorSpace(CGColorSpaceCreateDeviceRGB());
++    QCFType<CGContextRef> context(CGBitmapContextCreate(CVPixelBufferGetBaseAddress(buffer), width, height,
++        8, CVPixelBufferGetBytesPerRow(buffer), colorSpace,
++        kCGBitmapByteOrder32Little | kCGImageAlphaPremultipliedFirst));
++    if (context)
++        CGContextDrawImage(context, CGRectMake(0, 0, width, height), image);
++    CVPixelBufferUnlockBaseAddress(buffer, 0);
++    return context ? buffer : QCFType<CVPixelBufferRef>();
++#else
+     AVPlayerItem * item = [[layer player] currentItem];
+ 
+     if (!m_videoOutput) {
+@@ -220,6 +269,7 @@
+ //    fmt[4] = 0;
+ //    qDebug() << "copyPixelBuffer" << f << fmt << width << height;
+     return QCFType<CVPixelBufferRef>{ pixelBuffer };
++#endif
+ }
+ 
+ #include "moc_avfvideorenderercontrol_p.cpp"
+diff --git a/qtmultimedia/src/plugins/multimedia/darwin/mediaplayer/avfvideorenderercontrol_p.h b/qtmultimedia/src/plugins/multimedia/darwin/mediaplayer/avfvideorenderercontrol_p.h
+--- a/qtmultimedia/src/plugins/multimedia/darwin/mediaplayer/avfvideorenderercontrol_p.h
++++ b/qtmultimedia/src/plugins/multimedia/darwin/mediaplayer/avfvideorenderercontrol_p.h
+@@ -29,6 +29,8 @@
+ Q_FORWARD_DECLARE_OBJC_CLASS(AVPlayerItemVideoOutput);
+ Q_FORWARD_DECLARE_OBJC_CLASS(AVPlayerItemLegibleOutput);
+ Q_FORWARD_DECLARE_OBJC_CLASS(SubtitleDelegate);
++Q_FORWARD_DECLARE_OBJC_CLASS(AVAssetImageGenerator);
++Q_FORWARD_DECLARE_OBJC_CLASS(AVAsset);
+ 
+ QT_BEGIN_NAMESPACE
+ 
+@@ -59,6 +61,10 @@
+     AVPlayerLayer *playerLayer() const { return static_cast<AVPlayerLayer *>(m_layer); }
+     QCFType<CVPixelBufferRef> copyPixelBufferFromLayer(size_t &width, size_t &height);
+ 
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000
++    AVAssetImageGenerator *m_legacyGenerator = nullptr;
++    AVAsset *m_legacyAsset = nullptr;
++#endif
+     QMutex m_mutex;
+     AVFDisplayLink *m_displayLink = nullptr;
+     AVPlayerItemVideoOutput *m_videoOutput = nullptr;
+diff --git a/qtmultimedia/src/plugins/multimedia/darwin/qdarwinformatsinfo.mm b/qtmultimedia/src/plugins/multimedia/darwin/qdarwinformatsinfo.mm
+--- a/qtmultimedia/src/plugins/multimedia/darwin/qdarwinformatsinfo.mm
++++ b/qtmultimedia/src/plugins/multimedia/darwin/qdarwinformatsinfo.mm
+@@ -58,7 +58,7 @@
+ QDarwinFormatInfo::QDarwinFormatInfo()
+ {
+     auto avtypes = [AVURLAsset audiovisualMIMETypes];
+-    for (AVFileType filetype in avtypes) {
++    for (NSString *filetype in avtypes) {
+         auto *m = mediaContainerMap;
+         while (m->name) {
+             if (strcmp(filetype.UTF8String, m->name)) {
+@@ -101,10 +101,18 @@
+     encoders = {
+         { QMediaFormat::MPEG4,
+           { QMediaFormat::AudioCodec::AAC, QMediaFormat::AudioCodec::ALAC },
+-          { QMediaFormat::VideoCodec::H264, QMediaFormat::VideoCodec::H265, QMediaFormat::VideoCodec::MotionJPEG } },
++          { QMediaFormat::VideoCodec::H264,
++#if !(defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000)
++            QMediaFormat::VideoCodec::H265,
++#endif
++            QMediaFormat::VideoCodec::MotionJPEG } },
+         { QMediaFormat::QuickTime,
+           { QMediaFormat::AudioCodec::AAC, QMediaFormat::AudioCodec::ALAC },
+-          { QMediaFormat::VideoCodec::H264, QMediaFormat::VideoCodec::H265, QMediaFormat::VideoCodec::MotionJPEG } },
++          { QMediaFormat::VideoCodec::H264,
++#if !(defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000)
++            QMediaFormat::VideoCodec::H265,
++#endif
++            QMediaFormat::VideoCodec::MotionJPEG } },
+         { QMediaFormat::Mpeg4Audio,
+           { QMediaFormat::AudioCodec::AAC },
+           {} },
+@@ -138,16 +146,28 @@
+         codecId = kAudioFormatAC3;
+         break;
+     case QMediaFormat::AudioCodec::EAC3:
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000
++        return 0; // Codec absent from this native SDK.
++#else
+         codecId = kAudioFormatEnhancedAC3;
++#endif
+         break;
+     case QMediaFormat::AudioCodec::FLAC:
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000
++        return 0; // Codec absent from this native SDK.
++#else
+         codecId = kAudioFormatFLAC;
++#endif
+         break;
+     case QMediaFormat::AudioCodec::ALAC:
+         codecId = kAudioFormatAppleLossless;
+         break;
+     case QMediaFormat::AudioCodec::Opus:
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000
++        return 0; // Codec absent from this native SDK.
++#else
+         codecId = kAudioFormatOpus;
++#endif
+         break;
+     case QMediaFormat::AudioCodec::Wave:
+         codecId = kAudioFormatLinearPCM;
+@@ -196,7 +216,11 @@
+         case QMediaFormat::QuickTime:
+             return AVFileTypeQuickTimeMovie;
+         case QMediaFormat::MP3:
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000
++            return nil; // No native MP3 writer file type in SDK5.
++#else
+             return AVFileTypeMPEGLayer3;
++#endif
+         case QMediaFormat::Mpeg4Audio:
+             return AVFileTypeAppleM4A;
+         case QMediaFormat::Wave:
+diff --git a/qtmultimedia/src/plugins/multimedia/darwin/qdarwinintegration.mm b/qtmultimedia/src/plugins/multimedia/darwin/qdarwinintegration.mm
+--- a/qtmultimedia/src/plugins/multimedia/darwin/qdarwinintegration.mm
++++ b/qtmultimedia/src/plugins/multimedia/darwin/qdarwinintegration.mm
+@@ -11,7 +11,9 @@
+ #include <qdarwinformatsinfo_p.h>
+ #include <avfvideosink_p.h>
+ #include <avfaudiodecoder_p.h>
++#if __has_include(<VideoToolbox/VideoToolbox.h>)
+ #include <VideoToolbox/VideoToolbox.h>
++#endif
+ #include <qdebug.h>
+ #include <private/qplatformmediaplugin_p.h>
+ 
+diff --git a/qtconnectivity/src/bluetooth/darwin/btcentralmanager.mm b/qtconnectivity/src/bluetooth/darwin/btcentralmanager.mm
+--- a/qtconnectivity/src/bluetooth/darwin/btcentralmanager.mm
++++ b/qtconnectivity/src/bluetooth/darwin/btcentralmanager.mm
+@@ -54,7 +54,12 @@
+     Q_ASSERT(type != OperationTimeout::none);
+     Q_UNUSED(type);
+     NSError *nsError = [[NSError alloc] initWithDomain:CBErrorDomain
+-                                        code:CBErrorOperationCancelled
++                                        code:
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000
++                                        CBErrorUnknown
++#else
++                                        CBErrorOperationCancelled
++#endif
+                                         userInfo:nil];
+     return ObjCStrongReference<NSError>(nsError, RetainPolicy::noInitialRetain);
+ }
+@@ -111,6 +116,11 @@
+     CBCentralManager *manager;
+     DarwinBluetooth::CentralManagerState managerState;
+     bool disconnectPending;
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 70000
++    bool retrievalPending;
++    bool connectionWanted;
++    QBluetoothUuid retrievalTarget;
++#endif
+ 
+     QBluetoothUuid deviceUuid;
+ 
+@@ -155,6 +165,10 @@
+         manager = nil;
+         managerState = CentralManagerIdle;
+         disconnectPending = false;
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 70000
++        retrievalPending = false;
++        connectionWanted = false;
++#endif
+         peripheral = nil;
+         notifier = aNotifier;
+         currentService = 0;
+@@ -290,6 +304,9 @@
+ - (void)connectToDevice:(const QBluetoothUuid &)aDeviceUuid
+ {
+     disconnectPending = false; // Cancel the previous disconnect if any.
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 70000
++    connectionWanted = true;
++#endif
+     deviceUuid = aDeviceUuid;
+ 
+     if (!manager) {
+@@ -331,6 +348,20 @@
+ 
+     using namespace DarwinBluetooth;
+ 
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 70000
++    // Serialize the old request API: its callback carries no request ID.
++    if (retrievalPending) return;
++    retrievalPending = true;
++    retrievalTarget = deviceUuid;
++    // SDK5 retrieves known peripherals asynchronously using CFUUIDRef.
++    const QUuid::Id128Bytes bytes(deviceUuid.toBytes());
++    const CFUUIDBytes uuidBytes = {bytes.data[0], bytes.data[1], bytes.data[2], bytes.data[3], bytes.data[4], bytes.data[5],
++        bytes.data[6], bytes.data[7], bytes.data[8], bytes.data[9], bytes.data[10], bytes.data[11], bytes.data[12], bytes.data[13], bytes.data[14], bytes.data[15]};
++    CFUUIDRef uuid = CFUUIDCreateFromUUIDBytes(kCFAllocatorDefault, uuidBytes);
++    NSArray *ids = [NSArray arrayWithObject:(id)uuid];
++    [manager retrievePeripherals:ids];
++    CFRelease(uuid);
++#else
+     // Retrieve a peripheral first ...
+     const ObjCScopedPointer<NSMutableArray> uuids([[NSMutableArray alloc] init], RetainPolicy::noInitialRetain);
+     if (!uuids) {
+@@ -365,7 +396,46 @@
+ 
+     peripheral = [static_cast<CBPeripheral *>([peripherals objectAtIndex:0]) retain];
+     [self connectToPeripheral];
+-}
++#endif
++}
++
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 70000
++- (void)centralManager:(CBCentralManager *)central didRetrievePeripherals:(NSArray *)peripherals
++{
++    if (central != manager || !retrievalPending)
++        return;
++    retrievalPending = false;
++    if (!connectionWanted || peripheral || !notifier)
++        return;
++    if (managerState != DarwinBluetooth::CentralManagerIdle
++        || manager.state != CBCentralManagerStatePoweredOn)
++        return;
++    if (retrievalTarget != deviceUuid) {
++        // A newer target was requested while the previous lookup was pending.
++        [self retrievePeripheralAndConnect];
++        return;
++    }
++    CBPeripheral *found = peripherals.count == 1
++        ? static_cast<CBPeripheral *>([peripherals objectAtIndex:0]) : nil;
++    if (!found || !found.UUID) {
++        connectionWanted = false;
++        emit notifier->CBManagerError(QLowEnergyController::UnknownRemoteDeviceError);
++        return;
++    }
++    const CFUUIDBytes bytes = CFUUIDGetUUIDBytes(found.UUID);
++    const char raw[16] = {char(bytes.byte0), char(bytes.byte1), char(bytes.byte2), char(bytes.byte3),
++        char(bytes.byte4), char(bytes.byte5), char(bytes.byte6), char(bytes.byte7),
++        char(bytes.byte8), char(bytes.byte9), char(bytes.byte10), char(bytes.byte11),
++        char(bytes.byte12), char(bytes.byte13), char(bytes.byte14), char(bytes.byte15)};
++    if (QBluetoothUuid(QUuid::fromRfc4122(QByteArray(raw, 16))) != deviceUuid) {
++        connectionWanted = false;
++        emit notifier->CBManagerError(QLowEnergyController::UnknownRemoteDeviceError);
++        return;
++    }
++    peripheral = [found retain];
++    [self connectToPeripheral];
++}
++#endif
+ 
+ - (void)connectToPeripheral
+ {
+@@ -393,11 +463,18 @@
+     if (!peripheral)
+         return false;
+ 
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 70000
++    return peripheral.isConnected;
++#else
+     return peripheral.state == CBPeripheralStateConnected;
++#endif
+ }
+ 
+ - (void)disconnectFromDevice
+ {
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 70000
++    connectionWanted = false;
++#endif
+     [self reset];
+ 
+     if (managerState == DarwinBluetooth::CentralManagerUpdating) {
+@@ -840,12 +917,17 @@
+     }
+ 
+     Q_ASSERT(peripheral);
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 90000
++    [self setMtu:defaultMtu]; // ATT MTU is fixed and not queryable in the SDK5 API.
++#else
+     const NSUInteger maxLen = [peripheral maximumWriteValueLengthForType:
+                                           CBCharacteristicWriteWithoutResponse];
+     if (maxLen > std::numeric_limits<int>::max() - 3)
+         [self setMtu:defaultMtu];
+     else
+         [self setMtu:int(maxLen) + 3];
++
++#endif
+ 
+     return lastKnownMtu;
+ }
+@@ -1384,7 +1466,7 @@
+ }
+ 
+ - (void)peripheral:(CBPeripheral *)aPeripheral
+-        didModifyServices:(NSArray<CBService *> *)invalidatedServices
++        didModifyServices:(NSArray *)invalidatedServices
+ {
+     Q_UNUSED(aPeripheral);
+     Q_UNUSED(invalidatedServices);
+@@ -1845,6 +1927,13 @@
+     [self performNextRequest];
+ }
+ 
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 80000
++- (void)peripheralDidUpdateRSSI:(CBPeripheral *)aPeripheral error:(NSError *)error
++{
++    [self peripheral:aPeripheral didReadRSSI:aPeripheral.RSSI error:error];
++}
++#endif
++
+ - (void)peripheral:(CBPeripheral *)aPeripheral didReadRSSI:(NSNumber *)RSSI error:(nullable NSError *)error
+ {
+     Q_UNUSED(aPeripheral);
+diff --git a/qtconnectivity/src/bluetooth/darwin/btledeviceinquiry.mm b/qtconnectivity/src/bluetooth/darwin/btledeviceinquiry.mm
+--- a/qtconnectivity/src/bluetooth/darwin/btledeviceinquiry.mm
++++ b/qtconnectivity/src/bluetooth/darwin/btledeviceinquiry.mm
+@@ -193,7 +193,8 @@
+             const int env = qEnvironmentVariableIntValue("QT_BLUETOOTH_SCAN_ENABLE_DUPLICATES", &envOk);
+             if (envOk && env) {
+                 [manager scanForPeripheralsWithServices:nil
+-                 options:@{CBCentralManagerScanOptionAllowDuplicatesKey : @YES}];
++                 options:[NSDictionary dictionaryWithObject:[NSNumber numberWithBool:YES]
++                                                    forKey:CBCentralManagerScanOptionAllowDuplicatesKey]];
+             } else {
+                 [manager scanForPeripheralsWithServices:nil options:nil];
+             }
+@@ -312,12 +313,24 @@
+ 
+     QBluetoothUuid deviceUuid;
+ 
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 70000
++    if (!peripheral.UUID)
++        return;
++    const CFUUIDBytes bytes = CFUUIDGetUUIDBytes(peripheral.UUID);
++    const char raw[16] = {char(bytes.byte0), char(bytes.byte1), char(bytes.byte2), char(bytes.byte3),
++        char(bytes.byte4), char(bytes.byte5), char(bytes.byte6), char(bytes.byte7),
++        char(bytes.byte8), char(bytes.byte9), char(bytes.byte10), char(bytes.byte11),
++        char(bytes.byte12), char(bytes.byte13), char(bytes.byte14), char(bytes.byte15)};
++    deviceUuid = QBluetoothUuid(QUuid::fromRfc4122(QByteArray(raw, 16)));
++#else
+     if (!peripheral.identifier) {
+         qCWarning(QT_BT_DARWIN) << "peripheral without NSUUID";
+         return;
+     }
+ 
+     deviceUuid = DarwinBluetooth::qt_uuid(peripheral.identifier);
++
++#endif
+ 
+     if (deviceUuid.isNull()) {
+         qCWarning(QT_BT_DARWIN) << "no way to address peripheral, QBluetoothUuid is null";
+diff --git a/qtconnectivity/src/bluetooth/darwin/btperipheralmanager.mm b/qtconnectivity/src/bluetooth/darwin/btperipheralmanager.mm
+--- a/qtconnectivity/src/bluetooth/darwin/btperipheralmanager.mm
++++ b/qtconnectivity/src/bluetooth/darwin/btperipheralmanager.mm
+@@ -19,6 +19,7 @@
+ #include <deque>
+ #include <map>
+ 
++#if !(defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000)
+ namespace
+ {
+ 
+@@ -832,3 +833,5 @@
+ }
+ 
+ @end
++
++#endif
+diff --git a/qtconnectivity/src/bluetooth/darwin/btperipheralmanager_p.h b/qtconnectivity/src/bluetooth/darwin/btperipheralmanager_p.h
+--- a/qtconnectivity/src/bluetooth/darwin/btperipheralmanager_p.h
++++ b/qtconnectivity/src/bluetooth/darwin/btperipheralmanager_p.h
+@@ -86,7 +86,11 @@
+ 
+ using ValueRange = QPair<NSUInteger, NSUInteger>;
+ 
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000
++@interface QT_MANGLE_NAMESPACE(DarwinBTPeripheralManager) : NSObject
++#else
+ @interface QT_MANGLE_NAMESPACE(DarwinBTPeripheralManager) : NSObject<CBPeripheralManagerDelegate>
++#endif
+ 
+ - (id)initWith:(LECBManagerNotifier *)notifier;
+ - (void)dealloc;
+@@ -105,6 +109,7 @@
+         charHandle:(QLowEnergyHandle)charHandle;
+ 
+ 
++#if !(defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000)
+ // CBPeripheralManagerDelegate's callbacks (BTLE queue).
+ - (void)peripheralManagerDidUpdateState:(CBPeripheralManager *)peripheral;
+ - (void)peripheralManagerDidStartAdvertising:(CBPeripheralManager *)peripheral
+@@ -121,6 +126,7 @@
+         didReceiveWriteRequests:(NSArray *)requests;
+ - (void)peripheralManagerIsReadyToUpdateSubscribers:(CBPeripheralManager *)peripheral;
+ 
++#endif
+ @end
+ 
+ QT_NAMESPACE_ALIAS_OBJC_CLASS(DarwinBTPeripheralManager);
+diff --git a/qtconnectivity/src/bluetooth/darwin/btutility_p.h b/qtconnectivity/src/bluetooth/darwin/btutility_p.h
+--- a/qtconnectivity/src/bluetooth/darwin/btutility_p.h
++++ b/qtconnectivity/src/bluetooth/darwin/btutility_p.h
+@@ -25,6 +25,16 @@
+ #include <Foundation/Foundation.h>
+ 
+ #include <CoreBluetooth/CoreBluetooth.h>
++
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 100000
++#define CBManagerStateUnknown CBCentralManagerStateUnknown
++#define CBManagerStateResetting CBCentralManagerStateResetting
++#define CBManagerStateUnsupported CBCentralManagerStateUnsupported
++#define CBManagerStateUnauthorized CBCentralManagerStateUnauthorized
++#define CBManagerStatePoweredOff CBCentralManagerStatePoweredOff
++#define CBManagerStatePoweredOn CBCentralManagerStatePoweredOn
++#endif
++
+ 
+ #ifdef Q_OS_MACOS
+ #include <IOBluetooth/IOBluetooth.h>
+diff --git a/qtconnectivity/src/bluetooth/qbluetoothdevicediscoveryagent_darwin.mm b/qtconnectivity/src/bluetooth/qbluetoothdevicediscoveryagent_darwin.mm
+--- a/qtconnectivity/src/bluetooth/qbluetoothdevicediscoveryagent_darwin.mm
++++ b/qtconnectivity/src/bluetooth/qbluetoothdevicediscoveryagent_darwin.mm
+@@ -25,7 +25,9 @@
+ 
+ #include <QtCore/qloggingcategory.h>
+ #include <QtCore/qcoreapplication.h>
++#if QT_CONFIG(permissions)
+ #include <QtCore/qpermissions.h>
++#endif
+ #include <QtCore/qvector.h>
+ #include <QtCore/qglobal.h>
+ #include <QtCore/qstring.h>
+@@ -136,6 +138,7 @@
+     // starting from Monterey.
+ 
+     // No Classic on iOS, and Classic does not require a description on macOS:
++#if QT_CONFIG(permissions)
+     if (methods.testFlag(QBluetoothDeviceDiscoveryAgent::LowEnergyMethod)) {
+         const auto permissionStatus = qApp->checkPermission(QBluetoothPermission{});
+         if (permissionStatus != Qt::PermissionStatus::Granted) {
+@@ -148,6 +151,10 @@
+             return;
+         }
+     }
++
++#elif !(defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 130000)
++#error "This Bluetooth backend requires Qt permission support"
++#endif
+ 
+     requestedMethods = methods;
+ 
+diff --git a/qtconnectivity/src/bluetooth/qlowenergycontroller_darwin.mm b/qtconnectivity/src/bluetooth/qlowenergycontroller_darwin.mm
+--- a/qtconnectivity/src/bluetooth/qlowenergycontroller_darwin.mm
++++ b/qtconnectivity/src/bluetooth/qlowenergycontroller_darwin.mm
+@@ -22,7 +22,9 @@
+ #include <QtCore/qstring.h>
+ #include <QtCore/qlist.h>
+ #include <QtCore/qcoreapplication.h>
++#if QT_CONFIG(permissions)
+ #include <QtCore/qpermissions.h>
++#endif
+ 
+ QT_BEGIN_NAMESPACE
+ 
+@@ -127,6 +129,7 @@
+     if (peripheralManager || centralManager)
+         return true;
+ 
++#if QT_CONFIG(permissions)
+     if (qApp->checkPermission(QBluetoothPermission{}) != Qt::PermissionStatus::Granted) {
+         qCWarning(QT_BT_DARWIN,
+                   "Use of Bluetooth LE must be explicitly requested by the application.");
+@@ -134,11 +137,21 @@
+         return false;
+     }
+ 
++#elif !(defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 130000)
++#error "This Bluetooth backend requires Qt permission support"
++#endif
++
+     std::unique_ptr<LECBManagerNotifier> notifier = std::make_unique<LECBManagerNotifier>();
+     if (role == QLowEnergyController::PeripheralRole) {
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 60000
++        qCWarning(QT_BT_DARWIN) << "Bluetooth peripheral role requires iOS6 or newer";
++        setError(QLowEnergyController::AdvertisingError);
++        return false;
++#else
+         peripheralManager.reset([[DarwinBTPeripheralManager alloc] initWith:notifier.get()],
+                                 DarwinBluetooth::RetainPolicy::noInitialRetain);
+         Q_ASSERT(peripheralManager);
++#endif
+     } else {
+         centralManager.reset([[DarwinBTCentralManager alloc] initWith:notifier.get()],
+                              DarwinBluetooth::RetainPolicy::noInitialRetain);
+diff --git a/qtsensors/src/plugins/sensors/ios/iospressure.mm b/qtsensors/src/plugins/sensors/ios/iospressure.mm
+--- a/qtsensors/src/plugins/sensors/ios/iospressure.mm
++++ b/qtsensors/src/plugins/sensors/ios/iospressure.mm
+@@ -4,6 +4,7 @@
+ #include "iospressure.h"
+ #import <CoreMotion/CoreMotion.h>
+ 
++#if !defined(Q_OS_IOS) || __IPHONE_OS_VERSION_MAX_ALLOWED >= 80000
+ char const * const IOSPressure::id("ios.pressure");
+ 
+ QT_BEGIN_NAMESPACE
+@@ -63,3 +64,5 @@
+ }
+ 
+ QT_END_NAMESPACE
++
++#endif
+diff --git a/qtsensors/src/plugins/sensors/ios/main.mm b/qtsensors/src/plugins/sensors/ios/main.mm
+--- a/qtsensors/src/plugins/sensors/ios/main.mm
++++ b/qtsensors/src/plugins/sensors/ios/main.mm
+@@ -32,8 +32,10 @@
+             QSensorManager::registerBackend(QGyroscope::sensorType, IOSGyroscope::id, this);
+         if ([QIOSMotionManager sharedManager].magnetometerAvailable)
+             QSensorManager::registerBackend(QMagnetometer::sensorType, IOSMagnetometer::id, this);
++#if !defined(Q_OS_IOS) || __IPHONE_OS_VERSION_MAX_ALLOWED >= 80000
+         if ([CMAltimeter isRelativeAltitudeAvailable])
+             QSensorManager::registerBackend(QPressureSensor::sensorType, IOSPressure::id, this);
++#endif
+ #endif
+ #ifdef HAVE_COMPASS
+         if ([CLLocationManager headingAvailable])
+@@ -54,8 +56,10 @@
+             return new IOSGyroscope(sensor);
+         if (sensor->identifier() == IOSMagnetometer::id)
+             return new IOSMagnetometer(sensor);
++#if !defined(Q_OS_IOS) || __IPHONE_OS_VERSION_MAX_ALLOWED >= 80000
+         if (sensor->identifier() == IOSPressure::id)
+             return new IOSPressure(sensor);
++#endif
+ #endif
+ #ifdef HAVE_COMPASS
+         if (sensor->identifier() == IOSCompass::id)
+diff --git a/qt3d/src/extras/shaders/es2/distancefieldtext.frag b/qt3d/src/extras/shaders/es2/distancefieldtext.frag
+--- a/qt3d/src/extras/shaders/es2/distancefieldtext.frag
++++ b/qt3d/src/extras/shaders/es2/distancefieldtext.frag
+@@ -1,5 +1,7 @@
+ #define FP highp
++#ifdef GL_OES_standard_derivatives
+ #extension GL_OES_standard_derivatives: enable
++#endif
+ 
+ uniform FP sampler2D distanceFieldTexture;
+ uniform FP float minAlpha;
+@@ -14,10 +16,14 @@
+ {
+     // determine the scale of the glyph texture within pixel-space coordinates
+     // (that is, how many pixels are drawn for each texel)
++#ifdef GL_OES_standard_derivatives
+     FP vec2 texelDeltaX = abs(dFdx(texCoord));
+     FP vec2 texelDeltaY = abs(dFdy(texCoord));
+     FP float avgTexelDelta = textureWidth * 0.5 * (texelDeltaX.x + texelDeltaX.y + texelDeltaY.x + texelDeltaY.y);
+     FP float texScale = 1.0 / avgTexelDelta;
++#else
++    FP float texScale = 1.0; // Fixed smoothing width on core ES2 without derivatives.
++#endif
+ 
+     // scaled to interval [0.0, 0.15]
+     FP float devScaleMin = 0.00;
+diff --git a/qt3d/src/extras/text/qdistancefieldglyphcache.cpp b/qt3d/src/extras/text/qdistancefieldglyphcache.cpp
+--- a/qt3d/src/extras/text/qdistancefieldglyphcache.cpp
++++ b/qt3d/src/extras/text/qdistancefieldglyphcache.cpp
+@@ -84,6 +84,19 @@
+     const QPainterPath path = font.pathForGlyph(glyph);
+     const QDistanceField dfield(font, glyph, doubleResolution);
+     m_distanceFieldImage = dfield.toImage(QImage::Format_Alpha8);
++#if QT_CONFIG(opengles2)
++    // ES2 has no R8 textures. Preserve the distance field in the red channel
++    // of an RGBA atlas, without changing unrelated R8 texture semantics.
++    QImage rgba(m_distanceFieldImage.size(), QImage::Format_RGBA8888);
++    for (int y = 0; y < rgba.height(); ++y) {
++        const uchar *src = m_distanceFieldImage.constScanLine(y);
++        uchar *dst = rgba.scanLine(y);
++        for (int x = 0; x < rgba.width(); ++x) {
++            dst[4*x] = src[x]; dst[4*x+1] = 0; dst[4*x+2] = 0; dst[4*x+3] = 255;
++        }
++    }
++    m_distanceFieldImage = rgba;
++#endif
+ 
+     // scale bounding rect down (as in QSGDistanceFieldGlyphCache::glyphData())
+     const QRectF pathBound = path.boundingRect();
+@@ -166,8 +179,13 @@
+         QTextureAtlas *atlas = new QTextureAtlas();
+         atlas->setWidth(size);
+         atlas->setHeight(size);
++#if QT_CONFIG(opengles2)
++        atlas->setFormat(Qt3DRender::QAbstractTexture::RGBA8_UNorm);
++        atlas->setPixelFormat(QOpenGLTexture::RGBA);
++#else
+         atlas->setFormat(Qt3DRender::QAbstractTexture::R8_UNorm);
+         atlas->setPixelFormat(QOpenGLTexture::Red);
++#endif
+         atlas->setMinificationFilter(Qt3DRender::QAbstractTexture::Linear);
+         atlas->setMagnificationFilter(Qt3DRender::QAbstractTexture::Linear);
+         atlas->setParent(m_parentNode);
+diff --git a/qt3d/src/plugins/renderers/opengl/graphicshelpers/graphicshelperes3.cpp b/qt3d/src/plugins/renderers/opengl/graphicshelpers/graphicshelperes3.cpp
+--- a/qt3d/src/plugins/renderers/opengl/graphicshelpers/graphicshelperes3.cpp
++++ b/qt3d/src/plugins/renderers/opengl/graphicshelpers/graphicshelperes3.cpp
+@@ -11,6 +11,13 @@
+ QT_BEGIN_NAMESPACE
+ 
+ // ES 3.0+
++// Constants only; helper selection still requires a genuine ES3 context.
++#ifndef GL_MAP_READ_BIT
++#define GL_MAP_READ_BIT 0x0001
++#endif
++#ifndef GL_MAP_WRITE_BIT
++#define GL_MAP_WRITE_BIT 0x0002
++#endif
+ #ifndef GL_SAMPLER_3D
+ #define GL_SAMPLER_3D                     0x8B5F
+ #endif
+diff --git a/qt3d/src/plugins/renderers/rhi/graphicshelpers/submissioncontext.cpp b/qt3d/src/plugins/renderers/rhi/graphicshelpers/submissioncontext.cpp
+--- a/qt3d/src/plugins/renderers/rhi/graphicshelpers/submissioncontext.cpp
++++ b/qt3d/src/plugins/renderers/rhi/graphicshelpers/submissioncontext.cpp
+@@ -503,7 +503,7 @@
+     if (requestedApi == Qt3DRender::API::RHI) {
+ #if defined(Q_OS_WIN)
+         requestedApi = Qt3DRender::API::DirectX;
+-#elif defined(Q_OS_MACOS) || defined(Q_OS_IOS)
++#elif (defined(Q_OS_MACOS) || defined(Q_OS_IOS)) && QT_CONFIG(metal)
+         requestedApi = Qt3DRender::API::Metal;
+ #elif QT_CONFIG(opengl)
+         requestedApi = Qt3DRender::API::OpenGL;
+@@ -532,7 +532,7 @@
+     }
+ #endif
+ 
+-#if defined(Q_OS_MACOS) || defined(Q_OS_IOS)
++#if (defined(Q_OS_MACOS) || defined(Q_OS_IOS)) && QT_CONFIG(metal)
+     if (requestedApi == Qt3DRender::API::Metal) {
+         QRhiMetalInitParams params;
+         m_rhi = QRhi::create(QRhi::Metal, &params, rhiFlags);
+@@ -1459,7 +1459,7 @@
+         generatedShaders.emplace_back(QShader::HlslShader, QShaderVersion(50));
+ #endif
+ 
+-#if defined(Q_OS_MACOS) || defined(Q_OS_IOS)
++#if (defined(Q_OS_MACOS) || defined(Q_OS_IOS)) && QT_CONFIG(metal)
+     if (m_rhi->backend() == QRhi::Metal)
+         generatedShaders.emplace_back(QShader::MslShader, QShaderVersion(12));
+ #endif

@@ -1,0 +1,185 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 OpenKaryon
+# Experimental original-SDK5/i386 iOS backports; see docs/ios-qt6-legacy-gui.md.
+
+diff --git a/qtdatavis3d/src/datavisualization/engine/bars3drenderer.cpp b/qtdatavis3d/src/datavisualization/engine/bars3drenderer.cpp
+--- a/qtdatavis3d/src/datavisualization/engine/bars3drenderer.cpp
++++ b/qtdatavis3d/src/datavisualization/engine/bars3drenderer.cpp
+@@ -1119,8 +1119,7 @@
+                         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, barObj->elementBuf());
+ 
+                         // Draw the triangles
+-                        glDrawElements(GL_TRIANGLES, barObj->indexCount(), GL_UNSIGNED_INT,
+-                                       (void *)0);
++                        barObj->drawElements(GL_TRIANGLES);
+ 
+                         // Free buffers
+                         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
+diff --git a/qtdatavis3d/src/datavisualization/engine/drawer.cpp b/qtdatavis3d/src/datavisualization/engine/drawer.cpp
+--- a/qtdatavis3d/src/datavisualization/engine/drawer.cpp
++++ b/qtdatavis3d/src/datavisualization/engine/drawer.cpp
+@@ -130,7 +130,7 @@
+     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, object->elementBuf());
+ 
+     // Draw the triangles
+-    glDrawElements(GL_TRIANGLES, object->indexCount(), GL_UNSIGNED_INT, (void*)0);
++    object->drawElements(GL_TRIANGLES);
+ 
+     // Free buffers
+     glBindBuffer(GL_ARRAY_BUFFER, 0);
+@@ -165,7 +165,7 @@
+     glBindBuffer(GL_ARRAY_BUFFER, object->vertexBuf());
+     glVertexAttribPointer(shader->posAtt(), 3, GL_FLOAT, GL_FALSE, 0, (void *)0);
+     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, object->elementBuf());
+-    glDrawElements(GL_TRIANGLES, object->indexCount(), GL_UNSIGNED_INT, (void *)0);
++    object->drawElements(GL_TRIANGLES);
+     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
+     glBindBuffer(GL_ARRAY_BUFFER, 0);
+     glDisableVertexAttribArray(shader->posAtt());
+diff --git a/qtdatavis3d/src/datavisualization/utils/abstractobjecthelper.cpp b/qtdatavis3d/src/datavisualization/utils/abstractobjecthelper.cpp
+--- a/qtdatavis3d/src/datavisualization/utils/abstractobjecthelper.cpp
++++ b/qtdatavis3d/src/datavisualization/utils/abstractobjecthelper.cpp
+@@ -10,6 +10,7 @@
+       m_normalbuffer(0),
+       m_uvbuffer(0),
+       m_elementbuffer(0),
++      m_elementType(GL_UNSIGNED_INT),
+       m_indexCount(0),
+       m_meshDataLoaded(false)
+ {
+@@ -59,4 +60,12 @@
+     return m_indexCount;
+ }
+ 
++void AbstractObjectHelper::drawElements(GLenum mode)
++{
++    if (m_elementType == GL_NONE)
++        glDrawArrays(mode, 0, m_indexCount);
++    else
++        glDrawElements(mode, m_indexCount, m_elementType, nullptr);
++}
++
+ QT_END_NAMESPACE
+diff --git a/qtdatavis3d/src/datavisualization/utils/abstractobjecthelper_p.h b/qtdatavis3d/src/datavisualization/utils/abstractobjecthelper_p.h
+--- a/qtdatavis3d/src/datavisualization/utils/abstractobjecthelper_p.h
++++ b/qtdatavis3d/src/datavisualization/utils/abstractobjecthelper_p.h
+@@ -30,6 +30,7 @@
+     virtual GLuint uvBuf();
+     GLuint elementBuf();
+     GLuint indexCount();
++    void drawElements(GLenum mode);
+ 
+ public:
+     GLuint m_vertexbuffer;
+@@ -37,6 +38,7 @@
+     GLuint m_uvbuffer;
+     GLuint m_elementbuffer;
+ 
++    GLenum m_elementType;
+     GLuint m_indexCount;
+     GLboolean m_meshDataLoaded;
+ };
+diff --git a/qtdatavis3d/src/datavisualization/utils/objecthelper.cpp b/qtdatavis3d/src/datavisualization/utils/objecthelper.cpp
+--- a/qtdatavis3d/src/datavisualization/utils/objecthelper.cpp
++++ b/qtdatavis3d/src/datavisualization/utils/objecthelper.cpp
+@@ -4,6 +4,8 @@
+ #include "meshloader_p.h"
+ #include "vertexindexer_p.h"
+ #include "objecthelper_p.h"
++
++#include <utility>
+ 
+ QT_BEGIN_NAMESPACE
+ 
+@@ -134,27 +136,68 @@
+ 
+         m_indexCount = m_indices.size();
+ 
++        QOpenGLContext *context = QOpenGLContext::currentContext();
++        const bool uintIndices = !context->isOpenGLES()
++                || context->format().majorVersion() >= 3
++                || context->hasExtension(QByteArrayLiteral("GL_OES_element_index_uint"));
++        m_elementType = GL_UNSIGNED_INT;
++        QVector<GLushort> shortIndices;
++        QVector<QVector3D> expandedVertices, expandedNormals;
++        QVector<QVector2D> expandedUVs;
++        if (!uintIndices) {
++            bool fits = true;
++            for (GLuint index : std::as_const(m_indices)) {
++                if (index > 65535) { fits = false; break; }
++            }
++            if (fits) {
++                m_elementType = GL_UNSIGNED_SHORT;
++                shortIndices.reserve(m_indices.size());
++                for (GLuint index : std::as_const(m_indices))
++                    shortIndices.append(GLushort(index));
++            } else {
++                // Preserve large custom meshes without truncating their indices.
++                // Keep the original indexed CPU data for the renderer's caches.
++                m_elementType = GL_NONE;
++                expandedVertices.reserve(m_indices.size());
++                expandedNormals.reserve(m_indices.size());
++                expandedUVs.reserve(m_indices.size());
++                for (GLuint index : std::as_const(m_indices)) {
++                    expandedVertices.append(m_indexedVertices.at(index));
++                    expandedNormals.append(m_indexedNormals.at(index));
++                    expandedUVs.append(m_indexedUVs.at(index));
++                }
++            }
++        }
++        const auto &verticesToUpload = m_elementType == GL_NONE ? expandedVertices : m_indexedVertices;
++        const auto &normalsToUpload = m_elementType == GL_NONE ? expandedNormals : m_indexedNormals;
++        const auto &uvsToUpload = m_elementType == GL_NONE ? expandedUVs : m_indexedUVs;
++
++
+         glGenBuffers(1, &m_vertexbuffer);
+         glBindBuffer(GL_ARRAY_BUFFER, m_vertexbuffer);
+-        glBufferData(GL_ARRAY_BUFFER, m_indexedVertices.size() * sizeof(QVector3D),
+-                     &m_indexedVertices.at(0),
++        glBufferData(GL_ARRAY_BUFFER, verticesToUpload.size() * sizeof(QVector3D),
++                     verticesToUpload.constData(),
+                      GL_STATIC_DRAW);
+ 
+         glGenBuffers(1, &m_normalbuffer);
+         glBindBuffer(GL_ARRAY_BUFFER, m_normalbuffer);
+-        glBufferData(GL_ARRAY_BUFFER, m_indexedNormals.size() * sizeof(QVector3D),
+-                     &m_indexedNormals.at(0),
++        glBufferData(GL_ARRAY_BUFFER, normalsToUpload.size() * sizeof(QVector3D),
++                     normalsToUpload.constData(),
+                      GL_STATIC_DRAW);
+ 
+         glGenBuffers(1, &m_uvbuffer);
+         glBindBuffer(GL_ARRAY_BUFFER, m_uvbuffer);
+-        glBufferData(GL_ARRAY_BUFFER, m_indexedUVs.size() * sizeof(QVector2D),
+-                     &m_indexedUVs.at(0), GL_STATIC_DRAW);
++        glBufferData(GL_ARRAY_BUFFER, uvsToUpload.size() * sizeof(QVector2D),
++                     uvsToUpload.constData(), GL_STATIC_DRAW);
+ 
+         glGenBuffers(1, &m_elementbuffer);
+         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, m_elementbuffer);
+-        glBufferData(GL_ELEMENT_ARRAY_BUFFER, m_indices.size() * sizeof(GLuint),
+-                     &m_indices.at(0), GL_STATIC_DRAW);
++        if (m_elementType == GL_UNSIGNED_SHORT)
++            glBufferData(GL_ELEMENT_ARRAY_BUFFER, shortIndices.size() * sizeof(GLushort),
++                         shortIndices.constData(), GL_STATIC_DRAW);
++        else if (m_elementType == GL_UNSIGNED_INT)
++            glBufferData(GL_ELEMENT_ARRAY_BUFFER, m_indices.size() * sizeof(GLuint),
++                         m_indices.constData(), GL_STATIC_DRAW);
+ 
+         glBindBuffer(GL_ARRAY_BUFFER, 0);
+         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
+diff --git a/qtdatavis3d/src/datavisualization/utils/texturehelper.cpp b/qtdatavis3d/src/datavisualization/utils/texturehelper.cpp
+--- a/qtdatavis3d/src/datavisualization/utils/texturehelper.cpp
++++ b/qtdatavis3d/src/datavisualization/utils/texturehelper.cpp
+@@ -7,6 +7,11 @@
+ #include <QtGui/QImage>
+ #include <QtGui/QPainter>
+ #include <QtCore/QTime>
++
++// CPU conversion enum vocabulary only; no driver extension is enabled.
++#ifndef GL_BGRA8_EXT
++#define GL_BGRA8_EXT 0x93A1
++#endif
+ 
+ QT_BEGIN_NAMESPACE
+ 

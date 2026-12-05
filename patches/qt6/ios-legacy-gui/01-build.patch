@@ -1,0 +1,115 @@
+# SPDX-License-Identifier: BSD-3-Clause
+# Copyright (C) 2026 OpenKaryon
+# Experimental original-SDK5/i386 iOS backports; see docs/ios-qt6-legacy-gui.md.
+
+diff --git a/qtbase/cmake/FindGLESv2.cmake b/qtbase/cmake/FindGLESv2.cmake
+--- a/qtbase/cmake/FindGLESv2.cmake
++++ b/qtbase/cmake/FindGLESv2.cmake
+@@ -52,7 +52,11 @@
+     # TODO: Might need to handle INTERFACE_INCLUDE_DIRECTORIES differently.
+     set(_library_imported_location "${GLESv2_LIBRARY}/${CMAKE_MATCH_1}.tbd")
+     if(NOT EXISTS "${_library_imported_location}")
+-        set(_library_imported_location "")
++        # Original Apple SDKs contain the actual Mach-O framework binary.
++        set(_library_imported_location "${GLESv2_LIBRARY}/${CMAKE_MATCH_1}")
++        if(NOT EXISTS "${_library_imported_location}")
++            set(_library_imported_location "")
++        endif()
+     endif()
+ else()
+     set(_library_imported_location "${GLESv2_LIBRARY}")
+diff --git a/qtbase/cmake/QtPublicAppleHelpers.cmake b/qtbase/cmake/QtPublicAppleHelpers.cmake
+--- a/qtbase/cmake/QtPublicAppleHelpers.cmake
++++ b/qtbase/cmake/QtPublicAppleHelpers.cmake
+@@ -1139,7 +1139,9 @@
+     _qt_internal_set_xcode_bitcode_enablement("${target}")
+     _qt_internal_set_ios_simulator_arch("${target}")
+ 
+-    _qt_internal_set_xcode_entrypoint_attribute("${target}" "_qt_main_wrapper")
++    if(NOT (IOS AND CMAKE_OSX_DEPLOYMENT_TARGET VERSION_LESS "6.0"))
++        _qt_internal_set_xcode_entrypoint_attribute("${target}" "_qt_main_wrapper")
++    endif()
+ endfunction()
+ 
+ function(_qt_internal_finalize_macos_app target)
+diff --git a/qtbase/src/entrypoint/CMakeLists.txt b/qtbase/src/entrypoint/CMakeLists.txt
+--- a/qtbase/src/entrypoint/CMakeLists.txt
++++ b/qtbase/src/entrypoint/CMakeLists.txt
+@@ -113,12 +113,16 @@
+ endif()
+ 
+ if(UIKIT)
+-    set_target_properties(EntryPointPrivate PROPERTIES
+-        INTERFACE_LINK_OPTIONS "-Wl,-e,_qt_main_wrapper"
+-    )
+-    set_property(TARGET EntryPointPrivate
+-        APPEND PROPERTY INTERFACE_QT_MODULE_LDFLAGS "-Wl,-e,_qt_main_wrapper"
+-    )
++    if(IOS AND CMAKE_OSX_DEPLOYMENT_TARGET VERSION_LESS "6.0")
++        target_compile_definitions(EntryPointPrivate INTERFACE QT_NEEDS_QMAIN)
++    else()
++        set_target_properties(EntryPointPrivate PROPERTIES
++            INTERFACE_LINK_OPTIONS "-Wl,-e,_qt_main_wrapper"
++        )
++        set_property(TARGET EntryPointPrivate
++            APPEND PROPERTY INTERFACE_QT_MODULE_LDFLAGS "-Wl,-e,_qt_main_wrapper"
++        )
++    endif()
+ endif()
+ 
+ # ---- Finally, make sure the static library can be consumed by clients -----
+diff --git a/qtbase/src/plugins/platforms/ios/CMakeLists.txt b/qtbase/src/plugins/platforms/ios/CMakeLists.txt
+--- a/qtbase/src/plugins/platforms/ios/CMakeLists.txt
++++ b/qtbase/src/plugins/platforms/ios/CMakeLists.txt
+@@ -50,7 +50,6 @@
+     LIBRARIES
+         ${FWAudioToolbox}
+         ${FWFoundation}
+-        ${FWMetal}
+         ${FWQuartzCore}
+         ${FWUIKit}
+         ${FWCoreGraphics}
+@@ -58,6 +57,13 @@
+         Qt::GuiPrivate
+ )
+ 
++qt_internal_extend_target(QIOSIntegrationPlugin CONDITION QT_FEATURE_metal
++    LIBRARIES ${FWMetal}
++)
++
++# Parse original Quartz declarations before Qt's slots macro.
++target_compile_options(QIOSIntegrationPlugin PRIVATE
++    -include "${CMAKE_CURRENT_SOURCE_DIR}/qioslegacycompat.h")
+ qt_disable_apple_app_extension_api_only(QIOSIntegrationPlugin)
+ 
+ ## Scopes:
+@@ -76,7 +82,7 @@
+         qiosclipboard.h qiosclipboard.mm
+ )
+ 
+-qt_internal_extend_target(QIOSIntegrationPlugin CONDITION NOT TVOS
++qt_internal_extend_target(QIOSIntegrationPlugin CONDITION NOT TVOS AND FWUniformTypeIdentifiers AND FWPhotos
+     SOURCES
+         qiosfiledialog.h qiosfiledialog.mm
+         qiosdocumentpickercontroller.h qiosdocumentpickercontroller.mm
+@@ -85,11 +91,15 @@
+         ${FWPhotos}
+ )
+ 
+-qt_internal_extend_target(QIOSIntegrationPlugin CONDITION NOT TVOS
+-    SOURCES
+-        qioscolordialog.h qioscolordialog.mm
+-        qiosfontdialog.h qiosfontdialog.mm
+-        qiosmessagedialog.h qiosmessagedialog.mm
++# Let Qt's common dialogs handle requests when the SDK lacks native helpers.
++qt_internal_extend_target(QIOSIntegrationPlugin CONDITION NOT TVOS AND (NOT IOS OR QT_INTERNAL_APPLE_SDK_VERSION VERSION_GREATER_EQUAL "14.0")
++    SOURCES qioscolordialog.h qioscolordialog.mm
++)
++qt_internal_extend_target(QIOSIntegrationPlugin CONDITION NOT TVOS AND (NOT IOS OR QT_INTERNAL_APPLE_SDK_VERSION VERSION_GREATER_EQUAL "13.0")
++    SOURCES qiosfontdialog.h qiosfontdialog.mm
++)
++qt_internal_extend_target(QIOSIntegrationPlugin CONDITION NOT TVOS AND (NOT IOS OR QT_INTERNAL_APPLE_SDK_VERSION VERSION_GREATER_EQUAL "8.0")
++    SOURCES qiosmessagedialog.h qiosmessagedialog.mm
+ )
+ 
+ qt_internal_extend_target(QIOSIntegrationPlugin CONDITION NOT (TVOS OR VISIONOS)

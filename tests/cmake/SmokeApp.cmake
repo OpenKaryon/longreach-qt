@@ -139,11 +139,45 @@ function(smoke_add_app target)
     )
 
     if(smoke_apple_bundle)
+        set(smoke_legacy_main_receipt FALSE)
+        if(SMOKE_IOS_RECORD_MAIN_RETURN)
+            # Keep every existing application source. Only its entry symbol is
+            # renamed so the shared packaging glue can record the real return.
+            set(smoke_main_sources 0)
+            foreach(source IN LISTS ARG_SOURCES)
+                get_filename_component(source_name "${source}" NAME)
+                if(source_name STREQUAL "main.cpp")
+                    get_filename_component(main_source "${source}" ABSOLUTE)
+                    set_property(SOURCE "${main_source}" APPEND PROPERTY
+                        COMPILE_DEFINITIONS main=longreachAppMain)
+                    math(EXPR smoke_main_sources "${smoke_main_sources} + 1")
+                endif()
+            endforeach()
+            if(NOT smoke_main_sources EQUAL 1)
+                message(FATAL_ERROR "Recorded iOS entry requires one shared main.cpp")
+            endif()
+            set(smoke_main_receipt
+                "${PROJECT_SOURCE_DIR}/../scripts/build/ios-qt4/application-entry.cpp")
+            target_sources(${target} PRIVATE "${smoke_main_receipt}")
+            if(CMAKE_OSX_DEPLOYMENT_TARGET VERSION_LESS "6.0")
+                # crt1 calls the QPA's real main, which enters UIKit and then
+                # calls qMain. Modern targets enter qt_main_wrapper directly.
+                set(smoke_legacy_main_receipt TRUE)
+                set_property(TARGET ${target} PROPERTY qt_no_entrypoint TRUE)
+                set_property(SOURCE "${smoke_main_receipt}" PROPERTY
+                    COMPILE_DEFINITIONS main=qMain)
+            endif()
+        endif()
         if(QT_VERSION_MAJOR EQUAL 5)
             # Match qmake's UIKit entry point and platform-registration flags.
             # Qt5's exported CMake targets do not carry these application flags.
-            set_property(TARGET ${target} APPEND_STRING PROPERTY LINK_FLAGS
-                " -Wl,-e,_qt_main_wrapper -Wl,-u,_qt_registerPlatformPlugin")
+            if(smoke_legacy_main_receipt)
+                set_property(TARGET ${target} APPEND_STRING PROPERTY LINK_FLAGS
+                    " -Wl,-u,_qt_registerPlatformPlugin")
+            else()
+                set_property(TARGET ${target} APPEND_STRING PROPERTY LINK_FLAGS
+                    " -Wl,-e,_qt_main_wrapper -Wl,-u,_qt_registerPlatformPlugin")
+            endif()
         endif()
         set(SMOKE_IOS_PLATFORM iPhoneOS)
         if(CMAKE_OSX_SYSROOT MATCHES "[sS]imulator")

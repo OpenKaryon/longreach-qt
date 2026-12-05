@@ -53,8 +53,8 @@ fails identity, missing checks, wrong framework paths, nonzero exits or timeouts
 Keep its JSON/stdout/stderr locally; they are test artifacts, not source files.
 
 Qt6 permissions were explicitly disabled for this first Core bring-up: old
-permission backends remain unfinished. Qt6's new legacy floor still needs
-QtGui, Widgets, QML and all eight existing common applications. Qt5's subsequent
+permission backends remain unfinished. Qt6's subsequent QtGui/Widgets/QML and eight-example qualification is recorded
+in [the original iOS5.0 report](ios-qt6-legacy-gui.md). Qt5's subsequent
 GUI/example qualification is recorded in [the iOS4.3 report](ios-legacy-examples.md).
 Modern-runtime regression, reproducible public coordinator integration,
 device/ARM/signing and hardware qualification remain open for the legacy

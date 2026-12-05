@@ -29,6 +29,9 @@ endif()
 message(STATUS "qt-smoke: building against Qt ${QT_VERSION_MAJOR} "
                "(${QT_VERSION}) for ${CMAKE_SYSTEM_NAME}")
 
+option(SMOKE_IOS_RECORD_MAIN_RETURN
+    "Record packaged iOS main return and PID for native collection" OFF)
+
 set(SMOKE_LICENSE_PROFILE "gpl-enabled" CACHE STRING
     "License ceiling: lgpl-friendly, gpl-enabled, or commercial-qt")
 set_property(CACHE SMOKE_LICENSE_PROFILE PROPERTY STRINGS

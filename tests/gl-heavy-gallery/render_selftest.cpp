@@ -87,6 +87,28 @@ int runGlGallerySelfTest(QMainWindow &window, QTabWidget &tabs, bool dataVisEnab
 {
     SmokeReporter report("gl-gallery");
     report.setTrace(true);
+    int inspectMs = 0;
+    const QString prefix = QStringLiteral("--gallery-inspect-ms=");
+    for (const QString &argument : QCoreApplication::arguments()) {
+        if (!argument.startsWith(prefix))
+            continue;
+        bool ok = false;
+        inspectMs = argument.mid(prefix.size()).toInt(&ok);
+        if (!ok || inspectMs < 0 || inspectMs > 60000) {
+            qWarning("gallery-inspect-ms must be between 0 and 60000");
+            return 2;
+        }
+    }
+    // Optional bounded pauses expose the same live windows for ordinary screen
+    // inspection. Renderer capture alone cannot qualify their native embedding.
+    const auto inspectScene = [inspectMs](const QString &scene) {
+        if (!inspectMs)
+            return;
+        qInfo("OBSERVE: gallery-inspect - scene=%s hold_ms=%d", qPrintable(scene), inspectMs);
+        QElapsedTimer elapsed;
+        elapsed.start();
+        waitFor([&] { return elapsed.elapsed() >= inspectMs; }, inspectMs + 1000);
+    };
     QTabWidget *graphs = nullptr;
     const QStringList names = {QStringLiteral("bars"), QStringLiteral("scatter"),
                                QStringLiteral("bars")};
@@ -121,7 +143,10 @@ int runGlGallerySelfTest(QMainWindow &window, QTabWidget &tabs, bool dataVisEnab
                 frame = graph->renderToImage(0, QSize(320, 300));
                 return colouredPixels(frame) >= 100;
             }, 5000);
-            return checkImage(frame, artifact, detail);
+            const bool passed = checkImage(frame, artifact, detail);
+            if (passed)
+                inspectScene(artifact);
+            return passed;
         });
     }
     report.check("gl-qt3d", [&](QString &detail) {
@@ -163,7 +188,10 @@ int runGlGallerySelfTest(QMainWindow &window, QTabWidget &tabs, bool dataVisEnab
             // Geometry jobs and shader compilation may finish after the first
             // clear-only frame. Require actual coloured geometry by a deadline.
         } while (colouredPixels(image) < 100 && deadline.elapsed() < 20000);
-        return checkImage(image, QStringLiteral("gl-qt3d"), detail);
+        const bool passed = checkImage(image, QStringLiteral("gl-qt3d"), detail);
+        if (passed)
+            inspectScene(QStringLiteral("gl-qt3d"));
+        return passed;
     });
     window.close();
     QCoreApplication::processEvents();

@@ -138,9 +138,9 @@ Item {
                     spacing: 8
                     ResponsiveRow {
                         compactColumns: 3
-                        Button { text: "Push A"; onClicked: stack.push(pageA) }
-                        Button { text: "Push B"; onClicked: stack.push(pageB) }
-                        Button { text: "Pop"; enabled: stack.depth > 1; onClicked: stack.pop() }
+                        Button { Layout.minimumWidth: 0; Layout.preferredWidth: 1; Layout.fillWidth: true; text: "Push A"; onClicked: stack.push(pageA) }
+                        Button { Layout.minimumWidth: 0; Layout.preferredWidth: 1; Layout.fillWidth: true; text: "Push B"; onClicked: stack.push(pageB) }
+                        Button { Layout.minimumWidth: 0; Layout.preferredWidth: 1; Layout.fillWidth: true; text: "Pop"; enabled: stack.depth > 1; onClicked: stack.pop() }
                     }
                     StackView {
                         id: stack

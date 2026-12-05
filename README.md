@@ -1,9 +1,10 @@
 # Longreach Qt
 
-Static Qt SDKs that reach old operating systems. Longreach Qt builds Qt 4.8.7,
-Qt 5.15.19 and Qt 6.8.5 in Docker for Windows, Linux and macOS, and backports
-each one to older operating systems. The same application binary can
-serve older and newer systems within a target architecture.
+Qt SDKs that reach old operating systems. Longreach Qt builds Qt 4.8.7,
+Qt 5.15.19 and Qt 6.8.5 in Docker for Windows, Linux and macOS, with
+experimental Android/iOS profiles. It backports each generation to older
+operating systems. Within a desktop target architecture, the same application
+binary can serve older and newer systems.
 
 The SDK build pipeline is based on LLVM. Clang builds the target Qt
 libraries and applications. Seventeen desktop targets default to upstream LLVM
@@ -25,46 +26,54 @@ The floors, how each was reached and what has been run where are in
 Ubuntu 10.04 / Mac OS X 10.4 for Qt 4.8, Windows 7 / Ubuntu 18.04 / macOS
 10.13 for Qt 5.15, and Windows 10 / Ubuntu 22.04 / macOS 12 for Qt 6.8.
 
-## Experimental iOS Simulator profiles
+## Experimental Android and iOS profiles
 
-[Qt5/Qt6 iOS Core controls](docs/ios-qtcore.md) passed 11/11 checks each on an
-x86_64 iOS17.2 Simulator. [Shared application recipes](docs/ios-examples.md)
-build the same eight Android/desktop examples as `.app` bundles for Qt5.15.19
-and Qt6.8.5, including QtGui/UIKit, Widgets and QML, using LLVM21 and an
-owner-provided Simulator17.2 SDK. All eight native API suites pass for each
-version (Qt5:492 PASS/0 FAIL/116 SKIP; Qt6:485/0/99), with separate50/0/0
-checks across fourteen real QML pages each. Ordinary GUI launches and selected
-input/navigation paths were also checked. Other runtimes, full lifecycle,
-hardware and device deployment remain to be qualified. The [Qt4 legacy Simulator profile](docs/ios-qt4.md) has separate
-native common-app results on iOS4.3. The iOS targets are separate from `build-all`.
+The mobile profiles build the same eight common `tests/` applications.
+Android uses static Qt4 and shared Qt5/Qt6 with QtActivity; iOS uses static,
+flat `.app` bundles. The table records tested emulator/Simulator checkpoints.
 
-## Experimental Android profiles
+| Qt | Android recorded floors and ABIs | iOS target floor | Tested iOS Simulators |
+| --- | --- | --- | --- |
+| 4.8.7 | [1.6/API4 `armeabi`](docs/targets/qt4-android-donut.md); [2.3/API10 `x86`](docs/targets/qt4-android-gingerbread.md); [5/API21 `arm64-v8a`, `x86_64`](docs/targets/qt4-android-lollipop.md) | Below 4.0 preferred; research | [4.3, `i386`](docs/ios-qt4.md) |
+| 5.15.19 | [API10 `armeabi-v7a`, `x86`](docs/targets/qt5-android-gingerbread.md); [API21 `arm64-v8a`, `x86_64`](docs/targets/qt5-android-lollipop.md) | 4.0; research pending | [4.3, `i386`](docs/ios-legacy-examples.md); [17.2, `x86_64`](docs/ios-examples.md) |
+| 6.8.5 | [5/API21 `armeabi-v7a`, `arm64-v8a`, `x86`, `x86_64`](docs/targets/qt6-android-lollipop.md) | 5.0 | [5.0, `i386`](docs/ios-qt6-legacy-gui.md); [17.2, `x86_64`](docs/ios-examples.md) |
 
-The Android recipes use LLVM 21.1.8 and the same eight application sources.
-Qt 4 has a static embedded profile; Qt 5 and Qt 6 use shared libraries with
-QtActivity. Android SDK, example, package and emulator phases are documented
-in the target guides; packaging currently runs on Windows with PowerShell 7.
-The [make and build-all interface](docs/android-build.md) exposes the twelve
-installed-SDK profiles as `qt<N>-android-<arch>` SDK targets and `-examples`
-targets producing ready APKs. Run APKs through the Android runners.
-The Qt 4 API4 ARM SDK uses its configured static/raster profile. Its original
-combined build remains available through the explicit legacy target.
+The iOS backport target for Qt5/Qt6 follows the preceding generation:
+[Qt4.8.7's experimental mkspec sets 4.0](https://github.com/qt/qt/blob/v4.8.7/mkspecs/common/ios/versions.conf),
+and [Qt5.2's mkspec sets 5.0](https://github.com/qt/qtbase/blob/v5.2.0/mkspecs/macx-ios-clang/qmake.conf).
+These source settings guide the target; runtime qualification is recorded
+separately. Qt4's earliest iOS remains exploratory, preferably below Qt5's target. The 4.3/5.0 rows establish actual tested checkpoints; earlier floors
+still need runtime qualification. Device ARM/signing, physical hardware and
+full lifecycle coverage remain open.
 
-| Qt | Original floor | Additional qualified ABIs |
-| --- | --- | --- |
-| [4.8.7](docs/targets/qt4-android-donut.md) | Android 1.6/API4, armeabi | [Android 2.3/API10 x86](docs/targets/qt4-android-gingerbread.md), [Android 5/API21 x86_64 and ARM64](docs/targets/qt4-android-lollipop.md) |
-| [5.15.19](docs/targets/qt5-android-gingerbread.md) | Android 2.3.3/API10, armeabi-v7a | [API10 x86](docs/targets/qt5-android-gingerbread.md); [API21 ARM64 and x86_64](docs/targets/qt5-android-lollipop.md) |
-| [6.8.5](docs/targets/qt6-android-lollipop.md) | Android 5/API21, armeabi-v7a | API21 ARM64, x86 and x86_64 |
+The legacy iOS API matrices are Qt4 **359/0/135**, Qt5 **506/0/103** and
+Qt6 **499/0/86** (PASS/FAIL/SKIP). Qt5/Qt6 separately passed QML **50/0/0**
+and GL **4/0/0** on their old runtimes. Fresh iOS17.2 regression repeated
+Qt5 **492/0/116** and Qt6 **485/0/99**, with separate QML **50/0/0** and
+GL **4/0/0** each. All named statuses matched their recorded baselines.
+All five profiles passed fresh complete selected SDK builds and eight
+installed clients each, followed by native API checks and negative identity
+controls. Legacy original Apple framework/SpringBoard identities were checked;
+39 ordinary GUI scenes were reviewed separately. Named SKIPs and the linked
+reports' limits remain part of each result; device/ARM/signing, earlier research
+floors, hardware and full lifecycle coverage remain open.
 
-Each ABI has its own runtime evidence and limitations in the linked guides.
-The [2026-11-27 Android snapshot](docs/results/android-qualification-20261127.md)
-binds all twelve recorded profiles to their SDK/client identities, APK hashes,
-full per-case counts and named SKIPs. Separate TTS/WAV/lifecycle diagnostics
-and physical-device requirements remain explicit; passing a suite does not
-qualify those other behaviors.
-Strict C++23 requires 25 PASS, 0 FAIL and 0 SKIP; ordinary device/module
-limitations remain explicit. Further ABI experiments are not qualified by
-these results.
+[Modern iOS recipes](docs/ios-examples.md), [Qt4 legacy recipes](docs/ios-qt4.md)
+and [legacy Qt5/Qt6 recipes](docs/ios-legacy-build.md) keep SDK and installed-client
+stages separate. The iOS targets remain outside `build-all`. Apple SDKs and
+runtimes are supplied by the owner from licensed installations.
+
+The [Android make/build-all interface](docs/android-build.md) exposes the twelve
+installed-SDK profiles and `-examples` targets producing ready APKs. Packaging
+uses Windows and PowerShell7; Android runners launch the saved APKs. LLVM21.1.8
+builds the target libraries/applications in both mobile families.
+
+The [Android qualification snapshot](docs/results/android-qualification-20261127.md)
+binds all twelve recorded profiles to their SDK/client/runner identities and
+named checks. API4 retains limited resident diagnostics and open screenshot
+coverage. Separate audio/provider, TTS, forward-lifecycle and physical-device
+limits remain open; the 64-bit TTS failures are preserved. Strict C++23 has its
+separate 25/25 requirement. New iOS builds do not refresh Android runtime evidence.
 
 ## Quick start
 

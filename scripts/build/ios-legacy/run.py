@@ -1,0 +1,206 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 OpenKaryon
+"""Build pinned legacy i386 Qt5/Qt6 SDKs and the eight common iOS apps offline."""
+from pathlib import Path
+import argparse
+import hashlib
+import importlib.util
+import json
+import subprocess
+import uuid
+
+ROOT = Path(__file__).resolve().parents[3]
+LABEL = 'org.openkaryon.longreach-qt.ios-examples'
+SOURCES = {
+    'qt5': ('qt-everywhere-opensource-src-5.15.19.tar.xz', '173c2326dae138bbb0d98921e9d911e55c00163d93a6db29f294b5e19ff306ae'),
+    'qt6': ('qt-everywhere-src-6.8.5.tar.xz', 'c0537548bb3871cbb3cac85fb55813430d45ac4d5d4daa64bdf41f3c2ae65ff9'),
+}
+SHARED_SOURCES = {
+    'llvm-project-21.1.8.src.tar.xz': '4633a23617fa31a3ea51242586ea7fb1da7140e426bd62fc164261fe036aa142',
+    'openssl-3.5.7.tar.gz': 'a8c0d28a529ca480f9f36cf5792e2cd21984552a3c8e4aa11a24aa31aeac98e8',
+}
+
+def sha(path):
+    digest = hashlib.sha256()
+    with path.open('rb') as stream:
+        for data in iter(lambda: stream.read(1024 * 1024), b''):
+            digest.update(data)
+    return digest.hexdigest()
+
+def output(*args):
+    return subprocess.check_output(args, text=True).strip()
+
+def files_below(*directories):
+    return sorted({p for directory in directories for p in directory.rglob('*')
+                   if p.is_file() and '__pycache__' not in p.parts and p.suffix not in {'.pyc', '.pyo'}})
+
+def ledger(paths):
+    return {p.relative_to(ROOT).as_posix(): sha(p) for p in sorted(set(paths))}
+
+def fingerprint(value):
+    return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('generation', choices=SOURCES)
+    parser.add_argument('--stage', choices=['sdk', 'examples', 'all'], default='all')
+    parser.add_argument('--downloads', type=Path, default=ROOT / 'downloads')
+    parser.add_argument('--sdk43', type=Path, required=True)
+    parser.add_argument('--sdk43-sha256', default='d1ef27d945f5a24c6482342c2b5683e6aa63b3b8cc926f2d6614a17ffb1319c4')
+    parser.add_argument('--sdk50', type=Path)
+    parser.add_argument('--sdk50-sha256', default='75ecb9b5e77742a00307219d6117d7d43fdefa90e51ae0457f39f87170702366')
+    parser.add_argument('--host-archive', type=Path, required=True)
+    parser.add_argument('--host-manifest', type=Path, required=True)
+    parser.add_argument('--image')
+    parser.add_argument('--native-sdk-path', help='Absolute SDK path on the native Mac; default /Developer platform SDK')
+    parser.add_argument('--native-developer-directory', default='/Developer')
+    parser.add_argument('--application-data-version', choices=['4.3', '5.0'], default='4.3')
+    parser.add_argument('--jobs', type=int, default=3)
+    parser.add_argument('--apps', help='Comma-separated existing common app names; default all eight')
+    parser.add_argument('--cache-salt', default='', help='Fresh SDK namespace; use the same value for both stages')
+    parser.add_argument('--output', type=Path)
+    parser.add_argument('--license-profile', choices=['gpl-enabled'], default='gpl-enabled')
+    args = parser.parse_args()
+    if not 1 <= args.jobs <= 32:
+        parser.error('--jobs must be between 1 and 32')
+    if args.generation == 'qt6' and args.sdk50 is None:
+        parser.error('Qt6 requires the original --sdk50 in addition to the SDK4.3 runtime inputs')
+    for path in [args.native_developer_directory, args.native_sdk_path]:
+        if path is not None and not path.startswith('/'):
+            parser.error('Native Mac paths must be absolute')
+    downloads = args.downloads.resolve()
+    sdk43, host, host_manifest = [p.resolve() for p in [args.sdk43, args.host_archive, args.host_manifest]]
+    sdk50 = args.sdk50.resolve() if args.sdk50 else None
+    for path in [ROOT, downloads, sdk43, host, host_manifest, *([sdk50] if sdk50 else [])]:
+        if ',' in str(path):
+            parser.error('Docker bind paths must not contain commas')
+    expected_apps = [name for name in (ROOT / 'tests/expected-apps.txt').read_text().splitlines()
+                     if name and not name.startswith('#') and name != 'smoke-runner']
+    apps = args.apps.split(',') if args.apps else expected_apps
+    if not apps or len(set(apps)) != len(apps) or not set(apps) <= set(expected_apps):
+        parser.error('--apps must select distinct common examples')
+    spec = importlib.util.spec_from_file_location('ensure_image', ROOT / 'scripts/build/ensure-image.py')
+    ensure = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ensure)
+    with ensure.held(ensure.BUILD_LOCK, wait=False, busy=ensure.ONE_BUILD):
+        if output('docker', 'ps', '--filter', 'label=' + LABEL, '--format', '{{.Names}}'):
+            raise SystemExit('Another iOS build is active')
+        archives = {**SHARED_SOURCES, SOURCES[args.generation][0]: SOURCES[args.generation][1]}
+        for name, digest in archives.items():
+            if sha(downloads / name) != digest:
+                parser.error('Missing input or SHA256 mismatch: ' + name)
+        report = json.loads(host_manifest.read_text())
+        host_sha = report['archive_sha256']
+        if sha(host) != host_sha or sha(sdk43) != args.sdk43_sha256.lower():
+            parser.error('Original SDK4.3 or host archive hash mismatch')
+        if sdk50 and sha(sdk50) != args.sdk50_sha256.lower():
+            parser.error('Original SDK5.0 hash mismatch')
+        image = output('docker', 'image', 'inspect', '--format', '{{.Id}}', args.image or
+                       ('qt4-ios-i386-llvm21:toolchain' if args.generation == 'qt5' else 'qt6-ios-i386-llvm21:toolchain'))
+        paths = files_below(ROOT / 'patches/llvm/macos-tiger', ROOT / f'patches/{args.generation}/all',
+                            ROOT / f'patches/{args.generation}/ios-legacy-core',
+                            ROOT / f'patches/{args.generation}/ios-legacy-gui',
+                            ROOT / f'patches/{args.generation}/ios-legacy-modules')
+        paths += [ROOT / 'scripts/build/ios-legacy' / name for name in ['sdk.sh', 'prepare.py', 'manifest.py']]
+        paths += [ROOT / 'scripts/build/ios-qt4' / name for name in ['prepare-sdk.sh', 'verify-frontend.sh', 'build-runtime.sh']]
+        paths += [ROOT / 'scripts/tests/ios-legacy/compiler-driver.sh',
+                  ROOT / 'scripts/build/ios-qtcore/build-legacy-tls.sh',
+                  ROOT / 'patches/llvm/macos-snow-leopard/01-legacy-darwin-filesystem-and-clocks.patch',
+                  ROOT / 'patches/llvm/macos-snow-leopard/03-runtime-emulated-tls.patch',
+                  ROOT / 'patches/llvm/ios-legacy/01-legacy-darwin-runtime.patch']
+        if args.generation == 'qt6':
+            paths += files_below(ROOT / 'patches/qt6/ios')
+        else:
+            paths += [ROOT / 'patches/qt5/linux-arm64-llvm/02-mapbox-clang21.patch',
+                      ROOT / 'patches/qt5/macos-llvm/01-qtscript-use-ceil-helper.patch']
+        inputs = {'generation': args.generation, 'sdk_version': '4.3' if args.generation == 'qt5' else '5.0',
+                  'architecture': 'i386', 'archives': archives, 'sdk43_sha256': args.sdk43_sha256.lower(),
+                  'sdk50_sha256': args.sdk50_sha256.lower() if sdk50 else None,
+                  'host_archive_sha256': host_sha, 'host_manifest_sha256': sha(host_manifest),
+                  'image_id': image, 'cache_salt': args.cache_salt, 'files': ledger(paths)}
+        key = fingerprint(inputs)
+        inputs['fingerprint'] = key
+        destination = (args.output or ROOT / 'artifacts/ios-legacy' / args.generation / key[:24]).resolve()
+        destination.mkdir(parents=True, exist_ok=True)
+        input_path = destination / 'sdk-inputs.json'
+        sdk_recipe_baseline = inputs['files']
+        if args.stage == 'examples':
+            stored = json.loads(input_path.read_text())
+            for field in inputs:
+                if field not in {'files', 'fingerprint'}:
+                    assert stored[field] == inputs[field], 'SDK input differs: ' + field
+            # Earlier recipe manifests included client-only helpers. Validate
+            # every actual SDK dependency while preserving their original ID.
+            assert all(stored['files'].get(name) == digest for name, digest in sdk_recipe_baseline.items()), 'SDK recipe differs'
+            inputs = stored
+            key = inputs['fingerprint']
+        elif input_path.exists():
+            assert json.loads(input_path.read_text()) == inputs
+        else:
+            input_path.write_text(json.dumps(inputs, indent=2) + '\n')
+        app_paths = files_below(ROOT / 'tests', ROOT / 'scripts/run/ios-legacy')
+        app_paths += [ROOT / 'scripts/build/ios-legacy' / name for name in ['examples.sh', 'export.py']]
+        app_paths += [ROOT / 'scripts/build/ios-qt4/application-entry.cpp']
+        app_recipe_baseline = ledger(app_paths)
+        kit_volume, sdk_volume = ['longreach-ios-legacy-' + kind + '-' + key[:24] for kind in ['runtime', 'sdk']]
+        mounts = [f'type=bind,source={ROOT},target=/repo,readonly',
+                  f'type=bind,source={downloads},target=/downloads,readonly',
+                  f'type=bind,source={sdk43},target=/inputs/iphonesim-sdk.tar.xz,readonly',
+                  f'type=bind,source={host},target=/inputs/snow-host-inputs.tar.bz2,readonly',
+                  f'type=bind,source={host_manifest},target=/inputs/snow-host-inputs.json,readonly',
+                  f'type=bind,source={input_path},target=/inputs/build-inputs.json,readonly']
+        if sdk50:
+            mounts += [f'type=bind,source={sdk50},target=/inputs/sdk50.tar.xz,readonly']
+        for stage in ['sdk', 'examples'] if args.stage == 'all' else [args.stage]:
+            name = 'longreach-ios-legacy-' + stage + '-' + uuid.uuid4().hex[:12]
+            command = ['docker', 'run', '--name', name, '--label', LABEL + '=1', '--network', 'none',
+                       '--cpus', str(args.jobs), '--memory', '10g']
+            stage_mounts = mounts + [f'type=volume,source={kit_volume},target=/build' + (',readonly' if stage == 'examples' else ''),
+                                     f'type=volume,source={sdk_volume},target=/work' + (',readonly' if stage == 'examples' else '')]
+            if stage == 'examples':
+                client_path = destination / (name + '-client-inputs.json')
+                client_inputs = {'generation': args.generation, 'sdk_fingerprint': key,
+                                 'apps': apps, 'files': app_recipe_baseline,
+                                 'native_sdk_path': args.native_sdk_path,
+                                 'native_developer_directory': args.native_developer_directory,
+                                 'application_data_version': args.application_data_version}
+                with client_path.open('x') as stream:
+                    json.dump(client_inputs, stream, indent=2)
+                    stream.write('\n')
+                stage_mounts += [f'type=volume,source={name},target=/apps',
+                                 f'type=bind,source={client_path},target=/inputs/client-inputs.json,readonly']
+            for mount in stage_mounts:
+                command += ['--mount', mount]
+            environment = {'PARALLEL_JOBS': str(args.jobs), 'IOS_SDK_SHA256': args.sdk43_sha256.lower(),
+                           'IOS_HOST_SHA256': host_sha, 'LONGREACH_SOURCE_HEAD': output('git', '-C', str(ROOT), 'rev-parse', 'HEAD')}
+            environment.update(IOS_NATIVE_SDK_PATH=args.native_sdk_path or
+                               '/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator' + inputs['sdk_version'] + '.sdk',
+                               IOS_NATIVE_DEVELOPER_DIRECTORY=args.native_developer_directory,
+                               IOS_APPLICATION_DATA_VERSION=args.application_data_version)
+            for name_env, value in environment.items():
+                command += ['--env', name_env + '=' + value]
+            command += ['--entrypoint', '/bin/bash', image, '/repo/scripts/build/ios-legacy/' + stage + '.sh', args.generation]
+            if stage == 'examples':
+                command += [';'.join(apps)]
+            log = destination / (name + '.log')
+            print('Running', stage, name, '; log:', log, flush=True)
+            with log.open('x') as stream:
+                result = subprocess.run(command, stdout=stream, stderr=subprocess.STDOUT)
+            if result.returncode:
+                raise SystemExit('Build failed; retained container, volumes and log: ' + str(log))
+            if ledger(paths) != sdk_recipe_baseline:
+                raise SystemExit('SDK recipes changed during build; retained evidence: ' + name)
+            if stage == 'examples' and ledger(app_paths) != app_recipe_baseline:
+                raise SystemExit('Client sources changed during build; retained evidence: ' + name)
+            export = destination / name
+            export.mkdir()
+            for filename in ['sdk-inputs.json', 'sdk-manifest.json', 'sources-prepared.json'] if stage == 'sdk' else []:
+                subprocess.run(['docker', 'cp', name + ':/work/' + filename, str(export / filename)], check=True)
+            if stage == 'examples':
+                subprocess.run(['docker', 'cp', name + ':/apps/export/.', str(export)], check=True)
+            print('Exported', export, '; retained SDK:', sdk_volume, flush=True)
+    return 0
+
+if __name__ == '__main__':
+    raise SystemExit(main())

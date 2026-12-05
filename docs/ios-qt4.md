@@ -2,6 +2,14 @@
 <!-- Copyright (C) 2026 OpenKaryon -->
 # Experimental Qt4 on the legacy iOS Simulator
 
+## Clean recipe qualification — 2026-12-05
+
+A fresh complete selected Qt4 SDK and all eight common clients repeated API 359/0/135, negative identity, original Apple runtime identities and seven ordinary GUI windows on Simulator4.3.
+See the [clean SDK/client recipes and scope](ios-legacy-build.md).
+Earlier checkpoints below refer to their original binaries and retain their
+coverage limits. This does not qualify device ARM/signing, hardware, earlier
+research floors or full lifecycle behavior.
+
 Qt4.8.7's original UIKit/QPA backend can build and run the same eight common
 `tests/` applications used on Android. LLVM21.1.8 compiles C++23 applications
 for i386 iOS4.3 Simulator; a patched static libc++21/libc++abi provides the
@@ -126,8 +134,13 @@ SDK files. Deployment target4.3 is an input, not proof of any lower OS floor.
 Transfer the complete exported directory to the licensed native host and run:
 
 ```sh
+for app in *.app; do chmod u+x "$app/${app%.app}"; done
 python guest-run.py
 ```
+
+A flat bundle copied through Windows can lose Unix executable permissions.
+The command restores the executable bit on each known application binary;
+its content hashes remain unchanged. Preserve these modes when using tar.
 
 The Python2.6 collector verifies every payload file, compiles its own launcher
 against the installed Apple framework and launches each common app with its

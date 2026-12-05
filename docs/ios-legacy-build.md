@@ -1,0 +1,125 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Copyright (C) 2026 OpenKaryon -->
+# Reproducible legacy Qt5/Qt6 Simulator SDK recipes
+
+These experimental recipes build the complete selected static SDK and the same
+eight common applications. Qt5 uses original SDK4.3/i386; Qt6 uses original
+SDK5.0/i386. Their native checkpoints are documented in
+[Qt5 legacy examples](ios-legacy-examples.md) and [Qt6 legacy GUI](ios-qt6-legacy-gui.md).
+On 2026-12-05, fresh complete selected SDKs and all eight installed clients passed
+for Qt4/4.3, Qt5/4.3 and Qt6/5.0, plus modern Qt5/Qt6 SDK17.2 profiles with the
+legacy backports enabled. New native legacy payloads repeated API 359/0/135,
+506/0/103 and499/0/86; Qt5/Qt6 separately passed QML 50/0/0 and GL 4/0/0.
+Negative Qt identity, original framework/SpringBoard identities and23 ordinary
+GUI scenes were checked. Fresh modern17.2 native regression repeated
+Qt5 API 492/0/116 and Qt6 API 485/0/99, separate QML 50/0/0 and GL 4/0/0 each,
+negative identity and eight ordinary scenes per generation. All named statuses
+matched their previous baselines; installed executable hashes were verified.
+The SDK5 producer retains its original identity: promoting the EAGL channel
+reporting guard to newer SDKs produced a byte-identical complete preprocessed
+QIOSContext translation unit with the original SDK5/Clang compile command.
+Its raw patch hash changed; this equivalence is separate evidence, not a relabel
+of that original clean SDK build. The modern Qt6 profile was rebuilt fresh.
+These are Simulator checkpoints, not device or earlier-floor qualification.
+
+## Original inputs and toolchains
+
+Keep the original Apple SDK archives immutable. Supply original Simulator4.3
+and, for Qt6, Simulator5.0 archives from licensed Xcode installations. Collect
+the original Snow host providers with the [existing Qt4 collector](ios-qt4.md).
+The recipe checks archive/provider hashes and constructs a separate link sysroot.
+It builds the shared static libc++21/libc++abi against SDK4.3, then builds Qt6
+against its actual SDK5.0. New Qt sources and object/install trees are extracted
+in separate named Docker volumes. No previously installed Qt SDK is imported.
+
+The downloads directory needs the pinned Qt archive, LLVM21.1.8 and
+OpenSSL3.5.7. Libraries use C++17 and applications C++23. Build or select the
+patched compiler/cctools image described in the Qt4 guide. For Qt6, prepare the
+matching Linux6.8.5 host-tool image, then combine the tools:
+
+```sh
+make qt4-ios-simulator-toolchain LICENSE_PROFILE=gpl-enabled
+python3 scripts/build/ios-legacy-toolchain.py
+```
+
+`--legacy-image`, `--host-image` and `--image` override ready toolchain images;
+their actual Docker IDs are recorded. The image installs the Linux GL/EGL/XCB
+loader dependencies needed by host qsb from its base distribution repositories.
+The same image serves legacy i386 and modern x86_64 Qt6 iOS builds; target
+SDK/app containers remain offline. The image assembly uses the shared build
+lock and retains its log. It supplies compiler/linker and Linux host tools only.
+
+## Build the SDK and installed clients
+
+```sh
+python3 scripts/build/ios-legacy/run.py qt5 --stage all --sdk43 /inputs/Simulator4.3.tar.xz --host-archive /inputs/snow-host-inputs.tar.bz2 --host-manifest /inputs/snow-host-inputs.json --cache-salt clean-001
+python3 scripts/build/ios-legacy/run.py qt6 --stage all --sdk43 /inputs/Simulator4.3.tar.xz --sdk50 /inputs/Simulator5.0.tar.xz --host-archive /inputs/snow-host-inputs.tar.bz2 --host-manifest /inputs/snow-host-inputs.json --cache-salt clean-001
+```
+
+Use the archive's explicit `--sdk43-sha256`/`--sdk50-sha256` if its packaging
+differs from the qualified archives. `--stage sdk` and `--stage examples` split
+the phases; preserve all inputs and `--cache-salt` between them. A new salt
+selects fresh source, runtime, Qt object and install caches. `--image` selects a
+ready toolchain, `--jobs` bounds compilation, and `--apps` selects common app
+names. Full qualification uses all eight. Successful and failed containers,
+volumes and logs are retained. The examples phase mounts both SDK/runtime
+volumes read-only and verifies them before and after compilation.
+
+Make exposes `qt5-ios-legacy-simulator` and `qt6-ios-legacy-simulator`, plus their
+`-examples` targets. Set `IOS_LEGACY_SDK43`, `IOS_LEGACY_HOST_ARCHIVE`,
+`IOS_LEGACY_HOST_MANIFEST`, and `IOS_LEGACY_SDK50` for Qt6. Use
+`IOS_LEGACY_CACHE_SALT`, `IOS_LEGACY_IMAGE`, `IOS_JOBS` and `IOS_APPS` as needed.
+Set `IOS_LEGACY_NATIVE_SDK_PATH`, `IOS_LEGACY_NATIVE_DEVELOPER_DIRECTORY`
+and `IOS_LEGACY_APPLICATION_DATA_VERSION` when the Mac layout differs from
+the native defaults. These profiles remain outside `build-all`.
+
+## Native execution and evidence
+
+The exported directory contains bundles, actual Mach-O identities, SDK/source
+manifests, licenses and the shared native collector. App counts are pinned to
+the previous native baseline; changes fail instead of silently updating it.
+Configure the native Mac paths with `--native-sdk-path`,
+`--native-developer-directory` and `--application-data-version` when exporting.
+Defaults use the Xcode3.2.6 session framework and its4.3 data directory; Qt6's
+actual runtime is still5.0 and requires original framework/SpringBoard hashes.
+
+Before changing the requested runtime, quit the existing Simulator session.
+On the Snow/Xcode3.2.6 lab host, start the original Simulator UI without
+launching its default session; let the collector select its requested SDK:
+
+```sh
+osascript -e 'tell application "/Developer/Platforms/iPhoneSimulator.platform/Developer/Applications/iPhone Simulator.app" to quit'
+open -a "/Developer/Platforms/iPhoneSimulator.platform/Developer/Applications/iPhone Simulator.app" --args -SessionOnLaunch NO -currentSDKRoot /Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator4.3.sdk
+```
+
+This keeps the host framework's4.3 data-directory layout for the custom SDK5.0
+profile. Do not select the unregistered custom SDK path through the UI's
+`currentSDKRoot`: it can create an unversioned application directory. The
+requested runtime remains5.0; actual loaded frameworks and SpringBoard must
+still identify the original SDK5.0. An already running4.3/5.0 compositor must
+not be reused for the other runtime.
+
+Transfer the complete export to the Mac. Flat bundles copied through Windows
+can lose Unix executable permissions; restore them before launching:
+
+```sh
+for app in *.app; do chmod u+x "$app/${app%.app}"; done
+python guest-run.py
+```
+
+This changes permission bits only; payload content hashes remain unchanged.
+Preserve the bits when transferring via tar. Keep each result directory.
+Use the existing negative-identity control and separate
+QML/GL rendered suites. Observe ordinary windows and lifecycle separately.
+OS exit status remains unavailable from this old Apple session API. Clean build
+and strict link success alone do not add runtime/device/hardware qualification.
+Raw results, screenshots and logs remain local artifacts outside Git.
+
+## Modern cross-SDK regression
+
+The modern coordinator accepts `--legacy-backports` to compile the same Core,
+GUI and module patch series with the original SDK17.2. Use `--cache-salt`
+for a fresh SDK/app tree and the same options for both stages. This exercises
+the newer API branches of the guarded backports. Default modern recipes leave
+the legacy series disabled. The Make options are `IOS_LEGACY_BACKPORTS=1`
+and `IOS_CACHE_SALT=<fresh-id>`.

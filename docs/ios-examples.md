@@ -2,6 +2,14 @@
 <!-- Copyright (C) 2026 OpenKaryon -->
 # Experimental iOS Simulator application bundles
 
+## Clean recipe qualification — 2026-12-05
+
+Fresh Qt5/Qt6 SDK17.2 builds with the same legacy backports repeated API 492/0/116 and485/0/99, separate QML 50/0/0 and GL 4/0/0 each, negative identity and eight ordinary GUI scenes each.
+See the [clean SDK/client recipes and scope](ios-legacy-build.md).
+Earlier checkpoints below refer to their original binaries and retain their
+coverage limits. This does not qualify device ARM/signing, hardware, earlier
+research floors or full lifecycle behavior.
+
 The iOS recipes package the existing applications from `tests/` as static,
 flat `.app` bundles. Android, desktop and iOS use the same application sources,
 UI and selftests. Platform integration lives in the common build helpers and

@@ -26,8 +26,15 @@ run_logged() {
     local log=$1; shift
     if ! "$@" > "$log" 2>&1; then tail -n 60 "$log"; return 1; fi
 }
+if [ -f /build/sdk-manifest.json ]; then
+    cmp /inputs/build-inputs.json /build/sdk-inputs.json
+    python3 /repo/scripts/build/ios-examples/sdk-manifest.py verify "$generation"
+    exit 0
+fi
+cp /inputs/build-inputs.json /build/sdk-inputs.json
 core=/repo/scripts/build/ios-qtcore
 bash "$core/prepare.sh" "$generation"
+python3 /repo/scripts/build/ios-examples/sdk-manifest.py init "$generation"
 IOS_BUILD_PROFILE=examples bash "$core/configure-$generation.sh"
 run_logged /build/ios-availability-build.log bash /repo/scripts/build/ios-examples/build-availability.sh
 if [ "$generation" = qt6 ]; then
@@ -66,6 +73,20 @@ for module in "${modules[@]}"; do
             (cd "$source" && git apply --include="$module/*" "$patch")
         fi
     done
+    if [ "$generation:$module" = qt5:qtscript ]; then
+        patch=/repo/patches/qt5/macos-llvm/01-qtscript-use-ceil-helper.patch
+        if ! (cd "$source" && git apply --reverse --check "$patch") 2>/dev/null; then
+            (cd "$source" && git apply "$patch")
+        fi
+    fi
+    if [ "${IOS_APPLY_LEGACY_BACKPORTS:-0}" = 1 ]; then
+        for patch in /repo/patches/"$generation"/ios-legacy-modules/*.patch; do
+            grep -q "^diff --git a/$module/" "$patch" || continue
+            if ! (cd "$source" && git apply --include="$module/*" --reverse --check "$patch") 2>/dev/null; then
+                (cd "$source" && git apply --include="$module/*" "$patch")
+            fi
+        done
+    fi
     build=/build/$generation-$module
     mkdir -p "$build"
     if [ "$generation" = qt6 ]; then
@@ -87,3 +108,5 @@ for module in "${modules[@]}"; do
     fi
     printf 'Built and installed %s %s\n' "$generation" "$module"
 done
+
+python3 /repo/scripts/build/ios-examples/sdk-manifest.py write "$generation"

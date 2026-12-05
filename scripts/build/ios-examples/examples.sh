@@ -14,6 +14,7 @@ import json, os
 with open('/build/sdk-inputs.json') as stream:
     assert json.load(stream)['fingerprint'] == os.environ['IOS_SDK_FINGERPRINT']
 PY
+python3 /repo/scripts/build/ios-examples/sdk-manifest.py verify "$generation"
 cmake -S /repo/tests -B /apps/build -G "$generator" \
     -DCMAKE_TOOLCHAIN_FILE="$toolchain" -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_PREFIX_PATH="/build/$generation-sdk" \
@@ -26,3 +27,5 @@ export_dir=/apps/export/${IOS_EXPORT_ID:?export ID required}
 mkdir -p "$export_dir"
 python3 /repo/scripts/build/ios-examples/export-apps.py "$generation" "$apps" "$export_dir"
 tar -C "$export_dir" -cf "/apps/examples-$IOS_EXPORT_ID.tar" .
+
+python3 /repo/scripts/build/ios-examples/sdk-manifest.py verify "$generation"

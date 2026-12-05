@@ -52,6 +52,16 @@ if [ ! -f "$root/qt5-patches-applied" ]; then
     done
     touch "$root/qt5-patches-applied"
 fi
+# Explicit cross-SDK regression of the same legacy backports.
+if [ "${IOS_APPLY_LEGACY_BACKPORTS:-0}" = 1 ]; then
+    for series in ios-legacy-core ios-legacy-gui; do
+        for patch in /repo/patches/qt5/"$series"/*.patch; do
+            if ! (cd "$src" && git apply -p2 --reverse --check "$patch") 2>/dev/null; then
+                (cd "$src" && git apply -p2 "$patch")
+            fi
+        done
+    done
+fi
 profile_args=()
 case "${IOS_BUILD_PROFILE:-core}" in
     core) profile_args=(-no-gui -no-widgets -no-opengl -no-feature-sql -no-feature-testlib -no-feature-network) ;;

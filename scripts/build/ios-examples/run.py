@@ -72,6 +72,8 @@ def main():
     parser.add_argument("--jobs", type=int, default=3)
     parser.add_argument("--license-profile", choices=["gpl-enabled"], default="gpl-enabled")
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--cache-salt", default="", help="Fresh SDK/app cache namespace; preserve between stages")
+    parser.add_argument("--legacy-backports", action="store_true", help="Compile the legacy patch series against the modern SDK for regression")
     args = parser.parse_args()
     if not 1 <= args.jobs <= 32:
         parser.error("--jobs must be between 1 and 32")
@@ -100,16 +102,22 @@ def main():
             if "," in str(path):
                 parser.error("Docker bind paths must not contain commas")
         image = core.output("docker", "image", "inspect", "--format", "{{.Id}}",
-                            args.image or args.generation + "-macos-amd64-llvm21:latest")
+                            args.image or ("qt6-ios-i386-llvm21:toolchain" if args.generation == "qt6" else "qt5-macos-amd64-llvm21:latest"))
         sdk_paths = files_below(ROOT / "scripts/build/ios-qtcore", ROOT / f"patches/{args.generation}/all")
         sdk_paths += [ROOT / "scripts/build/ios-examples" / name for name in
-                      ("sdk.sh", "write-qt5-toolchain.sh", "build-availability.sh")]
+                      ("sdk.sh", "sdk-manifest.py", "write-qt5-toolchain.sh", "build-availability.sh")]
         if args.generation == "qt5":
             sdk_paths.append(ROOT / "patches/qt5/linux-arm64-llvm/02-mapbox-clang21.patch")
         if args.generation == "qt6":
             sdk_paths += files_below(ROOT / "patches/qt6/ios")
+        if args.legacy_backports:
+            for series in ("ios-legacy-core", "ios-legacy-gui", "ios-legacy-modules"):
+                sdk_paths += files_below(ROOT / "patches" / args.generation / series)
+        if args.generation == "qt5":
+            sdk_paths.append(ROOT / "patches/qt5/macos-llvm/01-qtscript-use-ceil-helper.patch")
         sdk_inputs = dict(generation=args.generation, profile=args.profile, source_sha256=source_sha,
                           sdk_sha256=sdk_sha, sdk_version="17.2", image_id=image, llvm_source_sha256=LLVM_SOURCE[1],
+                          cache_salt=args.cache_salt, legacy_backports=args.legacy_backports,
                           files=input_files(sdk_paths))
         sdk_key = digest(sdk_inputs)
         sdk_volume = f"longreach-ios-sdk-{args.generation}-{sdk_key[:24]}"
@@ -117,8 +125,12 @@ def main():
         state.mkdir(parents=True, exist_ok=True)
         sdk_inputs.update(fingerprint=sdk_key, volume=sdk_volume)
         sdk_manifest = state / "sdk-inputs.json"
-        mounts = [f"type=bind,source={ROOT},target=/repo,readonly"]
+        requested_manifest = state / "requested-inputs.json"
+        requested_manifest.write_text(json.dumps(sdk_inputs, indent=2) + "\n")
+        mounts = [f"type=bind,source={ROOT},target=/repo,readonly",
+                  f"type=bind,source={requested_manifest},target=/inputs/build-inputs.json,readonly"]
         environment = dict(PARALLEL_JOBS=str(args.jobs), IOS_SDK_SHA256=sdk_sha)
+        environment["IOS_APPLY_LEGACY_BACKPORTS"] = "1" if args.legacy_backports else "0"
         if args.stage in ("sdk", "all"):
             name = "longreach-ios-sdk-" + uuid.uuid4().hex[:12]
             docker_stage(name, image, mounts + [

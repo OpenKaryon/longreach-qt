@@ -2,6 +2,14 @@
 <!-- Copyright (C) 2026 OpenKaryon -->
 # Experimental Qt6 examples on the original iOS5.0 Simulator
 
+## Clean recipe qualification — 2026-12-05
+
+A fresh complete selected Qt6 SDK and all eight common clients repeated API 499/0/86, QML 50/0/0, GL 4/0/0, negative identity, original Apple runtime identities and eight ordinary GUI scenes on Simulator5.0.
+See the [clean SDK/client recipes and scope](ios-legacy-build.md).
+Earlier checkpoints below refer to their original binaries and retain their
+coverage limits. This does not qualify device ARM/signing, hardware, earlier
+research floors or full lifecycle behavior.
+
 Qt6.8.5 / LLVM21.1.8 / i386 runs the same eight common test applications on
 the original iOS5.0 Simulator. The host is Snow Leopard10.6.8 with Xcode3.2.6's
 installed session framework, selecting an original Xcode4.2.1 SDK5 root.

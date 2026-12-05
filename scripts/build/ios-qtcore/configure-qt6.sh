@@ -12,7 +12,7 @@ if [ ! -f "$src/CMakeLists.txt" ]; then
 fi
 if [ ! -f /build/qt6-patches-applied ]; then
     for patch in /repo/patches/qt6/all/*.patch; do
-        grep -q '^diff --git a/qtbase/' "$patch" || continue
+        grep -Eq '^(diff --git a/qtbase/|--- a/qtbase/)' "$patch" || continue
         if ! (cd "$src" && git apply -p2 --reverse --check "$patch") 2>/dev/null; then
             (cd "$src" && git apply -p2 "$patch")
         fi
@@ -26,6 +26,16 @@ for patch in /repo/patches/qt6/ios/*.patch; do
         (cd "$src" && git apply -p2 "$patch")
     fi
 done
+# Explicit cross-SDK regression of the same legacy backports.
+if [ "${IOS_APPLY_LEGACY_BACKPORTS:-0}" = 1 ]; then
+    for series in ios-legacy-core ios-legacy-gui; do
+        for patch in /repo/patches/qt6/"$series"/*.patch; do
+            if ! (cd "$src" && git apply -p2 --reverse --check "$patch") 2>/dev/null; then
+                (cd "$src" && git apply -p2 "$patch")
+            fi
+        done
+    done
+fi
 bash /repo/scripts/build/ios-qtcore/write-drivers.sh 16.0
 cat > /build/ios16.cmake <<EOF
 set(CMAKE_SYSTEM_NAME iOS)

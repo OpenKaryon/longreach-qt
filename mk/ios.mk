@@ -30,11 +30,13 @@ IOS_PROFILE ?= full
 IOS_APPS ?=
 IOS_JOBS ?= 3
 IOS_IMAGE ?=
+IOS_CACHE_SALT ?=
+IOS_LEGACY_BACKPORTS ?=
 IOS_SDK ?= $(IOS_CORE_SDK)
 IOS_SDK_SHA256 ?= $(IOS_CORE_SDK_SHA256)
 IOS_OPTIONS = --profile "$(IOS_PROFILE)" --jobs "$(IOS_JOBS)" --license-profile "$(LICENSE_PROFILE)" \
  $(if $(IOS_APPS),--apps "$(IOS_APPS)",) $(if $(IOS_IMAGE),--image "$(IOS_IMAGE)",) \
- $(if $(IOS_SDK),--sdk-archive "$(IOS_SDK)",) $(if $(IOS_SDK_SHA256),--sdk-sha256 "$(IOS_SDK_SHA256)",)
+ $(if $(IOS_SDK),--sdk-archive "$(IOS_SDK)",) $(if $(IOS_SDK_SHA256),--sdk-sha256 "$(IOS_SDK_SHA256)",) $(if $(IOS_CACHE_SALT),--cache-salt "$(IOS_CACHE_SALT)",) $(if $(filter 1,$(IOS_LEGACY_BACKPORTS)),--legacy-backports,)
 
 ifneq ($(LICENSE_PROFILE),gpl-enabled)
 ifneq ($(filter $(IOS_SIMULATOR_TARGETS) $(addsuffix -examples,$(IOS_SIMULATOR_TARGETS)),$(MAKECMDGOALS)),)
@@ -60,9 +62,10 @@ IOS4_SDK ?=
 IOS4_SDK_SHA256 ?=
 IOS4_HOST_ARCHIVE ?=
 IOS4_HOST_MANIFEST ?=
+IOS4_CACHE_SALT ?=
 IOS4_OPTIONS = --downloads "$(IOS4_DOWNLOADS)" --image "$(IOS4_IMAGE)" --jobs "$(IOS_JOBS)" --license-profile "$(LICENSE_PROFILE)" \
  $(if $(IOS4_SDK),--sdk-archive "$(IOS4_SDK)",) $(if $(IOS4_SDK_SHA256),--sdk-sha256 "$(IOS4_SDK_SHA256)",) \
- $(if $(IOS4_HOST_ARCHIVE),--host-archive "$(IOS4_HOST_ARCHIVE)",) $(if $(IOS4_HOST_MANIFEST),--host-manifest "$(IOS4_HOST_MANIFEST)",)
+ $(if $(IOS4_HOST_ARCHIVE),--host-archive "$(IOS4_HOST_ARCHIVE)",) $(if $(IOS4_HOST_MANIFEST),--host-manifest "$(IOS4_HOST_MANIFEST)",) $(if $(IOS4_CACHE_SALT),--cache-salt "$(IOS4_CACHE_SALT)",)
 .PHONY: qt4-ios-simulator-toolchain qt4-ios-simulator qt4-ios-simulator-examples
 qt4-ios-simulator-toolchain:
 	$(PYTHON) scripts/build/ios-qt4/run.py --stage toolchain $(IOS4_OPTIONS)
@@ -70,3 +73,43 @@ qt4-ios-simulator:
 	$(PYTHON) scripts/build/ios-qt4/run.py --stage sdk $(IOS4_OPTIONS)
 qt4-ios-simulator-examples:
 	$(PYTHON) scripts/build/ios-qt4/run.py --stage examples $(IOS4_OPTIONS) $(if $(IOS_APPS),--apps "$(IOS_APPS)",)
+
+# Original i386 Simulator SDK4.3/5.0 profiles; selected SDK modules and common apps.
+IOS_LEGACY_TARGETS := qt5-ios-legacy-simulator qt6-ios-legacy-simulator
+IOS_LEGACY_SDK43 ?=
+IOS_LEGACY_SDK43_SHA256 ?=
+IOS_LEGACY_SDK50 ?=
+IOS_LEGACY_SDK50_SHA256 ?=
+IOS_LEGACY_HOST_ARCHIVE ?=
+IOS_LEGACY_HOST_MANIFEST ?=
+IOS_LEGACY_IMAGE ?=
+IOS_LEGACY_CACHE_SALT ?=
+IOS_LEGACY_NATIVE_SDK_PATH ?=
+IOS_LEGACY_NATIVE_DEVELOPER_DIRECTORY ?=
+IOS_LEGACY_APPLICATION_DATA_VERSION ?=
+IOS_LEGACY_OPTIONS = --downloads "$(DOWNLOAD_DIR)" --jobs "$(IOS_JOBS)" --license-profile "$(LICENSE_PROFILE)" \
+ $(if $(IOS_LEGACY_SDK43),--sdk43 "$(IOS_LEGACY_SDK43)",) \
+ $(if $(IOS_LEGACY_SDK43_SHA256),--sdk43-sha256 "$(IOS_LEGACY_SDK43_SHA256)",) \
+ $(if $(IOS_LEGACY_SDK50),--sdk50 "$(IOS_LEGACY_SDK50)",) \
+ $(if $(IOS_LEGACY_SDK50_SHA256),--sdk50-sha256 "$(IOS_LEGACY_SDK50_SHA256)",) \
+ $(if $(IOS_LEGACY_HOST_ARCHIVE),--host-archive "$(IOS_LEGACY_HOST_ARCHIVE)",) \
+ $(if $(IOS_LEGACY_HOST_MANIFEST),--host-manifest "$(IOS_LEGACY_HOST_MANIFEST)",) \
+ $(if $(IOS_LEGACY_IMAGE),--image "$(IOS_LEGACY_IMAGE)",) \
+ $(if $(IOS_LEGACY_CACHE_SALT),--cache-salt "$(IOS_LEGACY_CACHE_SALT)",) \
+ $(if $(IOS_LEGACY_NATIVE_SDK_PATH),--native-sdk-path "$(IOS_LEGACY_NATIVE_SDK_PATH)",) \
+ $(if $(IOS_LEGACY_NATIVE_DEVELOPER_DIRECTORY),--native-developer-directory "$(IOS_LEGACY_NATIVE_DEVELOPER_DIRECTORY)",) \
+ $(if $(IOS_LEGACY_APPLICATION_DATA_VERSION),--application-data-version "$(IOS_LEGACY_APPLICATION_DATA_VERSION)",)
+ifneq ($(LICENSE_PROFILE),gpl-enabled)
+ifneq ($(filter $(IOS_LEGACY_TARGETS) $(addsuffix -examples,$(IOS_LEGACY_TARGETS)),$(MAKECMDGOALS)),)
+$(error Legacy iOS Simulator recipes currently support LICENSE_PROFILE=gpl-enabled only)
+endif
+endif
+define ios-legacy-target
+.PHONY: $(1) $(1)-examples
+$(1):
+	$$(PYTHON) scripts/build/ios-legacy/run.py $(2) --stage sdk $$(IOS_LEGACY_OPTIONS)
+$(1)-examples:
+	$$(PYTHON) scripts/build/ios-legacy/run.py $(2) --stage examples $$(IOS_LEGACY_OPTIONS) $$(if $$(IOS_APPS),--apps "$$(IOS_APPS)",)
+endef
+$(eval $(call ios-legacy-target,qt5-ios-legacy-simulator,qt5))
+$(eval $(call ios-legacy-target,qt6-ios-legacy-simulator,qt6))

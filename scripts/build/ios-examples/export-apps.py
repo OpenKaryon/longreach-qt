@@ -55,6 +55,7 @@ for name in names.split(";"):
 (destination / "apps.json").write_text(json.dumps(dict(apps=items), indent=2) + "\n")
 shutil.copyfile("/repo/scripts/run/ios-simulator.py", destination / "ios-simulator.py")
 shutil.copyfile("/build/sdk-inputs.json", destination / "sdk-inputs.json")
+shutil.copyfile("/build/sdk-manifest.json", destination / "sdk-manifest.json")
 if Path("/build/cache-provenance.json").is_file():
     shutil.copyfile("/build/cache-provenance.json", destination / "cache-provenance.json")
 (destination / "compiler.txt").write_text(subprocess.check_output(
@@ -67,6 +68,18 @@ if Path("/build/runtime/availability-macho.txt").is_file():
     for name in ("availability-macho.txt", "availability-symbols.txt"):
         shutil.copyfile(Path("/build/runtime") / name, runtime / name)
     shutil.copyfile("/build/ios-compiler-rt/LICENSE.TXT", runtime / "LICENSE.TXT")
+# Qt5 keeps license files at repository roots; Qt6 uses LICENSES directories.
+licenses = destination / "licenses"
+licenses.mkdir()
+module_roots = [("qtbase", Path("/build") / (generation + "-src"))]
+module_roots += [(path.name, path) for path in sorted((Path("/build") / (generation + "-modules")).iterdir()) if path.is_dir()]
+for module, root in module_roots:
+    for path in sorted(root.glob("LICENSE*")):
+        target = licenses / (module + "-" + path.name)
+        if path.is_file():
+            shutil.copyfile(path, target)
+        elif path.is_dir():
+            shutil.copytree(path, target)
 for name in ("configure.log", "build.log"):
     shutil.copyfile(Path("/apps") / name, destination / name)
 print("Packaged common examples:", ", ".join(item["name"] for item in items))

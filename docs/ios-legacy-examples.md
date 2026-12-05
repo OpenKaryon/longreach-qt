@@ -2,6 +2,14 @@
 <!-- Copyright (C) 2026 OpenKaryon -->
 # Experimental Qt5 examples on the original iOS4.3 Simulator
 
+## Clean recipe qualification — 2026-12-05
+
+A fresh complete selected Qt5 SDK and all eight common clients repeated API 506/0/103, QML 50/0/0, GL 4/0/0, negative identity, original Apple runtime identities and eight ordinary GUI scenes on Simulator4.3. The final fixes are included.
+See the [clean SDK/client recipes and scope](ios-legacy-build.md).
+Earlier checkpoints below refer to their original binaries and retain their
+coverage limits. This does not qualify device ARM/signing, hardware, earlier
+research floors or full lifecycle behavior.
+
 All eight shared test applications have run with Qt5.15.19 / LLVM21.1.8 on
 an original i386 iOS4.3 Simulator, hosted by Snow Leopard10.6.8 / Xcode3.2.6.
 The final native API run is **506 PASS / 0 FAIL / 103 SKIP**. A separate

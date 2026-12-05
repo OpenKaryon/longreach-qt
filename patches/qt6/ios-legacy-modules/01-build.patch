@@ -1,0 +1,75 @@
+# SPDX-License-Identifier: BSD-3-Clause
+# Copyright (C) 2026 OpenKaryon
+# Experimental original-SDK5/i386 iOS backports; see docs/ios-qt6-legacy-gui.md.
+
+diff --git a/qtmultimedia/src/plugins/multimedia/darwin/CMakeLists.txt b/qtmultimedia/src/plugins/multimedia/darwin/CMakeLists.txt
+--- a/qtmultimedia/src/plugins/multimedia/darwin/CMakeLists.txt
++++ b/qtmultimedia/src/plugins/multimedia/darwin/CMakeLists.txt
+@@ -32,7 +32,6 @@
+         ${FWCoreMedia}
+         ${FWCoreVideo}
+         ${FWFoundation}
+-        ${FWMetal}
+         ${FWQuartzCore}
+     COMPILE_OPTIONS
+         -Wno-c++20-extensions
+@@ -63,3 +62,7 @@
+         ${FWCoreGraphics}
+         ${FWCoreVideo}
+ )
++
++qt_internal_extend_target(QDarwinMediaPlugin CONDITION QT_FEATURE_metal
++    LIBRARIES ${FWMetal}
++)
+diff --git a/qtspeech/src/plugins/tts/CMakeLists.txt b/qtspeech/src/plugins/tts/CMakeLists.txt
+--- a/qtspeech/src/plugins/tts/CMakeLists.txt
++++ b/qtspeech/src/plugins/tts/CMakeLists.txt
+@@ -1,7 +1,10 @@
+ # Copyright (C) 2022 The Qt Company Ltd.
+ # SPDX-License-Identifier: BSD-3-Clause
+ 
+-add_subdirectory(mock)
++# The mock voices are test fixtures, never a production speech engine.
++if(QT_BUILD_TESTS)
++    add_subdirectory(mock)
++endif()
+ if(QT_FEATURE_speechd AND UNIX)
+     add_subdirectory(speechdispatcher)
+ endif()
+@@ -15,7 +18,11 @@
+     if(MACOS AND TARGET Qt::Gui)
+         add_subdirectory(macos)
+     endif()
+-    add_subdirectory(darwin)
++    if(IOS AND QT_INTERNAL_APPLE_SDK_VERSION VERSION_LESS "7.0")
++        message(STATUS "AVSpeechSynthesizer absent before iOS7; no native speech engine in this SDK")
++    else()
++        add_subdirectory(darwin)
++    endif()
+ endif()
+ if(ANDROID)
+     add_subdirectory(android)
+diff --git a/qtconnectivity/src/nfc/CMakeLists.txt b/qtconnectivity/src/nfc/CMakeLists.txt
+--- a/qtconnectivity/src/nfc/CMakeLists.txt
++++ b/qtconnectivity/src/nfc/CMakeLists.txt
+@@ -51,13 +51,17 @@
+ 
+ if(IOS)
+     # special case begin
+-    set(NFC_BACKEND_AVAILABLE ON)
+-    qt_disable_apple_app_extension_api_only(Nfc)
+     qt_internal_find_apple_system_framework(FWCoreNFC CoreNFC)
++    if(FWCoreNFC)
++        set(NFC_BACKEND_AVAILABLE ON)
++        qt_disable_apple_app_extension_api_only(Nfc)
++    else()
++        message(STATUS "CoreNFC absent in selected SDK; retain generic unavailable NFC backend")
++    endif()
+     # special case end
+ endif()
+ 
+-qt_internal_extend_target(Nfc CONDITION IOS
++qt_internal_extend_target(Nfc CONDITION IOS AND FWCoreNFC
+     SOURCES
+         ios/qiostagreaderdelegate.mm ios/qiostagreaderdelegate_p.h
+         ios/qiosnfcndefsessiondelegate.mm ios/qiosnfcndefsessiondelegate_p.h

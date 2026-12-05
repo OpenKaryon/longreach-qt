@@ -148,6 +148,21 @@ int main(int argc, char *argv[])
     win.statusBar()->showMessage(QStringLiteral("gl-heavy gallery - Qt3D / Charts / DataVisualization"));
     win.resize(820, 620);
     win.show();
+    // Choose an ordinary live scene for screen inspection without adding a
+    // render-capture node. The same optional CLI applies on every platform.
+    const QString tabPrefix = QStringLiteral("--gallery-tab=");
+    for (const QString &argument : app.arguments()) {
+        if (!argument.startsWith(tabPrefix))
+            continue;
+        const QStringList names = {QStringLiteral("charts"), QStringLiteral("datavis"),
+                                   QStringLiteral("qt3d")};
+        const int index = names.indexOf(argument.mid(tabPrefix.size()));
+        if (index < 0) {
+            qWarning("gallery-tab must be charts, datavis or qt3d");
+            return 2;
+        }
+        QTimer::singleShot(0, tabs, [tabs, index] { tabs->setCurrentIndex(index); });
+    }
     if (app.arguments().contains("--gallery-selftest")) {
         QTimer::singleShot(0, &app, [&]() {
             app.exit(runGlGallerySelfTest(win, *tabs, !dataVisVisualBrokenOnThisDriver(caps)));

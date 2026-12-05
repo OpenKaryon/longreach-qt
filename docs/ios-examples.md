@@ -194,3 +194,6 @@ Set `required_artifacts` to `quick-gallery.png` and `quick-gallery-01.png`
 through `quick-gallery-13.png`, preserving the bundle identity and executable
 hash. Run the same native runner with that manifest and a fresh output directory.
 The API suite and window-render suite report separate summaries.
+
+For the separate Qt6/original SDK5.0 experiment, see
+[Qt6 legacy GUI and the same eight common examples](ios-qt6-legacy-gui.md).

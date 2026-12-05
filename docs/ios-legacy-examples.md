@@ -111,3 +111,6 @@ This component does not replace the still-pending public GUI build coordinator.
 
 Screenshots, SDKs, binaries, full logs and native JSON are local artifacts, not
 repository content. Keep only source/patches and compact coverage summaries in Git.
+
+For the separate Qt6/original SDK5.0 experiment, see
+[Qt6 legacy GUI and the same eight common examples](ios-qt6-legacy-gui.md).

@@ -52,7 +52,16 @@ int main(int argc, char **argv)
     }
     NSAutoreleasePool *pool = [[NSAutoreleasePool alloc] init];
     [NSApplication sharedApplication];
-    NSString *framework = @"/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/iPhoneSimulatorRemoteClient.framework";
+    const char *selectedDeveloper = getenv("LONGREACH_DEVELOPER_DIR");
+    NSString *developer = selectedDeveloper && *selectedDeveloper
+        ? [NSString stringWithUTF8String:selectedDeveloper] : @"/Developer";
+    if (![developer isAbsolutePath]) {
+        fprintf(stderr, "Developer directory must be absolute\n");
+        [pool drain];
+        return 2;
+    }
+    NSString *framework = [developer stringByAppendingPathComponent:
+        @"Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/iPhoneSimulatorRemoteClient.framework"];
     NSBundle *remote = [NSBundle bundleWithPath:framework];
     if (!remote || ![remote load]) {
         fprintf(stderr, "Cannot load the installed Apple Simulator session framework\n");
@@ -91,6 +100,8 @@ int main(int argc, char **argv)
         home, @"CFFIXED_USER_HOME", home, @"IPHONE_SHARED_RESOURCES_DIRECTORY", home, @"HOME",
         sdkPath, @"IPHONE_SIMULATOR_ROOT", sdkPath, @"DYLD_ROOT_PATH",
         sdkPath, @"DYLD_FRAMEWORK_PATH", sdkPath, @"DYLD_LIBRARY_PATH", @"YES", @"NSUnbufferedIO", nil];
+    if (getenv("LONGREACH_TRACE_RUNTIME_LIBRARIES"))
+        [environment setObject:@"1" forKey:@"DYLD_PRINT_LIBRARIES"];
     const char *resultPath = getenv("LONGREACH_NATIVE_RESULT");
     if (resultPath && *resultPath)
         [environment setObject:[NSString stringWithUTF8String:resultPath] forKey:@"LONGREACH_NATIVE_RESULT"];

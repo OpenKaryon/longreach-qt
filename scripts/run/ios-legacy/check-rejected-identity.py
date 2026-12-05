@@ -25,6 +25,8 @@ for name,digest in original['files'].items():
     files[name]=digest
 manifest={'payload_id':uuid.uuid4().hex,'scope':'Expected negative runtime-identity control; same unchanged network-gui binary',
           'files':files,'apps':[item]}
+for key in ['qt_major','simulator_profile']:
+    if key in original:manifest[key]=copy.deepcopy(original[key])
 json.dump(manifest,open(os.path.join(target,'payload.json'),'w'),indent=2)
 command=[sys.executable,os.path.join(target,'guest-run.py')]
 status=subprocess.call(command)
@@ -36,7 +38,11 @@ native=case['application_main_return_record']
 passed=(status==1 and not report['all_passed'] and not case['passed']
         and not case['runtime_identity_matches']
         and case['compiled_runtime_qt_identity']==[[actual_version,actual_version]]
-        and native=={'application_main_return':0,'pid':case['session_application_pid']}
+        and native is not None and native['application_main_return']==0
+        and native['pid']==case['session_application_pid']
+        and not case['crash_reports'] and case.get('named_checks_match',True)
+        and case.get('runtime_frameworks_from_requested_sdk',True)
+        and case.get('runtime_SpringBoard',{}).get('matches_requested_sdk',True)
         and case['launcher_exit']==0 and case['observed_process_gone_without_collector_kill']
         and case['summary']==item['expected_counts'] and case['counts']['FAIL']==0)
 result={'control_passed':bool(passed),'expected_collector_exit':1,'observed_collector_exit':status,

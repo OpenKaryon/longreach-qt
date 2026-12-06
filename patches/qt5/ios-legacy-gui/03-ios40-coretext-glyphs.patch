@@ -1,0 +1,74 @@
+# SPDX-License-Identifier: LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
+# Copyright (C) 2026 OpenKaryon
+# Preserve the existing CoreGraphics fallback used by the macOS10.6 port.
+--- a/qtbase/src/platformsupport/fontdatabases/mac/qfontengine_coretext.mm
++++ b/qtbase/src/platformsupport/fontdatabases/mac/qfontengine_coretext.mm
+@@ -476,6 +476,21 @@
+     return glyphFormat == QFontEngine::Format_ARGB;
+ }
+ 
++// Before iOS4.2, draw outline glyphs through the original CoreGraphics API.
++// Qt already supplies the text matrix, baseline position and glyph positions.
++static void qt_iosDrawGlyphs(CTFontRef font, const CGGlyph *glyphs, const CGPoint *positions,
++                             size_t count, CGContextRef context)
++{
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MIN_REQUIRED < 40200
++    QCFType<CGFontRef> cgFont = CTFontCopyGraphicsFont(font, nullptr);
++    CGContextSetFont(context, cgFont);
++    CGContextSetFontSize(context, CTFontGetSize(font));
++    CGContextShowGlyphsAtPositions(context, glyphs, positions, count);
++#else
++    CTFontDrawGlyphs(font, glyphs, positions, count, context);
++#endif
++}
++
+ void QCoreTextFontEngine::draw(CGContextRef ctx, qreal x, qreal y, const QTextItemInt &ti, int paintDeviceHeight)
+ {
+     QVarLengthArray<QFixedPoint> positions;
+@@ -516,12 +531,12 @@
+     //NSLog(@"Font inDraw %@  ctfont %@", CGFontCopyFullName(cgFont), CTFontCopyFamilyName(ctfont));
+ 
+     CGContextSetTextPosition(ctx, positions[0].x.toReal(), positions[0].y.toReal());
+-    CTFontDrawGlyphs(ctfont, cgGlyphs.data(), cgPositions.data(), glyphs.size(), ctx);
++    qt_iosDrawGlyphs(ctfont, cgGlyphs.data(), cgPositions.data(), glyphs.size(), ctx);
+ 
+     if (synthesisFlags & QFontEngine::SynthesizedBold) {
+         CGContextSetTextPosition(ctx, positions[0].x.toReal() + 0.5 * lineThickness().toReal(),
+                                  positions[0].y.toReal());
+-        CTFontDrawGlyphs(ctfont, cgGlyphs.data(), cgPositions.data(), glyphs.size(), ctx);
++        qt_iosDrawGlyphs(ctfont, cgGlyphs.data(), cgPositions.data(), glyphs.size(), ctx);
+     }
+ 
+     CGContextSetTextMatrix(ctx, oldTextMatrix);
+@@ -717,7 +732,7 @@
+             // set to false by CoreGraphics based on user defaults.
+             CGContextSetShouldSmoothFonts(ctx, smooth);
+ 
+-            CTFontDrawGlyphs(font, &glyph, &CGPointZero, 1, ctx);
++            qt_iosDrawGlyphs(font, &glyph, &CGPointZero, 1, ctx);
+             return image;
+         };
+ 
+@@ -858,11 +873,11 @@
+         CGContextSetTextDrawingMode(ctx, kCGTextFill);
+         CGContextSetTextPosition(ctx, pos_x, pos_y);
+ 
+-        CTFontDrawGlyphs(ctfont, &cgGlyph, &CGPointZero, 1, ctx);
++        qt_iosDrawGlyphs(ctfont, &cgGlyph, &CGPointZero, 1, ctx);
+ 
+         if (synthesisFlags & QFontEngine::SynthesizedBold) {
+             CGContextSetTextPosition(ctx, pos_x + 0.5 * lineThickness().toReal(), pos_y);
+-            CTFontDrawGlyphs(ctfont, &cgGlyph, &CGPointZero, 1, ctx);
++            qt_iosDrawGlyphs(ctfont, &cgGlyph, &CGPointZero, 1, ctx);
+         }
+     } else {
+         CGContextSetRGBFillColor(ctx, color.redF(), color.greenF(), color.blueF(), color.alphaF());
+@@ -875,7 +890,7 @@
+ 
+         // CGContextShowGlyphsWithAdvances does not support the 'sbix' color-bitmap
+         // glyphs in the Apple Color Emoji font, so we use CTFontDrawGlyphs instead.
+-        CTFontDrawGlyphs(ctfont, &cgGlyph, &CGPointZero, 1, ctx);
++        qt_iosDrawGlyphs(ctfont, &cgGlyph, &CGPointZero, 1, ctx);
+     }
+ 
+     if (expectsGammaCorrectedBlending())

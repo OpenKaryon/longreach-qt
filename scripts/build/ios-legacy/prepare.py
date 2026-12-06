@@ -12,10 +12,11 @@ import subprocess
 import sys
 
 generation = sys.argv[1]
-version = {'qt5': '4.3', 'qt6': '5.0'}[generation]
+version = json.loads(Path('/inputs/build-inputs.json').read_text())['sdk_version']
+assert version in (['4.0', '4.3'] if generation == 'qt5' else ['5.0'])
 work = Path('/work')
 repo = Path('/repo')
-sdk = Path('/build/sdk/iPhoneSimulator4.3.sdk')
+sdk = Path('/build/sdk/iPhoneSimulator' + version + '.sdk')
 if generation == 'qt6':
     original = work / 'sdk-original'
     if not original.exists():
@@ -172,7 +173,7 @@ endforeach()
 (work / 'legacy.cmake').write_text(toolchain)
 if generation == 'qt5':
     base = source / 'qtbase'
-    spec = base / 'mkspecs/longreach-ios43-simulator-clang'
+    spec = base / 'mkspecs/longreach-ios-legacy-simulator-clang'
     (spec / 'features').mkdir(parents=True, exist_ok=True)
     for feature in ['default_pre', 'default_post']:
         (spec / 'features' / (feature + '.prf')).write_text(f'include({base}/mkspecs/features/{feature}.prf)\n')
@@ -186,9 +187,9 @@ include(../common/uikit/qmake.conf)
 CONFIG -= sdk app_bundle asset_catalogs rez
 CONFIG += simulator objective_c
 QMAKE_MAC_SDK = iphonesimulator
-QMAKE_MAC_SDK_PATH = /build/sdk/iPhoneSimulator4.3.sdk
-QMAKE_MAC_SDK_VERSION = 4.3
-QMAKE_IOS_DEPLOYMENT_TARGET = 4.3
+QMAKE_MAC_SDK_PATH = @SDK@
+QMAKE_MAC_SDK_VERSION = @VERSION@
+QMAKE_IOS_DEPLOYMENT_TARGET = @VERSION@
 QMAKE_APPLE_SIMULATOR_ARCHS = i386
 QMAKE_APPLE_DEVICE_ARCHS = i386
 QMAKE_CC = /work/bin/legacy-c
@@ -204,5 +205,5 @@ DEFINES += _DARWIN_C_SOURCE
 QMAKE_CFLAGS_ARCH_HASWELL = -march=core-avx2
 load(qt_config)
 '''
-    (spec / 'qmake.conf').write_text(conf)
+    (spec / 'qmake.conf').write_text(conf.replace('@SDK@', str(sdk)).replace('@VERSION@', version))
 print('Prepared pinned legacy sources, original providers and compiler drivers:', generation)

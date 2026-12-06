@@ -7,6 +7,8 @@ import argparse
 import hashlib
 import importlib.util
 import json
+import re
+import shutil
 import subprocess
 import uuid
 
@@ -46,8 +48,11 @@ def main():
     parser.add_argument('generation', choices=SOURCES)
     parser.add_argument('--stage', choices=['sdk', 'examples', 'all'], default='all')
     parser.add_argument('--downloads', type=Path, default=ROOT / 'downloads')
-    parser.add_argument('--sdk43', type=Path, required=True)
-    parser.add_argument('--sdk43-sha256', default='d1ef27d945f5a24c6482342c2b5683e6aa63b3b8cc926f2d6614a17ffb1319c4')
+    parser.add_argument('--sdk-version', choices=['4.0', '4.3', '5.0'],
+                        help='Qt5: original 4.0 or 4.3 (default); Qt6: original 5.0')
+    parser.add_argument('--sdk-archive', '--sdk43', dest='sdk43', type=Path, required=True,
+                        help='Qt5 target SDK, or Qt6 runtime SDK4.3 input')
+    parser.add_argument('--sdk-sha256', '--sdk43-sha256', dest='sdk43_sha256')
     parser.add_argument('--sdk50', type=Path)
     parser.add_argument('--sdk50-sha256', default='75ecb9b5e77742a00307219d6117d7d43fdefa90e51ae0457f39f87170702366')
     parser.add_argument('--host-archive', type=Path, required=True)
@@ -60,10 +65,24 @@ def main():
     parser.add_argument('--apps', help='Comma-separated existing common app names; default all eight')
     parser.add_argument('--cache-salt', default='', help='Fresh SDK namespace; use the same value for both stages')
     parser.add_argument('--output', type=Path)
+    parser.add_argument('--storage', choices=['volume', 'ram'], default='volume')
+    parser.add_argument('--memory-gb', type=int,
+                        help='Defaults to 28 for RAM, 10 for volumes; RAM state is saved to --output')
     parser.add_argument('--license-profile', choices=['gpl-enabled'], default='gpl-enabled')
     args = parser.parse_args()
-    if not 1 <= args.jobs <= 32:
-        parser.error('--jobs must be between 1 and 32')
+    memory = args.memory_gb or (28 if args.storage == 'ram' else 10)
+    minimum_memory = 12 if args.storage == 'ram' else 8
+    if not 1 <= args.jobs <= 32 or not minimum_memory <= memory <= 128:
+        parser.error('Jobs must be 1..32; memory 8..128 GiB (at least 12 for RAM)')
+    sdk_version = args.sdk_version or ('4.3' if args.generation == 'qt5' else '5.0')
+    if sdk_version not in (['4.0', '4.3'] if args.generation == 'qt5' else ['5.0']):
+        parser.error('Qt5 accepts SDK4.0/4.3; Qt6 accepts SDK5.0')
+    if args.sdk43_sha256 is None:
+        if sdk_version == '4.0':
+            parser.error('SDK4.0 requires an explicit --sdk-sha256')
+        args.sdk43_sha256 = 'd1ef27d945f5a24c6482342c2b5683e6aa63b3b8cc926f2d6614a17ffb1319c4'
+    if not re.fullmatch('[a-fA-F0-9]{64}', args.sdk43_sha256):
+        parser.error('Invalid SDK SHA256')
     if args.generation == 'qt6' and args.sdk50 is None:
         parser.error('Qt6 requires the original --sdk50 in addition to the SDK4.3 runtime inputs')
     for path in [args.native_developer_directory, args.native_sdk_path]:
@@ -93,7 +112,7 @@ def main():
         report = json.loads(host_manifest.read_text())
         host_sha = report['archive_sha256']
         if sha(host) != host_sha or sha(sdk43) != args.sdk43_sha256.lower():
-            parser.error('Original SDK4.3 or host archive hash mismatch')
+            parser.error('Original SDK or host archive hash mismatch')
         if sdk50 and sha(sdk50) != args.sdk50_sha256.lower():
             parser.error('Original SDK5.0 hash mismatch')
         image = output('docker', 'image', 'inspect', '--format', '{{.Id}}', args.image or
@@ -102,19 +121,22 @@ def main():
                             ROOT / f'patches/{args.generation}/ios-legacy-core',
                             ROOT / f'patches/{args.generation}/ios-legacy-gui',
                             ROOT / f'patches/{args.generation}/ios-legacy-modules')
-        paths += [ROOT / 'scripts/build/ios-legacy' / name for name in ['sdk.sh', 'prepare.py', 'manifest.py']]
-        paths += [ROOT / 'scripts/build/ios-qt4' / name for name in ['prepare-sdk.sh', 'verify-frontend.sh', 'build-runtime.sh']]
+        paths += [ROOT / 'scripts/build/ios-legacy' / name for name in ['run.py', 'state.sh', 'sdk.sh', 'prepare.py', 'manifest.py']]
+        paths += [ROOT / 'scripts/build/ios-qt4' / name for name in ['prepare-sdk.sh', 'prepare-sdk.py', 'verify-frontend.sh', 'build-runtime.sh']]
+        paths += files_below(ROOT / 'scripts/build/ios-qt4/compat-headers')
         paths += [ROOT / 'scripts/tests/ios-legacy/compiler-driver.sh',
                   ROOT / 'scripts/build/ios-qtcore/build-legacy-tls.sh',
                   ROOT / 'patches/llvm/macos-snow-leopard/01-legacy-darwin-filesystem-and-clocks.patch',
                   ROOT / 'patches/llvm/macos-snow-leopard/03-runtime-emulated-tls.patch',
-                  ROOT / 'patches/llvm/ios-legacy/01-legacy-darwin-runtime.patch']
+                  ROOT / 'patches/llvm/ios-legacy/01-legacy-darwin-runtime.patch',
+                  ROOT / 'patches/llvm/ios-legacy/03-clang-ios32-empty-vtable.patch',
+                  ROOT / 'patches/llvm/ios-legacy/04-ios32-aligned-allocation.patch']
         if args.generation == 'qt6':
             paths += files_below(ROOT / 'patches/qt6/ios')
         else:
             paths += [ROOT / 'patches/qt5/linux-arm64-llvm/02-mapbox-clang21.patch',
                       ROOT / 'patches/qt5/macos-llvm/01-qtscript-use-ceil-helper.patch']
-        inputs = {'generation': args.generation, 'sdk_version': '4.3' if args.generation == 'qt5' else '5.0',
+        inputs = {'generation': args.generation, 'sdk_version': sdk_version,
                   'architecture': 'i386', 'archives': archives, 'sdk43_sha256': args.sdk43_sha256.lower(),
                   'sdk50_sha256': args.sdk50_sha256.lower() if sdk50 else None,
                   'host_archive_sha256': host_sha, 'host_manifest_sha256': sha(host_manifest),
@@ -122,6 +144,8 @@ def main():
         key = fingerprint(inputs)
         inputs['fingerprint'] = key
         destination = (args.output or ROOT / 'artifacts/ios-legacy' / args.generation / key[:24]).resolve()
+        if ',' in str(destination):
+            parser.error('Docker bind paths must not contain commas')
         destination.mkdir(parents=True, exist_ok=True)
         input_path = destination / 'sdk-inputs.json'
         sdk_recipe_baseline = inputs['files']
@@ -154,10 +178,30 @@ def main():
             mounts += [f'type=bind,source={sdk50},target=/inputs/sdk50.tar.xz,readonly']
         for stage in ['sdk', 'examples'] if args.stage == 'all' else [args.stage]:
             name = 'longreach-ios-legacy-' + stage + '-' + uuid.uuid4().hex[:12]
+            export = destination / name
+            export.mkdir()
             command = ['docker', 'run', '--name', name, '--label', LABEL + '=1', '--network', 'none',
-                       '--cpus', str(args.jobs), '--memory', '10g']
-            stage_mounts = mounts + [f'type=volume,source={kit_volume},target=/build' + (',readonly' if stage == 'examples' else ''),
-                                     f'type=volume,source={sdk_volume},target=/work' + (',readonly' if stage == 'examples' else '')]
+                       '--cpus', str(args.jobs), '--memory', str(memory) + 'g']
+            stage_mounts = list(mounts)
+            state_environment = {}
+            if args.storage == 'ram':
+                # The two limits share the container memory limit; reserve 4 GiB
+                # for compilers, linkers and archive buffers outside tmpfs.
+                build_size = min(10, (memory - 4) // 2)
+                command += ['--tmpfs', f'/build:rw,exec,size={build_size}g',
+                            '--tmpfs', f'/work:rw,exec,size={memory - 4 - build_size}g']
+                stage_mounts += [f'type=bind,source={export},target=/state']
+                if stage == 'examples':
+                    receipt = json.loads((destination / 'ram-state.json').read_text())
+                    assert receipt['SDK_fingerprint'] == key
+                    for kind in ['build', 'work']:
+                        state = Path(receipt[kind]['archive'])
+                        assert sha(state) == receipt[kind]['sha256'], 'RAM state changed: ' + kind
+                        stage_mounts += [f'type=bind,source={state},target=/inputs/{kind}-state.tar.gz,readonly']
+                        state_environment['IOS_' + kind.upper() + '_STATE_SHA256'] = receipt[kind]['sha256']
+            else:
+                stage_mounts += [f'type=volume,source={kit_volume},target=/build' + (',readonly' if stage == 'examples' else ''),
+                                 f'type=volume,source={sdk_volume},target=/work' + (',readonly' if stage == 'examples' else '')]
             if stage == 'examples':
                 client_path = destination / (name + '-client-inputs.json')
                 client_inputs = {'generation': args.generation, 'sdk_fingerprint': key,
@@ -168,19 +212,26 @@ def main():
                 with client_path.open('x') as stream:
                     json.dump(client_inputs, stream, indent=2)
                     stream.write('\n')
-                stage_mounts += [f'type=volume,source={name},target=/apps',
+                workspace = destination / (name + '-apps')
+                workspace.mkdir()
+                stage_mounts += [f'type=bind,source={workspace},target=/apps',
                                  f'type=bind,source={client_path},target=/inputs/client-inputs.json,readonly']
             for mount in stage_mounts:
                 command += ['--mount', mount]
             environment = {'PARALLEL_JOBS': str(args.jobs), 'IOS_SDK_SHA256': args.sdk43_sha256.lower(),
-                           'IOS_HOST_SHA256': host_sha, 'LONGREACH_SOURCE_HEAD': output('git', '-C', str(ROOT), 'rev-parse', 'HEAD')}
+                           'IOS_HOST_SHA256': host_sha, 'IOS_SDK_VERSION': sdk_version if args.generation == 'qt5' else '4.3',
+                           'LONGREACH_SOURCE_HEAD': output('git', '-C', str(ROOT), 'rev-parse', 'HEAD'), **state_environment}
             environment.update(IOS_NATIVE_SDK_PATH=args.native_sdk_path or
                                '/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator' + inputs['sdk_version'] + '.sdk',
                                IOS_NATIVE_DEVELOPER_DIRECTORY=args.native_developer_directory,
                                IOS_APPLICATION_DATA_VERSION=args.application_data_version)
             for name_env, value in environment.items():
                 command += ['--env', name_env + '=' + value]
-            command += ['--entrypoint', '/bin/bash', image, '/repo/scripts/build/ios-legacy/' + stage + '.sh', args.generation]
+            command += ['--entrypoint', '/bin/bash', image, '/repo/scripts/build/ios-legacy/' +
+                        ('state.sh' if args.storage == 'ram' else stage + '.sh')]
+            if args.storage == 'ram':
+                command += [stage]
+            command += [args.generation]
             if stage == 'examples':
                 command += [';'.join(apps)]
             log = destination / (name + '.log')
@@ -188,18 +239,24 @@ def main():
             with log.open('x') as stream:
                 result = subprocess.run(command, stdout=stream, stderr=subprocess.STDOUT)
             if result.returncode:
-                raise SystemExit('Build failed; retained container, volumes and log: ' + str(log))
+                raise SystemExit('Build failed; retained container, workspace, state and log: ' + str(log))
             if ledger(paths) != sdk_recipe_baseline:
                 raise SystemExit('SDK recipes changed during build; retained evidence: ' + name)
             if stage == 'examples' and ledger(app_paths) != app_recipe_baseline:
                 raise SystemExit('Client sources changed during build; retained evidence: ' + name)
-            export = destination / name
-            export.mkdir()
-            for filename in ['sdk-inputs.json', 'sdk-manifest.json', 'sources-prepared.json'] if stage == 'sdk' else []:
-                subprocess.run(['docker', 'cp', name + ':/work/' + filename, str(export / filename)], check=True)
+            if stage == 'sdk':
+                if args.storage == 'ram':
+                    receipt = {'SDK_fingerprint': key}
+                    for kind in ['build', 'work']:
+                        state = export / (kind + '-state.tar.gz')
+                        receipt[kind] = {'archive': str(state), 'sha256': sha(state)}
+                    (destination / 'ram-state.json').write_text(json.dumps(receipt, indent=2) + '\n')
+                else:
+                    for filename in ['sdk-inputs.json', 'sdk-manifest.json', 'sources-prepared.json']:
+                        subprocess.run(['docker', 'cp', name + ':/work/' + filename, str(export / filename)], check=True)
             if stage == 'examples':
-                subprocess.run(['docker', 'cp', name + ':/apps/export/.', str(export)], check=True)
-            print('Exported', export, '; retained SDK:', sdk_volume, flush=True)
+                shutil.copytree(workspace / 'export', export, dirs_exist_ok=True)
+            print('Exported', export, '; retained container:', name, flush=True)
     return 0
 
 if __name__ == '__main__':

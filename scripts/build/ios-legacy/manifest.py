@@ -20,6 +20,7 @@ inputs = json.loads((work / 'sdk-inputs.json').read_text())
 assert inputs == json.loads(Path('/inputs/build-inputs.json').read_text())
 roots = [work / (generation + '-sdk'), work / 'tls', work / 'bin', work / 'legacy.cmake',
          Path('/build/runtime'), Path('/build/sdk'), Path('/build/sdk-original'), Path('/build/host')]
+roots += [Path('/build/compat-headers'), Path('/build/licenses')]
 if generation == 'qt5':
     roots.append(work / 'qt5-host')
 else:

@@ -1,0 +1,62 @@
+# SPDX-License-Identifier: LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
+# Copyright (C) 2026 OpenKaryon
+# The context-specific removal API is absent from Foundation4.0.
+# Give each registration its own observer so two callbacks for the same key
+# can still be removed independently through the older two-argument API.
+--- a/qtbase/src/corelib/kernel/qcore_mac_p.h
++++ b/qtbase/src/corelib/kernel/qcore_mac_p.h
+@@ -461,6 +461,9 @@
+         std::swap(first.object, second.object);
+         std::swap(first.keyPath, second.keyPath);
+         std::swap(first.callback, second.callback);
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MIN_REQUIRED < 40100
++        std::swap(first.observer, second.observer);
++#endif
+     }
+ 
+     void addObserver(NSKeyValueObservingOptions options);
+@@ -469,7 +472,11 @@
+     NSString *keyPath = nullptr;
+     std::unique_ptr<Callback> callback;
+ 
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MIN_REQUIRED < 40100
++    KeyValueObserver *observer = nullptr;
++#else
+     static KeyValueObserver *observer;
++#endif
+ };
+ #endif
+ 
+--- a/qtbase/src/corelib/kernel/qcore_mac.mm
++++ b/qtbase/src/corelib/kernel/qcore_mac.mm
+@@ -691,14 +691,29 @@
+ void QMacKeyValueObserver::addObserver(NSKeyValueObservingOptions options)
+ {
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MIN_REQUIRED < 40100
++    if (!object)
++        return;
++    Q_ASSERT(!observer);
++    observer = [[KeyValueObserver alloc] init];
++#endif
+     [object addObserver:observer forKeyPath:keyPath options:options context:callback.get()];
+ }
+ 
+ void QMacKeyValueObserver::removeObserver() {
+-    if (object)
++    if (object) {
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MIN_REQUIRED < 40100
++        [object removeObserver:observer forKeyPath:keyPath];
++        [observer release];
++        observer = nullptr;
++#else
+         [object removeObserver:observer forKeyPath:keyPath context:callback.get()];
++#endif
++    }
+     object = nil;
+ }
+ 
++#if !defined(Q_OS_IOS) || __IPHONE_OS_VERSION_MIN_REQUIRED >= 40100
+ KeyValueObserver *QMacKeyValueObserver::observer = [[KeyValueObserver alloc] init];
++#endif
+ 
+ QT_END_NAMESPACE

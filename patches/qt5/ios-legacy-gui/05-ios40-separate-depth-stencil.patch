@@ -1,0 +1,108 @@
+# SPDX-License-Identifier: LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
+# Copyright (C) 2026 OpenKaryon
+# Original4.0 Simulator returns GL_FRAMEBUFFER_UNSUPPORTED for Qt's packed
+# depth/stencil drawable. Use real separate attachments when packed support
+# is absent. Leave the established4.3+ deployment path unchanged.
+--- a/qtbase/src/plugins/platforms/ios/qioscontext.h
++++ b/qtbase/src/plugins/platforms/ios/qioscontext.h
+@@ -82,6 +82,9 @@
+         GLuint handle;
+         GLuint colorRenderbuffer;
+         GLuint depthRenderbuffer;
++#if defined(__ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__) && __ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__ < 40300
++        GLuint stencilRenderbuffer;
++#endif
+         GLint renderbufferWidth;
+         GLint renderbufferHeight;
+         bool isComplete;
+--- a/qtbase/src/plugins/platforms/ios/qioscontext.mm
++++ b/qtbase/src/plugins/platforms/ios/qioscontext.mm
+@@ -38,6 +38,9 @@
+ ****************************************************************************/
+ 
+ #include "qioscontext.h"
++#if defined(__ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__) && __ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__ < 40300
++#include <QtCore/qbytearray.h>
++#endif
+ 
+ #include "qiosintegration.h"
+ #include "qioswindow.h"
+@@ -117,6 +120,10 @@
+         glDeleteRenderbuffers(1, &framebufferObject.colorRenderbuffer);
+     if (framebufferObject.depthRenderbuffer)
+         glDeleteRenderbuffers(1, &framebufferObject.depthRenderbuffer);
++#if defined(__ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__) && __ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__ < 40300
++    if (framebufferObject.stencilRenderbuffer)
++        glDeleteRenderbuffers(1, &framebufferObject.stencilRenderbuffer);
++#endif
+ }
+ 
+ QSurfaceFormat QIOSContext::format() const
+@@ -173,9 +180,23 @@
+             glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER,
+                 framebufferObject.depthRenderbuffer);
+ 
+-            if (m_format.stencilBufferSize() > 0)
++            if (m_format.stencilBufferSize() > 0) {
++#if defined(__ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__) && __ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__ < 40300
++                // Original Simulator4.0 rejects the packed attachment. Select
++                // it only when the current context actually supports it.
++                const char *extensions = reinterpret_cast<const char *>(glGetString(GL_EXTENSIONS));
++                bool packed = QByteArray(extensions ? extensions : "").split(' ')
++                    .contains("GL_OES_packed_depth_stencil");
++#if __IPHONE_OS_VERSION_MAX_ALLOWED >= 70000
++                packed = packed || [m_eaglContext API] >= kEAGLRenderingAPIOpenGLES3;
++#endif
++                if (!packed) {
++                    glGenRenderbuffers(1, &framebufferObject.stencilRenderbuffer);
++                } else
++#endif
+                 glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_STENCIL_ATTACHMENT, GL_RENDERBUFFER,
+                     framebufferObject.depthRenderbuffer);
++            }
+         }
+     } else {
+         glBindFramebuffer(GL_FRAMEBUFFER, framebufferObject.handle);
+@@ -198,6 +219,12 @@
+             glBindRenderbuffer(GL_RENDERBUFFER, framebufferObject.depthRenderbuffer);
+ 
+             // FIXME: Support more fine grained control over depth/stencil buffer sizes
++#if defined(__ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__) && __ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__ < 40300
++            if (framebufferObject.stencilRenderbuffer)
++                glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT16,
++                    framebufferObject.renderbufferWidth, framebufferObject.renderbufferHeight);
++            else
++#endif
+             if (m_format.stencilBufferSize() > 0)
+                 glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8_OES,
+                     framebufferObject.renderbufferWidth, framebufferObject.renderbufferHeight);
+@@ -206,7 +233,29 @@
+                     framebufferObject.renderbufferWidth, framebufferObject.renderbufferHeight);
+         }
+ 
++#if defined(__ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__) && __ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__ < 40300
++        if (framebufferObject.stencilRenderbuffer) {
++            glBindRenderbuffer(GL_RENDERBUFFER, framebufferObject.stencilRenderbuffer);
++            glRenderbufferStorage(GL_RENDERBUFFER, GL_STENCIL_INDEX8,
++                framebufferObject.renderbufferWidth, framebufferObject.renderbufferHeight);
++            // A generated name becomes an object only after its first bind.
++            glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_STENCIL_ATTACHMENT, GL_RENDERBUFFER,
++                framebufferObject.stencilRenderbuffer);
++        }
++#endif
++
+         framebufferObject.isComplete = glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
++#if defined(__ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__) && __ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__ < 40300
++        if (framebufferObject.isComplete) {
++            GLint depth = 0, stencil = 0;
++            glGetIntegerv(GL_DEPTH_BITS, &depth);
++            glGetIntegerv(GL_STENCIL_BITS, &stencil);
++            m_format.setDepthBufferSize(depth);
++            m_format.setStencilBufferSize(stencil);
++            qDebug("UIKit legacy drawable: depth=%d stencil=%d separate=%d status=0x%x", depth, stencil,
++                int(framebufferObject.stencilRenderbuffer != 0), unsigned(GL_FRAMEBUFFER_COMPLETE));
++        }
++#endif
+ 
+         if (!framebufferObject.isComplete) {
+             qCWarning(lcQpaGLContext, "QIOSContext failed to make complete framebuffer object (%s)",

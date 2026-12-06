@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
+# Copyright (C) 2026 OpenKaryon
+# Original SDK4.0 uses the RFC2292 receive flags. Its corresponding ancillary
+# message types already match Qt's existing IPV6_PKTINFO/HOPLIMIT parser.
+--- a/qtbase/src/network/socket/qnativesocketengine_unix.cpp
++++ b/qtbase/src/network/socket/qnativesocketengine_unix.cpp
+@@ -204,7 +204,12 @@
+     case QNativeSocketEngine::ReceivePacketInformation:
+         if (socketProtocol == QAbstractSocket::IPv6Protocol || socketProtocol == QAbstractSocket::AnyIPProtocol) {
+             level = IPPROTO_IPV6;
++#ifdef IPV6_RECVPKTINFO
+             n = IPV6_RECVPKTINFO;
++#elif defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 40100 && defined(IPV6_PKTINFO)
++            // RFC2292: the old flag enables the same packet-info messages.
++            n = IPV6_PKTINFO;
++#endif
+         } else if (socketProtocol == QAbstractSocket::IPv4Protocol) {
+             level = IPPROTO_IP;
+ #ifdef IP_PKTINFO
+@@ -219,7 +224,11 @@
+     case QNativeSocketEngine::ReceiveHopLimit:
+         if (socketProtocol == QAbstractSocket::IPv6Protocol || socketProtocol == QAbstractSocket::AnyIPProtocol) {
+             level = IPPROTO_IPV6;
++#ifdef IPV6_RECVHOPLIMIT
+             n = IPV6_RECVHOPLIMIT;
++#elif defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 40100 && defined(IPV6_HOPLIMIT)
++            n = IPV6_HOPLIMIT;
++#endif
+         } else if (socketProtocol == QAbstractSocket::IPv4Protocol) {
+ #ifdef IP_RECVTTL               // IP_RECVTTL is a non-standard extension supported on some OS
+             level = IPPROTO_IP;

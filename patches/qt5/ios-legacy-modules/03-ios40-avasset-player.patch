@@ -1,0 +1,61 @@
+# SPDX-License-Identifier: LGPL-2.1-only OR GPL-3.0-only
+# Copyright (C) 2026 OpenKaryon
+# Original AVFoundation4.0 lacks AVAsset.playable and AVPlayerItem.duration.
+--- a/qtmultimedia/src/plugins/avfoundation-legacy/mediaplayer/avfmediaplayersession.mm
++++ b/qtmultimedia/src/plugins/avfoundation-legacy/mediaplayer/avfmediaplayersession.mm
+@@ -50,7 +50,9 @@
+ 
+ //AVAsset Keys
+ static NSString* const AVF_TRACKS_KEY       = @"tracks";
++#if !defined(Q_OS_IOS) || __IPHONE_OS_VERSION_MIN_REQUIRED >= 40300
+ static NSString* const AVF_PLAYABLE_KEY     = @"playable";
++#endif
+ 
+ //AVPlayerItem keys
+ static NSString* const AVF_STATUS_KEY       = @"status";
+@@ -119,7 +121,13 @@
+         //Load the values for the asset keys "tracks", "playable".
+ 
+         AVURLAsset *asset = [AVURLAsset URLAssetWithURL:m_URL options:nil];
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MIN_REQUIRED < 40300
++        // AVAsset4.0 never completes an asynchronous duration-key load for
++        // a valid WAV. Load tracks, then read the real AVAsset duration getter.
++        NSArray *requestedKeys = [NSArray arrayWithObject:AVF_TRACKS_KEY];
++#else
+         NSArray *requestedKeys = [NSArray arrayWithObjects:AVF_TRACKS_KEY, AVF_PLAYABLE_KEY, nil];
++#endif
+ 
+         // Tells the asset to load the values of any of the specified keys that are not already loaded.
+         QPointer<AVFMediaPlayerSession> session(m_session);
+@@ -168,6 +176,7 @@
+         }
+     }
+ 
++#if !defined(Q_OS_IOS) || __IPHONE_OS_VERSION_MIN_REQUIRED >= 40300
+     //Use the AVAsset playable property to detect whether the asset can be played.
+ #ifdef QT_DEBUG_AVF
+     qDebug() << Q_FUNC_INFO << "isPlayable: " << [asset isPlayable];
+@@ -187,6 +196,8 @@
+ 
+         return;
+     }
++
++#endif
+ 
+     m_audioAvailable = false;
+     m_videoAvailable = false;
+@@ -551,7 +562,14 @@
+     if (!playerItem)
+         return 0;
+ 
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MIN_REQUIRED < 40300
++    // AVPlayerItem4.0 has no duration getter. AVAsset already exposes CMTime.
++    CMTime time = [[playerItem asset] duration];
++    if (time.timescale <= 0 || time.value < 0)
++        return 0;
++#else
+     CMTime time = [playerItem duration];
++#endif
+     return static_cast<quint64>(float(time.value) / float(time.timescale) * 1000.0f);
+ }
+ 

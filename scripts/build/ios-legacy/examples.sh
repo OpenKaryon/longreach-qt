@@ -4,6 +4,7 @@
 set -euo pipefail
 generation=${1:?generation required}
 apps=${2:?common app names required}
+sdk_version=$(python3 -c 'import json; print(json.load(open("/inputs/build-inputs.json"))["sdk_version"])')
 unset CC CXX CFLAGS CXXFLAGS LDFLAGS MACOSX_DEPLOYMENT_TARGET QMAKEFEATURES
 python3 /repo/scripts/build/ios-legacy/manifest.py verify "$generation"
 python3 - <<'PY'
@@ -25,7 +26,7 @@ cmake -S /repo/tests -B /apps/build -G "$generator" \
     -DSMOKE_BUILD_APPS="$apps" -DSMOKE_IOS_RECORD_MAIN_RETURN=ON -DCMAKE_CXX_STANDARD=23 \
     -DQT_NO_SET_DEFAULT_IOS_LAUNCH_SCREEN=ON -DOPENSSL_ROOT_DIR=/work/tls \
     -DQT_FORCE_WARN_APPLE_SDK_AND_XCODE_CHECK=ON \
-    -DQT_INTERNAL_APPLE_SDK_VERSION="$(if [ "$generation" = qt5 ]; then echo 4.3; else echo 5.0; fi)" \
+    -DQT_INTERNAL_APPLE_SDK_VERSION="$sdk_version" \
     -DQT_INTERNAL_XCODE_VERSION="$(if [ "$generation" = qt5 ]; then echo 3.2.6; else echo 4.2.1; fi)" \
     > /apps/configure.log 2>&1 || { tail -n 75 /apps/configure.log; exit 1; }
 cmake --build /apps/build --parallel "${PARALLEL_JOBS:-3}" \

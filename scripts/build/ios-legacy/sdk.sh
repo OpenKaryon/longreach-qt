@@ -46,7 +46,7 @@ if [ "$generation" = qt5 ]; then
     if [ ! -f /work/base-configured ]; then
         (cd /work/qt5-build && run_logged /work/base-configure.log "$base/configure" \
             -prefix /work/qt5-sdk -hostprefix /work/qt5-host \
-            -platform linux-g++ -xplatform longreach-ios43-simulator-clang -sdk iphonesimulator \
+            -platform linux-g++ -xplatform longreach-ios-legacy-simulator-clang -sdk iphonesimulator \
             -release -static -opensource -confirm-license -c++std c++17 \
             -opengl es2 -openssl-linked -no-securetransport \
             -sql-sqlite -qt-sqlite -qt-libpng -qt-libjpeg -qt-freetype -qt-harfbuzz \

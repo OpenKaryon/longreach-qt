@@ -1,0 +1,80 @@
+# SPDX-License-Identifier: LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
+# Copyright (C) 2026 OpenKaryon
+# Preserve image selection through original UIKit4.0 APIs; omit only the
+# accessibility scroll selector not declared or called by that UIKit.
+--- a/qtbase/src/plugins/platforms/ios/optional/nsphotolibrarysupport/qiosimagepickercontroller.mm
++++ b/qtbase/src/plugins/platforms/ios/optional/nsphotolibrarysupport/qiosimagepickercontroller.mm
+@@ -41,6 +41,38 @@
+ 
+ #include "qiosimagepickercontroller.h"
+ 
++#if __IPHONE_OS_VERSION_MIN_REQUIRED < 40100
++#include <QtCore/QDir>
++#include <QtCore/QTemporaryFile>
++
++// UIKit4.0 provides the selected image, but not its asset reference URL.
++// Return a real local file whose lifetime is independent of the picker.
++static QUrl qt_iosLegacyPhotoFileUrl(UIImage *image)
++{
++    if (!image || image.size.width <= 0 || image.size.height <= 0)
++        return QUrl();
++    UIGraphicsBeginImageContextWithOptions(image.size, NO, image.scale);
++    if (!UIGraphicsGetCurrentContext()) {
++        UIGraphicsEndImageContext();
++        return QUrl();
++    }
++    [image drawInRect:CGRectMake(0, 0, image.size.width, image.size.height)];
++    NSData *data = UIImagePNGRepresentation(UIGraphicsGetImageFromCurrentImageContext());
++    UIGraphicsEndImageContext();
++    if (!data || ![data length])
++        return QUrl();
++    QTemporaryFile file(QDir::tempPath() + QLatin1String("/longreach-photo-XXXXXX.png"));
++    if (!file.open() || file.write(static_cast<const char *>([data bytes]), qint64([data length])) != qint64([data length])
++        || !file.flush())
++        return QUrl();
++    file.close();
++    // The caller can read the selected file after this dialog is destroyed;
++    // keep the copy in the application's temporary directory.
++    file.setAutoRemove(false);
++    return QUrl::fromLocalFile(file.fileName());
++}
++#endif
++
+ @implementation QIOSImagePickerController {
+     QIOSFileDialog *m_fileDialog;
+ }
+@@ -59,8 +91,16 @@
+ - (void)imagePickerController:(UIImagePickerController *)picker didFinishPickingMediaWithInfo:(NSDictionary *)info
+ {
+     Q_UNUSED(picker);
++#if __IPHONE_OS_VERSION_MIN_REQUIRED < 40100
++    QUrl fileUrl = qt_iosLegacyPhotoFileUrl([info objectForKey:UIImagePickerControllerOriginalImage]);
++    if (fileUrl.isEmpty()) {
++        emit m_fileDialog->reject();
++        return;
++    }
++#else
+     NSURL *url = [info objectForKey:UIImagePickerControllerReferenceURL];
+     QUrl fileUrl = QUrl::fromLocalFile(QString::fromNSString(url.description));
++#endif
+     m_fileDialog->selectedFilesChanged(QList<QUrl>() << fileUrl);
+     emit m_fileDialog->accept();
+ }
+--- a/qtbase/src/plugins/platforms/ios/quiaccessibilityelement.mm
++++ b/qtbase/src/plugins/platforms/ios/quiaccessibilityelement.mm
+@@ -216,6 +216,7 @@
+         action->doAction(QAccessibleActionInterface::decreaseAction());
+ }
+ 
++#if __IPHONE_OS_VERSION_MAX_ALLOWED >= 40200
+ - (BOOL)accessibilityScroll:(UIAccessibilityScrollDirection)direction
+ {
+     QAccessibleInterface *iface = QAccessible::accessibleInterface(self.axid);
+@@ -248,6 +249,7 @@
+     }
+     return NO;
+ }
++#endif
+ 
+ @end
+ 

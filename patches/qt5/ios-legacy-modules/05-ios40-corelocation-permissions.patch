@@ -1,0 +1,51 @@
+# SPDX-License-Identifier: LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
+# Copyright (C) 2026 OpenKaryon
+# CoreLocation4.0 prompts on startUpdatingLocation and reports real failures
+# through didFailWithError. Its SDK has no CLAuthorizationStatus callback;
+# omit that later callback/type while retaining the existing error/data path.
+--- a/qtlocation/src/plugins/position/corelocation/qgeopositioninfosource_cl_p.h
++++ b/qtlocation/src/plugins/position/corelocation/qgeopositioninfosource_cl_p.h
+@@ -74,7 +74,9 @@
+ 
+     void locationDataAvailable(QGeoPositionInfo location);
+     void setError(QGeoPositionInfoSource::Error positionError);
++#if !defined(Q_OS_IOS) || __IPHONE_OS_VERSION_MAX_ALLOWED >= 40200
+     void changeAuthorizationStatus(CLAuthorizationStatus status);
++#endif
+ 
+ private:
+     bool enableLocationManager();
+--- a/qtlocation/src/plugins/position/corelocation/qgeopositioninfosource_cl.mm
++++ b/qtlocation/src/plugins/position/corelocation/qgeopositioninfosource_cl.mm
+@@ -62,11 +62,14 @@
+     }
+     return self;
+ }
++#if !defined(Q_OS_IOS) || __IPHONE_OS_VERSION_MAX_ALLOWED >= 40200
+ - (void)locationManager:(CLLocationManager *)manager didChangeAuthorizationStatus:(CLAuthorizationStatus)status
+ {
+     Q_UNUSED(manager);
+     m_positionInfoSource->changeAuthorizationStatus(status);
+ }
++
++#endif
+ 
+ - (void)locationManager:(CLLocationManager *)manager didUpdateToLocation:(CLLocation *)newLocation fromLocation:(CLLocation *)oldLocation
+ {
+@@ -273,6 +276,7 @@
+     }
+ }
+ 
++#if !defined(Q_OS_IOS) || __IPHONE_OS_VERSION_MAX_ALLOWED >= 40200
+ void QGeoPositionInfoSourceCL::changeAuthorizationStatus(CLAuthorizationStatus status)
+ {
+ #if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MAX_ALLOWED < 80000
+@@ -289,6 +293,8 @@
+     }
+ }
+ 
++#endif
++
+ void QGeoPositionInfoSourceCL::timerEvent( QTimerEvent * event )
+ {
+     // Update timed out?

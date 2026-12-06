@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
+# Copyright (C) 2026 OpenKaryon
+# The original Simulator4.0 SDK omits AVCapture headers and its umbrella
+# imports them only for TARGET_OS_EMBEDDED. Keep the player; build capture
+# only when the selected original SDK actually supplies that API.
+--- a/qtmultimedia/src/plugins/avfoundation-legacy/avfoundation.pro
++++ b/qtmultimedia/src/plugins/avfoundation-legacy/avfoundation.pro
+@@ -1,4 +1,14 @@
+ TEMPLATE = subdirs
+ 
+-SUBDIRS += mediaplayer \
+-           camera
++SUBDIRS += mediaplayer
++ios {
++    isEmpty(QMAKE_MAC_SDK_PATH): error("Original iOS SDK path is required for capture availability")
++    capture_header = $$QMAKE_MAC_SDK_PATH/System/Library/Frameworks/AVFoundation.framework/Headers/AVCaptureDevice.h
++    exists($$capture_header) {
++        SUBDIRS += camera
++    } else {
++        message("Original SDK has no AVCaptureDevice API; native capture service unavailable")
++    }
++} else {
++    SUBDIRS += camera
++}

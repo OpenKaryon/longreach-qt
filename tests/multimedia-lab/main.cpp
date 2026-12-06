@@ -317,6 +317,12 @@ int main(int argc, char **argv)
 #endif
         return 2;
     }
+#if SMOKE_QT5
+    if (app.arguments().contains("--selftest-playback")) {
+        extern int runPlaybackChecks(QApplication &);
+        return runPlaybackChecks(app);
+    }
+#endif
     if (app.arguments().contains("--selftest"))
         return runSelfTest();
 

@@ -1,6 +1,86 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- Copyright (C) 2026 OpenKaryon -->
-# Experimental Qt5 examples on the original iOS4.3 Simulator
+# Experimental Qt5 examples on original iOS4.0/4.3 Simulators
+
+## iOS4.0 research checkpoint — 2026-12-06
+
+A fresh complete selected Qt5 SDK and all eight common C++23 clients passed on
+the original i386 Simulator4.0/8A293 from Xcode3.2.3. API: **506/0/103**;
+separate rendered QML: **50/0/0**; rendered GL: **4/0/0** (PASS/FAIL/SKIP).
+All named statuses match the independent 4.3 baseline. All 23 captured PNGs were
+reviewed. Original framework/SpringBoard hashes and loaded paths, matching
+PID/main=0, natural termination, a crash observation bounded to 3 seconds and the
+negative Qt identity control passed. The old session API still provides no OS
+exit status. This qualifies the captured API/GUI paths, not every interaction.
+
+The SDK used fresh runtime/Qt source, object and install trees, with no imported
+research SDK state or recipe overrides. The previously source-built patched
+Clang 21 was reused; no LLVM IR adapter was used. The coordinator accepts the
+original 4.0 SDK through `--sdk-version 4.0 --sdk-archive ... --sdk-sha256 ...`.
+See the [public recipes](ios-legacy-build.md) for RAM storage and native paths.
+
+The 4.0 backports cover explicit UUID declarations, independent KVO removal,
+original RFC2292 IPv6 receive options, CoreGraphics glyph drawing, actual PNG
+copies for old photo selection, available accessibility/CoreLocation APIs,
+AVAsset duration and capture-header availability. UIKit uses separate depth
+and stencil buffers when packed support is absent, binding/allocating stencil
+before attachment. Native QML confirmed 8 stencil bits and a complete FBO.
+Separate diagnostic calls exercised KVO registration/copy/move/removal, real
+IPv6 destination/hop/interface ancillary data and the production PNG helper.
+No additional platform-specific public example was added.
+
+### AVFoundation4.0 loading and playback follow-up
+
+The original separate WAV control failed after 30 seconds in `LoadingMedia`.
+Tracing the original Apple API isolated two independent issues. On a valid
+one-second PCM WAV, asynchronous `tracks` completes, while requesting both
+`tracks` and `duration` never completes within the 20-second observation.
+The pre-4.3 backend now loads only `tracks` asynchronously and reads the real
+`AVAsset.duration` getter. It does not synthesize duration or successful loading.
+
+The backend follows the current `AVPlayerItem.status` instead of
+`AVPlayer.status`, preserves item failure as `InvalidMedia`, rejects obsolete
+load completions after replacement/clear, and removes observers before releasing
+the old player. It rechecks readiness after initial synchronous KVO delivery.
+
+The independent original AVPlayer error −11800 was an environment failure:
+this VM initially had no working audio device. Enabling VMware Ensoniq AudioPCI
+and installing the Snow Leopard payload from the
+[VMsvga2 Ensoniq1.0.3 package](https://downloads.sourceforge.net/project/vmsvga2/Audio/EnsoniqAudioPCI_v1.0.3_Common_Installer.pkg)
+allowed real playback. The VMX backup, exact installed-driver hashes, original
+failed controls and independent Apple probes remain local. No driver installer
+scripts or host security changes were used.
+
+After rebuilding the AVFoundation plugin from the prior checked clean SDK state,
+all eight common C++23 clients were rebuilt through the public coordinator.
+Only the installed AVFoundation archive changed; the 39,909-file SDK/provider
+manifest was verified before and after the client build. This is a recorded
+plugin-only continuation, not a second complete clean SDK build. Final patch
+replay produced exactly the compiled Objective-C++ source bytes.
+
+The repeated API **506/0/103**, rendered QML **50/0/0** and GL **4/0/0** results
+retained all independent named expectations. All 23 new images were reviewed;
+original frameworks/SpringBoard, matching PID/main=0, natural termination,
+bounded crash observation and negative Qt identity passed again.
+The same `multimedia-lab` has an optional Qt5/Qt6 `--selftest-playback` mode;
+its default `--selftest` contract remains unchanged. On original Simulator4.0,
+the new mode passed **12/0/0**: actual WAV duration 1000 ms, advancing position
+and EndOfMedia, invalid-file rejection/stability, pending clear/replacement,
+recovery and destruction of pending players. Qt5 retains its last error until
+`play()`; recovery checks new error signals rather than requiring an early reset.
+The unchanged SDK4.0/min4.0 binary also passed the same 12/0/0 playback
+checks on original runtime4.3/8F192, with original loaded frameworks and
+SpringBoard, main/PID, natural termination and bounded crash observation.
+This forward-runtime regression does not compile or qualify the SDK4.3-specific
+API branch.
+
+This mode requires a working media backend and audio output. PCM samples are
+silence: neither audible sound nor physical audio hardware is qualified.
+
+The Simulator 4.0 SDK genuinely omits capture headers; its recipe builds the
+available player backend and does not fabricate capture declarations. Device
+ARM/signing, camera/sensors/connectivity/audio hardware, earlier floors and
+full lifecycle coverage remain unqualified. Full artifacts stay outside Git.
 
 ## Clean recipe qualification — 2026-12-05
 
@@ -30,12 +110,14 @@ neither changes assertions nor converts failures. Values must be in 0..5000.
 ## Patch order and provenance
 
 These experimental series are outside the ordinary modern iOS profiles.
-The public legacy build coordinator is not integrated yet.
+The [public legacy coordinator](ios-legacy-build.md) now applies these series
+and builds the installed SDK and common clients in separate stages. The
+earlier manual recipe below describes the original 4.3 checkpoint.
 
 1. Prepare the real original SDK and the patched LLVM21/static C++ runtime as
    described in [the Qt4 profile](ios-qt4.md). Keep original SDK/providers immutable.
 2. Apply the project's common Qt5 qtbase patches, then
-   `patches/qt5/ios-legacy-core/01-core-backports.patch`, then
+   `patches/qt5/ios-legacy-core/*.patch` in filename order, then
    `patches/qt5/ios-legacy-gui/*.patch` in filename order. These patches use
    `qtbase/` paths: use `git apply -p2` from the qtbase source directory.
 3. Extract the selected modules from the pinned Qt5.15.19 source archive and

@@ -1,0 +1,208 @@
+# SPDX-License-Identifier: LGPL-2.1-only OR GPL-3.0-only
+# Copyright (C) 2026 OpenKaryon
+# Follow the current item state, discard obsolete loads, and detach observers
+# before releasing their player. Do not convert an item failure to LoadedMedia.
+--- a/qtmultimedia/src/plugins/avfoundation-legacy/mediaplayer/avfmediaplayersession.mm
++++ b/qtmultimedia/src/plugins/avfoundation-legacy/mediaplayer/avfmediaplayersession.mm
+@@ -73,6 +73,7 @@
+     AVPlayerItem *m_playerItem;
+     AVPlayerLayer *m_playerLayer;
+     NSURL *m_URL;
++    NSUInteger m_loadGeneration;
+     bool m_audioAvailable;
+     bool m_videoAvailable;
+ }
+@@ -114,8 +115,12 @@
+ {
+     if (m_URL != url)
+     {
++        [self unloadMedia];
+         [m_URL release];
+         m_URL = [url copy];
++        if (!m_URL)
++            return;
++        const NSUInteger generation = m_loadGeneration;
+ 
+         //Create an asset for inspection of a resource referenced by a given URL.
+         //Load the values for the asset keys "tracks", "playable".
+@@ -135,7 +140,7 @@
+          ^{
+              dispatch_async( dispatch_get_main_queue(),
+                            ^{
+-                                if (session)
++                                if (session && generation == m_loadGeneration)
+                                     [self prepareToPlayAsset:asset withKeys:requestedKeys];
+                             });
+          }];
+@@ -144,6 +149,7 @@
+ 
+ - (void) unloadMedia
+ {
++    ++m_loadGeneration; // Invalidate queued completions before releasing objects.
+     [m_player setRate:0.0];
+     [m_playerItem removeObserver:self forKeyPath:AVF_STATUS_KEY];
+ 
+@@ -155,7 +161,13 @@
+                                                     name:AVPlayerItemTimeJumpedNotification
+                                                     object:m_playerItem];
+ #endif
+-    m_playerItem = 0;
++    [m_player removeObserver:self forKeyPath:AVF_CURRENT_ITEM_KEY];
++    [m_player removeObserver:self forKeyPath:AVF_RATE_KEY];
++    [m_playerLayer release];
++    m_playerLayer = nil;
++    [m_player release];
++    m_player = nil;
++    m_playerItem = nil;
+ }
+ 
+ - (void) prepareToPlayAsset:(AVURLAsset *)asset
+@@ -169,7 +181,7 @@
+ #ifdef QT_DEBUG_AVF
+         qDebug() << Q_FUNC_INFO << [thisKey UTF8String] << " status: " << keyStatus;
+ #endif
+-        if (keyStatus == AVKeyValueStatusFailed)
++        if (keyStatus != AVKeyValueStatusLoaded)
+         {
+             [self assetFailedToPrepareForPlayback:error];
+             return;
+@@ -211,14 +223,6 @@
+             m_videoAvailable = true;
+     }
+ 
+-    //At this point we're ready to set up for playback of the asset.
+-    //Stop observing our prior AVPlayerItem, if we have one.
+-    if (m_playerItem)
+-    {
+-        //Remove existing player item key value observers and notifications.
+-        [self unloadMedia];
+-    }
+-
+     //Create a new instance of AVPlayerItem from the now successfully loaded AVAsset.
+     m_playerItem = [AVPlayerItem playerItemWithAsset:asset];
+ 
+@@ -242,17 +246,6 @@
+                                                object:m_playerItem];
+ #endif
+ 
+-
+-    //Clean up old player if we have one
+-    if (m_player) {
+-        [m_player setRate:0.0];
+-        [m_player removeObserver:self forKeyPath:AVF_CURRENT_ITEM_KEY];
+-        [m_player removeObserver:self forKeyPath:AVF_RATE_KEY];
+-        [m_player release];
+-        m_player = 0;
+-        [m_playerLayer release];
+-        m_playerLayer = 0; //Will have been released
+-    }
+ 
+     //Get a new AVPlayer initialized to play the specified player item.
+     m_player = [AVPlayer playerWithPlayerItem:m_playerItem];
+@@ -298,12 +291,16 @@
+                           options:NSKeyValueObservingOptionInitial | NSKeyValueObservingOptionNew
+                           context:AVFMediaPlayerSessionObserverRateObservationContext];
+ 
++    // Initial item KVO can run synchronously before m_player is assigned.
++    if (self.session)
++        QMetaObject::invokeMethod(m_session, "processLoadStateChange", Qt::AutoConnection);
+ }
+ 
+ -(void) assetFailedToPrepareForPlayback:(NSError *)error
+ {
+     Q_UNUSED(error)
+-    QMetaObject::invokeMethod(m_session, "processMediaLoadError", Qt::AutoConnection);
++    if (self.session)
++        QMetaObject::invokeMethod(m_session, "processMediaLoadError", Qt::AutoConnection);
+ #ifdef QT_DEBUG_AVF
+     qDebug() << Q_FUNC_INFO;
+     qDebug() << [[error localizedDescription] UTF8String];
+@@ -334,18 +331,20 @@
+     //AVPlayerItem "status" property value observer.
+     if (context == AVFMediaPlayerSessionObserverStatusObservationContext)
+     {
+-        AVPlayerStatus status = [[change objectForKey:NSKeyValueChangeNewKey] integerValue];
++        if (object != m_playerItem)
++            return;
++        AVPlayerItemStatus status = [[change objectForKey:NSKeyValueChangeNewKey] integerValue];
+         switch (status)
+         {
+             //Indicates that the status of the player is not yet known because
+             //it has not tried to load new media resources for playback
+-            case AVPlayerStatusUnknown:
++            case AVPlayerItemStatusUnknown:
+             {
+                 //QMetaObject::invokeMethod(m_session, "processLoadStateChange", Qt::AutoConnection);
+             }
+             break;
+ 
+-            case AVPlayerStatusReadyToPlay:
++            case AVPlayerItemStatusReadyToPlay:
+             {
+                 //Once the AVPlayerItem becomes ready to play, i.e.
+                 //[playerItem status] == AVPlayerItemStatusReadyToPlay,
+@@ -355,13 +354,10 @@
+             }
+             break;
+ 
+-            case AVPlayerStatusFailed:
++            case AVPlayerItemStatusFailed:
+             {
+                 AVPlayerItem *playerItem = (AVPlayerItem *)object;
+                 [self assetFailedToPrepareForPlayback:playerItem.error];
+-
+-                if (self.session)
+-                    QMetaObject::invokeMethod(m_session, "processLoadStateChange", Qt::AutoConnection);
+             }
+             break;
+         }
+@@ -416,12 +412,6 @@
+ #ifdef QT_DEBUG_AVF
+         qDebug() << Q_FUNC_INFO;
+ #endif
+-    [m_player removeObserver:self forKeyPath:AVF_CURRENT_ITEM_KEY];
+-    [m_player removeObserver:self forKeyPath:AVF_RATE_KEY];
+-    [m_player release];
+-
+-    [m_playerLayer release];
+-
+     [self unloadMedia];
+     [m_URL release];
+ 
+@@ -519,7 +509,7 @@
+     QMediaPlayer::MediaStatus oldMediaStatus = m_mediaStatus;
+ 
+     if (content.isNull() || content.canonicalUrl().isEmpty()) {
+-        [(AVFMediaPlayerSessionObserver*)m_observer unloadMedia];
++        [(AVFMediaPlayerSessionObserver*)m_observer setURL:nil];
+         m_mediaStatus = QMediaPlayer::NoMedia;
+         if (m_state != QMediaPlayer::StoppedState)
+             Q_EMIT stateChanged(m_state = QMediaPlayer::StoppedState);
+@@ -802,7 +792,17 @@
+ 
+ void AVFMediaPlayerSession::processLoadStateChange()
+ {
+-    AVPlayerStatus currentStatus = [[(AVFMediaPlayerSessionObserver*)m_observer player] status];
++    AVPlayerItem *item = [(AVFMediaPlayerSessionObserver*)m_observer playerItem];
++    if (!item)
++        return;
++    AVPlayerItemStatus currentStatus = [item status];
++    if (currentStatus == AVPlayerItemStatusFailed) {
++        if (m_mediaStatus != QMediaPlayer::InvalidMedia)
++            processMediaLoadError();
++        return;
++    }
++    if (currentStatus != AVPlayerItemStatusReadyToPlay)
++        return; // Keep LoadingMedia until the current item is ready.
+ 
+ #ifdef QT_DEBUG_AVF
+     qDebug() << Q_FUNC_INFO << currentStatus;
+@@ -811,7 +811,7 @@
+     QMediaPlayer::MediaStatus newStatus = QMediaPlayer::NoMedia;
+     bool isPlaying = (m_state != QMediaPlayer::StoppedState);
+ 
+-    if (currentStatus == AVPlayerStatusReadyToPlay) {
++    if (currentStatus == AVPlayerItemStatusReadyToPlay) {
+         qint64 currentDuration = duration();
+         if (m_duration != currentDuration)
+             Q_EMIT durationChanged(m_duration = currentDuration);

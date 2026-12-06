@@ -3,7 +3,8 @@
 # Reproducible legacy Qt5/Qt6 Simulator SDK recipes
 
 These experimental recipes build the complete selected static SDK and the same
-eight common applications. Qt5 uses original SDK4.3/i386; Qt6 uses original
+eight common applications. Qt5 accepts original SDK4.0/i386 (research) or
+SDK4.3/i386 (default); Qt6 uses original
 SDK5.0/i386. Their native checkpoints are documented in
 [Qt5 legacy examples](ios-legacy-examples.md) and [Qt6 legacy GUI](ios-qt6-legacy-gui.md).
 On 2026-12-05, fresh complete selected SDKs and all eight installed clients passed
@@ -22,14 +23,24 @@ Its raw patch hash changed; this equivalence is separate evidence, not a relabel
 of that original clean SDK build. The modern Qt6 profile was rebuilt fresh.
 These are Simulator checkpoints, not device or earlier-floor qualification.
 
+On 2026-12-06, a fresh complete selected Qt5 SDK and all eight common clients
+also passed on original Simulator 4.0/8A293: API 506/0/103, QML 50/0/0 and GL 4/0/0.
+All 23 captured images were reviewed; original runtime identities, named checks,
+natural termination and negative identity passed. The subsequent AVFoundation
+repair rebuilt only that plugin from the checked clean SDK state, then rebuilt
+all eight common clients. API/QML/GL retained their results; the shared optional
+WAV playback check passed 12/0/0. This continuation is not another clean SDK build.
+See the [4.0 checkpoint, media fix and limits](ios-legacy-examples.md).
+
 ## Original inputs and toolchains
 
-Keep the original Apple SDK archives immutable. Supply original Simulator4.3
+Keep the original Apple SDK archives immutable. Supply the selected original Simulator4.0/4.3
 and, for Qt6, Simulator5.0 archives from licensed Xcode installations. Collect
 the original Snow host providers with the [existing Qt4 collector](ios-qt4.md).
 The recipe checks archive/provider hashes and constructs a separate link sysroot.
-It builds the shared static libc++21/libc++abi against SDK4.3, then builds Qt6
-against its actual SDK5.0. New Qt sources and object/install trees are extracted
+For Qt5 it builds the shared static libc++21/libc++abi against the selected SDK;
+Qt6 retains SDK4.3 for that runtime and builds Qt against its actual SDK5.0.
+New Qt sources and object/install trees are extracted
 in separate named Docker volumes. No previously installed Qt SDK is imported.
 
 The downloads directory needs the pinned Qt archive, LLVM21.1.8 and
@@ -56,6 +67,14 @@ python3 scripts/build/ios-legacy/run.py qt5 --stage all --sdk43 /inputs/Simulato
 python3 scripts/build/ios-legacy/run.py qt6 --stage all --sdk43 /inputs/Simulator4.3.tar.xz --sdk50 /inputs/Simulator5.0.tar.xz --host-archive /inputs/snow-host-inputs.tar.bz2 --host-manifest /inputs/snow-host-inputs.json --cache-salt clean-001
 ```
 
+For Qt5/4.0, use `--sdk-version 4.0 --sdk-archive /inputs/Simulator4.0.tar.xz
+--sdk-sha256 <original-archive-sha256>`. The archive must include its original
+SDKSettings and runtime metadata; the recipe never synthesizes these files.
+`--sdk-archive`/`--sdk-sha256` are aliases for the older `--sdk43` options.
+In Qt6 these inputs still mean SDK4.3 for the shared runtime; SDK5.0 remains
+the Qt compilation and application deployment target. Selecting a lower
+deployment target alone does not qualify it on the native Simulator.
+
 Use the archive's explicit `--sdk43-sha256`/`--sdk50-sha256` if its packaging
 differs from the qualified archives. `--stage sdk` and `--stage examples` split
 the phases; preserve all inputs and `--cache-salt` between them. A new salt
@@ -65,13 +84,23 @@ names. Full qualification uses all eight. Successful and failed containers,
 volumes and logs are retained. The examples phase mounts both SDK/runtime
 volumes read-only and verifies them before and after compilation.
 
+`--storage ram --output /local/artifacts` instead uses fresh executable tmpfs
+workspaces with a 28 GiB container limit by default (`--memory-gb` overrides it).
+Both successful and failed SDK stages save separate runtime and Qt workspace
+archives outside Git. The examples stage verifies their SHA256 values before
+restoring them, then checks the installed SDK/providers before and after use.
+Keep the output directory and all original inputs between split stages.
+LLVM source is omitted from saved client state; its license notices are retained.
+
 Make exposes `qt5-ios-legacy-simulator` and `qt6-ios-legacy-simulator`, plus their
 `-examples` targets. Set `IOS_LEGACY_SDK43`, `IOS_LEGACY_HOST_ARCHIVE`,
 `IOS_LEGACY_HOST_MANIFEST`, and `IOS_LEGACY_SDK50` for Qt6. Use
 `IOS_LEGACY_CACHE_SALT`, `IOS_LEGACY_IMAGE`, `IOS_JOBS` and `IOS_APPS` as needed.
 Set `IOS_LEGACY_NATIVE_SDK_PATH`, `IOS_LEGACY_NATIVE_DEVELOPER_DIRECTORY`
 and `IOS_LEGACY_APPLICATION_DATA_VERSION` when the Mac layout differs from
-the native defaults. These profiles remain outside `build-all`.
+the native defaults. `IOS_LEGACY_VERSION`, `IOS_LEGACY_STORAGE` and
+`IOS_LEGACY_OUTPUT` select the new coordinator options. These profiles remain
+outside `build-all`.
 
 ## Native execution and evidence
 
@@ -92,11 +121,11 @@ osascript -e 'tell application "/Developer/Platforms/iPhoneSimulator.platform/De
 open -a "/Developer/Platforms/iPhoneSimulator.platform/Developer/Applications/iPhone Simulator.app" --args -SessionOnLaunch NO -currentSDKRoot /Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator4.3.sdk
 ```
 
-This keeps the host framework's4.3 data-directory layout for the custom SDK5.0
-profile. Do not select the unregistered custom SDK path through the UI's
+This keeps the host framework's4.3 data-directory layout for the custom SDK4.0
+and SDK5.0 profiles. Do not select the unregistered custom SDK path through the UI's
 `currentSDKRoot`: it can create an unversioned application directory. The
-requested runtime remains5.0; actual loaded frameworks and SpringBoard must
-still identify the original SDK5.0. An already running4.3/5.0 compositor must
+requested runtime remains the selected4.0 or5.0; actual loaded frameworks and
+SpringBoard must still identify that original SDK. An already running compositor must
 not be reused for the other runtime.
 
 Transfer the complete export to the Mac. Flat bundles copied through Windows

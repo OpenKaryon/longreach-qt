@@ -34,29 +34,34 @@ flat `.app` bundles. The table records tested emulator/Simulator checkpoints.
 
 | Qt | Android recorded floors and ABIs | iOS target floor | Tested iOS Simulators |
 | --- | --- | --- | --- |
-| 4.8.7 | [1.6/API4 `armeabi`](docs/targets/qt4-android-donut.md); [2.3/API10 `x86`](docs/targets/qt4-android-gingerbread.md); [5/API21 `arm64-v8a`, `x86_64`](docs/targets/qt4-android-lollipop.md) | Below 4.0 preferred; research | [4.3, `i386`](docs/ios-qt4.md) |
-| 5.15.19 | [API10 `armeabi-v7a`, `x86`](docs/targets/qt5-android-gingerbread.md); [API21 `arm64-v8a`, `x86_64`](docs/targets/qt5-android-lollipop.md) | 4.0; research pending | [4.3, `i386`](docs/ios-legacy-examples.md); [17.2, `x86_64`](docs/ios-examples.md) |
+| 4.8.7 | [1.6/API4 `armeabi`](docs/targets/qt4-android-donut.md); [2.3/API10 `x86`](docs/targets/qt4-android-gingerbread.md); [5/API21 `arm64-v8a`, `x86_64`](docs/targets/qt4-android-lollipop.md) | 3.2; research | [3.2 and 4.3, `i386`](docs/ios-qt4.md) |
+| 5.15.19 | [API10 `armeabi-v7a`, `x86`](docs/targets/qt5-android-gingerbread.md); [API21 `arm64-v8a`, `x86_64`](docs/targets/qt5-android-lollipop.md) | 4.0; research | [4.0 and 4.3, `i386`](docs/ios-legacy-examples.md); [17.2, `x86_64`](docs/ios-examples.md) |
 | 6.8.5 | [5/API21 `armeabi-v7a`, `arm64-v8a`, `x86`, `x86_64`](docs/targets/qt6-android-lollipop.md) | 5.0 | [5.0, `i386`](docs/ios-qt6-legacy-gui.md); [17.2, `x86_64`](docs/ios-examples.md) |
 
 The iOS backport target for Qt5/Qt6 follows the preceding generation:
 [Qt4.8.7's experimental mkspec sets 4.0](https://github.com/qt/qt/blob/v4.8.7/mkspecs/common/ios/versions.conf),
 and [Qt5.2's mkspec sets 5.0](https://github.com/qt/qtbase/blob/v5.2.0/mkspecs/macx-ios-clang/qmake.conf).
 These source settings guide the target; runtime qualification is recorded
-separately. Qt4's earliest iOS remains exploratory, preferably below Qt5's target. The 4.3/5.0 rows establish actual tested checkpoints; earlier floors
-still need runtime qualification. Device ARM/signing, physical hardware and
-full lifecycle coverage remain open.
+separately. Qt4's 3.2 research profile passed fresh SDK/client builds and native
+checks, with a 4.3 regression from the same public recipes. Qt5's 4.0 research
+profile also passed a fresh SDK/client build and native API/GUI checks. Its
+separate common WAV playback check now passes **12/0/0** on Simulator4.0,
+including duration, EndOfMedia, cancellation/replacement and error recovery. Device
+ARM/signing, physical hardware and full lifecycle coverage remain open.
 
-The legacy iOS API matrices are Qt4 **359/0/135**, Qt5 **506/0/103** and
+The legacy iOS API matrices are Qt4 **359/0/135** on both 3.2 and 4.3, Qt5 **506/0/103** on 4.0 and 4.3, and
 Qt6 **499/0/86** (PASS/FAIL/SKIP). Qt5/Qt6 separately passed QML **50/0/0**
 and GL **4/0/0** on their old runtimes. Fresh iOS17.2 regression repeated
 Qt5 **492/0/116** and Qt6 **485/0/99**, with separate QML **50/0/0** and
 GL **4/0/0** each. All named statuses matched their recorded baselines.
-All five profiles passed fresh complete selected SDK builds and eight
+The five earlier profiles passed fresh complete selected SDK builds and eight
 installed clients each, followed by native API checks and negative identity
 controls. Legacy original Apple framework/SpringBoard identities were checked;
 39 ordinary GUI scenes were reviewed separately. Named SKIPs and the linked
-reports' limits remain part of each result; device/ARM/signing, earlier research
-floors, hardware and full lifecycle coverage remain open.
+reports' limits remain part of each result. The new Qt4/3.2 run and its 4.3
+regression add 18 captured GUI images; Qt5/4.0 adds 23. These images were
+reviewed locally outside Git.
+Device/ARM/signing, untested floors, hardware and full lifecycle coverage remain open.
 
 [Modern iOS recipes](docs/ios-examples.md), [Qt4 legacy recipes](docs/ios-qt4.md)
 and [legacy Qt5/Qt6 recipes](docs/ios-legacy-build.md) keep SDK and installed-client

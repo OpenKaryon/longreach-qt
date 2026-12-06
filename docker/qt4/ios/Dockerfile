@@ -8,6 +8,7 @@ RUN --network=none \
     --mount=type=bind,from=archives,source=llvm-project-21.1.8.src.tar.xz,target=/src/llvm.tar.xz \
     --mount=type=bind,source=patches/llvm/macos-snow-leopard/02-clang-emulated-tls.patch,target=/src/snow.patch \
     --mount=type=bind,source=patches/llvm/ios-legacy/02-clang-emulated-tls.patch,target=/src/ios.patch \
+    --mount=type=bind,source=patches/llvm/ios-legacy/03-clang-ios32-empty-vtable.patch,target=/src/objc.patch \
     --mount=type=bind,source=scripts/build/qt6-llvm-probes/build-compiler.sh,target=/src/build-compiler.sh \
     --mount=type=cache,id=qt4-llvm21-ios-compiler-${IOS_COMPILER_KEY},target=/work,sharing=locked \
     set -eu; test -n "$IOS_COMPILER_KEY"; \
@@ -16,7 +17,7 @@ RUN --network=none \
         mkdir -p /work/source; tar -xJf /src/llvm.tar.xz -C /work/source --strip-components=1; \
     fi; \
     cd /work/source; \
-    for patch in /src/snow.patch /src/ios.patch; do \
+    for patch in /src/snow.patch /src/ios.patch /src/objc.patch; do \
         if git apply --check "$patch"; then git apply "$patch"; \
         else git apply --reverse --check "$patch"; fi; \
     done; \

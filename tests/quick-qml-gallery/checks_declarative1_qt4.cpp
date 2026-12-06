@@ -501,7 +501,18 @@ void checkDeclarative1Pages(SmokeReporter &r)
         }
         d = smokeArtifactDirectory().filePath("qml-gallery-compact.png");
         const bool saved = !frame.isNull() && frame.save(d, "PNG");
+        // Sample an empty interior corner of the actual common popup. A
+        // saved image alone does not detect missing GLES stencil painting.
+        const QPoint sample = view.mapFromScene(panel->mapToScene(QPointF(20, 20)));
+        const QColor expected = panel->property("color").value<QColor>();
+        const QColor actual = frame.rect().contains(sample) ? QColor(frame.pixel(sample)) : QColor();
+        const bool backgroundPainted = expected.isValid() && actual.isValid()
+            && qAbs(actual.red() - expected.red()) <= 8
+            && qAbs(actual.green() - expected.green()) <= 8
+            && qAbs(actual.blue() - expected.blue()) <= 8;
+        d += QStringLiteral(" popup-background=%1 expected=%2 sample=%3,%4")
+            .arg(actual.name()).arg(expected.name()).arg(sample.x()).arg(sample.y());
         page->setProperty("open", false);
-        return fits && saved;
+        return fits && saved && backgroundPainted;
     });
 }

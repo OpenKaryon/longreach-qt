@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# Copyright (C) 2026 OpenKaryon
+--- a/clang/lib/CodeGen/CGObjCMac.cpp
++++ b/clang/lib/CodeGen/CGObjCMac.cpp
+@@ -6373,9 +6373,13 @@
+       ObjCEmptyCacheVar->setDLLStorageClass(
+           getStorage(CGM, "_objc_empty_cache"));
+ 
+-    // Only OS X with deployment version <10.9 use the empty vtable symbol
++    // Old OS X and early i386 iOS Simulator runtimes need the empty vtable symbol
+     const llvm::Triple &Triple = CGM.getTarget().getTriple();
+-    if (Triple.isMacOSX() && Triple.isMacOSXVersionLT(10, 9))
++    const bool LegacyIOSSimulator =
++        Triple.isiOS() && Triple.isSimulatorEnvironment() &&
++        Triple.getArch() == llvm::Triple::x86 && Triple.isOSVersionLT(4, 0);
++    if ((Triple.isMacOSX() && Triple.isMacOSXVersionLT(10, 9)) ||
++        LegacyIOSSimulator)
+       ObjCEmptyVtableVar = new llvm::GlobalVariable(
+           CGM.getModule(), ObjCTypes.ImpnfABITy, false,
+           llvm::GlobalValue::ExternalLinkage, nullptr, "_objc_empty_vtable");
+--- /dev/null
++++ b/clang/test/CodeGenObjC/ios32-empty-vtable.m
+@@ -0,0 +1,14 @@
++// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++// RUN: %clang_cc1 -triple i386-apple-ios3.2.0-simulator -fobjc-runtime=ios-3.2 -emit-llvm -o - %s | FileCheck %s --check-prefix=OLD
++// RUN: %clang_cc1 -triple i386-apple-ios4.3.0-simulator -fobjc-runtime=ios-4.3 -emit-llvm -o - %s | FileCheck %s --check-prefix=NEW
++// RUN: %clang_cc1 -triple arm64-apple-ios17.2.0-simulator -fobjc-runtime=ios-17.2 -emit-llvm -o - %s | FileCheck %s --check-prefix=NEW
++// RUN: %clang_cc1 -triple x86_64-apple-macosx10.6.0 -fobjc-runtime=macosx-10.6 -emit-llvm -o - %s | FileCheck %s --check-prefix=OLD
++// OLD: @_objc_empty_vtable = external global
++// OLD: ptr @_objc_empty_cache, ptr @_objc_empty_vtable
++// NEW-NOT: @_objc_empty_vtable
++// NEW: ptr @_objc_empty_cache, ptr null
++__attribute__((objc_root_class))
++@interface LegacyVtableControl
++@end
++@implementation LegacyVtableControl
++@end

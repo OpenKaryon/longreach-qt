@@ -6,6 +6,11 @@ from pathlib import Path
 import hashlib, json, os, plistlib, re, subprocess, sys, uuid
 
 repo=Path('/repo')
+inputs=json.loads(Path('/build/sdk-inputs.json').read_text())
+version=inputs.get('sdk_version','4.3')
+assert version in ['3.2','4.3']
+assert os.environ.get('IOS_SDK_VERSION',version)==version
+family=2 if version=='3.2' else 1
 prefix=Path(os.environ.get('LONGREACH_QT4_PREFIX', '/build/qt4-complete'))
 output=Path(sys.argv[1])
 names=sys.argv[2:] or ['graphics-gallery']
@@ -47,7 +52,7 @@ for name in names:
         'QMAKE_LINK='+str(link),'CONFIG-=app_bundle incremental',
         'QT+=declarative opengl',
         'LIBS+= '+str(prefix/'plugins/platforms/libquikit.a')+' '+str(prefix/'plugins/imageformats/libqsvg.a')+
-        ' -framework CoreText -framework ImageIO -framework OpenGLES -framework UIKit -framework QuartzCore -framework CoreGraphics -framework Foundation -framework CoreFoundation -framework Security -lobjc']
+        ' -framework CoreText -framework OpenGLES -framework UIKit -framework QuartzCore -framework CoreGraphics -framework Foundation -framework CoreFoundation -framework Security -lobjc']
     run(arguments,build,build/'qmake.log')
     run(['make','-j3'],build,build/'build.log')
     binary=bundle/name
@@ -55,15 +60,18 @@ for name in names:
     binary.chmod(0o755)
     info=dict(CFBundleIdentifier='org.openkaryon.longreach-qt.qt4.'+bundle_run+'.'+name,
         CFBundleExecutable=name,CFBundleName=name,CFBundlePackageType='APPL',CFBundleVersion='1',
-        CFBundleSupportedPlatforms=['iPhoneSimulator'],MinimumOSVersion='4.3',LSRequiresIPhoneOS=True,
-        UIDeviceFamily=[1],UISupportedInterfaceOrientations=['UIInterfaceOrientationPortrait'])
+        CFBundleSupportedPlatforms=['iPhoneSimulator'],MinimumOSVersion=version,LSRequiresIPhoneOS=True,
+        UIDeviceFamily=[family],UISupportedInterfaceOrientations=['UIInterfaceOrientationPortrait'])
     (bundle/'Info.plist').write_bytes(plistlib.dumps(info))
     run(['/opt/llvm-21/bin/llvm-readobj','--file-headers','--macho-version-min','--needed-libs',binary],build,output/(name+'-macho.txt'))
     metadata=(output/(name+'-macho.txt')).read_text()
     assert 'Format: Mach-O 32-bit i386' in metadata and 'Arch: i386' in metadata
     assert 'MH_NOUNDEFS' in metadata and 'FileType: Executable' in metadata
-    version=re.search(r'Cmd: LC_VERSION_MIN_IPHONEOS\s+Size: \d+\s+Version: (\S+)\s+SDK: (\S+)',metadata)
-    assert version and version.groups()==('4.3','4.3'), name
+    macho_version=re.search(r'Cmd: LC_VERSION_MIN_IPHONEOS\s+Size: \d+\s+Version: (\S+)\s+SDK: (\S+)',metadata)
+    assert macho_version and macho_version.groups()==(version,version), name
+    run(['/opt/llvm-21/bin/llvm-nm','--undefined-only',binary],build,output/(name+'-undefined-symbols.txt'))
+    if version=='3.2':
+        assert not re.search(r'\$(UNIX2003|INODE64|1050)',(output/(name+'-undefined-symbols.txt')).read_text()),name
     records.append(dict(name=name,bundle_id=info['CFBundleIdentifier'],executable_sha256=digest(binary),project_sha256=digest(project),
         arguments=['-platform','UIKit','--qt-checks-only' if name=='qt-selftest' else '--selftest'],native_execution='NOT_RUN'))
     print('Built same shared application:',name,flush=True)

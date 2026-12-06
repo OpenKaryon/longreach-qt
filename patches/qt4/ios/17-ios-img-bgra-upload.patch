@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: LGPL-2.1-only OR GPL-3.0-only
+# Copyright (C) 2026 OpenKaryon
+--- a/src/opengl/qgl.cpp
++++ b/src/opengl/qgl.cpp
+@@ -2542,6 +2542,18 @@
+     // OpenGL/ES requires that the internal and external formats be
+     // identical.
+     internalFormat = externalFormat;
++#if defined(Q_OS_IOS)
++    // Early Apple GLES advertises IMG_BGRA8888 but accepts BGRA only as
++    // the external upload format. BGRA/BGRA fails with GL_INVALID_ENUM in
++    // the original iOS 3.2 Simulator; RGBA/BGRA preserves the same pixels.
++    // Keep EXT_BGRA8888 and non-Apple implementations on their normal path.
++    if (externalFormat == GL_BGRA) {
++        QGLExtensionMatcher extensions;
++        if (extensions.match("GL_IMG_texture_format_BGRA8888")
++            && !extensions.match("GL_EXT_texture_format_BGRA8888"))
++            internalFormat = GL_RGBA;
++    }
++#endif
+ #endif
+ #ifdef QGL_BIND_TEXTURE_DEBUG
+     printf(" - uploading, image.format=%d, externalFormat=0x%x, internalFormat=0x%x, pixel_type=0x%x\n",

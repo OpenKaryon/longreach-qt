@@ -14,6 +14,7 @@ paths+=list((root/'qt4-complete/include').rglob('*'))
 paths+=list((root/'runtime/include').rglob('*'))
 paths+=list((root/'qt4-complete/mkspecs').rglob('*'))
 paths+=list((root/'bin').glob('*'))
+paths+=list((root/'compat-headers').rglob('*'))
 paths+=[root/'qt4-complete/bin'/name for name in ['qmake','moc','rcc','uic']]
 record={'inputs':inputs,'compiler_sha256':sha(Path('/opt/llvm-21/bin/clang')),
         'files':{x.relative_to(root).as_posix():sha(x) for x in sorted(paths) if x.is_file()}}

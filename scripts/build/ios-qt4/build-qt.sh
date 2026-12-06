@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 OpenKaryon
 set -euo pipefail
+export IOS_SDK_VERSION=${IOS_SDK_VERSION:-4.3}
 unset MACOSX_DEPLOYMENT_TARGET CC CXX CFLAGS CXXFLAGS LDFLAGS
 archive=/downloads/qt-everywhere-opensource-src-4.8.7.tar.gz
 echo "e2882295097e47fe089f8ac741a95fef47e0a73a3f3cdf21b56990638f626ea0  $archive" | sha256sum -c -
@@ -35,8 +36,18 @@ EOF
     touch .ios4-patched
 fi
 cd "$source"
+python3 - <<'PY'
+from pathlib import Path
+import os,re
+p=Path('mkspecs/common/ios/versions.conf')
+text=p.read_text()
+text,count=re.subn(r'^QMAKE_IPHONEOS_DEPLOYMENT_TARGET = .+$',
+    'QMAKE_IPHONEOS_DEPLOYMENT_TARGET = '+os.environ.get('IOS_SDK_VERSION','4.3'),text,flags=re.M)
+assert count==1
+p.write_text(text)
+PY
 mkdir -p mkspecs/macx-iossimulator-longreach-llvm
-cp /repo/scripts/build/ios-qt4/qmake.conf mkspecs/macx-iossimulator-longreach-llvm/qmake.conf
+sed "s/@IOS_SDK_VERSION@/$IOS_SDK_VERSION/g" /repo/scripts/build/ios-qt4/qmake.conf > mkspecs/macx-iossimulator-longreach-llvm/qmake.conf
 printf '#include "../common/ios/qplatformdefs.h"\n' > mkspecs/macx-iossimulator-longreach-llvm/qplatformdefs.h
 if [ "${1:-}" = prepare ]; then
     echo 'Original Qt4 source prepared with shared patches and the explicit QPA Qt3Support profile change'

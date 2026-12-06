@@ -16,8 +16,9 @@
 Dockerfile.*    text eol=lf
 docker/**/Dockerfile text eol=lf
 Makefile        text eol=lf
-# Unified-diff context uses a single space on otherwise empty lines.
-*.patch         text eol=lf whitespace=-blank-at-eol
+# Unified-diff context uses a single space on otherwise empty lines,
+# including the last context line of a patch.
+*.patch         text eol=lf whitespace=-blank-at-eol,-blank-at-eof
 *.diff          text eol=lf whitespace=-blank-at-eol
 # This upstream diff also has context lines whose indentation starts with a tab.
 /patches/winpthreads/windows-95/01-osr2-threading.patch whitespace=-blank-at-eol,-space-before-tab

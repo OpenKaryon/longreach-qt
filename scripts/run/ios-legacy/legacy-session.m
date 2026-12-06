@@ -115,8 +115,15 @@ int main(int argc, char **argv)
     [config setSimulatedApplicationStdOutPath:[NSString stringWithUTF8String:argv[3]]];
     [config setSimulatedApplicationStdErrPath:[NSString stringWithUTF8String:argv[4]]];
     [config setLocalizedClientName:@"Longreach Qt shared applications"];
-    if ([config respondsToSelector:@selector(setSimulatedDeviceFamily:)])
-        [config setSimulatedDeviceFamily:[NSNumber numberWithInt:1]];
+    int deviceFamily = [[root sdkVersion] isEqualToString:@"3.2"] ? 2 : 1;
+    if ([config respondsToSelector:@selector(setSimulatedDeviceFamily:)]) {
+        [config setSimulatedDeviceFamily:[NSNumber numberWithInt:deviceFamily]];
+        fprintf(stdout, "SESSION_DEVICE_FAMILY %d\n", deviceFamily);
+    } else if (deviceFamily == 2) {
+        fprintf(stderr, "Simulator configuration cannot select required iPad family\n");
+        [pool drain];
+        return 2;
+    }
     double timeout = atof(argv[5]);
     if (timeout <= 0 || timeout > 3600) {
         fprintf(stderr, "Timeout must be in (0, 3600]\n");

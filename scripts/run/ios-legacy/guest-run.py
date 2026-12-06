@@ -25,17 +25,17 @@ for name, expected in manifest['files'].items():
     assert hashlib.sha256(open(path, 'rb').read()).hexdigest() == expected, name
 profile = manifest.get('simulator_profile', {})
 sdk_version = profile.get('sdk_version', '4.3')
-assert sdk_version in ['4.3', '5.0']
+assert sdk_version in ['3.2', '4.0', '4.3', '5.0']
 sdk = profile.get('sdk_path', '/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator4.3.sdk')
 assert os.path.isabs(sdk)
 developer_dir = profile.get('developer_directory', '/Developer')
 assert os.path.isabs(developer_dir)
 data_version = profile.get('application_data_version', sdk_version)
-assert data_version in ['4.3', '5.0']
+assert data_version in ['3.2', '4.0', '4.3', '5.0']
 service_relative = 'System/Library/CoreServices/SpringBoard.app/SpringBoard'
 service_path = os.path.join(sdk, service_relative)
 service_expected = profile.get('runtime_service_sha256', {})
-if sdk_version == '5.0':
+if sdk_version in ['3.2', '4.0', '5.0'] or service_expected:
     assert set(service_expected) == set(['SpringBoard'])
     assert hashlib.sha256(open(service_path, 'rb').read()).hexdigest() == service_expected['SpringBoard']
 settings = plistlib.readPlist(os.path.join(sdk, 'SDKSettings.plist'))
@@ -43,10 +43,13 @@ assert settings['Version'] == sdk_version
 assert settings['CanonicalName'] == 'iphonesimulator' + sdk_version
 runtime = plistlib.readPlist(os.path.join(sdk, 'System/Library/CoreServices/SystemVersion.plist'))
 assert runtime['ProductVersion'] == sdk_version
+if sdk_version in ['3.2','4.0']:
+    assert runtime['ProductBuildVersion'] == profile['runtime_build']
+    assert profile['device_family'] == (2 if sdk_version=='3.2' else 1)
 native_frameworks = {}
 expected_frameworks = profile.get('runtime_framework_sha256', {})
 required_frameworks = ['Foundation', 'CoreFoundation', 'UIKit', 'OpenGLES']
-if sdk_version == '5.0':
+if sdk_version in ['3.2', '4.0', '5.0'] or expected_frameworks:
     assert set(expected_frameworks) == set(required_frameworks)
 for name, digest in expected_frameworks.items():
     assert name in required_frameworks
@@ -175,7 +178,7 @@ for item in manifest['apps']:
     environment['LONGREACH_ARTIFACT_RUN'] = artifact_run_id
     environment['TMPDIR'] = temporary + '/'
     environment['LONGREACH_DEVELOPER_DIR'] = developer_dir
-    if sdk_version == '5.0':
+    if expected_frameworks:
         environment['LONGREACH_TRACE_RUNTIME_LIBRARIES'] = '1'
     crashes_before = crash_report_snapshot()
     started = time.time()
@@ -241,9 +244,11 @@ for item in manifest['apps']:
     runtime_ok = 'qt_version' not in item or runtime_identity == [(item['qt_version'], item['qt_version'])]
     requests = re.findall(r'^SESSION_REQUEST sdk=(\S+) app=(.+)$', session_text, re.M)
     session_root_ok = requests == [(sdk_version, os.path.join(root, item['bundle']))]
+    if sdk_version == '3.2':
+        session_root_ok = session_root_ok and re.findall(r'^SESSION_DEVICE_FAMILY (\d+)$', session_text, re.M) == ['2']
     loaded_frameworks = {}
     loaded_ok = True
-    if sdk_version == '5.0':
+    if expected_frameworks:
         errors = open(stderr, 'rb').read() if os.path.isfile(stderr) else ''
         loaded = re.findall(r'^dyld: loaded: (.+)$', errors, re.M)
         for framework in required_frameworks:
@@ -255,7 +260,7 @@ for item in manifest['apps']:
             loaded_ok = loaded_ok and okay
     service_record = {}
     service_ok = True
-    if sdk_version == '5.0':
+    if service_expected:
         ps = subprocess.Popen(['/bin/ps', '-ax', '-o', 'uid=,pid=,command='], stdout=subprocess.PIPE)
         ps_text = ps.communicate()[0]
         matches = []

@@ -2,13 +2,33 @@
 <!-- Copyright (C) 2026 OpenKaryon -->
 # Experimental Qt4 on the legacy iOS Simulator
 
+## Research floor 3.2 and 4.3 regression
+
+The public recipes now build a completely fresh selected SDK and all eight
+common applications for original Simulator 3.2/7W367a (iPad family 2), with a
+fresh 4.3/8F192 regression (iPhone family 1). Each native matrix passed
+**359 PASS, 0 FAIL, 135 SKIP**, including the independently retained named checks,
+main/PID/natural termination, original framework/SpringBoard identities and
+rejection of a deliberately wrong expected Qt version. All 18 captured images
+were reviewed locally; QML rounded controls/popup backgrounds, OpenGL, shaped
+windows and ordinary captured widget/painting paths showed no new regression.
+
+Both builds used the same public recipe hashes and a real source-built Clang
+backport, without local recipe overrides, old Qt/runtime objects or LLVM IR
+rewriting. The 3.2 floor remains research: Simulator i386 only, with no claim
+for device ARM/signing, hardware, every interaction or full lifecycle behavior.
+OS process exit status remains unavailable; recorded main return, matching PID,
+natural termination and bounded crash observation are the measured contract.
+Raw logs, complete manifests and screenshots stay outside Git.
+
 ## Clean recipe qualification — 2026-12-05
 
 A fresh complete selected Qt4 SDK and all eight common clients repeated API 359/0/135, negative identity, original Apple runtime identities and seven ordinary GUI windows on Simulator4.3.
 See the [clean SDK/client recipes and scope](ios-legacy-build.md).
 Earlier checkpoints below refer to their original binaries and retain their
-coverage limits. This does not qualify device ARM/signing, hardware, earlier
-research floors or full lifecycle behavior.
+coverage limits. That earlier checkpoint did not qualify the new 3.2 floor;
+its later clean qualification is recorded above. Device ARM/signing, hardware
+and full lifecycle behavior remain unqualified.
 
 Qt4.8.7's original UIKit/QPA backend can build and run the same eight common
 `tests/` applications used on Android. LLVM21.1.8 compiles C++23 applications
@@ -101,12 +121,29 @@ The direct coordinator makes the inputs explicit (Python3 and Docker required):
 python scripts/build/ios-qt4/run.py --stage all --downloads /path/downloads --sdk-archive /path/iphonesim-sdk.tar.xz --sdk-sha256 <sha256> --host-archive /path/snow-host-inputs.tar.bz2 --host-manifest /path/snow-host-inputs.json
 ```
 
+`--sdk-version 3.2` selects the original SDK3.2 and matching deployment target;
+the default remains 4.3. The 3.2 profile selects iPad family 2 and records the
+original runtime build and framework/SpringBoard hashes. Set
+`--native-sdk-path /absolute/path/iPhoneSimulator3.2.sdk` when the native copy
+is outside `/Developer`. The Apple application data directory is a separate
+`--application-data-version` input, default 4.3 on Xcode3.2.6.
+
+For limited Docker disk space, `--storage ram --output /local/artifacts`
+builds in an executable RAM filesystem (28 GiB container limit by default).
+It preserves build state, including failures, under the explicit output path;
+`--stage examples` restores the SHA-checked state and verifies the installed
+SDK before and after building all eight clients. RAM state includes the
+original input SDK and stays local. Use `--memory-gb` to set the limit.
+No previous Qt object or target runtime is needed for a fresh SDK stage.
+
 `--stage sdk` and `--stage examples` split the phases. The Make equivalents
 are `qt4-ios-simulator` and `qt4-ios-simulator-examples`, with
 `LICENSE_PROFILE=gpl-enabled`, `IOS4_DOWNLOADS`, `IOS4_SDK`, `IOS4_SDK_SHA256`,
 `IOS4_HOST_ARCHIVE` and `IOS4_HOST_MANIFEST`. `IOS4_IMAGE`/`--image` selects a
 ready toolchain, `IOS_JOBS`/`--jobs` bounds concurrency, and `IOS_APPS`/`--apps`
 selects existing common app names. These targets remain outside `build-all`.
+Make also accepts `IOS4_VERSION`, `IOS4_STORAGE`, `IOS4_OUTPUT` and
+`IOS4_NATIVE_SDK_PATH` for the corresponding coordinator options.
 
 The SDK builds all44 common Qt4 patches, the shared QPA Qt3Support fix, the
 XmlPatterns/JavaScriptCore compiler fixes, and the explicit iOS patch series.
@@ -115,10 +152,10 @@ Clang host qmake/moc/rcc/uic. Portable printing remains enabled. Application
 sources, UI and checks stay under the existing `tests/`; packaging glue starts
 UIKit, then calls the unchanged shared main and records its return.
 
-Containers run offline with read-only source/SDK inputs. Input hashes and the
-image identity select a named SDK volume. The examples stage mounts the
-installed SDK read-only, verifies its headers/libraries/tools before and after
-use, and uses a separate build volume. Failed containers, logs and earlier
+Containers run offline with read-only source/SDK inputs. In volume mode, input
+hashes and the image identity select a named SDK volume, mounted read-only for
+the examples stage. Both storage modes verify installed headers/libraries/tools
+before and after use, and use a separate application workspace. Failed containers, logs and earlier
 outputs are preserved. `--cache-salt` can select a fresh cache explicitly;
 use the same value for both stages. The coordinator shares the project build
 lock. Do not mix the QPA plugin/libraries with an older SDK: the private QPA
@@ -127,7 +164,18 @@ interface gains a default-framebuffer query and requires a complete rebuild.
 The export under `artifacts/ios-qt4/<fingerprint>/examples-<run>/` contains the
 flat `.app` bundles, `payload.json`, actual Mach-O identities, build/source/SDK
 hashes, native launcher/collector and applicable licenses. It contains no Apple
-SDK files. Deployment target4.3 is an input, not proof of any lower OS floor.
+SDK files. A deployment target is an input, not proof of native compatibility.
+
+The 3.2 backports preserve original SDK bytes and type layouts. An external
+`sys/cdefs.h` overlay selects the unified iOS symbols because the original 3.2
+runtime rejects desktop UNIX2003/INODE64/1050 variants. The paired libc++
+allocation fallback covers missing pre4.0 `posix_memalign`; QtCore guards the
+later thread-name API, and UIKit falls back to one-point/one-pixel scaling.
+The actual Clang frontend emits the required legacy Objective-C vtable symbol;
+no LLVM IR rewriting is used. Frontend and C/Objective-C++ ABI controls run
+before the SDK build. UIKit allocates stencil after making its own context
+current. QtOpenGL uses internal RGBA for early Apple's IMG BGRA upload path;
+the common QML popup check verifies its real painted background color.
 
 ## Native execution and boundaries
 
@@ -193,7 +241,9 @@ modal, numeric entry/backspace, keyboard appearance/dismissal, navigation drag
 and advancing position/rotation/colour animation. Full gesture and background/
 resume qualification remains separate. Manual sessions closed through Quit Simulator do not
 prove a natural Qt menu exit. Physical devices, signing, ARM, hardware audio,
-camera/sensors/connectivity and iOS before4.3 remain unqualified. Qt3 had no
+camera/sensors/connectivity remain unqualified. The separate clean 3.2 research
+checkpoint above extends this older 4.3 result; untested earlier versions
+remain unqualified. Qt3 had no
 official iOS port from which to inherit an official floor. Do not infer device
 support or complete platform support from this Simulator profile. Existing
 Android coverage limits and unqualified hardware remain unchanged.

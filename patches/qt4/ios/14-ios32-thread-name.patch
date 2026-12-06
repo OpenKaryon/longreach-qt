@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: LGPL-2.1-only OR GPL-3.0-only
+# Copyright (C) 2026 OpenKaryon
+--- a/src/corelib/thread/qthread_unix.cpp
++++ b/src/corelib/thread/qthread_unix.cpp
+@@ -294,13 +294,13 @@
+ 
+ #ifndef QT_NO_THREAD
+ 
+-#if (defined(Q_OS_LINUX) || (defined(Q_OS_MAC) && MAC_OS_X_VERSION_MAX_ALLOWED >= MAC_OS_X_VERSION_10_6) || defined(Q_OS_QNX))
++#if (defined(Q_OS_LINUX) || (defined(Q_OS_MAC) && MAC_OS_X_VERSION_MAX_ALLOWED >= MAC_OS_X_VERSION_10_6 && (!defined(Q_OS_IOS) || __ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__ >= 40000)) || defined(Q_OS_QNX))
+ static void setCurrentThreadName(pthread_t threadId, const char *name)
+ {
+ #  if defined(Q_OS_LINUX) && !defined(QT_LINUXBASE)
+     Q_UNUSED(threadId);
+     prctl(PR_SET_NAME, (unsigned long)name, 0, 0, 0);
+-#  elif (defined(Q_OS_MAC) && MAC_OS_X_VERSION_MAX_ALLOWED >= MAC_OS_X_VERSION_10_6)
++#  elif (defined(Q_OS_MAC) && MAC_OS_X_VERSION_MAX_ALLOWED >= MAC_OS_X_VERSION_10_6 && (!defined(Q_OS_IOS) || __ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__ >= 40000))
+     Q_UNUSED(threadId);
+     if (QSysInfo::MacintoshVersion >= QSysInfo::MV_10_6)
+         pthread_setname_np(name);
+@@ -335,7 +335,7 @@
+     // ### TODO: allow the user to create a custom event dispatcher
+     createEventDispatcher(data);
+ 
+-#if (defined(Q_OS_LINUX) || (defined(Q_OS_MAC) && MAC_OS_X_VERSION_MAX_ALLOWED >= MAC_OS_X_VERSION_10_6) || defined(Q_OS_QNX))
++#if (defined(Q_OS_LINUX) || (defined(Q_OS_MAC) && MAC_OS_X_VERSION_MAX_ALLOWED >= MAC_OS_X_VERSION_10_6 && (!defined(Q_OS_IOS) || __ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__ >= 40000)) || defined(Q_OS_QNX))
+     // sets the name of the current thread.
+     QString objectName = thr->objectName();
+ 

@@ -1,0 +1,126 @@
+# SPDX-License-Identifier: LGPL-2.1-only OR GPL-3.0-only
+# Copyright (C) 2026 OpenKaryon
+--- a/src/plugins/platforms/uikit/quikitwindow.mm
++++ b/src/plugins/platforms/uikit/quikitwindow.mm
+@@ -54,23 +54,6 @@
+ 
+ #include <QtDebug>
+ 
+-static GLint stencilBits()
+-{
+-    static GLint bits;
+-    static bool initialized = false;
+-    if (!initialized) {
+-        glGetIntegerv(GL_STENCIL_BITS, &bits);
+-        initialized = true;
+-    }
+-    return bits;
+-}
+-
+-static GLint depthBits()
+-{
+-    // we can choose between GL_DEPTH24_STENCIL8_OES and GL_DEPTH_COMPONENT16
+-    return stencilBits() > 0 ? 24 : 16;
+-}
+-
+ class EAGLPlatformContext : public QPlatformGLContext
+ {
+ public:
+@@ -79,13 +62,13 @@
+     {
+         mFormat.setWindowApi(QPlatformWindowFormat::OpenGL);
+         mFormat.setSharedContext(shared);
+-        mFormat.setDepthBufferSize(depthBits());
++        mFormat.setDepthBufferSize(24);
+         mFormat.setAccumBufferSize(0);
+         mFormat.setRedBufferSize(8);
+         mFormat.setGreenBufferSize(8);
+         mFormat.setBlueBufferSize(8);
+         mFormat.setAlphaBufferSize(8);
+-        mFormat.setStencilBufferSize(stencilBits());
++        mFormat.setStencilBufferSize(8);
+         mFormat.setSamples(0);
+         mFormat.setSampleBuffers(false);
+         mFormat.setDoubleBuffer(true);
+@@ -93,7 +76,7 @@
+         mFormat.setRgba(true);
+         mFormat.setAlpha(true);
+         mFormat.setAccum(false);
+-        mFormat.setStencil(stencilBits() > 0);
++        mFormat.setStencil(true);
+         mFormat.setStereo(false);
+         mFormat.setDirectRendering(false);
+ 
+@@ -130,6 +113,14 @@
+             [mView setFrame:frame];
+         }
+         [mView makeCurrent];
++        // Query this context's completed drawable, never an unrelated context
++        // or the default framebuffer before it has attachments.
++        GLint depth = 0, stencil = 0;
++        glGetIntegerv(GL_DEPTH_BITS, &depth);
++        glGetIntegerv(GL_STENCIL_BITS, &stencil);
++        mFormat.setDepthBufferSize(depth);
++        mFormat.setStencilBufferSize(stencil);
++        mFormat.setStencil(stencil > 0);
+     }
+ 
+     void doneCurrent()
+@@ -236,6 +227,10 @@
+             glDeleteRenderbuffers(1, &mDepthRenderbuffer);
+             mDepthRenderbuffer = 0;
+         }
++        if (mStencilRenderbuffer) {
++            glDeleteRenderbuffers(1, &mStencilRenderbuffer);
++            mStencilRenderbuffer = 0;
++        }
+     }
+ }
+ 
+@@ -256,13 +251,30 @@
+ 
+         glGenRenderbuffers(1, &mDepthRenderbuffer);
+         glBindRenderbuffer(GL_RENDERBUFFER, mDepthRenderbuffer);
+-        if (stencilBits() > 0) {
+-            glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8_OES, mFramebufferWidth, mFramebufferHeight);
++        // GL_STENCIL_BITS describes the currently bound framebuffer; it is
++        // not a capability query. In particular it is zero before allocation
++        // in the original iOS 3.2 Simulator. Qt's GLES paint engine needs a
++        // stencil attachment for rounded rectangles and antialiased paths.
++        const char *extensions = reinterpret_cast<const char *>(glGetString(GL_EXTENSIONS));
++        const bool packed = QByteArray(extensions ? extensions : "").split(' ')
++            .contains("GL_OES_packed_depth_stencil");
++        glRenderbufferStorage(GL_RENDERBUFFER,
++            packed ? GL_DEPTH24_STENCIL8_OES : GL_DEPTH_COMPONENT16,
++            mFramebufferWidth, mFramebufferHeight);
++        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, mDepthRenderbuffer);
++        if (packed) {
+             glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_STENCIL_ATTACHMENT, GL_RENDERBUFFER, mDepthRenderbuffer);
+         } else {
+-            glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT16, mFramebufferWidth, mFramebufferHeight);
+-        }
+-        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, mDepthRenderbuffer);
++            glGenRenderbuffers(1, &mStencilRenderbuffer);
++            glBindRenderbuffer(GL_RENDERBUFFER, mStencilRenderbuffer);
++            glRenderbufferStorage(GL_RENDERBUFFER, GL_STENCIL_INDEX8, mFramebufferWidth, mFramebufferHeight);
++            glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_STENCIL_ATTACHMENT, GL_RENDERBUFFER, mStencilRenderbuffer);
++        }
++        GLint depth = 0, stencil = 0;
++        glGetIntegerv(GL_DEPTH_BITS, &depth);
++        glGetIntegerv(GL_STENCIL_BITS, &stencil);
++        qDebug("UIKit drawable: depth=%d stencil=%d packed=%d status=0x%x", depth, stencil,
++            int(packed), unsigned(glCheckFramebufferStatus(GL_FRAMEBUFFER)));
+ 
+         if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
+             NSLog(@"Failed to make complete framebuffer object %x", glCheckFramebufferStatus(GL_FRAMEBUFFER));
+--- a/src/plugins/platforms/uikit/quikitwindow.h
++++ b/src/plugins/platforms/uikit/quikitwindow.h
+@@ -59,7 +59,7 @@
+     GLint mFramebufferWidth;
+     GLint mFramebufferHeight;
+ 
+-    GLuint mFramebuffer, mColorRenderbuffer, mDepthRenderbuffer;
++    GLuint mFramebuffer, mColorRenderbuffer, mDepthRenderbuffer, mStencilRenderbuffer;
+ 
+     id delegate;
+     // ------- Text Input ----------

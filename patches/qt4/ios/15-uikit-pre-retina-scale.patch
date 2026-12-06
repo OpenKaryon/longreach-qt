@@ -1,0 +1,121 @@
+# SPDX-License-Identifier: LGPL-2.1-only OR GPL-3.0-only
+# Copyright (C) 2026 OpenKaryon
+--- a/src/plugins/platforms/uikit/quikitscreen.h
++++ b/src/plugins/platforms/uikit/quikitscreen.h
+@@ -46,6 +46,40 @@
+ 
+ #include <QtGui/QPlatformScreen>
+ 
++// iOS 3.2 has a fixed one-point/one-pixel backing scale.
++static inline CGFloat qtUIKitScreenScale(UIScreen *screen)
++{
++#if __IPHONE_OS_VERSION_MAX_ALLOWED >= 40000
++    if ([screen respondsToSelector:@selector(scale)])
++        return [screen scale];
++#else
++    (void)screen;
++#endif
++    return 1;
++}
++
++static inline CGFloat qtUIKitViewScale(UIView *view)
++{
++#if __IPHONE_OS_VERSION_MAX_ALLOWED >= 40000
++    if ([view respondsToSelector:@selector(contentScaleFactor)])
++        return [view contentScaleFactor];
++#else
++    (void)view;
++#endif
++    return 1;
++}
++
++static inline void qtUIKitSetViewScale(UIView *view, UIScreen *screen)
++{
++#if __IPHONE_OS_VERSION_MAX_ALLOWED >= 40000
++    if ([view respondsToSelector:@selector(setContentScaleFactor:)])
++        [view setContentScaleFactor:qtUIKitScreenScale(screen)];
++#else
++    (void)view;
++    (void)screen;
++#endif
++}
++
+ QT_BEGIN_NAMESPACE
+ 
+ class QUIKitScreen : public QPlatformScreen
+--- a/src/plugins/platforms/uikit/quikitscreen.mm
++++ b/src/plugins/platforms/uikit/quikitscreen.mm
+@@ -54,7 +54,7 @@
+ {
+     NSAutoreleasePool *pool = [[NSAutoreleasePool alloc] init];
+     CGRect bounds = [uiScreen() bounds];
+-    CGFloat scale = [uiScreen() scale];
++    CGFloat scale = qtUIKitScreenScale(uiScreen());
+     updateInterfaceOrientation();
+ 
+     m_format = QImage::Format_ARGB32_Premultiplied;
+@@ -90,7 +90,7 @@
+ void QUIKitScreen::updateInterfaceOrientation()
+ {
+     CGRect bounds = [uiScreen() bounds];
+-    CGFloat scale = [uiScreen() scale];
++    CGFloat scale = qtUIKitScreenScale(uiScreen());
+     switch ([[UIApplication sharedApplication] statusBarOrientation]) {
+     case UIInterfaceOrientationPortrait:
+     case UIInterfaceOrientationPortraitUpsideDown:
+--- a/src/plugins/platforms/uikit/quikitwindow.mm
++++ b/src/plugins/platforms/uikit/quikitwindow.mm
+@@ -120,7 +120,7 @@
+         // A QGLWidget viewport may be resized after its context was created.
+         // Allocate its drawable to the actual Qt paint-device pixel size.
+         const QSize pixels = mWindow->widget()->size();
+-        const CGFloat scale = [mView contentScaleFactor];
++        const CGFloat scale = qtUIKitViewScale(mView);
+         const CGSize wanted = CGSizeMake(qMax(1, pixels.width()) / scale,
+                                          qMax(1, pixels.height()) / scale);
+         if (!CGSizeEqualToSize([mView bounds].size, wanted)) {
+@@ -298,7 +298,7 @@
+ {
+     UITouch *touch = [touches anyObject];
+     CGPoint locationInView = [touch locationInView:self];
+-    CGFloat scaleFactor = [self contentScaleFactor];
++    CGFloat scaleFactor = qtUIKitViewScale(self);
+     QPoint local(qRound(locationInView.x * scaleFactor),
+                  qRound(locationInView.y * scaleFactor));
+     // Qt's global coordinates include the native window/status-bar offset.
+@@ -398,7 +398,7 @@
+ {
+     QPlatformWindow::setGeometry(rect);
+     if (!widget()->isWindow()) {
+-        const CGFloat scale = [mScreen->uiScreen() scale];
++        const CGFloat scale = qtUIKitScreenScale(mScreen->uiScreen());
+         const CGRect frame = CGRectMake(rect.x() / scale, rect.y() / scale,
+                                          rect.width() / scale, rect.height() / scale);
+         if (!CGSizeEqualToSize([mView bounds].size, frame.size))
+@@ -416,7 +416,7 @@
+             static_cast<const QUIKitWindow *>(parent));
+         nativeParent->ensureNativeWindow();
+         [nativeParent->nativeView() addSubview:mView];
+-        [mView setContentScaleFactor:[mScreen->uiScreen() scale]];
++        qtUIKitSetViewScale(mView, mScreen->uiScreen());
+         [mView setWindow:this];
+         setGeometry(geometry());
+     }
+@@ -464,7 +464,7 @@
+         // view
+         [mView deleteFramebuffer];
+         mView.frame = CGRectMake(0, 0, mWindow.bounds.size.width, mWindow.bounds.size.height); // fill
+-        [mView setContentScaleFactor:[mWindow.screen scale]];
++        qtUIKitSetViewScale(mView, mWindow.screen);
+         [mView setMultipleTouchEnabled:YES];
+         [mView setWindow:this];
+         [mWindow addSubview:mView];
+@@ -509,7 +509,7 @@
+         break;
+     }
+ 
+-    CGFloat scale = [mScreen->uiScreen() scale];
++    CGFloat scale = qtUIKitScreenScale(mScreen->uiScreen());
+     geom = QRect(geom.x() * scale, geom.y() * scale,
+                  geom.width() * scale, geom.height() * scale);
+ 

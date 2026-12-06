@@ -3,9 +3,15 @@
 # Copyright (C) 2026 OpenKaryon
 """Export existing common app bundles with the legacy native collector."""
 from pathlib import Path
-import hashlib, json, shutil, sys, uuid
+import hashlib, json, os, plistlib, shutil, sys, uuid
 source=Path('/apps/build');out=Path(sys.argv[1] if len(sys.argv)>1 else '/apps/export');repo=Path('/repo')
 out.mkdir()
+inputs=json.loads(Path('/build/sdk-inputs.json').read_text())
+version=inputs.get('sdk_version','4.3')
+sdk=Path('/build/sdk')/('iPhoneSimulator'+version+'.sdk')
+settings=plistlib.loads((sdk/'SDKSettings.plist').read_bytes())
+runtime=plistlib.loads((sdk/'System/Library/CoreServices/SystemVersion.plist').read_bytes())
+assert settings['Version']==runtime['ProductVersion']==version
 build=json.loads((source/'build.json').read_text())
 counts={'graphics-gallery':[32,0,0],'widgets-gallery':[139,0,10],
         'quick-qml-gallery':[32,0,0],'painting-lab':[17,0,0],
@@ -30,12 +36,23 @@ for path in [repo/'scripts/run/ios-legacy/guest-run.py',repo/'scripts/run/ios-le
 shutil.copytree(repo/'scripts/run/ios-legacy/iossim-reference',out/'iossim-reference')
 licenses=out/'licenses';licenses.mkdir()
 for component in ['libcxx','libcxxabi','compiler-rt']:
-    shutil.copyfile(Path('/build/llvm-source')/component/'LICENSE.TXT',licenses/(component+'-LICENSE.txt'))
+    source_license=Path('/build/licenses')/(component+'-LICENSE.txt')
+    if not source_license.exists():source_license=Path('/build/llvm-source')/component/'LICENSE.TXT'
+    shutil.copyfile(source_license,licenses/(component+'-LICENSE.txt'))
 for path in Path('/build/qt-source-complete').glob('LICENSE*'):
     if path.is_file():shutil.copyfile(path,licenses/('Qt-'+path.name))
 files={p.relative_to(out).as_posix():hashlib.sha256(p.read_bytes()).hexdigest()
        for p in sorted(out.rglob('*')) if p.is_file()}
-manifest={'payload_id':uuid.uuid4().hex,'scope':'Same common Qt4 apps on i386 Simulator4.3; native qualification is separate. OS process exit code is unavailable; main return/PID/lifecycle are recorded.',
+manifest={'payload_id':uuid.uuid4().hex,'scope':'Same common Qt4 apps on i386 Simulator'+version+'; native qualification is separate. OS process exit code is unavailable; main return/PID/lifecycle are recorded.',
           'continue_after_failure':True,'files':files,'apps':apps}
+manifest['simulator_profile']={
+    'sdk_version':version,'runtime_build':runtime['ProductBuildVersion'],
+    'sdk_path':os.environ.get('IOS_NATIVE_SDK_PATH','/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator'+version+'.sdk'),
+    'developer_directory':os.environ.get('IOS_NATIVE_DEVELOPER_DIRECTORY','/Developer'),
+    'application_data_version':os.environ.get('IOS_APPLICATION_DATA_VERSION','4.3'),
+    'device_family':2 if version=='3.2' else 1,
+    'runtime_service_sha256':{'SpringBoard':hashlib.sha256((sdk/'System/Library/CoreServices/SpringBoard.app/SpringBoard').read_bytes()).hexdigest()},
+    'runtime_framework_sha256':{name:hashlib.sha256((sdk/('System/Library/Frameworks/'+name+'.framework/'+name)).read_bytes()).hexdigest()
+                              for name in ['Foundation','CoreFoundation','UIKit','OpenGLES']}}
 (out/'payload.json').write_text(json.dumps(manifest,indent=2)+'\n')
 print('Exported',len(apps),'common applications and native collector')

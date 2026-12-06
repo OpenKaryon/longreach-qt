@@ -13,8 +13,9 @@ int next_count() { return ++state.count; }
 EOF
 "$compiler" --version > "$out/compiler-version.txt"
 sha256sum "$compiler" > "$out/compiler-sha256.txt"
-for configuration in ios4-emulated mac104-emulated ios10-native ios17-native; do
+for configuration in ios32-emulated ios4-emulated mac104-emulated ios10-native ios17-native; do
     case "$configuration" in
+        ios32-emulated) target=i386-apple-ios3.2-simulator; flags=(-femulated-tls);;
         ios4-emulated) target=i386-apple-ios4.3-simulator; flags=(-femulated-tls);;
         mac104-emulated) target=i386-apple-macosx10.4; flags=(-femulated-tls);;
         ios10-native) target=i386-apple-ios10.0-simulator; flags=(-fno-emulated-tls);;
@@ -42,3 +43,21 @@ if "$compiler" --target=i386-apple-ios4.3-simulator -std=c++23 -fno-emulated-tls
 fi
 grep -q 'thread-local storage is not supported' "$out/ios4-native-rejected.log"
 echo 'PASS: explicit emulated TLS and destructor calls for iOS4.3 and macOS10.4; native TLS retained for iOS10/17; iOS4.3 native TLS rejected'
+
+# Check both class and metaclass metadata with the actual compiler binary.
+cat > "$out/legacy-vtable.m" <<'EOF'
+__attribute__((objc_root_class)) @interface VtableControl @end
+@implementation VtableControl @end
+EOF
+for target in i386-apple-ios3.2-simulator i386-apple-ios4.3-simulator arm64-apple-ios17.2-simulator x86_64-apple-macosx10.6; do
+    "$compiler" --target="$target" -S -emit-llvm "$out/legacy-vtable.m" -o "$out/$target-vtable.ll"
+done
+python3 - <<'PY'
+from pathlib import Path
+for path in Path('/build/frontend-checks').glob('*-vtable.ll'):
+    text=path.read_text()
+    legacy='ios3.2' in path.name or 'macosx10.6' in path.name
+    assert text.count('ptr @_objc_empty_cache, ptr @_objc_empty_vtable') == (2 if legacy else 0),path
+    if not legacy: assert '@_objc_empty_vtable' not in text,path
+print('PASS: actual Clang class/metaclass legacy vtables for iOS3.2 and macOS10.6; iOS4.3 and modern ARM64 unchanged')
+PY

@@ -55,7 +55,7 @@ $(eval $(call ios-simulator-target,qt5-ios-simulator,qt5))
 $(eval $(call ios-simulator-target,qt6-ios-simulator,qt6))
 
 
-# Legacy Qt4 uses the same shared apps, with a separate i386/SDK4.3 kit.
+# Legacy Qt4 uses the same shared apps, with original i386 SDK3.2/4.3 kits.
 IOS4_DOWNLOADS ?= $(DOWNLOAD_DIR)
 IOS4_IMAGE ?= qt4-ios-i386-llvm21:toolchain
 IOS4_SDK ?=
@@ -63,7 +63,13 @@ IOS4_SDK_SHA256 ?=
 IOS4_HOST_ARCHIVE ?=
 IOS4_HOST_MANIFEST ?=
 IOS4_CACHE_SALT ?=
+IOS4_VERSION ?= 4.3
+IOS4_STORAGE ?= volume
+IOS4_OUTPUT ?=
+IOS4_NATIVE_SDK_PATH ?=
 IOS4_OPTIONS = --downloads "$(IOS4_DOWNLOADS)" --image "$(IOS4_IMAGE)" --jobs "$(IOS_JOBS)" --license-profile "$(LICENSE_PROFILE)" \
+ --sdk-version "$(IOS4_VERSION)" --storage "$(IOS4_STORAGE)" $(if $(IOS4_OUTPUT),--output "$(IOS4_OUTPUT)",) \
+ $(if $(IOS4_NATIVE_SDK_PATH),--native-sdk-path "$(IOS4_NATIVE_SDK_PATH)",) \
  $(if $(IOS4_SDK),--sdk-archive "$(IOS4_SDK)",) $(if $(IOS4_SDK_SHA256),--sdk-sha256 "$(IOS4_SDK_SHA256)",) \
  $(if $(IOS4_HOST_ARCHIVE),--host-archive "$(IOS4_HOST_ARCHIVE)",) $(if $(IOS4_HOST_MANIFEST),--host-manifest "$(IOS4_HOST_MANIFEST)",) $(if $(IOS4_CACHE_SALT),--cache-salt "$(IOS4_CACHE_SALT)",)
 .PHONY: qt4-ios-simulator-toolchain qt4-ios-simulator qt4-ios-simulator-examples

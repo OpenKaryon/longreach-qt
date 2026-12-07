@@ -121,6 +121,42 @@ class DonutArtifacts(unittest.TestCase):
         (self.root / 'sdk-image-id.txt').write_text(IMAGE + '\n')
         return name
 
+    def test_sdk_reuse_keeps_original_producer_when_only_head_or_client_inputs_change(self):
+        self.seed_installed_sdk()
+        spec = importlib.util.spec_from_file_location('reuse_api4_sdk', ROOT / 'scripts/build/qt4-android/api4-sdk.py')
+        helper = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(helper)
+        current = {'inputs': donut.inputs(self.repo, self.inputs), 'git_head': 'new-client-commit'}
+        current['inputs']['sources']['tests/client-only.cpp'] = 'a' * 64
+        before = {p.name: p.read_bytes() for p in self.root.iterdir() if p.is_file()}
+        with patch.object(helper, 'load', return_value=donut):
+            binding = helper.check_generation(self.root, current, IMAGE)
+        self.assertEqual(binding['sdk_image_id'], IMAGE)
+        self.assertEqual(before, {p.name: p.read_bytes() for p in self.root.iterdir() if p.is_file()})
+
+    def test_sdk_reuse_rejects_pending_producer_drift_wrong_image_and_changed_receipt(self):
+        source = self.seed_installed_sdk()
+        spec = importlib.util.spec_from_file_location('reuse_api4_sdk', ROOT / 'scripts/build/qt4-android/api4-sdk.py')
+        helper = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(helper)
+        current = {'inputs': donut.inputs(self.repo, self.inputs)}
+        with patch.object(helper, 'load', return_value=donut):
+            with self.assertRaisesRegex(ValueError, 'image identity'):
+                helper.check_generation(self.root, current, 'sha256:' + 'e' * 64)
+            marker = self.root / 'api4-sdk-in-progress.json'
+            marker.write_text('{"status":"publishing"}')
+            with self.assertRaisesRegex(ValueError, 'incomplete'):
+                helper.check_generation(self.root, current, IMAGE)
+            marker.unlink()
+            changed = json.loads(json.dumps(current))
+            changed['inputs']['sources'][source] = '0' * 64
+            with self.assertRaisesRegex(ValueError, 'differs from captured'):
+                helper.check_generation(self.root, changed, IMAGE)
+            manifest = self.root / 'sdk-manifest.json'
+            manifest.write_bytes(manifest.read_bytes() + b'\n')
+            with self.assertRaisesRegex(ValueError, 'receipt changed'):
+                helper.check_generation(self.root, current, IMAGE)
+
     def test_shared_android_header_change_or_removal_invalidates_native_promotion(self):
         relative = 'tests/android/atomic-cow.h'
         header = self.repo / relative

@@ -23,54 +23,52 @@ if ($Mode -eq 'sdk') {
     $flags=@(Get-AndroidDockerBuildFlags -NoCache:$NoCache -DockerBuildFlagsJson $DockerBuildFlagsJson)
     Assert-AndroidNoEmulatorRunning -Message 'Stop the Android emulator before compiling the API4 SDK'
     $root=(New-Item -ItemType Directory -Force -Path $OutputDirectory).FullName
-    $pending=Join-Path $root 'api4-sdk-in-progress.json'
-    if ((Test-Path -LiteralPath $pending) -or (Test-Path -LiteralPath "$root/sdk-image-id.txt")) {
-        throw 'Preserve the previous SDK generation and choose a fresh output directory'
-    }
+    . "$PSScriptRoot/api4-sdk-generation.ps1"
     $lease=Enter-AndroidArtifactLock $root
     $jobsFile=$null
-    $started=$false
+    $pending=$null
     try {
-        if ((Test-Path -LiteralPath $pending) -or (Test-Path -LiteralPath "$root/sdk-image-id.txt")) {
-            throw 'Preserve the previous SDK generation and choose a fresh output directory'
+        $attempt=(New-Item -ItemType Directory -Path (Join-Path $root ('sdk-attempts/'+[guid]::NewGuid().ToString('N')))).FullName
+        $pending=Join-Path $attempt 'api4-sdk-in-progress.json'
+        [IO.File]::WriteAllText($pending,(@{schema_version=1;status='building';sdk_image=$SdkImage}|ConvertTo-Json),[Text.UTF8Encoding]::new($false))
+        Invoke-DonutCommand python @("$PSScriptRoot/api4-sdk.py",'capture-source','--repo',$repo,'--input-directory',$inputs,'--snapshot',"$attempt/sdk-source-inputs.json")
+        if ($flags.Count -eq 0 -and (Test-Api4SdkReusable $root "$attempt/sdk-source-inputs.json" $SdkImage)) {
+            Invoke-DonutCommand python @("$PSScriptRoot/api4-sdk.py",'compare-source','--repo',$repo,'--input-directory',$inputs,'--snapshot',"$attempt/sdk-source-inputs.json")
+            [IO.File]::WriteAllText("$attempt/sdk-attempt.json",(@{schema_version=1;status='reused';sdk_image=$SdkImage}|ConvertTo-Json),[Text.UTF8Encoding]::new($false))
+            [IO.File]::Delete($pending)
+            Write-Output 'Reused the checked installed API4 SDK; original producer metadata unchanged'
+            return
         }
-        [IO.File]::WriteAllText($pending,(@{schema_version=1;status='building';sdk_image=$SdkImage} | ConvertTo-Json),[Text.UTF8Encoding]::new($false))
-        $started=$true
-        Invoke-DonutCommand python @("$PSScriptRoot/api4-sdk.py",'capture-source','--repo',$repo,'--input-directory',$inputs,'--snapshot',"$root/sdk-source-inputs.json")
         $jobsFile=New-AndroidBuildJobsFile $ParallelJobs
         Invoke-DonutCommand docker (@('build') + $flags + @('--platform','linux/amd64','--progress','plain','--target','api4-sdk',
             '--build-context',"android-api4-inputs=$inputs",'--secret',"id=longreach-jobs,src=$jobsFile",'--file',"$repo/docker/qt4/android/Dockerfile",'--tag',$SdkImage,$repo))
-        Invoke-DonutCommand python @("$PSScriptRoot/api4-sdk.py",'compare-source','--repo',$repo,'--input-directory',$inputs,'--snapshot',"$root/sdk-source-inputs.json")
+        Invoke-DonutCommand python @("$PSScriptRoot/api4-sdk.py",'compare-source','--repo',$repo,'--input-directory',$inputs,'--snapshot',"$attempt/sdk-source-inputs.json")
         $image=(Invoke-DonutCommand docker @('image','inspect','--format','{{json .}}',$SdkImage)) | ConvertFrom-Json
-        $labels=$image.Config.Labels
-        if ($image.Id -notmatch '^sha256:[0-9a-f]{64}$' -or $image.Os -ne 'linux' -or $image.Architecture -ne 'amd64' -or
-            $labels.'org.openkaryon.longreach-qt.version' -ne '4.8.7' -or
-            $labels.'org.openkaryon.longreach-qt.compiler' -ne 'LLVM 21.1.8' -or
-            $labels.'org.openkaryon.longreach-qt.platform' -ne 'android-donut-armeabi' -or
-            $labels.'org.openkaryon.longreach-qt.android-api' -ne '4') {
-            throw 'The built image is not the installed Qt4 API4 armeabi SDK'
-        }
+        Assert-Api4SdkImage $image
         $container=((Invoke-DonutCommand docker @('create',$image.Id)) -join '').Trim()
         if ($container -notmatch '^[0-9a-f]{64}$') { throw 'Invalid SDK export container identity' }
         try {
-            Invoke-DonutCommand docker @('cp',"${container}:/opt/qt4-android-armeabi-llvm/longreach-reports/api4-sdk.json","$root/sdk-manifest.json")
-            Invoke-DonutCommand docker @('cp',"${container}:/opt/qt4-android-armeabi-llvm/longreach-reports/qmake-query.txt","$root/sdk-qmake-query.txt")
+            Invoke-DonutCommand docker @('cp',"${container}:/opt/qt4-android-armeabi-llvm/longreach-reports/api4-sdk.json","$attempt/sdk-manifest.json")
+            Invoke-DonutCommand docker @('cp',"${container}:/opt/qt4-android-armeabi-llvm/longreach-reports/qmake-query.txt","$attempt/sdk-qmake-query.txt")
         } finally { Invoke-DonutCommand docker @('rm',$container) | Out-Null }
-        $report=Get-Content -LiteralPath "$root/sdk-manifest.json" -Raw | ConvertFrom-Json
+        $report=Get-Content -LiteralPath "$attempt/sdk-manifest.json" -Raw | ConvertFrom-Json
         if ($report.api -ne 4 -or $report.abi -ne 'armeabi' -or $report.qt -ne '4.8.7' -or $report.runtime_linkage -ne 'static') {
             throw 'Exported SDK report is not the API4 static SDK'
         }
-        Invoke-DonutCommand python @("$PSScriptRoot/api4-sdk.py",'check-source-binding','--manifest',"$root/sdk-manifest.json",'--snapshot',"$root/sdk-source-inputs.json")
+        Invoke-DonutCommand python @("$PSScriptRoot/api4-sdk.py",'check-source-binding','--manifest',"$attempt/sdk-manifest.json",'--snapshot',"$attempt/sdk-source-inputs.json")
         $result=[ordered]@{schema_version=1;sdk_image=$SdkImage;sdk_image_id=$image.Id;
-            sdk_manifest_sha256=(Get-FileHash "$root/sdk-manifest.json" -Algorithm SHA256).Hash.ToLowerInvariant();
-            sdk_source_inputs_sha256=(Get-FileHash "$root/sdk-source-inputs.json" -Algorithm SHA256).Hash.ToLowerInvariant();
+            sdk_generation_directory=[IO.Path]::GetRelativePath($root,$attempt).Replace('\','/');
+            sdk_manifest_sha256=(Get-FileHash "$attempt/sdk-manifest.json" -Algorithm SHA256).Hash.ToLowerInvariant();
+            sdk_source_inputs_sha256=(Get-FileHash "$attempt/sdk-source-inputs.json" -Algorithm SHA256).Hash.ToLowerInvariant();
             qt='4.8.7';api=4;abi='armeabi';guest_qualification=$false}
-        [IO.File]::WriteAllText("$root/sdk-generation.json",($result|ConvertTo-Json)+"`n",[Text.UTF8Encoding]::new($false))
-        [IO.File]::WriteAllText("$root/sdk-image-id.txt",$image.Id+"`n",[Text.UTF8Encoding]::new($false))
+        [IO.File]::WriteAllText("$attempt/sdk-generation.json",($result|ConvertTo-Json)+"`n",[Text.UTF8Encoding]::new($false))
+        [IO.File]::WriteAllText("$attempt/sdk-image-id.txt",$image.Id+"`n",[Text.UTF8Encoding]::new($false))
+        Publish-Api4SdkGeneration $root $attempt
+        [IO.File]::WriteAllText("$attempt/sdk-attempt.json",(@{schema_version=1;status='complete';sdk_image_id=$image.Id}|ConvertTo-Json),[Text.UTF8Encoding]::new($false))
         [IO.File]::Delete($pending)
-        Write-Output 'Installed API4 SDK generation recorded; guest qualification is still separate'
+        Write-Output 'Installed API4 SDK generation recorded; previous metadata and attempts preserved; guest qualification is separate'
     } catch {
-        if ($started -and (Test-Path -LiteralPath $pending)) {
+        if ($pending -and (Test-Path -LiteralPath $pending)) {
             [IO.File]::WriteAllText($pending,(@{schema_version=1;status='failed';sdk_image=$SdkImage;error=$_.Exception.Message}|ConvertTo-Json),[Text.UTF8Encoding]::new($false))
         }
         throw

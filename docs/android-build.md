@@ -104,6 +104,10 @@ batch examples explicitly schedule SDK then `-examples`, producing APKs.
 A failed step fails that target. Guests are never launched. Logs and
 summaries use the existing `artifacts/qt<N>-android-.../` output directories.
 Image tags, installed prefixes and previous result records are unchanged.
+API4 SDK repeats verify and reuse a matching installed generation; forced or
+changed-source rebuilds preserve old metadata and failed attempts under
+`sdk-attempts/`. A previous failed SDK attempt no longer blocks the fixed
+artifact directory used by make and build-all.
 
 Android jobs run alone even with `--jobs` / `BUILD_ALL_JOBS` greater than
 one, protecting shared host tools; desktop parallelism is retained.

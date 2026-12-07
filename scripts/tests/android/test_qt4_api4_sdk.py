@@ -187,6 +187,17 @@ class Api4Sdk(unittest.TestCase):
             link = next(line for line in text.splitlines() if line.startswith('QMAKE_PRL_LIBS'))
             self.assertNotIn('/work/', link)
             self.assertIn('QMAKE_PRL_BUILD_DIR = /work/qt4-donut-quick', text)
+        libtool = self.prefix / 'lib/libQtCore.la'
+        libtool.write_text("dependency_libs='-L/work/qt4-donut-quick/lib -L/work/runtime-build/lib -lQtCore'\n"
+                           "libdir='/work/qtquick-donut-sdk/lib'\n")
+        sdk.normalize_metadata(self.prefix, Path(sdk.RUNTIME))
+        self.assertIn("libdir='" + sdk.SDK + "/lib'", libtool.read_text())
+        self.assertIn('-L' + sdk.RUNTIME + '/lib', libtool.read_text())
+        self.assertNotIn('/work/', libtool.read_text())
+        libtool.write_text("dependency_libs='-L/work/unexported-component/lib'\n")
+        with self.assertRaisesRegex(ValueError, 'build-tree link input'):
+            sdk.normalize_metadata(self.prefix, Path(sdk.RUNTIME))
+        libtool.unlink()
         path = self.prefix / names[0]
         before = path.read_bytes()
         with self.assertRaisesRegex(ValueError, 'declared installed runtime'):

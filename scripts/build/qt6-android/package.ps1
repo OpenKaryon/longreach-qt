@@ -33,22 +33,23 @@ if (!$JavaTools) { $JavaTools = Get-AndroidPackagingJava }
 # Stage outside the artifact root so long QML plugin names remain accessible.
 $workParent = [IO.Path]::TrimEndingDirectorySeparator(
     (Resolve-Path -LiteralPath ([IO.Path]::GetTempPath())).Path)
-$work = (New-Item -ItemType Directory -Path (Join-Path $workParent ("lqt6-" + [guid]::NewGuid()))).FullName
-$keyStore = Initialize-AndroidExamplesKey $OutputDirectory $javaTools
-$appName = [IO.Path]::GetFileNameWithoutExtension($NativeLibrary)
-if (!$appName.StartsWith('lib') -or !$appName.EndsWith("_$Abi")) {
-    throw "Expected lib<application>_$Abi.so."
-}
-$appName = $appName.Substring(3, $appName.Length - 3 - ("_$Abi").Length)
-$apk = Join-Path $OutputDirectory "$appName.apk"
-if (Test-Path -LiteralPath $apk) {
-    if ([IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($apk)) -ne $OutputDirectory) {
-        throw 'Unexpected APK output path'
-    }
-    Save-AndroidApkHistory -Apk $apk -HistoryDirectory "$OutputDirectory/previous"
-}
-
+$work = Join-Path $workParent ("lqt6-" + [guid]::NewGuid())
 try {
+    New-Item -ItemType Directory -Path $work | Out-Null
+    $keyStore = Initialize-AndroidExamplesKey $OutputDirectory $javaTools
+    $appName = [IO.Path]::GetFileNameWithoutExtension($NativeLibrary)
+    if (!$appName.StartsWith('lib') -or !$appName.EndsWith("_$Abi")) {
+        throw "Expected lib<application>_$Abi.so."
+    }
+    $appName = $appName.Substring(3, $appName.Length - 3 - ("_$Abi").Length)
+    $apk = Join-Path $OutputDirectory "$appName.apk"
+    if (Test-Path -LiteralPath $apk) {
+        if ([IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($apk)) -ne $OutputDirectory) {
+            throw 'Unexpected APK output path'
+        }
+        Save-AndroidApkHistory -Apk $apk -HistoryDirectory "$OutputDirectory/previous"
+    }
+
     New-Item -ItemType Directory -Force -Path "$work/lib/$Abi", "$work/classes", "$work/generated", "$work/res/values" | Out-Null
     Get-ChildItem -LiteralPath "$QtSdk/src/android/java/res" | Copy-Item -Destination "$work/res" -Recurse -Force
     if ($DeploymentDirectory) {
@@ -176,9 +177,13 @@ try {
         Pop-Location
     }
 } finally {
-    $resolved = (Resolve-Path -LiteralPath $work).Path
-    if ([IO.Path]::GetDirectoryName($resolved) -eq $workParent -and
-            $resolved -eq [IO.Path]::GetFullPath($work)) {
+    # The unique absolute path is known even if creation failed or a tool
+    # already removed it. Resolve-Path would mask that original failure.
+    $resolved = [IO.Path]::GetFullPath($work)
+    if ([IO.Path]::GetDirectoryName($resolved) -ne $workParent) {
+        throw 'Unexpected Qt6 packaging cleanup path'
+    }
+    if (Test-Path -LiteralPath $resolved) {
         Remove-Item -LiteralPath $resolved -Recurse -Force
     }
 }

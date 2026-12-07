@@ -113,7 +113,7 @@ def normalize_metadata(prefix, runtime):
                     '/work/builtins-build/compiler-rt/lib/linux': RUNTIME + '/lib'}
     for path in prefix.rglob('*'):
         if (not path.is_file() or path.relative_to(prefix).parts[0] == 'mkspecs' or
-                path.suffix not in ('.prl', '.pc', '.pri')):
+                path.suffix not in ('.prl', '.pc', '.pri', '.la')):
             continue
         text = path.read_text(encoding='utf-8')
         for old, new in replacements.items():
@@ -121,7 +121,7 @@ def normalize_metadata(prefix, runtime):
         if text != path.read_text(encoding='utf-8'):
             path.write_text(text, encoding='utf-8')
         for line in text.splitlines():
-            if line.startswith('QMAKE_PRL_LIBS') and '/work/' in line:
+            if line.startswith(('QMAKE_PRL_LIBS', 'dependency_libs=', 'libdir=')) and '/work/' in line:
                 raise ValueError('Installed library still uses a build-tree link input: ' + str(path))
 
 
@@ -212,9 +212,17 @@ def check_source_binding(manifest, snapshot):
     return True
 
 
+def check_generation(root, snapshot, image):
+    # Reuse the same installed-SDK identity, hashes and source binding checked
+    # by clients. Keep the original producer snapshot; ignore only a different
+    # Git HEAD/client-only inputs that are outside the SDK recipe dependency set.
+    donor = load('donut-artifacts')
+    return donor.installed_sdk_binding(root, image=image, current_inputs=snapshot['inputs'])
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('action', choices=('seal', 'verify', 'capture-source', 'compare-source', 'normalize-metadata', 'check-source-binding'))
+    p.add_argument('action', choices=('seal', 'verify', 'capture-source', 'compare-source', 'normalize-metadata', 'check-source-binding', 'check-generation'))
     p.add_argument('--prefix', type=Path, default=Path(SDK))
     p.add_argument('--runtime', type=Path, default=Path(RUNTIME))
     p.add_argument('--repo', type=Path, default=Path('/repo'))
@@ -223,7 +231,15 @@ def main():
     p.add_argument('--input-directory', type=Path)
     p.add_argument('--snapshot', type=Path)
     p.add_argument('--manifest', type=Path)
+    p.add_argument('--root', type=Path)
+    p.add_argument('--sdk-image-id')
     a = p.parse_args()
+    if a.action == 'check-generation':
+        if not a.root or not a.snapshot or not a.sdk_image_id:
+            p.error('generation reuse requires --root, --snapshot and --sdk-image-id')
+        check_generation(a.root, json.loads(a.snapshot.read_text(encoding='utf-8-sig')), a.sdk_image_id)
+        print('API4 installed SDK generation reuse: PASS (not guest qualification)')
+        return
     if a.action == 'check-source-binding':
         if not a.manifest or not a.snapshot:
             p.error('source binding requires --manifest and --snapshot')

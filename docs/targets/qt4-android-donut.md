@@ -116,9 +116,19 @@ It selects the separate `api4-sdk` Docker stage and image
 `longreach-qt4-android-donut-armeabi:llvm21`. The original
 `longreach-qt4-android-donut:llvm21` tag remains reserved for shared host tools;
 the no-mode combined recipe and `qt4-android-arm-legacy` interface stay intact.
-Use a fresh output directory for each SDK generation so failed source captures
-and earlier identities remain available. Custom `-InputDirectory` archives are
-read through a separate BuildKit context.
+Repeated SDK calls reuse a completed generation only after its image identity,
+receipt hashes and current SDK recipe/archive binding pass. The original
+producer snapshot is retained even when Git HEAD or client-only inputs change.
+`-NoCache` or explicit build flags request a new attempt. Changed/missing SDK
+inputs also produce a new attempt; previous ready metadata is preserved before
+publication. Custom `-InputDirectory` archives use a separate BuildKit context.
+
+Each invocation records `sdk-attempts/<id>/`; failed attempts and legacy failed
+markers remain available. A failed replacement leaves the prior ready metadata
+unchanged. Publication uses a pending marker and per-file atomic replacement;
+partial publication blocks consumers until a complete SDK is published. The
+current `sdk-generation.json` records its generation directory. These host
+routing/identity regressions do not qualify a new Donut guest run.
 
 The installed prefix `/opt/qt4-android-armeabi-llvm` supplies headers, host
 qmake/moc/rcc/uic, eight selected static Qt modules, raster/QML plugins and

@@ -5,7 +5,7 @@ param([string]$RepoRoot=(Resolve-Path "$PSScriptRoot/../../..").Path)
 $ErrorActionPreference='Stop'
 $parent=(New-Item -ItemType Directory -Force "$RepoRoot/build/fixtures").FullName
 $fixture=Join-Path $parent ('api4-sdk-modes-'+[guid]::NewGuid().ToString('N'))
-$state=@{Calls=[Collections.Generic.List[object]]::new();Busy=$false;Changed=$false;Wrong=$false;Root='';Secret='';SourceBytes='';RejectNative=$false;ClientBusy=$false}
+$state=@{Calls=[Collections.Generic.List[object]]::new();Busy=$false;Changed=$false;Wrong=$false;Root='';Secret='';SourceBytes='';RejectNative=$false;ClientBusy=$false;RejectReuse=$false;FailBuild=$false}
 function Assert-Api4Sdk([bool]$Value,[string]$Message) { if (!$Value) { throw $Message } }
 function Get-Process { param($Name,$ErrorAction) if ($state.Busy) { [pscustomobject]@{Name='emulator-arm'} } }
 function python {
@@ -13,6 +13,7 @@ function python {
     $state.Calls.Add(@('python')+$Arguments)
     $global:LASTEXITCODE=0
     if ($Arguments[1] -eq 'check-native' -and $state.RejectNative) { $global:LASTEXITCODE=9; return }
+    if ($Arguments[1] -eq 'check-generation' -and $state.RejectReuse) { $global:LASTEXITCODE=11; return }
     if ($Arguments[1] -eq 'capture-source') {
         $path=$Arguments[[Array]::IndexOf($Arguments,'--snapshot')+1]
         [IO.File]::WriteAllText($path,'{"inputs":{"fixture":"source bytes"},"git_head":"recording fixture"}')
@@ -25,6 +26,7 @@ function docker {
     $global:LASTEXITCODE=0
     switch ($Arguments[0]) {
         'build' {
+            if ($state.FailBuild) { $global:LASTEXITCODE=5;return }
             $secret=$Arguments[[Array]::IndexOf($Arguments,'--secret')+1]
             $state.Secret=($secret -replace '^id=longreach-jobs,src=','')
             Assert-Api4Sdk ([IO.File]::ReadAllText($state.Secret).Trim() -eq '3') 'SDK jobs were not forwarded through the normal secret'
@@ -78,16 +80,55 @@ try {
     Assert-Api4Sdk (!(Test-Path "$($state.Root)/api4-sdk-in-progress.json")) 'Successful SDK retained a pending marker'
     $generation=Get-Content "$($state.Root)/sdk-generation.json" -Raw | ConvertFrom-Json
     Assert-Api4Sdk ($generation.sdk_image_id -eq ('sha256:'+('a'*64)) -and $generation.guest_qualification -eq $false) 'SDK identity or qualification scope changed'
+    $original=[IO.File]::ReadAllBytes("$($state.Root)/sdk-generation.json")
+    $snapshotHash=(Get-FileHash "$($state.Root)/sdk-source-inputs.json").Hash
     $calls=$state.Calls.Count
-    Fail-Api4Sdk 'fresh' 'fresh output directory'
-    Assert-Api4Sdk ($state.Calls.Count -eq $calls) 'Completed generation was rebuilt/overwritten'
+    Invoke-Api4Sdk 'fresh'
+    $reuse=@($state.Calls | Select-Object -Skip $calls)
+    Assert-Api4Sdk (@($reuse | Where-Object { $_[0] -eq 'docker' -and $_[1] -in 'build','create','cp' }).Count -eq 0) 'Matching SDK was rebuilt/exported'
+    Assert-Api4Sdk (@($reuse | Where-Object { $_[0] -eq 'python' -and $_[2] -eq 'check-generation' }).Count -eq 1) 'Reuse skipped installed-generation verification'
+    Assert-Api4Sdk ((Get-FileHash "$($state.Root)/sdk-source-inputs.json").Hash -eq $snapshotHash) 'Reuse rewrote original producer capture'
+    Assert-Api4Sdk ([Convert]::ToBase64String([IO.File]::ReadAllBytes("$($state.Root)/sdk-generation.json")) -eq [Convert]::ToBase64String($original)) 'Reuse rewrote producer identity'
+
+    # Explicit rebuilds retain the old successful producer metadata.
+    $calls=$state.Calls.Count
+    Invoke-Api4Sdk 'fresh' @{NoCache=$true}
+    $rebuild=@($state.Calls | Select-Object -Skip $calls | Where-Object { $_[0] -eq 'docker' -and $_[1] -eq 'build' })
+    Assert-Api4Sdk ($rebuild.Count -eq 1 -and $rebuild[0] -contains '--no-cache') 'NoCache reused SDK'
+    $previous=@(Get-ChildItem "$($state.Root)/sdk-attempts/*/previous/sdk-generation.json")
+    Assert-Api4Sdk (@($previous | Where-Object { [Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName)) -eq [Convert]::ToBase64String($original) }).Count -ge 1) 'Previous producer not preserved'
+
+    $state.RejectReuse=$true
+    $calls=$state.Calls.Count
+    Invoke-Api4Sdk 'fresh'
+    Assert-Api4Sdk (@($state.Calls | Select-Object -Skip $calls | Where-Object { $_[0] -eq 'docker' -and $_[1] -eq 'build' }).Count -eq 1) 'Changed SDK binding did not build a new attempt'
+    $state.RejectReuse=$false
+    $beforeFailure=(Get-FileHash "$($state.Root)/sdk-generation.json").Hash
+    $state.FailBuild=$true
+    Fail-Api4Sdk 'fresh' 'exited with code 5' @{NoCache=$true}
+    Assert-Api4Sdk ((Get-FileHash "$($state.Root)/sdk-generation.json").Hash -eq $beforeFailure) 'Failed replacement altered ready SDK'
+    $state.FailBuild=$false
+    Invoke-Api4Sdk 'fresh'
+    Assert-Api4Sdk ((Get-FileHash "$($state.Root)/sdk-generation.json").Hash -eq $beforeFailure) 'Retry did not reuse untouched ready SDK'
 
     $state.Changed=$true
     Fail-Api4Sdk 'changed' 'exited with code 7'
     Assert-Api4Sdk (!(Test-Path "$($state.Root)/sdk-image-id.txt")) 'Changed source was published as complete'
-    Assert-Api4Sdk ((Get-Content "$($state.Root)/api4-sdk-in-progress.json" -Raw | ConvertFrom-Json).status -eq 'failed') 'Failure was not preserved'
-    Assert-Api4Sdk ([IO.File]::ReadAllText("$($state.Root)/sdk-source-inputs.json") -eq $state.SourceBytes) 'Failed source snapshot was replaced'
+    $failed=@(Get-ChildItem "$($state.Root)/sdk-attempts/*/api4-sdk-in-progress.json")
+    Assert-Api4Sdk ($failed.Count -eq 1 -and (Get-Content $failed[0].FullName -Raw | ConvertFrom-Json).status -eq 'failed') 'Failure was not preserved'
+    $failedSnapshot=Join-Path $failed[0].DirectoryName 'sdk-source-inputs.json'
+    Assert-Api4Sdk ([IO.File]::ReadAllText($failedSnapshot) -eq $state.SourceBytes) 'Failed source snapshot was replaced'
+    $failureHash=(Get-FileHash $failedSnapshot).Hash
     $state.Changed=$false
+    Invoke-Api4Sdk 'changed'
+    Assert-Api4Sdk ((Test-Path "$($state.Root)/sdk-image-id.txt") -and (Get-FileHash $failedSnapshot).Hash -eq $failureHash) 'Failed attempt blocked retry or was overwritten'
+
+    # A failed marker made by the previous dispatcher is archived on publish.
+    New-Item -ItemType Directory -Path "$fixture/legacy-failed" | Out-Null
+    [IO.File]::WriteAllText("$fixture/legacy-failed/api4-sdk-in-progress.json",'{"status":"failed","legacy":true}')
+    Invoke-Api4Sdk 'legacy-failed'
+    Assert-Api4Sdk (!(Test-Path "$($state.Root)/api4-sdk-in-progress.json") -and @(Get-ChildItem "$($state.Root)/sdk-attempts/*/previous/api4-sdk-in-progress.json").Count -eq 1) 'Legacy failed marker blocked recovery or was lost'
+
     $state.Wrong=$true
     Fail-Api4Sdk 'wrong-image' 'not the installed Qt4 API4'
     Assert-Api4Sdk (!(Test-Path "$($state.Root)/sdk-image-id.txt")) 'Wrong image labels were published'

@@ -4,6 +4,8 @@ import ast
 import importlib.util
 from pathlib import Path
 import tempfile
+import shutil
+import subprocess
 from types import SimpleNamespace
 import unittest
 
@@ -30,6 +32,29 @@ class PluginDeploymentOption(unittest.TestCase):
                 with self.subTest(value=value):
                     (build / "CMakeCache.txt").write_text(OPTION + ":BOOL=" + value + "\n")
                     self.assertFalse(cache.cmake_cache_bool(build, OPTION))
+
+    @unittest.skipUnless(shutil.which("cmake"), "CMake is required for the reference truth table")
+    def test_typed_cache_values_match_actual_cmake_if_variable(self):
+        # Configure a real option, including a caller-supplied cache type.
+        values = ["ON", "off", "0", "00", "0.0", "-0", "IGNORE", "ignore",
+                  "NOTFOUND", "notfound", "probe-NOTFOUND", "probe-notfound", "", "custom"]
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "source"
+            source.mkdir()
+            (source / "CMakeLists.txt").write_text(
+                'cmake_minimum_required(VERSION 3.16)\nproject(cache_truth NONE)\n'
+                f'option({OPTION} "fixture" OFF)\n'
+                f'if({OPTION})\n  set(truth true)\nelse()\n  set(truth false)\nendif()\n'
+                'file(WRITE "${CMAKE_BINARY_DIR}/truth.txt" "${truth}")\n')
+            for kind in ("BOOL", "STRING", "UNINITIALIZED"):
+                build = Path(directory) / kind
+                for value in values:
+                    with self.subTest(kind=kind, value=value):
+                        subprocess.run([shutil.which("cmake"), "-S", str(source), "-B", str(build),
+                                        f"-D{OPTION}:{kind}={value}"], check=True,
+                                       stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                        self.assertEqual(cache.cmake_cache_bool(build, OPTION),
+                                         (build / "truth.txt").read_text() == "true")
 
     def test_missing_or_different_option_is_disabled(self):
         with tempfile.TemporaryDirectory() as directory:

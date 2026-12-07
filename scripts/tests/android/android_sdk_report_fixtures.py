@@ -29,7 +29,8 @@ def producer(directory, qt, abi, runtime=b'fixture runtime'):
         audit.mkdir(exist_ok=True)
         for index in range(10):
             (audit / f'Fixture{index}.jar').write_text('synthetic SDK Java snapshot')
-    reports.seal(directory, qt, abi)
+    # Deliberately model original sealed producers without a complete log.
+    reports.seal(directory, qt, abi, legacy=True)
     return directory
 
 

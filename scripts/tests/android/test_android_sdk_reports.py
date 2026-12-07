@@ -45,7 +45,11 @@ class Reports(unittest.TestCase):
             source = fixtures.producer(root / 'source', 6, 'armeabi-v7a')
             log = b'[1/2] compile\ncompiler diagnostic\n[2/2] link\ninstall complete\n'
             (source / 'qt-sdk-build.log').write_bytes(log)
-            reports.seal(source, 6, 'armeabi-v7a')
+            old = reports.seal(source, 6, 'armeabi-v7a', legacy=True)
+            self.assertEqual(old['schema_version'], 1)
+            self.assertEqual(reports.verify_producer(source, 6, 'armeabi-v7a'), old)
+            new = reports.seal(source, 6, 'armeabi-v7a')
+            self.assertEqual(new['schema_version'], 2)
             output = root / 'output'
             output.mkdir()
             exported = reports.export(source, output, 6, 'armeabi-v7a', fixtures.SDK)
@@ -56,6 +60,26 @@ class Reports(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'report bytes changed'):
                 reports.verify_export(output, 6, 'armeabi-v7a', fixtures.SDK)
 
+    def test_new_qt6_inventory_requires_nonempty_log_and_cannot_downgrade_its_marker(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = fixtures.producer(Path(directory), 6, 'x86')
+            old = reports.verify_producer(source, 6, 'x86')
+            self.assertEqual(old['schema_version'], 1)  # Original sealed SDK compatibility.
+            for content in (None, b''):
+                if content is not None:
+                    (source / 'qt-sdk-build.log').write_bytes(content)
+                with self.assertRaisesRegex(ValueError, 'requires a nonempty native build log'):
+                    reports.seal(source, 6, 'x86')
+                self.assertFalse((source / reports.INVENTORY).exists())
+            (source / 'qt-sdk-build.log').write_bytes(b'complete compile and install log\n')
+            new = reports.seal(source, 6, 'x86')
+            self.assertEqual(new['schema_version'], 2)
+            self.assertEqual(new['native_log_policy'], 'required-v1')
+            self.assertEqual(reports.verify_producer(source, 6, 'x86'), new)
+            new['schema_version'] = 1
+            with self.assertRaisesRegex(ValueError, 'Legacy SDK inventory'):
+                reports.policy(new, 6, 'x86')
+
     def test_atomic_export_report_required_for_all_installed_sdk_targets(self):
         for qt in (4, 5, 6):
             for abi in (('x86', 'x86_64', 'arm64-v8a') if qt == 4 else ('armeabi-v7a', 'x86', 'x86_64', 'arm64-v8a')):
@@ -64,7 +88,7 @@ class Reports(unittest.TestCase):
                     self.assertTrue((source / 'runtime-atomic-exports.txt').is_file())
                     (source / 'runtime-atomic-exports.txt').unlink()
                     with self.assertRaisesRegex(ValueError, 'report set differs'):
-                        reports.seal(source, qt, abi)
+                        reports.seal(source, qt, abi, legacy=True)
                     self.assertFalse((source / reports.INVENTORY).exists())
 
     def test_export_reconciles_only_reports_and_preserves_old_data(self):
@@ -142,7 +166,7 @@ class Reports(unittest.TestCase):
                 if not changed and Path(outgoing) == root / 'sdk-modules.txt':
                     changed = True
                     (source / 'sdk-modules.txt').write_text('another producer snapshot')
-                    reports.seal(source, 6, 'arm64-v8a')
+                    reports.seal(source, 6, 'arm64-v8a', legacy=True)
                 return result
             with patch.object(reports.shutil, 'copyfile', side_effect=change_source):
                 with self.assertRaisesRegex(ValueError, 'source changed during export'):

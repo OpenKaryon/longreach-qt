@@ -361,3 +361,23 @@ scenarios pass, including actual Qt global teardown with explicit access
 tracking. A negative control without this guard fails the teardown check;
 this is not Android shutdown or arbitrary concurrent-destruction qualification.
 The new backport still requires a rebuilt Android SDK and separate guest checks.
+
+
+### Native SDK failure logs
+
+Qt6 SDK mode retains each attempt's configure/native and validation output in
+a BuildKit cache mount and exports available failure logs to
+`<OutputDirectory>/sdk-failures/<attempt>/logs`. `qt-sdk-build.log` contains full
+compiler/install output; `native.log` retains preparation/configure and filtered
+progress; `validation.log` is separate. Exit-code files distinguish completed
+commands from interrupted output. The original build error is always retained.
+An infrastructure/cache/export failure is recorded as `log-export-error.txt`;
+missing logs are not reconstructed from clipped console text or called complete.
+
+The attempt ID is a BuildKit secret, whose value does not invalidate the native
+build cache. Recovery reads a separate export target on the same selected
+builder, without NoCache replay. If validation reuses a completed native layer,
+its original log is copied with `native-layer-reused.txt`; this is not a new
+native compilation. New Qt6 inventories use schema2/required-v1 and require a
+nonempty full native log. Original schema1 sealed SDKs remain readable with
+their original optional-log policy and producer identities. Raw logs remain local.

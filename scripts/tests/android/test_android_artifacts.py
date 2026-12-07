@@ -249,7 +249,7 @@ class ArtifactTests(unittest.TestCase):
             self.fixture(root, 6)
             source = root / sdk_reports.FIXTURE_SOURCE
             (source / 'sdk-modules.txt').write_text('another SDK')
-            sdk_reports.reports.seal(source, 6, 'arm64-v8a')
+            sdk_reports.reports.seal(source, 6, 'arm64-v8a', legacy=True)
             sdk_reports.reports.export(source, root, 6, 'arm64-v8a', SDK)
             with self.assertRaisesRegex(ValueError, 'producer reports differ'):
                 artifacts.check_apks(root, 6, 'arm64-v8a')

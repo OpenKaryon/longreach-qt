@@ -57,12 +57,17 @@ FROM openssl AS qt-build
 COPY patches/qt6/all /repo/patches/qt6/all
 COPY patches/qt6/android /repo/patches/qt6/android
 COPY scripts/build/qt6-android/build-sdk.sh \
+     scripts/build/qt6-android/record-sdk-attempt.sh \
      scripts/build/qt6-android/apply-qt-patches.py /repo/scripts/build/qt6-android/
 RUN --network=none \
     --mount=type=secret,id=longreach-jobs \
     --mount=type=bind,source=downloads/qt-everywhere-src-6.8.5.tar.xz,target=/repo/downloads/qt-everywhere-src-6.8.5.tar.xz \
+    --mount=type=secret,id=longreach-sdk-log-id \
+    --mount=type=cache,id=longreach-qt6-sdk-${ANDROID_ABI},target=/longreach-sdk-log,sharing=locked \
     export PARALLEL_JOBS="$(cat /run/secrets/longreach-jobs 2>/dev/null || echo 2)" && \
-    bash /repo/scripts/build/qt6-android/build-sdk.sh
+    log_attempt="$(cat /run/secrets/longreach-sdk-log-id 2>/dev/null || echo manual)" && \
+    bash /repo/scripts/build/qt6-android/record-sdk-attempt.sh "/longreach-sdk-log/$log_attempt" native \
+        bash /repo/scripts/build/qt6-android/build-sdk.sh
 
 # Report-only recipe updates reuse the completed native SDK layer.
 FROM qt-build AS validated
@@ -70,7 +75,24 @@ COPY scripts/build/android-api21/sdk-reports.py /repo/scripts/build/android-api2
 COPY scripts/build/qt6-android/finish-sdk.sh \
      scripts/build/qt6-android/validate-api21-elf.py \
      scripts/build/qt6-android/input-provenance.py /repo/scripts/build/qt6-android/
-RUN --network=none bash /repo/scripts/build/qt6-android/finish-sdk.sh
+RUN --network=none \
+    --mount=type=secret,id=longreach-sdk-log-id \
+    --mount=type=cache,id=longreach-qt6-sdk-${ANDROID_ABI},target=/longreach-sdk-log,sharing=locked \
+    log_attempt="$(cat /run/secrets/longreach-sdk-log-id 2>/dev/null || echo manual)" && \
+    bash /repo/scripts/build/qt6-android/record-sdk-attempt.sh "/longreach-sdk-log/$log_attempt" validation \
+        bash /repo/scripts/build/qt6-android/finish-sdk.sh
+
+# This branch does not depend on qt-build: it can export after a failed RUN.
+# Read the same attempt-specific cache with no native build or NoCache replay.
+FROM tools AS sdk-log-reader
+ARG ANDROID_ABI=armeabi-v7a
+ARG QT_BUILD_LOG_ID=manual
+RUN --network=none \
+    --mount=type=cache,id=longreach-qt6-sdk-${ANDROID_ABI},target=/longreach-sdk-log,sharing=locked \
+    mkdir -p /sdk-failure-reports && cp -a /longreach-sdk-log/${QT_BUILD_LOG_ID}/. /sdk-failure-reports/
+
+FROM scratch AS sdk-failure-reports
+COPY --from=sdk-log-reader /sdk-failure-reports/ /
 
 FROM tools AS sdk
 ARG ANDROID_ABI=armeabi-v7a

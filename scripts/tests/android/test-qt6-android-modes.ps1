@@ -8,14 +8,17 @@ $fixture = Join-Path $temporaryRoot ('longreach-qt6-modes-' + [guid]::NewGuid())
 $global:Qt6ModeTestAbi = 'armeabi-v7a'
 $global:Qt6ModeTestMissingImage = $false
 $global:Qt6ModeTestWrongImage = $false
+$global:Qt6ModeBuildFails=$false
+$global:Qt6ModeExportFails=$false
 $global:Qt6ModeTestImageId = 'sha256:' + ('a' * 64)
 $previousLog = $env:LONGREACH_MODE_TEST_LOG
 function Assert-Mode([bool]$Condition, [string]$Message) {
     if (!$Condition) { throw $Message }
 }
-function Reset-ModeCalls { [IO.File]::WriteAllText($env:LONGREACH_MODE_TEST_LOG, '') ; $global:Qt6PackagingPhases.Clear() ; $global:Qt6ModeJobSecrets.Clear() }
+function Reset-ModeCalls { [IO.File]::WriteAllText($env:LONGREACH_MODE_TEST_LOG, '') ; $global:Qt6PackagingPhases.Clear() ; $global:Qt6ModeJobSecrets.Clear() ; $global:Qt6ModeLogSecrets.Clear() }
 function Get-ModeCalls { @(Get-Content -LiteralPath $env:LONGREACH_MODE_TEST_LOG) }
 $global:Qt6ModeJobSecrets=[Collections.Generic.List[object]]::new()
+$global:Qt6ModeLogSecrets=[Collections.Generic.List[object]]::new()
 function docker {
     param([Parameter(ValueFromRemainingArguments)][string[]]$Arguments)
     if ($Arguments[0] -eq 'build') {
@@ -26,8 +29,32 @@ function docker {
         $path=$secret.Groups[1].Value
         $global:Qt6ModeJobSecrets.Add(@{Path=$path;Value=[IO.File]::ReadAllText($path)})
     }
+    if ($Arguments[0] -eq 'build' -and $Arguments -contains '--target' -and
+            $Arguments[[Array]::IndexOf($Arguments,'--target')+1] -eq 'sdk') {
+        $entries=@($Arguments | Where-Object { $_ -like 'id=longreach-sdk-log-id,src=*' })
+        if ($entries.Count -ne 1 -or @($Arguments | Where-Object { $_ -like 'QT_BUILD_LOG_ID=*' }).Count) {
+            throw 'Attempt identity must be a secret, not a native cache-key build argument'
+        }
+        $path=$entries[0].Substring('id=longreach-sdk-log-id,src='.Length)
+        $value=[IO.File]::ReadAllText($path)
+        if ($value -cnotmatch '^[0-9a-f]{32}$') { throw 'Invalid SDK log attempt identity' }
+        $global:Qt6ModeLogSecrets.Add(@{Path=$path;Value=$value})
+    }
     Add-Content -LiteralPath $env:LONGREACH_MODE_TEST_LOG -Value ('docker|' + ($Arguments -join '|'))
     $global:LASTEXITCODE = 0
+    if ($Arguments[0] -eq 'build' -and $Arguments -contains '--target') {
+        $target=$Arguments[[Array]::IndexOf($Arguments,'--target')+1]
+        if ($target -eq 'sdk' -and $global:Qt6ModeBuildFails) { $global:LASTEXITCODE=17; return }
+        if ($target -eq 'sdk-failure-reports') {
+            if ($global:Qt6ModeExportFails) { $global:LASTEXITCODE=18; return }
+            $destination=$Arguments[[Array]::IndexOf($Arguments,'--output')+1] -replace '^type=local,dest=',''
+            New-Item -ItemType Directory -Force $destination | Out-Null
+            [IO.File]::WriteAllText((Join-Path $destination 'native.log'),'retained configure/native phase log')
+            [IO.File]::WriteAllText((Join-Path $destination 'qt-sdk-build.log'),'retained full compiler/install log')
+            [IO.File]::WriteAllText((Join-Path $destination 'native.exit-code'),'17')
+            return
+        }
+    }
     if ($Arguments[0] -eq 'image' -and $Arguments[1] -eq 'inspect') {
         if ($Arguments[-1] -eq 'missing-host-fixture') { $global:LASTEXITCODE=1; return }
         if ($global:Qt6ModeTestMissingImage) { $global:LASTEXITCODE = 1; return }
@@ -97,6 +124,7 @@ try {
     New-Item -ItemType Directory -Path $fixture | Out-Null
     $env:LONGREACH_MODE_TEST_LOG = Join-Path $fixture 'calls.log'
     foreach ($relative in @('scripts/run/android/android-adb-endpoint.ps1','scripts/run/android/android-emulator-state.ps1','scripts/build/android-api21/build-options.ps1','scripts/build/android-api21/artifact-lock.ps1','scripts/build/android-api21/host-tools.py','scripts/build/android-api21/sdk-reports.py','scripts/build/android-api21/sdk-reports.ps1','scripts/build/android-api21/packaging-host.ps1','scripts/build/qt6-android.ps1','scripts/build/qt6-android/package-suite.ps1',
+            'scripts/build/qt6-android/record-sdk-attempt.sh','docker/qt6/android/Dockerfile',
             'scripts/fetch/qt6-android.ps1','tests/expected-apps.txt')) {
         $destination = Join-Path $fixture $relative
         New-Item -ItemType Directory -Path (Split-Path $destination) -Force | Out-Null
@@ -170,6 +198,7 @@ $global:Qt6PackagingPhases.Add('package')
     }
     Assert-Mode (@($calls | Where-Object { $_ -like 'docker|run|*' -or $_ -like 'package|*' -or $_ -like 'test|*' }).Count -eq 0) 'SDK mode entered another phase'
     Assert-Mode (@($calls | Where-Object { $_ -like 'python|*llvm-fixture*' }).Count -eq 1) 'SDK source fetch was omitted'
+    Assert-Mode ($global:Qt6ModeLogSecrets.Count -eq 1 -and !(Test-Path -LiteralPath $global:Qt6ModeLogSecrets[0].Path)) 'SDK log attempt secret leaked or was omitted'
     Reset-ModeCalls
     Invoke-Mode @{Mode='sdk';Abi='x86_64';OutputDirectory=$output;AndroidSdk=''}
     Assert-Mode (@((Get-ModeCalls) | Where-Object { $_ -like 'docker|build|*' }).Count -eq 2) 'x86_64 SDK mode must refresh tools and SDK without VM media'
@@ -179,6 +208,27 @@ $global:Qt6PackagingPhases.Add('package')
     Reset-ModeCalls
     Expect-ModeFailure @{Mode='package';SdkOnly=$true;OutputDirectory=$output} 'cannot be combined'
     Assert-Mode ((Get-ModeCalls).Count -eq 0) 'Conflicting modes started work'
+
+    # SDK failure export is separate from native compilation and keeps the
+    # original exit even if recovery fails. These are recording Docker calls.
+    foreach ($exportFails in @($false,$true)) {
+        Reset-ModeCalls
+        $before=[IO.File]::ReadAllBytes("$output/sdk-image-id.txt")
+        $global:Qt6ModeBuildFails=$true; $global:Qt6ModeExportFails=$exportFails
+        Expect-ModeFailure @{Mode='sdk';OutputDirectory=$output;NoCache=$true;DockerBuildFlagsJson='["--builder","fixture-builder"]'} 'docker exited with code 17'
+        $calls=@(Get-ModeCalls)
+        $recovery=@($calls | Where-Object { $_ -like '*|--target|sdk-failure-reports|*' })
+        Assert-Mode ($recovery.Count -eq 1 -and $recovery[0] -notlike '*|--no-cache|*' -and
+            $recovery[0] -like '*|--builder|fixture-builder|*' -and $recovery[0] -notlike '*|--tag|*') 'Log recovery replayed native flags or lost its builder'
+        $attempts=@(Get-ChildItem "$output/sdk-failures" -Directory)
+        Assert-Mode ($attempts.Count -eq $(if ($exportFails) {2} else {1})) 'Failed SDK attempt overwrote earlier diagnostics'
+        $attempt=@($attempts | Where-Object { (Test-Path "$($_.FullName)/log-export-error.txt") -eq $exportFails })[0]
+        Assert-Mode (Test-Path "$($attempt.FullName)/build-error.txt") 'Original SDK error was not retained'
+        Assert-Mode (Test-Path "$($attempt.FullName)/build-attempt.json") 'Failure log lost its attempt/source identity'
+        if (!$exportFails) { Assert-Mode (Test-Path "$($attempt.FullName)/logs/qt-sdk-build.log") 'Full native log was not exported' }
+        Assert-Mode ([Convert]::ToBase64String($before) -ceq [Convert]::ToBase64String([IO.File]::ReadAllBytes("$output/sdk-image-id.txt"))) 'Failed SDK replaced the ready image ID'
+        $global:Qt6ModeBuildFails=$false; $global:Qt6ModeExportFails=$false
+    }
 
     # Tests must not fetch/hash SDK archives or installed Java compile inputs.
     foreach ($name in $sdkInputs) { Remove-Item -LiteralPath "$fixture/downloads/android-lollipop/$name" }

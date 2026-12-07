@@ -56,15 +56,14 @@ if [[ "$phase" == configure ]]; then
     exit 0
 fi
 mkdir -p /out
-native_log=/out/qt-sdk-build.log
+native_log=${LONGREACH_QT6_NATIVE_LOG:-/out/qt-sdk-build.log}
+mkdir -p "$(dirname "$native_log")"
 # Keep the complete compiler/install output in the sealed producer reports.
 # Limit console progress so repeated warnings cannot exhaust BuildKit's log cap.
 native_failure_log() {
     tail -n 120 "$native_log"
-    echo LONGREACH_QT6_NATIVE_LOG_GZIP_BASE64_BEGIN
-    gzip -c "$native_log" | base64
-    echo LONGREACH_QT6_NATIVE_LOG_GZIP_BASE64_END
     sha256sum "$native_log"
+    echo 'The host failure-export target preserves the complete native log outside this console.'
 }
 if ! cmake --build "$build" --parallel "${PARALLEL_JOBS:-2}" 2>&1 | tee "$native_log" | python3 -u -c '
 import re, sys
@@ -80,6 +79,9 @@ fi
 if ! cmake --install "$build" >>"$native_log" 2>&1; then
     native_failure_log
     exit 1
+fi
+if [[ "$native_log" != /out/qt-sdk-build.log ]]; then
+    cp "$native_log" /out/qt-sdk-build.log
 fi
 echo "Qt native build and installation completed; full log: $native_log"
 cp "$build/config.summary" /out/qt-sdk-config.summary

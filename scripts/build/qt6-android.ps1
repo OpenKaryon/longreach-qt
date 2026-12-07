@@ -37,6 +37,7 @@ if ($Mode -in @('sdk','examples')) { Assert-AndroidNoEmulatorRunning -Message 'S
 
  . "$repo/scripts/build/android-api21/artifact-lock.ps1"
 $jobsFile=$null
+$logIdFile=$null
 $artifactLock=Enter-AndroidArtifactLock $OutputDirectory
 try {
 switch ($Mode) {
@@ -51,9 +52,52 @@ switch ($Mode) {
         $tools = 'longreach-qt4-android-donut:llvm21'
         Invoke-Qt6AndroidTool docker (@('build') + $buildFlags + @('--platform','linux/amd64','--file',
             "$repo/docker/qt4/android/Dockerfile",'--secret',"id=longreach-jobs,src=$jobsFile",'--tag',$tools,$repo))
-        Invoke-Qt6AndroidTool docker (@('build') + $buildFlags + @('--platform','linux/amd64','--progress','plain',
-            '--file',"$repo/docker/qt6/android/Dockerfile",'--secret',"id=longreach-jobs,src=$jobsFile",
-            '--build-arg',"QT_HOST_IMAGE=$HostImage",'--build-arg',"ANDROID_ABI=$Abi",'--target','sdk','--tag',$SdkImage,$repo))
+        $logAttempt=[guid]::NewGuid().ToString('N')
+        $logIdFile=[IO.Path]::GetTempFileName()
+        [IO.File]::WriteAllText($logIdFile,$logAttempt,[Text.Encoding]::ASCII)
+        try {
+            Invoke-Qt6AndroidTool docker (@('build') + $buildFlags + @('--platform','linux/amd64','--progress','plain',
+                '--file',"$repo/docker/qt6/android/Dockerfile",'--secret',"id=longreach-jobs,src=$jobsFile",
+                '--secret',"id=longreach-sdk-log-id,src=$logIdFile",
+                '--build-arg',"QT_HOST_IMAGE=$HostImage",'--build-arg',"ANDROID_ABI=$Abi",
+                '--target','sdk','--tag',$SdkImage,$repo))
+        } catch {
+            $sdkBuildError=$_
+            try {
+                $failure=(New-Item -ItemType Directory -Force (Join-Path $OutputDirectory "sdk-failures/$logAttempt")).FullName
+                $sdkBuildError | Out-String | Set-Content -LiteralPath "$failure/build-error.txt"
+                @{schema_version=1;qt_major=6;abi=$Abi;attempt_id=$logAttempt;host_image=$HostImage;
+                    cache_id="longreach-qt6-sdk-$Abi";cache_subdirectory=$logAttempt;qualification=$false;
+                    dockerfile_sha256=(Get-FileHash "$repo/docker/qt6/android/Dockerfile").Hash.ToLowerInvariant();
+                    wrapper_sha256=(Get-FileHash "$repo/scripts/build/qt6-android/record-sdk-attempt.sh").Hash.ToLowerInvariant()} |
+                    ConvertTo-Json | Set-Content -LiteralPath "$failure/build-attempt.json"
+                try {
+                    # Only preserve an explicitly selected builder. NoCache and
+                    # arbitrary native build flags must not replay compilation.
+                    $builderFlags=@()
+                    for ($i=0; $i -lt $buildFlags.Count; $i++) {
+                        if ($buildFlags[$i] -eq '--builder' -and $i+1 -lt $buildFlags.Count) {
+                            $builderFlags+=@($buildFlags[$i],$buildFlags[++$i])
+                        } elseif ($buildFlags[$i].StartsWith('--builder=')) { $builderFlags+=$buildFlags[$i] }
+                    }
+                    Invoke-Qt6AndroidTool docker (@('build') + $builderFlags + @('--platform','linux/amd64','--progress','plain',
+                        '--file',"$repo/docker/qt6/android/Dockerfile",'--secret',"id=longreach-jobs,src=$jobsFile",
+                        '--build-arg',"QT_HOST_IMAGE=$HostImage",'--build-arg',"ANDROID_ABI=$Abi",
+                        '--build-arg',"QT_BUILD_LOG_ID=$logAttempt",'--target','sdk-failure-reports',
+                        '--output',"type=local,dest=$failure/logs",$repo))
+                    if (!(Test-Path -LiteralPath "$failure/logs/native.log" -PathType Leaf)) {
+                        throw 'No Qt native attempt log was exported; failure may precede Qt compilation'
+                    }
+                    Write-Warning "SDK build failed; available attempt logs exported in $failure/logs"
+                } catch {
+                    $_ | Out-String | Set-Content -LiteralPath "$failure/log-export-error.txt"
+                    Write-Warning "SDK log export also failed; original build error and recovery diagnostics preserved in $failure"
+                }
+            } catch {
+                Write-Warning "Could not persist SDK failure diagnostics: $($_.Exception.Message); original build failure retained"
+            }
+            throw $sdkBuildError
+        }
         $output = (New-Item -ItemType Directory -Path $OutputDirectory -Force).FullName
         Invoke-Qt6AndroidTool docker @('image','inspect','--format','{{.Id}}',$SdkImage) |
             Set-Content -LiteralPath "$output/sdk-image-id.txt"
@@ -104,5 +148,6 @@ switch ($Mode) {
 
 } finally {
     if ($jobsFile) { [IO.File]::Delete($jobsFile) }
+    if ($logIdFile) { [IO.File]::Delete($logIdFile) }
     if ($artifactLock) { $artifactLock.Dispose() }
 }

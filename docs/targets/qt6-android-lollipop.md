@@ -329,7 +329,12 @@ the probe was present in the audited APK but not found at the computed DSO
 directory. All six checks failed before any plugin worker or TLS execution;
 this is not evidence of a Qt TLS defect. The failed data and raw logs remain
 retained. The corrected source `d80eadbd` was separately built and packaged
-against each original `3270203a` SDK. All four ABIs passed six native checks.
+against each original `3270203a` SDK. Original producer `d80eadbd` is preserved;
+reachable main commit `d80eadbd` has the identical tree
+`51ca791ad429483260a9e4e2b85d5b93ab7a3f76`, establishing source equivalence
+without relabelling a build. These historical diagnostics used local host
+orchestration, not a public API21 suite route at those commits.
+All four ABIs passed six native checks.
 ARM64, x86 and x86_64 also passed the complete natural-exit/final-log/owned-tree
 procedure; x86_64 uses the baseline explicit AM32 helper. ARMv7 remains overall
 FAILED/DEFERRED after a host-exit observer timeout despite its functional pass

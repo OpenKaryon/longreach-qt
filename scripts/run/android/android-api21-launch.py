@@ -128,6 +128,16 @@ def validate(run, qt, abi, records):
         reasons.append('Qt Quick software backend requested')
     if options['gpu_requested'] != 'on':
         reasons.append('Nondefault GPU option requested')
+    conditions = []
+    if activity_manager == 'x86':
+        conditions.append({
+            'kind': 'activity-manager-abi-workaround',
+            'guest_abi': abi, 'helper_abi': 'x86',
+            'helper_path': '/system/bin/app_process32',
+            'helper_sha256': options['activity_manager_helper_sha256'],
+            'scope': 'Explicit AM32 launch profile only; default AM64 and general helper reliability unqualified',
+        })
     return {'qualification': not reasons, 'diagnostic_reasons': reasons,
+            'qualification_conditions': conditions,
             'launch_options': options, 'gpu_effective': gpu,
             'run_options_sha256': options_sha, 'emulator_launch_sha256': emulator_sha}

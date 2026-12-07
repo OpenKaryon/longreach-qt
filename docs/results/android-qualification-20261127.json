@@ -2406,7 +2406,18 @@
           "visually_reviewed": true
         }
       },
-      "evidence_summary_sha256": "7631a9a877764abb102231c202212f32d3eea9ae1027fb9a9e9f68b4be4f0923"
+      "evidence_summary_sha256": "7631a9a877764abb102231c202212f32d3eea9ae1027fb9a9e9f68b4be4f0923",
+      "qualification_conditions": [
+        {
+          "kind": "activity-manager-abi-workaround",
+          "guest_abi": "x86_64",
+          "helper_abi": "x86",
+          "helper_path": "/system/bin/app_process32",
+          "helper_sha256": "dc3af3be9b3924564add1875d4e37b9e49ef87f8010557f6aab1ffc5b2aef8bb",
+          "run_options_sha256": "5f1e35bc34515829a73f021985744ae11768e09e1c21cfb02029bab9203e25ae",
+          "scope": "Explicit AM32 launch profile only; default AM64 and general helper reliability unqualified"
+        }
+      ]
     },
     {
       "qt_major": 6,
@@ -3310,7 +3321,18 @@
           "visually_reviewed": true
         }
       },
-      "evidence_summary_sha256": "c04138df6f0261fc8d7f04454f2fcbcea9b47c72b5b46b46fcacbfa3169aefba"
+      "evidence_summary_sha256": "c04138df6f0261fc8d7f04454f2fcbcea9b47c72b5b46b46fcacbfa3169aefba",
+      "qualification_conditions": [
+        {
+          "kind": "activity-manager-abi-workaround",
+          "guest_abi": "x86_64",
+          "helper_abi": "x86",
+          "helper_path": "/system/bin/app_process32",
+          "helper_sha256": "dc3af3be9b3924564add1875d4e37b9e49ef87f8010557f6aab1ffc5b2aef8bb",
+          "run_options_sha256": "d76550b9e2a155f13e560c2e9ae79aa1bc502ecb16398592dc73137fef6daa99",
+          "scope": "Explicit AM32 launch profile only; default AM64 and general helper reliability unqualified"
+        }
+      ]
     }
   ],
   "separate_behaviors": {
@@ -3320,14 +3342,34 @@
         "failed_checks": 0,
         "native_result": 0,
         "natural_exit_verified": true,
-        "overall": "PASS"
+        "overall": "PASS",
+        "SDK_producer_commit": "3270203a34ecff4e10ea6a6c5fa609d9268be5e0",
+        "APK_producer_commit": "3270203a34ecff4e10ea6a6c5fa609d9268be5e0",
+        "runner_commit": "3270203a34ecff4e10ea6a6c5fa609d9268be5e0",
+        "sdk_image_id": "sha256:a49e9448acd86b13f14f1e5730b8c552d3bd8027477f0bdd4fd261444e677fe2",
+        "apk_manifest_sha256": "7e7a0ed3d0172d8b0f5fa81610040553703b7b376d7f4f0fc1a9cdadd595c47b",
+        "APK_sha256": "add0b33f4baa4f58f46a7099e4289fc79fd268ff1a1da2c16875e2d9c305cb93",
+        "run": "tts-error-qt6-api21-armeabi-v7a-20261127-tts-r2",
+        "diagnostic_report_sha256": "9a6f7400ff0faf5dd383cd378b92803dccf82ad95ecdedee5151c0e5fd3cfa84",
+        "independent_runtime_audit_sha256": "fbd736f1080b225c7b646f5f5e9d7ac03ad01b124b71b8fcebc5027dc6298e44",
+        "evidence_binding": "Original saved diagnostic, APK and audit raw-file hashes rechecked; no new guest run"
       },
       "x86": {
         "functional_checks": 8,
         "failed_checks": 0,
         "native_result": 0,
         "natural_exit_verified": true,
-        "overall": "PASS"
+        "overall": "PASS",
+        "SDK_producer_commit": "3270203a34ecff4e10ea6a6c5fa609d9268be5e0",
+        "APK_producer_commit": "3270203a34ecff4e10ea6a6c5fa609d9268be5e0",
+        "runner_commit": "3270203a34ecff4e10ea6a6c5fa609d9268be5e0",
+        "sdk_image_id": "sha256:0aa0740fd365e4b7f76b8ffa227840cb6e9cf9e547d56dbb175f4fd22128efa2",
+        "apk_manifest_sha256": "41aa0640dd7de1b472cccf17465eb3004765c4cf36072f67d5cbe3ef6363cf2c",
+        "APK_sha256": "42a8a04c30bf8f9f6477e15d7b9819d755988bc411a69fc49582229dada27b9b",
+        "run": "tts-error-qt6-api21-x86-20261127-tts",
+        "diagnostic_report_sha256": "34cb570e8334c807ccb7443c86c402d6e75717a00905406f4f307484b3276826",
+        "independent_runtime_audit_sha256": "a02bcee79eff1bac4b73e3d7f1e3d548c26dc00ccc45bdd65d44ac3b0a04396e",
+        "evidence_binding": "Original saved diagnostic, APK and audit raw-file hashes rechecked; no new guest run"
       },
       "arm64-v8a": {
         "passed_checks": 1,
@@ -3398,7 +3440,36 @@
         "required_processes": 20,
         "whole_series_independently_verified": true,
         "completed_native_natural_owned_runs": 20,
-        "evidence_summary_sha256": "7e368eb3489f186f1bcacd4d56b0067f382ca2642c444289d2698410ad9f3ff6"
+        "evidence_summary_sha256": "7e368eb3489f186f1bcacd4d56b0067f382ca2642c444289d2698410ad9f3ff6",
+        "SDK_producer_commit": "3270203a34ecff4e10ea6a6c5fa609d9268be5e0",
+        "APK_producer_commit": "3270203a34ecff4e10ea6a6c5fa609d9268be5e0",
+        "runner_commit": "3270203a34ecff4e10ea6a6c5fa609d9268be5e0",
+        "sdk_image_id": "sha256:0aa0740fd365e4b7f76b8ffa227840cb6e9cf9e547d56dbb175f4fd22128efa2",
+        "apk_manifest_sha256": "41aa0640dd7de1b472cccf17465eb3004765c4cf36072f67d5cbe3ef6363cf2c",
+        "APK_sha256": "13e439c4b28f7fe05029979e3b9c8f3cc2802094b3788558c5dd9d2901b3de0e",
+        "run_report_sha256": {
+          "tts-error-qt6-api21-x86-20261127-wav20-r01": "a9c20aab6e5c6bdb560ff3c2548e61dbc86aa2b770d7298bb3c189e4e2290230",
+          "tts-error-qt6-api21-x86-20261127-wav20-r02": "5211ee10f2258c950011a943e718fb729154e24c67e94d8dcc7c04d16af59aa9",
+          "tts-error-qt6-api21-x86-20261127-wav20-r03": "9d1154cbb450395d7375db521eb7f41d2e390bc31cf4f6be1224d57efaa13ca4",
+          "tts-error-qt6-api21-x86-20261127-wav20-r04": "c2d151786c7c0fd04b33ffdafd0c1a056b5ab9ce458608740f8243b37beec1ab",
+          "tts-error-qt6-api21-x86-20261127-wav20-r05": "8a65f53ab06614b9c6100abb3046547b57252f16d4b1661211faaef7214ca813",
+          "tts-error-qt6-api21-x86-20261127-wav20-r06": "39edb4ea1d1e2e3cde6321428fedff8a3c6acc75663d4bf9fff9669909cd65e0",
+          "tts-error-qt6-api21-x86-20261127-wav20-r07": "da6c1144ce930c3bd401148e5c909afd6cd4c7a8dd03c805b3d365a863c0080e",
+          "tts-error-qt6-api21-x86-20261127-wav20-r08": "bc65d97a236fc3afc55ee8c9bfe3014fec8907602abdbd7bfef3741f8ebf75d3",
+          "tts-error-qt6-api21-x86-20261127-wav20-r09": "1d03c7607294a272b92bac90dad58eb8b0320acc9ab1d3790ab35e7504447f24",
+          "tts-error-qt6-api21-x86-20261127-wav20-r10": "b4b6f5ed5156bec6019d4f874154c613b100304f81c5b6a7cfc38fc9ae2f21bd",
+          "tts-error-qt6-api21-x86-20261127-wav20-r11": "e2162d315ae752aa640b13ce3f2164c241f076871e05e59c803a32d1983481d2",
+          "tts-error-qt6-api21-x86-20261127-wav20-r12": "3fb40063e1b78d957354010a9d4afbe6be759f14394399c38125fe3a415b820a",
+          "tts-error-qt6-api21-x86-20261127-wav20-r13": "896b219b945335dffcd19a8fe58344e6c955a59b7e693ba906de1bd087b60465",
+          "tts-error-qt6-api21-x86-20261127-wav20-r14": "b1b9b17b71a5f9bde39e7b5a8d0f2b0ab87f27a0fd317b60c99ae9cd16d66b39",
+          "tts-error-qt6-api21-x86-20261127-wav20-r15": "cc84c0432ffb0cd5da0af76e6832d26fb0e20fa6d8844875472927a9c717550a",
+          "tts-error-qt6-api21-x86-20261127-wav20-r16": "f32808b9916588f4c894b70db6442aca6db6d547aa7ea35b704ddb6faa16618b",
+          "tts-error-qt6-api21-x86-20261127-wav20-r17": "d01632e36825c6f453f0b0633d53d5faa50d86aeda0755f720f766903d7ff3c8",
+          "tts-error-qt6-api21-x86-20261127-wav20-r18": "162ae62e91b0686f39f971c3d72b46237dce36a1abed4c12556a295deedcbca0",
+          "tts-error-qt6-api21-x86-20261127-wav20-r19": "6132ecaaffac2dcfbcdea4a5df84fe5e0eff15eaee20e63a8cab05938a3aa368",
+          "tts-error-qt6-api21-x86-20261127-wav20-r20": "5bb62a45cfac19d7ae2553b80b7692a12127a504ad5b3612574dbac6d1a93a62"
+        },
+        "evidence_binding": "Twenty distinct original saved reports and audit raw-file hashes rechecked; no new series or resumption"
       },
       "arm64-v8a": {
         "overall": "UNQUALIFIED",
@@ -4072,7 +4143,8 @@
         "Raw azimuth range is unqualified: observed -180 and -90 are retained and compared modulo360",
         "Other ABI/native sensor/lifetime/Activity/audio requirements remain separate",
         "Original full13 and callback-only32-cycle results keep their original source/SDK/APK identities"
-      ]
+      ],
+      "host_orchestration_scope": "Historical local orchestration; recorded source commit is not evidence that the public API21 suite exposed this diagnostic route"
     },
     "Qt5_ARM64_positive_plugin_TLS_owner": {
       "overall": "PASS bounded real-plugin owner through TLS destruction",
@@ -4111,7 +4183,8 @@
         "Logical QPluginLoader unload and QObject deletion do not prove operating-system mapping removal",
         "No live-TLS unload or callback after unmapping executed",
         "Physical-device behavior unqualified"
-      ]
+      ],
+      "host_orchestration_scope": "Historical local orchestration; recorded source commit is not evidence that the public API21 suite exposed this diagnostic route"
     },
     "Qt6_API21_positive_plugin_TLS_owner": {
       "source_commit": "d80eadbd698b3adc7f6e7ee40cb4f426c70b2b23",
@@ -4254,8 +4327,199 @@
         "No arbitrary plugin concurrency or OS mapping-removal qualification",
         "No live-TLS unload or callback after unmapping",
         "Physical behavior unqualified"
+      ],
+      "main_source_equivalence": {
+        "equivalent_main_commit": "d80eadbd698b3adc7f6e7ee40cb4f426c70b2b23",
+        "identical_git_tree": "51ca791ad429483260a9e4e2b85d5b93ab7a3f76",
+        "scope": "The source mapping preserves identical implementation files from the historical APK producer; the tree ID records original input, not a new build"
+      },
+      "host_orchestration_scope": "Historical local orchestration; recorded source commit is not evidence that the public API21 suite exposed this diagnostic route"
+    },
+    "API21_standalone_largefile": {
+      "scope": "Standalone sparse-file POSIX64/stdio diagnostics on API21; no Qt filesystem or blanket large-file qualification",
+      "artifact_kind": "native executable, no APK",
+      "evidence_summary_sha256": "636425ba54c03785d5c92b2ac0ba4719624f0b8ca4c2a39a753d925de5656d2b",
+      "ABI_results": {
+        "armeabi-v7a": {
+          "SDK_producer_commit": "c4cd4080af443e0c37402c57bfdb7f4e126a3b85",
+          "client_source_commit": "5d1fdf858a2f663b448b7aa45eb9bb9a10b8541a",
+          "runner_source_commit": "5d1fdf858a2f663b448b7aa45eb9bb9a10b8541a",
+          "sdk_image_id": "sha256:8955de81a74f92df2d04c0410fa6c27a35194c2c3cfeb01c8d058e7f29a2ea7f",
+          "native_executable_sha256": "3231e36daf414f4c5128370391bd745cfce25ca7eb67928823d2190c212f13ea",
+          "runtime_sha256": "05cee457d04200fe4f690f27793d61b292c4cf19e0b69a7344ebad2252eb03a2",
+          "standalone_launch_sha256": "85a7ceec115ee730709d4e1d672eed7a3a863ee683bacda2010d7f9ca74fe795",
+          "final_file_capture_sha256": "c6c0ee1372c3b7f191d0c9b5af2e70db3af64bfc6416655ac6bafe1225db0e4d",
+          "native_result": 0,
+          "POSIX64_sparse_read_write": "PASS",
+          "C_Cxx_stdio": "32-bit fstream seek unsupported",
+          "evidence_binding": "Original build outputs and guest raw-file hashes rechecked; no new guest run"
+        },
+        "arm64-v8a": {
+          "SDK_producer_commit": "c4cd4080af443e0c37402c57bfdb7f4e126a3b85",
+          "client_source_commit": "5d1fdf858a2f663b448b7aa45eb9bb9a10b8541a",
+          "runner_source_commit": "5d1fdf858a2f663b448b7aa45eb9bb9a10b8541a",
+          "sdk_image_id": "sha256:ff4da8a4f655ead855f24da3b4b472f4a72f60f6a7c80176925d73eb12f240cf",
+          "native_executable_sha256": "9b982598f1380bb2790fb86c7373f0c71ab8f73380bfe249941d6e7d43285325",
+          "runtime_sha256": "f308454ac02d4b13ee9dc94e232cc667b76ea89c7d145656141af94901028c18",
+          "standalone_launch_sha256": "87632945c5c3dab9311332c63b4bf762b1e474a9a930131d7ef482431125a957",
+          "final_file_capture_sha256": "8f975f8f0af732033389cfda1a484d265d402628bc5276433b2be29570f8c7cc",
+          "native_result": 0,
+          "POSIX64_sparse_read_write": "PASS",
+          "C_Cxx_stdio": "PASS bounded interfaces",
+          "evidence_binding": "Original build outputs and guest raw-file hashes rechecked; no new guest run"
+        },
+        "x86": {
+          "SDK_producer_commit": "c4cd4080af443e0c37402c57bfdb7f4e126a3b85",
+          "client_source_commit": "5d1fdf858a2f663b448b7aa45eb9bb9a10b8541a",
+          "runner_source_commit": "5d1fdf858a2f663b448b7aa45eb9bb9a10b8541a",
+          "sdk_image_id": "sha256:12032e4a087c557696fdc8630c3a57fefd4ff4375794b79027efe95eeef15525",
+          "native_executable_sha256": "cb4d7ca12ce03058225fadff2d7eaab99952bc8d32631ddd76a79b3c002338ca",
+          "runtime_sha256": "55b698495207f7f3bd6e766296dab61ca3d82af84bb0f502b2ab222fa84e01d9",
+          "standalone_launch_sha256": "1bf812ad39ec36ba97cf4193fddf13dfa9830348f576eace9dc51b6ca52531a4",
+          "final_file_capture_sha256": "c26bc134a833c3e01ebcf0e8633dfb12e57dc4cdb19e7f844e023c2752c9c6d0",
+          "native_result": 0,
+          "POSIX64_sparse_read_write": "PASS",
+          "C_Cxx_stdio": "32-bit fstream seek unsupported",
+          "evidence_binding": "Original build outputs and guest raw-file hashes rechecked; no new guest run"
+        },
+        "x86_64": {
+          "SDK_producer_commit": "c4cd4080af443e0c37402c57bfdb7f4e126a3b85",
+          "client_source_commit": "5d1fdf858a2f663b448b7aa45eb9bb9a10b8541a",
+          "runner_source_commit": "5d1fdf858a2f663b448b7aa45eb9bb9a10b8541a",
+          "sdk_image_id": "sha256:3b09094cd9969545db86902473119c4f462572ddf1c8f1e9650ef22420f8f199",
+          "native_executable_sha256": "2e6bf1a9a23d6581e9f36050a1edbcd7fb4c9322ab4baecd5cda038a5b18d0f2",
+          "runtime_sha256": "59ac755450699747e5acea25c1a3b641c073c1876a94b2e72ab418c28c1e395c",
+          "standalone_launch_sha256": "65b5e7a2399ca7d2d440bc0fe9540a83b626ed6f73a786193d6da14936459233",
+          "final_file_capture_sha256": "b641aa04fbaf399db26b8b422f1f291198448b960d6c21e19fa1e1c02ec1c7a3",
+          "native_result": 0,
+          "POSIX64_sparse_read_write": "PASS",
+          "C_Cxx_stdio": "PASS bounded interfaces",
+          "evidence_binding": "Original build outputs and guest raw-file hashes rechecked; no new guest run"
+        }
+      },
+      "limits": [
+        "32-bit fstream seek remains unsupported; use POSIX64",
+        "No API10/YAFFS, arbitrary-size, Qt filesystem API or physical-device qualification"
       ]
+    },
+    "Qt5_retained_QLibrary_owner": {
+      "scope": "Historical standalone/private QLibrary retained-owner controls, separate from the eight shared apps and real QPluginLoader diagnostics",
+      "fully_bound_in_this_snapshot": true,
+      "host_orchestration_scope": "Original private control recipes are bound by source/recipe hashes; public Git refs below identify SDK/shared tooling or base clients, not the private control source",
+      "ABI_results": {
+        "arm64-v8a": {
+          "API": 21,
+          "SDK_producer_commit": "a5f7f5dfa000a27f7c03e81e07b36df2270ebc12",
+          "base_client_source_commit": "cbc1b6c50245a7d6b29b03dd6e718140b6786250",
+          "sdk_image_id": "sha256:f25be055bb4fe5758ac79457050ceefc82c8dd046e874304c877151e44541aad",
+          "control_source_sha256": {
+            "main.cpp": "f39fc5740aa45519ed7ecc5f81484ed3b6eaa86ff46b1f5446405b4fc893a5c5",
+            "plugin.cpp": "60c7b5e2c65981311d950d96c3b44cfae8120c8af398a1ab6d827e7e4bd867ea",
+            "original-android-main.cpp": "fb33aab00dfa81251db4803a8c5c42cb0bf2288e233eda3dc16df187b42b6913",
+            "CMakeLists.txt": "fe063857fd663cb470be9fb3a279dde4f4e209ac7f383a9c7eebf3a1062646d8",
+            "build.sh": "c75f5d268e20b4d4d9304dda2765252a49b0d175ca45e98144fab6b6a847aaf9"
+          },
+          "build_recipe_sha256": "cf420bb0a82fc6aeed12846b58191d275850d5b972225be2e076caf45d19a34e",
+          "host_recipe_sha256": "75bf0c333ef052950daa7798d688d7264feb3826f7205a3c3098d6f64f3bbce1",
+          "APK_sha256": "11426198585077c9fcaa8e8f4b98e11e4d506e300a11a50cc7dbf9292f3ee46f",
+          "package_receipt_sha256": "cb40c28247e8cd60bf1228c145e26ece3ae43ef2d5446f87dfd33b614f74adca",
+          "native_main_sha256": "64ff32ec7164f6b80663f3767654213ccd9542faad026370160caa690385e173",
+          "native_probe_sha256": "78b69d9c4448cc0aa60842637ea2d291d89bde03a2c5dbca0c03e5d9bb179acc",
+          "independent_runtime_audit_sha256": "af0f6125d06b3b6f5791a877743c0aa34a9888d546a295a452ce2333d51b0bd7",
+          "native_result": 0,
+          "owner_held_until_join": true,
+          "worker_return_value": 43,
+          "TLS_destructors_before_unload": 1,
+          "natural_application_exit_verified": true,
+          "owned_host_tree_closed": true,
+          "evidence_binding": "Original APK/native/source, package/build receipts and guest raw-file hashes rechecked; no new run"
+        },
+        "x86_64": {
+          "API": 21,
+          "SDK_producer_commit": "cbc1b6c50245a7d6b29b03dd6e718140b6786250",
+          "base_client_source_commit": "cbc1b6c50245a7d6b29b03dd6e718140b6786250",
+          "sdk_image_id": "sha256:c2060eb2ac4fc6e0099220af9d378c5c5e840439912f2c4d41a44dd7e1784298",
+          "control_source_sha256": {
+            "build.sh": "c75f5d268e20b4d4d9304dda2765252a49b0d175ca45e98144fab6b6a847aaf9",
+            "CMakeLists.txt": "fe063857fd663cb470be9fb3a279dde4f4e209ac7f383a9c7eebf3a1062646d8",
+            "main.cpp": "f39fc5740aa45519ed7ecc5f81484ed3b6eaa86ff46b1f5446405b4fc893a5c5",
+            "plugin.cpp": "60c7b5e2c65981311d950d96c3b44cfae8120c8af398a1ab6d827e7e4bd867ea",
+            "original-android-main.cpp": "fb33aab00dfa81251db4803a8c5c42cb0bf2288e233eda3dc16df187b42b6913"
+          },
+          "build_recipe_sha256": "ce1acac1babb91b4e9ca78bb3489de90d22e29e43d8af7479b42c1b6175df337",
+          "host_recipe_sha256": "bc3ee48262f8d6278601d0b797da08cfdb90b36b0c1bd00928f3e02e3ca8e731",
+          "APK_sha256": "2ff12abf743acfc101ae05a90c24593ddecaf731f06e7de4335f04b95fd2e432",
+          "package_receipt_sha256": "ef8a58452f188b25a97671aed701a8815a2c04698b2aa34ab5ed7a744bfb1ade",
+          "native_main_sha256": "c995a8f90d0951d0f30d396de6a889b27535122d4dc65c4afd401c5e8dcaabdc",
+          "native_probe_sha256": "9bc2ca0d5c43248ee1a0e8828da62e43f5099956a1afc1c1e04fb23717485401",
+          "independent_runtime_audit_sha256": "460423b3e86e56eef7934d1ee325db52b1c1b73e00888c0bcf492f8caaf55ad3",
+          "native_result": 0,
+          "owner_held_until_join": true,
+          "worker_return_value": 43,
+          "TLS_destructors_before_unload": 1,
+          "natural_application_exit_verified": true,
+          "owned_host_tree_closed": true,
+          "evidence_binding": "Original APK/native/source, package/build receipts and guest raw-file hashes rechecked; no new run",
+          "activity_manager_abi": "x86",
+          "launch_limit": "Original AM32 launch profile only; general helper reliability remains unqualified"
+        },
+        "armeabi-v7a": {
+          "API": 10,
+          "SDK_producer_commit": "6151dcebf827808f0d4b2cc8ff474455c6417bdf",
+          "shared_runner_source_commit": "58a449cf256f892f6230404478e8fdc35bc3c957",
+          "sdk_image_id": "sha256:d8db7d492d5a39748d75f5c8a8fbb4313e65a20cd46eeb6214a48c49bdc6b610",
+          "control_source_sha256": {
+            "main.cpp": "128c621649a9a15256330da56586944c8a753ee511fb2e94f617d1a73564a9c6",
+            "build.sh": "c75f5d268e20b4d4d9304dda2765252a49b0d175ca45e98144fab6b6a847aaf9",
+            "CMakeLists.txt": "a1c3907cdc66e68f5e18320cee295a22b4b414ea5dcabe485afb81ea638b7370",
+            "plugin.cpp": "60c7b5e2c65981311d950d96c3b44cfae8120c8af398a1ab6d827e7e4bd867ea"
+          },
+          "control_recipe_sha256": "30210d437195bf5f0de58496fa14ffc3265c5869cdace644bad0ff2626b14a75",
+          "APK_sha256": "ddb72bef04e60a3c12b4513cb08a5a00fdb26a2acaf87885164ba271d2109c18",
+          "apk_manifest_sha256": "aaaf73ec8fdfe6c4c1ef1722358db658d0572048d7eda4b6e555ff4901a45acb",
+          "native_main_sha256": "8c54834f510f77ee80a60014c21042c7c952e3e18ac0de3c37036d2b6e6b39ca",
+          "native_probe_sha256": "99c79895a7dde58abde7e5fd1ab50ab22c279361d1d0200b6ac685ddf2dc02f6",
+          "guest_receipt_sha256": "73f43eab774fca6276f842d17fd407380e5a222fe9326587e1ec4ddb5b753643",
+          "native_result": 0,
+          "owner_held_until_join": true,
+          "worker_return_value": 43,
+          "TLS_destructors_before_unload": 1,
+          "natural_application_exit_verified": true,
+          "owned_host_tree_closed": true,
+          "evidence_binding": "Original control source/APK/native, saved raw hashes and natural-exit receipt rechecked; no new run"
+        }
+      },
+      "limits": [
+        "No live-TLS unload or callback after unmapping executed",
+        "No arbitrary concurrency or physical-device qualification",
+        "API10 ARMv7 belongs to original SDKd8db/source18b0, not the later native-floor SDKf586"
+      ]
+    },
+    "Qt5_API10_core_forward_API21": {
+      "scope": "Historical Core-only forward observations belong to earlier SDK generations",
+      "historical_sdk_image_id": {
+        "armeabi-v7a": "sha256:405212fabc8e8152d82a7f0b9de25fe96bd842cdb6992514e1d319bb345e0909",
+        "x86": "sha256:9316ba8f58be01ee3f1b2e40fbdc8d13fd1a36c04713ac3a9f62fbc21d29f5a9"
+      },
+      "current_native_floor_sdk_forward_core_qualified": false,
+      "limits": [
+        "Current SDK0442/f586 native-floor passes do not establish Core forward runtime qualification",
+        "Current forward Extras controls remain FAILED; no capped observer retry"
+      ]
+    },
+    "TTS_observability": {
+      "API10_Speaking": "Accepted enqueue; provider start and audio onset unmeasured",
+      "API21_Speaking": "Provider onStart callback; audio onset unmeasured",
+      "stop_pause": "Qt-facing Ready/Paused stable for bounded250ms; native audio cancellation unproven",
+      "requested_volume": 0,
+      "legacy_provider_may_ignore_volume": true,
+      "arbitrarily_late_callbacks_qualified": false,
+      "historical_Qt6_input_error_phase": "Ready after stop is an adapter reset; later short completions are separate observations",
+      "new_explicit_input_recovery_phase_runtime_qualified": false,
+      "scope": "Recorded statuses unchanged; strengthened source/host checks do not qualify rebuilt SDKs or devices"
     }
   },
-  "source_runtime_boundary": "SDK producers and APK/runner commits remain separate. In particular, the original Qt4 native SDKs were reused only with reviewed unchanged native inputs and fresh clients; they were not renamed as new SDK builds."
+  "source_runtime_boundary": "SDK producers and APK/runner commits remain separate. In particular, the original Qt4 native SDKs were reused only with reviewed unchanged native inputs and fresh clients; they were not renamed as new SDK builds.",
+  "metadata_review_date": "2026-12-07",
+  "metadata_review_scope": "Saved bytes/provenance only; no new Android runtime execution or qualification of later source fixes"
 }

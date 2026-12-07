@@ -153,7 +153,12 @@ def _collect(args):
     report['examples_manifest_sha256'] = _artifacts.digest(root / 'examples-manifest.json')
     status = ('Qualification: true (validated launch options)' if report['qualification']
               else 'Qualification: false (diagnostic launch): ' + '; '.join(report['diagnostic_reasons']))
-    table = [status, ''] + table
+    conditions = [
+        'Qualification condition: ' + item['kind'] + '; ' + item['scope']
+        + '; helper SHA256=' + item['helper_sha256']
+        for item in report['qualification_conditions']
+    ]
+    table = [status, *conditions, ''] + table
     _artifacts.write_text_atomic(root / 'final-results-table.md', '\n'.join(table) + '\n')
     _artifacts.write_json(root / 'final-results.json', report)
     print('\n'.join(table))

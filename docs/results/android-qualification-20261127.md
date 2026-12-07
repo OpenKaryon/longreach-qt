@@ -10,6 +10,27 @@ the exact SDK image IDs, producer/client/runner commits, APK manifest and APK
 SHA256 values, per-case counts, named SKIPs and gallery image hashes. SDK reuse
 keeps the original producer identity; rebuilding clients does not create a new SDK.
 
+Metadata was reviewed on 2026-12-07 without running an Android guest. The compact
+JSON now binds the two successful Qt6 TTS diagnostics and x86 WAV20 to their
+original d82 SDK/client/runner, exact APK generation and saved run reports.
+The standalone API21 large-file records bind each executable/runtime to its
+older 1a8 SDK; these are native probes with no APK. In total 1,613 saved file/hash
+checks covered those records and both current x64 full-suite AM32 witnesses.
+The original retained-QLibrary controls are now bound separately for API10 ARMv7
+and API21 ARM64/x64: another 243 saved file/hash checks covered private control
+sources, original build/package receipts, APK/native bytes and guest reports.
+The Git references identify SDK producers and base shared clients/tooling;
+private control sources and recipes are identified by their own hashes.
+API10 belongs to SDKd8db/source18b0 rather than the later SDKf586 floor;
+the x64 observation uses its original AM32 profile. No new run was performed.
+
+Both recorded Qt5 and Qt6 x86_64 full-suite passes used the explicit ELF32 x86
+Activity Manager helper, SHA256
+`dc3af3be9b3924564add1875d4e37b9e49ef87f8010557f6aab1ffc5b2aef8bb`.
+Their case counts and exit results remain valid within that launch profile.
+They do not qualify default AM64 or general AM32 reliability. New API21
+collectors expose this as `qualification_conditions` in JSON and rendered tables.
+
 | Profile | API | ABI | Cases | PASS/FAIL/SKIP | SDK image ID prefix |
 | --- | ---: | --- | ---: | --- | --- |
 | Qt4 | 4 | `armeabi` | 8 | 185/0/124 | `43b0b06e8532` |
@@ -41,16 +62,21 @@ eight-diagnostic result and producer identities above.
 
 | Check | Confirmed scope | Remaining boundary |
 | --- | --- | --- |
-| Qt6 TTS on API21 ARMv7/x86 | Eight muted functional checks, including oversized-input error/recovery, bounded stop/pause/resume/replacement and recreation; natural app/owned exit | No audible-output or sample-position guarantee |
+| Qt6 TTS on API21 ARMv7/x86 | Eight Qt-facing functional checks, including oversized-input error/recovery, bounded stop/pause/resume/replacement and recreation; natural app/owned exit | No audible-output or sample-position guarantee |
 | Qt6 TTS on API21 ARM64 | One check passes; short-speech output fails, six checks do not execute; stock AudioTrack/output and Pico64 shutdown failures retained | No successful TTS diagnostic or natural-exit proof |
 | Qt6 TTS on API21 x86_64 | Eight functional checks/native0, then stock Pico64 shutdown SIGSEGV | Overall FAILED; native0 does not imply natural process exit |
 | Qt5 AndroidExtras at each native floor | API10 ARMv7/x86 and API21 ARM64/x64: eight checks, two natural service exits, 16 transactions/callbacks and natural parent exit per ABI | Callers must quiesce callbacks before C++ destruction, including derived destruction; concurrent callback/destruction and asynchronous close are outside the agreed contract. Exhaustive API/class coverage is unqualified |
-| Qt5 TTS at the API10 native floor | Eight muted functional checks and natural exit on ARMv7/x86 | API21 provider behavior is separate; no audible-output guarantee |
+| Qt5 TTS at the API10 native floor | Eight Qt-facing functional checks and natural exit on ARMv7/x86 | API21 provider behavior is separate; no audible-output guarantee |
 | Qt5 WAV20 at the API10 native floor | Twenty distinct successful native/natural/owned runs on ARMv7 and on x86 | All 20 retain OpenSLES engine Destroy ignored/two-active-object warnings; no leak-freedom claim |
 | Qt5 API10 APK forward Extras on API21 | x86 functional8/native0 and two natural service exits/16RPC verified separately | Both overall controls FAILED on observer timeouts; parent natural exit unproven. ARMv7 has no completed functional summary. Core-only forward compatibility does not imply Extras qualification |
 | Native sensor input and compass | API10 x86 queue teardown; API21 ARM64 stock32 nonzero input/32 callbacks, plus five input-controlled directions with 25 measured Qt samples and five natural exits | API10 ARMv7 stock inventory is zero; physical calibration/accuracy, compass timestamps and raw-angle range remain unqualified |
 | Library TLS lifetime | Retained QLibrary controls on API10 ARMv7/API21 ARM64+x64; positive Qt5 API21 ARM64 QPluginLoader: six checks, one worker43, TLS destructor1 before unload, plugin object deleted after join; natural/final/owned exit | Keep owner loaded through every using thread/TLS destructor. Other Qt5 ABIs/concurrency and OS unmapping remain unqualified; the separate Qt6 matrix below does not permit live-TLS unload or callback after unmapping |
 | API21 files larger than 2 GiB | POSIX64 passes on all four ABIs; native C/C++ stdio also passes on 64-bit |32-bit fstream seek fails; use POSIX64. API10/YAFFS, arbitrary sizes and Qt filesystem APIs require separate validation |
+
+The compass and positive plugin/TLS results below used preserved local host
+orchestration. Their recorded source commits identify the application inputs;
+they do not establish that the public API21 suite exposed those diagnostic
+routes. Publishing a later route cannot retroactively qualify those runners.
 
 The separate Qt5 ARM64 compass run reuses native SDK `a5f7f5df`/`f25be055`
 with fresh `67c58d6` clients/APKs. All five known directions pass four checks
@@ -74,7 +100,10 @@ independently verified. This does not qualify another ABI/Qt generation,
 arbitrary concurrency or operating-system mapping removal.
 
 The separate Qt6 API21 plugin matrix uses opt-in source `d80eadbd` with the
-original `3270203a` SDK producer. All four ABIs pass six native functional
+original `3270203a` SDK producer. The source mapping resolves the historical APK producer to main commit
+`d80eadbd` with identical implementation files. The recorded historical tree is
+`51ca791ad429483260a9e4e2b85d5b93ab7a3f76`, before documentation cleanup. This source-equivalence witness
+does not rename the original build. All four ABIs pass six native functional
 checks: an authoritative application native-library directory, real plugin
 metadata/interface, one worker return of 43, exactly one TLS destructor before
 unload, and plugin-object deletion after join.
@@ -95,7 +124,7 @@ the single x64 AM32 run establishes general helper reliability, arbitrary plugin
 concurrency, OS unmapping, or physical behavior. Baseline full11 identities and
 results remain unchanged.
 
-WAV stress is independent of the full suites and muted TTS probes. The current
+WAV stress is independent of the full suites and TTS state probes. The current
 Qt6 x86 whole series passed all twenty fresh guest/app runs, with independently
 reverified native results, natural exits and owned host closure. The current
 Qt6 ARMv7 series stops after one pass and a second pre-Qt boot failure. The x86
@@ -114,3 +143,14 @@ accuracy and audible output remain unqualified. Retained historical failures
 are not reclassified by newer successful generations. The frozen corrected
 classic x86 emulator is reused without a new build; complete rebuild
 reproducibility is not established by successful runtime recovery.
+
+
+TTS state evidence has explicit observability limits: on API10, Speaking follows
+accepted enqueue; on API21 it follows provider onStart. Audio onset/cancellation
+is unmeasured. The stable stop/pause window is bounded250ms, and cannot exclude
+arbitrarily late callbacks. Volume0 is requested, but legacy providers may ignore
+it. Historical Qt6 input-error Ready after stop is an adapter reset; subsequent
+normal completions are recorded separately. New source additionally requires an
+explicit same-engine completion inside the recovery phase and needs future
+SDK/APK/runtime evidence. None of these source/host checks revises the old ABI
+PASS/FAILED statuses or restarts separate provider qualification.

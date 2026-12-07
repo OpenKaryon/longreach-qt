@@ -103,6 +103,14 @@ class Api21Exit(unittest.TestCase):
                     self.assertTrue(report['qualification'])
                     self.assertEqual(report['required_cases'], 11)
                     self.assertEqual(report['launch_options']['activity_manager_abi'], 'x86')
+                    condition, = report['qualification_conditions']
+                    self.assertEqual(condition['kind'], 'activity-manager-abi-workaround')
+                    self.assertEqual(condition['guest_abi'], 'x86_64')
+                    self.assertEqual(condition['helper_abi'], 'x86')
+                    self.assertEqual(condition['helper_sha256'], options['activity_manager_helper_sha256'])
+                    table = (root / 'final-results-table.md').read_text()
+                    self.assertIn('default AM64 and general helper reliability unqualified', table)
+                    self.assertIn(condition['helper_sha256'], table)
                 else:
                     with self.assertRaises((OSError, ValueError, RuntimeError)):
                         collect(root, 6)
@@ -132,6 +140,7 @@ class Api21Exit(unittest.TestCase):
                     report = collect(root, qt, abi)
                     self.assertTrue(report['qualification'])
                     self.assertTrue(report['all_observed_exits_clean'])
+                    self.assertEqual(report['qualification_conditions'], [])
                     self.assertEqual(report['required_cases'], 13 if qt == 5 else 11)
                     self.assertEqual(len(report['case_cleanup_evidence']), report['required_cases'])
                     self.assertEqual(report['final_logcat_capture_sha256'], fixture.digest(root / 'fixture-run/final-logcat-capture.json'))

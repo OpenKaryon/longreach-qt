@@ -155,7 +155,11 @@ destructor exit. Selected-profile runs retain evidence without a full aggregate.
 `emulator-launch.json` records argv/effective GPU; `run-options.json` records
 application options. Cases bind both and the canonical app/APK pairing.
 Plugin debugging, `-QtQuickBackend software` and `-Gpu mesa` are diagnostics:
-even a complete passing run has `qualification=false`. Intel `on` and `mesa`
+even a complete passing run has `qualification=false`. An explicit x86
+Activity Manager helper on an x86_64 guest preserves the measured full-suite
+counts but adds an `activity-manager-abi-workaround` qualification condition,
+including the helper ELF SHA256. JSON and rendered tables state that default
+AM64 and general AM32 reliability are unqualified. Intel `on` and `mesa`
 both use SwiftShader GLES, but the nondefault request keeps its diagnostic
 classification. API10's software Qt Quick baseline remains ordinary there.
 

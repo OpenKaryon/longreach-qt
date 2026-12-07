@@ -23,9 +23,15 @@ Both WAV20 series retain OpenSLES teardown warnings; they do not establish
 leak freedom or audible output. Exact SDK/client/runner identities and named
 SKIPs are preserved in the snapshot.
 
-Core-only API10 APK compatibility on API21 has separate evidence. The forward
-Extras controls do not qualify that wider behavior: ARMv7 stops at an observer
-timeout, and x86 passes functional/service checks without proving parent exit.
+Core-only API10 APK compatibility on API21 has historical evidence for the
+earlier ARMv7 SDK `405212fa` and x86 SDK `9316ba8f`, as recorded in their
+[ARMv7](../results/qt5-api10-armv7-qualification-20261124.md) and
+[x86](../results/qt5-api10-sensor-queue-lifecycle-20261123.md) reports. The current
+native-floor SDKs `f58612b1` / `0442f5f1` have no separate completed Core-only
+forward run bound here. Their native-floor suite passes do not inherit that
+older forward qualification. The current forward Extras controls remain FAILED:
+ARMv7 stops at an observer timeout, and x86 passes functional/service checks
+without proving parent exit. Capped observers are not automatically retried.
 
 ## Inputs and tools
 

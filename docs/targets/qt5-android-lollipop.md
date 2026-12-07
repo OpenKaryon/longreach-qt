@@ -273,3 +273,35 @@ above retains its local orchestration and original SDK/APK/runner identities;
 it was not executed through this later route. Existing correction/observer caps
 remain in force, including the deferred ARMv7 control. No live-TLS unload,
 arbitrary concurrency, OS unmapping or physical behavior is newly qualified.
+
+
+### Input-controlled compass diagnostic
+
+The public API21 runner accepts one explicit direction per invocation:
+
+```powershell
+./scripts/run/android-api21-suite.ps1 -QtMajor 5 -Abi arm64-v8a `
+    -OutputDirectory <matching-artifact-root> -RunName compass-45-new -CompassHeading 45
+```
+
+Directions are `0`, `45`, `90`, `180`, `270`. Each invocation starts a disposable
+owned guest, uses the extended common selftest APK and passes `--compass-heading`.
+The explicit `stock32` media profile selects pinned Emulator32.1.11 with the
+original API21 ARM64 image/kernel and software GLES; ordinary ARM64 suites retain
+Tools25.2.5. The frontend, engines, images, AVD/CPU and argv are recorded using
+the normal prepared-media/identity checks. This profile is a separate diagnostic.
+
+Before app launch the owned console receives acceleration `(0,0,9.81)` and the
+chosen nonparallel magnetic vector, then both are read back. An authenticated
+console uses the standard local `.emulator_console_auth_token` file; the token
+is not written to the transcript. A mismatch fails before launching the app.
+The collector requires the bound readback receipt, four passing native checks,
+five measured samples matching the requested vectors/direction, native0,
+natural application exit, final log capture and closed owned tree.
+`compass-heading-result.json` remains `qualification=false`. Other diagnostic
+modes/CaseNames are exclusive; a single direction does not qualify all five.
+
+This route has source/host fixture checks only. The older five-direction results
+used local orchestration and retain their original identities. No new guest
+attempt was made and the compass qualification remains incomplete. This command has not received new native qualification. Physical accuracy,
+calibration, raw-angle range and timestamp/rate behavior remain unqualified.

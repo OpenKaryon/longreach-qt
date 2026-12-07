@@ -5,6 +5,7 @@ param(
     [string] $OutputDirectory,
     [string] $AndroidSdk = $env:ANDROID_HOME,
     [ValidateSet('all','sdk','test')] [string] $Scope = 'all',
+    [ValidateSet('default','stock32')][string] $EmulatorProfile='default',
     [switch] $PlatformOnly
 )
 
@@ -21,6 +22,10 @@ $emulatorArchive = switch ($Abi) {
     'x86_64' { 'emulator-windows_x64-9536276.zip' }
     'arm64-v8a' { 'tools_r25.2.5-windows.zip' }
     default { 'tools_r24.4.1-windows.zip' }
+}
+if ($EmulatorProfile -eq 'stock32') {
+    if ($Abi -ne 'arm64-v8a') { throw 'stock32 requires ARM64' }
+    $emulatorArchive='emulator-windows_x64-9536276.zip'
 }
 $testInputs = @($imageArchive[0], $emulatorArchive)
 $allTestInputs = $systemImages + @('tools_r24.4.1-windows.zip','tools_r25.2.5-windows.zip','emulator-windows_x64-9536276.zip')

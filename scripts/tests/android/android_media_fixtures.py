@@ -20,14 +20,14 @@ media = load('fixture_prepared_media', 'scripts/build/qt6-android/prepare-emulat
 identity = load('fixture_emulator_identity', 'scripts/run/android/android-api21-identity.py')
 
 
-def archives(repo, abi):
-    tools, prefix, roles = media.layout(abi)
+def archives(repo, abi, profile="default"):
+    tools, prefix, roles = media.layout(abi, profile)
     image = abi + '-21_r99.zip'
     inputs = ((image, {roles[key]: ('fixture/' + key).encode() for key in
                        ('kernel', 'ramdisk', 'system', 'userdata', 'build_properties')}),
               (tools, {**{name.removeprefix(prefix): ('fixture/' + name).encode()
                           for name in [roles['emulator'], *roles['engine_candidates']]},
-                       ('emulator/lib64/fixture.dll' if abi in ('x86', 'x86_64') else 'tools/lib/fixture.dll'): b'synthetic dependency'}))
+                       ('emulator/lib64/fixture.dll' if prefix.startswith('emulator-32') else 'tools/lib/fixture.dll'): b'synthetic dependency'}))
     downloads = repo / 'downloads/android-lollipop'
     downloads.mkdir(parents=True, exist_ok=True)
     records = []
@@ -43,15 +43,15 @@ def archives(repo, abi):
     return roles
 
 
-def launch(root, abi, run_name='fixture-run'):
+def launch(root, abi, run_name='fixture-run', profile='default'):
     repo = root / 'fixture-media-repo'
-    archives(repo, abi)
-    ready = media.prepare(repo, root, abi)
+    archives(repo, abi, profile)
+    ready = media.prepare(repo, root, abi, profile)
     roles = ready['roles']
     run = root / run_name
     run.mkdir(exist_ok=True)
     shutil.copyfile(root / 'media' / roles['userdata'], run / 'userdata-qemu.img')
-    gpu = 'swiftshader_indirect' if abi in ('x86', 'x86_64') else 'on'
+    gpu = 'swiftshader_indirect' if abi in ('x86', 'x86_64') or profile == 'stock32' else 'on'
     argv = ['-sysdir', str(root / 'media' / abi), '-datadir', str(run),
             '-system', str(root / 'media' / roles['system']), '-kernel', str(root / 'media' / roles['kernel']),
             '-ramdisk', str(root / 'media' / roles['ramdisk']), '-data', str(run / 'userdata-qemu.img'),
@@ -69,6 +69,6 @@ def launch(root, abi, run_name='fixture-run'):
         if abi in ('x86', 'x86_64'):
             argv += ['-qemu', '-cpu', cpu]
     (run / 'emulator-launch.json').write_text(json.dumps({'schema_version': 2, 'abi': abi,
-        'gpu_requested': 'on', 'gpu_effective': gpu, 'arguments': argv, 'emulator': str(root / 'media' / roles['emulator'])}))
+        'emulator_profile': profile, 'gpu_requested': 'on', 'gpu_effective': gpu, 'arguments': argv, 'emulator': str(root / 'media' / roles['emulator'])}))
     identity.capture(root, run, abi, repo)
     return identity.validate(root, run, abi, repo)

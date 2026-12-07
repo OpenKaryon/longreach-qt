@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Real Qt5/Qt6 runner and metadata validators; only external device calls recorded.
-param([string]$RepoRoot=(Resolve-Path "$PSScriptRoot/../../..").Path)
+param([string]$RepoRoot=(Resolve-Path "$PSScriptRoot/../../..").Path, [switch]$CompassOnly)
 $ErrorActionPreference='Stop'
 $parent=(New-Item -ItemType Directory -Force "$RepoRoot/build/fixtures").FullName
 $fixture=Join-Path $parent ('android-api21-suite-'+[guid]::NewGuid())
@@ -31,16 +31,23 @@ function Start-Sleep { param($Seconds,$Milliseconds) }
 function python {
     $program=[string]$args[0]
     # Preparation is replaced by tiny synthetic media in the recorded starter.
+    if ([IO.Path]::GetFileName($program) -eq 'android-sensor-inputs.py') {
+        $global:Api21FixtureCalls.Add('compass-input')
+        if ($global:Api21FixtureMutation -eq 'compass-input') { $global:LASTEXITCODE=1; return }
+        & $global:Api21FixturePython "$global:Api21FixtureHome/data.py" sensor @($args | Select-Object -Skip 1)
+        return
+    }
     if ([IO.Path]::GetFileName($program) -eq 'prepare-emulator.py') { $global:LASTEXITCODE=0; return }
     $relative=[IO.Path]::GetRelativePath($global:Api21FixtureHome,$program)
     $actual=Join-Path $global:Api21FixtureRepo $relative
     if ([IO.Path]::GetFileName($program) -eq 'android-api21-forward.py') { $global:Api21FixtureCalls.Add('forward-collector') }
     if ([IO.Path]::GetFileName($program) -eq 'android-api21-sound-cache.py') { $global:Api21FixtureCalls.Add('sound-collector') }
     if ([IO.Path]::GetFileName($program) -eq 'android-api21-tts.py') { $global:Api21FixtureCalls.Add('tts-collector') }
+    if ([IO.Path]::GetFileName($program) -eq 'android-api21-compass.py') { $global:Api21FixtureCalls.Add('compass-collector') }
     if ([IO.Path]::GetFileName($program) -eq 'android-api21-plugin-owner.py') { $global:Api21FixtureCalls.Add('plugin-collector') }
     if ([IO.Path]::GetFileName($program) -eq 'collect-results.py') { $global:Api21FixtureCalls.Add('full-collector') }
     if ([IO.Path]::GetFileName($program) -eq 'android-api21-exit.py') { $global:Api21FixtureCalls.Add('exit-verifier') }
-    if ([IO.Path]::GetFileName($program) -in @('android-api21-identity.py','collect-results.py','android-api21-sound-cache.py','android-api21-forward.py','android-api21-tts.py','android-api21-plugin-owner.py')) {
+    if ([IO.Path]::GetFileName($program) -in @('android-api21-identity.py','collect-results.py','android-api21-sound-cache.py','android-api21-forward.py','android-api21-tts.py','android-api21-plugin-owner.py','android-api21-compass.py')) {
         & $global:Api21FixturePython "$global:Api21FixtureHome/data.py" dispatch $actual @($args | Select-Object -Skip 1)
     } else {
         & $global:Api21FixturePython $actual @($args | Select-Object -Skip 1)
@@ -62,7 +69,18 @@ def load(path):
     spec.loader.exec_module(module)
     return module
 action = sys.argv[1]
-if action == 'dispatch':
+if action == 'sensor':
+    import json
+    args=sys.argv[2:]
+    def arg(key): return args[args.index(key)+1]
+    heading=arg('--heading')
+    vectors={'0':[0,20,-40],'45':[-20,20,-40],'90':[-20,0,-40],'180':[0,-20,-40],'270':[20,0,-40]}
+    settings=[('acceleration',[0,0,9.81]),('magnetic-field',vectors[heading])]
+    record={'status':'applied-and-readback-verified','profile':'api21-compass','heading':heading,
+            'port':5582,'host':'127.0.0.1','host_process_request_sha256':arg('--request-sha256'),
+            'settings':[{'sensor':key,'chosen':value,'before':value,'after':value} for key,value in settings]}
+    (pathlib.Path(arg('--output-directory'))/'native-sensor-inputs.json').write_text(json.dumps(record))
+elif action == 'dispatch':
     module = load(sys.argv[2])
     arguments = sys.argv[3:]
     root = pathlib.Path(arguments[arguments.index('--root')+1])
@@ -103,6 +121,16 @@ else:
         templates = root.parent / ('templates-tts-'+str(qt)+'-'+abi)
         templates.mkdir()
         (templates / 'tts-behavior.txt').write_text(fixture())
+    elif action == 'seed-compass':
+        from test_android_compass_protocol import fixture
+        abi=sys.argv[5]
+        root.mkdir(parents=True,exist_ok=True)
+        artifacts=load(repo/'scripts/build/android-api21/artifact-manifest.py')
+        fixtures.packaged(root,5,artifacts,abi)
+        templates=root.parent/'templates-compass'
+        templates.mkdir(exist_ok=True)
+        for heading in ('0','45','90','180','270'):
+            (templates/(heading+'.txt')).write_text(fixture(heading))
     elif action == 'seed-plugin':
         from test_android_plugin_owner_protocol import fixture
         abi = sys.argv[5]
@@ -123,7 +151,7 @@ else:
                   'SOUND_CACHE: ready=1','SOUND_CACHE: playing=1','SOUND_CACHE: destroyed=1','SOUND_CACHE: return=0']
         (templates / 'sound-cache-teardown.txt').write_text('\n'.join(phases))
     elif action == 'start':
-        fixtures.media_fixtures.launch(root, sys.argv[6], sys.argv[5])
+        fixtures.media_fixtures.launch(root, sys.argv[6], sys.argv[5], profile=sys.argv[7])
         launch = fixtures.json.loads((root / sys.argv[5] / 'emulator-launch.json').read_text())
         fixtures.host_fixtures.capture(root / sys.argv[5], launch['emulator'], launch['arguments'], completed=False, artifact_root=root)
     else:
@@ -163,6 +191,10 @@ function Invoke-AndroidApi21Adb {
                 'sound-duplicate-return' { $lines+='SOUND_CACHE: return=0' }
                 'sound-explicit-failure' { $lines+='FAIL: local sample did not become Ready' }
             }
+            $lines | Set-Content "$target/selftest.stdout"
+        } elseif ($global:Api21FixtureCase -eq 'compass-heading') {
+            $lines=@(Get-Content "$global:Api21FixtureHome/templates-compass/$global:Api21FixtureHeading.txt")
+            if ($global:Api21FixtureMutation -eq 'compass-protocol') { $lines=$lines -creplace 'azimuth=[^ ]+','azimuth=nan' }
             $lines | Set-Content "$target/selftest.stdout"
         } elseif ($global:Api21FixtureCase -eq 'plugin-tls-owner') {
             $lines=@(Get-Content "$global:Api21FixtureHome/templates-plugin-$global:Api21FixtureQt-$global:Api21FixtureAbi/plugin-tls-owner.txt")
@@ -233,9 +265,14 @@ function Invoke-AndroidApi21Adb {
                     $app=[IO.Path]::GetFileNameWithoutExtension($global:Api21FixtureApk)
                     $extended=$global:Api21FixtureApk.Replace('\','/').Contains('/extended/')
                     $argument=$Parameters[[Array]::IndexOf($Parameters,'applicationArguments')+1]
+                    if ($argument -like '*--compass-heading*') {
+                        if ($argument -cne ("'--compass-heading "+$global:Api21FixtureHeading+"'")) { throw 'Multiword compass extra is not remote-shell quoted' }
+                        $argument=$argument.Trim([char]39)
+                    }
                     $global:Api21FixtureCase=if ($global:Api21FixtureForward) { 'api10-selftest' }
                         elseif ($argument -eq '--sound-cache-teardown') { 'sound-cache-teardown' }
                         elseif ($argument -eq '--tts-behavior') { 'tts-behavior' }
+                        elseif ($argument -like '--compass-heading *') { 'compass-heading' }
                         elseif ($argument -eq '--plugin-tls-owner') { 'plugin-tls-owner' }
                         elseif ($argument -eq '--modern-cpp') { if ($extended) { 'strict-cxx23-extended' } else { 'strict-cxx23' } }
                         elseif ($argument -eq '--gallery-selftest') { if ($app -eq 'widgets-gallery') { 'widgets-gui' } else { 'qml-gui' } }
@@ -282,9 +319,9 @@ function Wait-AndroidBoot {
 }
 '@ | Set-Content "$fixture/scripts/run/android/android-wait-boot.ps1"
     @'
-param($OutputDirectory,$Emulator,$RunName,$Gpu,$Abi,[switch]$PassThru)
+param($OutputDirectory,$Emulator,$RunName,$Gpu,$Abi,[switch]$PassThru,$EmulatorProfile='default')
 $global:Api21FixtureStopped=$false
-& $global:Api21FixturePython "$global:Api21FixtureHome/data.py" start $global:Api21FixtureRepo $OutputDirectory $global:Api21FixtureQt $RunName $Abi
+& $global:Api21FixturePython "$global:Api21FixtureHome/data.py" start $global:Api21FixtureRepo $OutputDirectory $global:Api21FixtureQt $RunName $Abi $EmulatorProfile
 if ($LASTEXITCODE) { throw 'Synthetic media preparation failed' }
 if ($PassThru) { return (Get-AndroidOwnedProcess "$OutputDirectory/$RunName") }
 '@ | Set-Content "$fixture/scripts/run/qt6-android-start.ps1"
@@ -331,7 +368,7 @@ if ($RequireFinalLog -and $global:Api21FixtureMutation -eq 'normal-capture-failu
 $proof
 '@ | Set-Content "$fixture/scripts/run/android/android-api21-cleanup.ps1"
     New-Item -ItemType Directory -Force "$fixture/scripts/fetch","$fixture/sdk" | Out-Null
-    'param($AndroidSdk,$Scope,$Abi)' | Set-Content "$fixture/scripts/fetch/qt6-android.ps1"
+    'param($AndroidSdk,$Scope,$Abi,$EmulatorProfile)' | Set-Content "$fixture/scripts/fetch/qt6-android.ps1"
     foreach ($script in @(Get-ChildItem "$fixture/scripts" -Recurse -Filter '*.ps1')) {
         $tokens=$null;$errors=$null
         $null=[Management.Automation.Language.Parser]::ParseFile($script.FullName,[ref]$tokens,[ref]$errors)
@@ -339,6 +376,7 @@ $proof
     }
     $runner="$fixture/scripts/run/android-api21-suite.ps1"
     $reports=@('final-results.json','final-results-table.md','apk-native-abi-check.json','apk-architecture-final.json','screenshots.json')
+    if (!$CompassOnly) {
     foreach ($qt in @(5,6)) {
         $global:Api21FixtureQt=$qt
         $global:Api21FixtureRoot=Join-Path $fixture "qt$qt"
@@ -621,8 +659,37 @@ $proof
             Assert-Suite ($global:Api21FixtureCalls.Count -eq 0) 'Mixed plugin diagnostic reached device boundaries'
         }
     }
+    }
+    $global:Api21FixtureQt=5;$global:Api21FixtureAbi='arm64-v8a';$global:Api21FixtureForward=$false
+    $root=Join-Path $fixture 'compass';$global:Api21FixtureRoot=$root
+    & $global:Api21FixturePython "$fixture/data.py" seed-compass $RepoRoot $root 5 arm64-v8a
+    if ($LASTEXITCODE) { throw 'Could not seed compass metadata' }
+    foreach ($heading in '0','45','90','180','270') {
+        $global:Api21FixtureHeading=$heading;$global:Api21FixtureMutation='';$global:Api21FixtureCalls.Clear()
+        $entry=@{QtMajor=5;Abi='arm64-v8a';AndroidSdk="$fixture/sdk";OutputDirectory=$root;RunName="heading-$heading";CompassHeading=$heading}
+        & $runner @entry | Out-Null
+        $result=Get-Content "$root/heading-$heading/compass-heading-result.json" -Raw | ConvertFrom-Json
+        Assert-Suite ($result.completed -and !$result.qualification -and $result.cases.Count -eq 1 -and
+            $result.launch_options.compass_heading -ceq $heading -and $result.cases[0].apk_relative -ceq 'apk/extended/qt-selftest.apk' -and
+            $result.cases[0].arguments -ceq "--compass-heading $heading") 'Compass lost heading/extended APK/diagnostic scope'
+        Assert-Suite ($global:Api21FixtureStopped -and $global:Api21FixtureCalls.Contains('compass-input') -and
+            $global:Api21FixtureCalls.Contains('exit-verifier') -and $global:Api21FixtureCalls.Contains('compass-collector') -and
+            !$global:Api21FixtureCalls.Contains('full-collector')) 'Compass bypassed input/exit/cleanup or ran full collector'
+    }
+    foreach ($fault in 'compass-input','compass-protocol','sound-late-debuggerd','normal-late-stdout') {
+        $global:Api21FixtureMutation=$fault;$entry.RunName=$fault;$global:Api21FixtureStopped=$false
+        Expect-SuiteFailure { & $runner @entry | Out-Null } 'Compass native input/readback failed|Compass observations failed|Fatal cleanup error|Artifact bytes differ|API21 (compass diagnostic|post-cleanup termination) evidence is incomplete'
+        Assert-Suite ($global:Api21FixtureStopped -and !(Test-Path "$root/$fault/compass-heading-result.json")) 'Failed compass diagnostic bypassed cleanup or advertised completion'
+    }
+    $global:Api21FixtureMutation='';$global:Api21FixtureCalls.Clear()
+    foreach ($field in 'CaseNames','SoundCacheTeardown','SpeechBehavior','AndroidExtrasBehavior','PluginTlsOwner','Api10Compatibility') {
+        $bad=@{}+$entry;$bad.RunName='mixed-'+$field.ToLowerInvariant()
+        $bad[$field]=if ($field -eq 'CaseNames') { @('qt-selftest') } else { $true }
+        Expect-SuiteFailure { & $runner @bad | Out-Null } 'CompassHeading requires an exclusive Qt5 ARM64 diagnostic'
+    }
+    Assert-Suite ($global:Api21FixtureCalls.Count -eq 0) 'Mixed compass mode reached device boundaries'
     $global:Api21FixtureMutation=''
-    Write-Output 'PASS: ordinary full/selected Qt5/Qt6, sound/TTS and API10-forward API21 recordings across four ABIs require per-case cleanup/stdout and owned final capture; no ADB/emulator executes'
+    Write-Output 'PASS: compass route and requested ordinary full/selected Qt5/Qt6, sound/TTS and API10-forward API21 recordings across four ABIs require per-case cleanup/stdout and owned final capture; no ADB/emulator executes'
 
 
 } finally {

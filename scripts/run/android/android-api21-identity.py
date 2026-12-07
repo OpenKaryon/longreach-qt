@@ -38,6 +38,8 @@ def check_launch(root, run, abi, launch, ready, config, avd_index):
             raise ValueError('Missing or duplicate API21 emulator argument: ' + flag)
         return argv[argv.index(flag) + 1]
 
+    if launch.get('emulator_profile', 'default') != ready.get('profile', 'default'):
+        raise ValueError('API21 emulator profile differs from prepared media')
     roles = ready['roles']
     paths = {'-sysdir': root / 'media' / abi, '-datadir': run,
              '-system': root / 'media' / roles['system'], '-kernel': root / 'media' / roles['kernel'],

@@ -22,6 +22,8 @@ def module(name, path):
 base = module('diagnostic_api21_base', REPO / 'scripts/build/android-api21/collect-results.py')
 protocol = module('sound_api21_protocol', REPO / 'scripts/tests/android/require-android-sound-cache.py')
 tts_protocol = module('tts_api21_protocol', REPO / 'scripts/tests/android/require-android-tts.py')
+compass_protocol = module('compass_api21_protocol', REPO / 'scripts/tests/android/require-android-compass.py')
+sensors = module('compass_input_receipt', Path(__file__).with_name('android-sensor-inputs.py'))
 plugin_protocol = module('plugin_owner_api21_protocol', REPO / 'scripts/tests/android/require-android-plugin-owner.py')
 extras_protocol = module('extras_api21_protocol', REPO / 'scripts/tests/android/require-android-extras.py')
 extras_state = module('extras_api21_state', Path(__file__).with_name('android-extras-state.py'))
@@ -47,6 +49,9 @@ SPECS['plugin'] = {'name': 'plugin-tls-owner', 'apk': 'apk/qt-selftest.apk',
                    'arguments': '--plugin-tls-owner', 'diagnostic': 'qt5-plugin-tls-owner',
                    'output': 'plugin-tls-owner-result.json', 'history': 'plugin-tls-owner-previous-'}
 SPECS['plugin6'] = {**SPECS['plugin'], 'qt_major': 6, 'diagnostic': 'qt6-plugin-tls-owner'}
+SPECS['compass'] = {'name': 'compass-heading', 'apk': 'apk/extended/qt-selftest.apk',
+                    'arguments': '--compass-heading 45', 'diagnostic': 'qt5-compass-heading',
+                    'output': 'compass-heading-result.json', 'history': 'compass-heading-previous-'}
 
 
 def coverage_binding():
@@ -77,6 +82,11 @@ def validate(root, name, abi, kind):
         raise ValueError('API10 forward diagnostic supports only Qt5 ARMv7/x86 SDKs')
     coverage = coverage_binding() if kind == 'forward' else None
     root, run = run_path(root, name)
+    if kind == 'compass':
+        heading = json.loads((run / 'run-options.json').read_text(encoding='utf-8-sig')).get('compass_heading')
+        if abi != 'arm64-v8a' or heading not in sensors.HEADINGS:
+            raise ValueError('Compass requires an explicit ARM64 direction')
+        spec = {**spec, 'arguments': '--compass-heading ' + heading}
     base._artifacts.check_examples(root, qt, abi)
     manifest = base._artifacts.check_apks(root, qt, abi)
     records = json.loads((run / 'results.json').read_text(encoding='utf-8-sig'))
@@ -121,6 +131,14 @@ def validate(root, name, abi, kind):
         extras_protocol.validate(text)
     elif kind in ('plugin', 'plugin6'):
         plugin_protocol.validate(text)
+    elif kind == 'compass':
+        compass_protocol.validate(text, heading)
+        sensor_path = case / 'native-sensor-inputs.json'
+        if record.get('sensor_inputs_sha256') != base._artifacts.digest(sensor_path):
+            raise ValueError('Compass sensor input receipt changed')
+        sensors.validate_record(json.loads(sensor_path.read_text()), record['host_process_request_sha256'], heading)
+        if json.loads((run / 'emulator-media.json').read_text()).get('profile') != 'stock32':
+            raise ValueError('Compass requires prepared stock32 media')
     else:
         base._baselines.require(5, 10, abi, 'qt-selftest', text)
         summaries = [line for line in text.splitlines() if re.fullmatch(r'---- [^\n:]+: \d+ passed, \d+ failed, \d+ skipped ----\s*', line)]

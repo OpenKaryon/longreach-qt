@@ -16,8 +16,9 @@ PHASES = ('SOUND_CACHE: protocol=1', 'SOUND_CACHE: wav=pcm-s16le-8000-mono',
           'SOUND_CACHE: ready=1', 'SOUND_CACHE: playing=1', 'SOUND_CACHE: destroyed=1', 'SOUND_CACHE: return=0')
 
 
-def prepare(root, abi='x86_64', name='fixture-run', *, kind='sound'):
+def prepare(root, abi='x86_64', name='fixture-run', *, kind='sound', heading='45'):
     selected = sound._shared.SPECS[kind]
+    if kind == 'compass': selected = {**selected, 'arguments': '--compass-heading ' + heading}
     qt = selected.get('qt_major', 5)
     profile = selected['name']
     app = selected.get('app', 'qt-selftest')
@@ -25,13 +26,14 @@ def prepare(root, abi='x86_64', name='fixture-run', *, kind='sound'):
                else 'org.longreachqt.examples.' + app.replace('-', ''))
     root = Path(root)
     data.packaged(root, qt, sound.base._artifacts, abi)
-    identity = data.media_fixtures.launch(root, abi, name)
+    identity = data.media_fixtures.launch(root, abi, name, profile='stock32' if kind == 'compass' else 'default')
     run = root / name
     launch = json.loads((run / 'emulator-launch.json').read_text())
     host = data.host_fixtures.capture(run, launch['emulator'], launch['arguments'], artifact_root=root)
     cpu_fields = cpu.capture(run, abi)
     options = {'schema_version': 1, 'qt_major': qt, 'abi': abi, 'gpu_requested': 'on',
                'debug_qt_plugins': False, 'qt_quick_backend': 'default', 'diagnostic': selected['diagnostic']}
+    if kind == 'compass': options['compass_heading'] = heading
     (run / 'run-options.json').write_text(json.dumps(options))
     (run / 'guest-properties.txt').write_text('[ro.build.version.release]: [5.0.2]\n[ro.build.version.sdk]: [21]\n[ro.product.cpu.abi]: [' + abi + ']\n')
     case = run / profile
@@ -44,6 +46,9 @@ def prepare(root, abi='x86_64', name='fixture-run', *, kind='sound'):
     if kind in ('plugin', 'plugin6'):
         from test_android_plugin_owner_protocol import fixture
         text = fixture()
+    if kind == 'compass':
+        from test_android_compass_protocol import fixture
+        text = fixture(heading)
     (case / 'files/selftest.stdout').write_text(text)
     (case / 'files/selftest-result.txt').write_text('0\n')
     process = data.exit_evidence(case, package, 'BEGIN-' + uuid.uuid4().hex)
@@ -60,7 +65,14 @@ def prepare(root, abi='x86_64', name='fixture-run', *, kind='sound'):
               'emulator_media_sha256': identity['emulator_media_sha256'],
               'launch_arguments': ['shell', 'am', 'start', '-n',
                   package + '/org.longreachqt.examples.SmokeActivity',
-                  '--es', 'applicationArguments', selected['arguments']], **host, **cpu_fields, **process}
+                  '--es', 'applicationArguments', ("'"+selected['arguments']+"'") if kind == 'compass' else selected['arguments']], **host, **cpu_fields, **process}
+    if kind == 'compass':
+        sensors=sound._shared.sensors
+        receipt={'status':'applied-and-readback-verified','profile':'api21-compass','heading':heading,
+                 'port':5582,'host':'127.0.0.1','host_process_request_sha256':record['host_process_request_sha256'],
+                 'settings':[{'sensor':key,'chosen':value,'before':value,'after':value} for key,value in sensors.settings_for(heading)]}
+        (case / 'native-sensor-inputs.json').write_text(json.dumps(receipt))
+        record['sensor_inputs_sha256']=data.digest(case / 'native-sensor-inputs.json')
     data.api21_cleanup_evidence(root, [record], run=name)
     rebind_final(run, record)
     save(run, record)

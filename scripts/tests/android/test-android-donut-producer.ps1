@@ -103,10 +103,18 @@ else:raise RuntimeError('Unexpected fixture action')
     }
     @'
 . "$($global:DonutProducerFixture.RealRepo)/scripts/run/android/android-owned-process.ps1"
+# The real owned-process module imports its ADB dependency. Restore the fixture
+# boundary afterwards so synthetic platform-tools can never reach a real client.
+. "$($global:DonutProducerFixture.Repo)/scripts/run/android/android-adb.ps1"
 function Start-AndroidOwnedProcess { throw 'Recorded emulator launch boundary; no process starts' }
 '@ | Set-Content "$fixture/repo/scripts/run/android/android-owned-process.ps1"
     @'
-function Invoke-AndroidAdb { return 'recorded ADB start-server' }
+function Invoke-AndroidAdb {
+    param($Adb,[string[]]$Arguments,[int]$TimeoutMilliseconds,[switch]$AllowNonzero,$Endpoint)
+    if ($Arguments.Count -ne 1 -or $Arguments[0] -cne 'start-server') { throw 'Unexpected producer-boundary ADB command' }
+    $global:DonutProducerFixture.Calls.Add('adb|start-server')
+    return 'recorded ADB start-server'
+}
 '@ | Set-Content "$fixture/repo/scripts/run/android/android-adb.ps1"
     @'
 function Invoke-DonutCommand([string]$Program,[string[]]$Arguments) {
@@ -243,6 +251,7 @@ if ($LASTEXITCODE) { throw 'Recorded packaging metadata failed' }
             Assert-DonutProducer ($message -match $expected) "Unexpected runner $mode outcome: $message"
             $runs=@(Get-ChildItem "$root/run" -Directory -ErrorAction SilentlyContinue)
             if ($mode -eq 'runner-boundary') {
+                Assert-DonutProducer (@($context.Calls | Where-Object { $_ -ceq 'adb|start-server' }).Count -eq 1) 'Runner bypassed the recorded ADB start-server boundary'
                 Assert-DonutProducer ($runs.Count -eq $before+1) 'Runner overwrote prior attempt data'
                 $record=Get-Content "$($runs[-1].FullName)/run-inputs.json" -Raw | ConvertFrom-Json
                 Assert-DonutProducer (!$record.completed -and !$record.qualification -and !$record.host_tree_exit_verified) 'Unstarted case claimed qualification/completion'

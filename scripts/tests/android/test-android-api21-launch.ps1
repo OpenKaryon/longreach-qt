@@ -65,25 +65,28 @@ try {
 . "$RepoRoot/scripts/tests/android/android-owned-process-mock.ps1"
 . "$RepoRoot/scripts/build/android-api21/artifact-lock.ps1"
     $root=(New-Item -ItemType Directory -Force "$fixture/output with spaces").FullName
-    foreach ($abi in @('armeabi-v7a','arm64-v8a','x86','x86_64')) {
-        & $global:AndroidLaunchPython -c 'import sys; from pathlib import Path; sys.path.insert(0,str(Path(sys.argv[1])/"scripts/tests/android")); import android_media_fixtures as fixture; fixture.archives(Path(sys.argv[2]),sys.argv[4]); fixture.media.prepare(Path(sys.argv[2]),Path(sys.argv[3]),sys.argv[4])' $RepoRoot $global:AndroidLaunchMediaRepo $root $abi
+    foreach ($selection in @('armeabi-v7a','arm64-v8a','x86','x86_64','stock32')) {
+        $profile=if ($selection -eq 'stock32') { 'stock32' } else { 'default' }
+        $abi=if ($selection -eq 'stock32') { 'arm64-v8a' } else { $selection }
+        & $global:AndroidLaunchPython -c 'import sys; from pathlib import Path; sys.path.insert(0,str(Path(sys.argv[1])/"scripts/tests/android")); import android_media_fixtures as fixture; fixture.archives(Path(sys.argv[2]),sys.argv[4],sys.argv[5]); fixture.media.prepare(Path(sys.argv[2]),Path(sys.argv[3]),sys.argv[4],sys.argv[5])' $RepoRoot $global:AndroidLaunchMediaRepo $root $abi $profile
         if ($LASTEXITCODE) { throw 'Could not create small prepared-media fixture' }
         $emulator=switch ($abi) {
             'armeabi-v7a' { "$root/media/tools/emulator-arm.exe" }
             'arm64-v8a' { "$root/media/emulator-25.2.5/tools/emulator.exe" }
             default { "$root/media/emulator-32.1.11/emulator/emulator.exe" }
         }
+        if ($profile -eq 'stock32') { $emulator="$root/media/emulator-32.1.11/emulator/emulator.exe" }
         foreach ($gpu in @('on','mesa')) {
-            $runName=('fixture-'+$abi+'-'+$gpu).Replace('_','-')
+            $runName=('fixture-'+$selection+'-'+$gpu).Replace('_','-')
             [IO.File]::WriteAllText("$root/final-results.json",'old completed run')
             foreach ($busyName in @('qemu-system-armel-headless','qemu-system-aarch64-headless','qemu-system-mips64el')) {
                 $global:AndroidLaunchBusyProcess=$busyName
                 $before=$global:AndroidLaunchCalls.Count
-                Refuse-Launch { & "$fixture/scripts/run/qt6-android-start.ps1" -Abi $abi -Gpu $gpu -OutputDirectory $root -Emulator $emulator -RunName $runName -PassThru } 'Another emulator is running'
+                Refuse-Launch { & "$fixture/scripts/run/qt6-android-start.ps1" -Abi $abi -Gpu $gpu -OutputDirectory $root -Emulator $emulator -RunName $runName -EmulatorProfile $profile -PassThru } 'Another emulator is running'
                 if ($global:AndroidLaunchCalls.Count -ne $before -or (Test-Path -LiteralPath "$root/$runName")) { throw 'Busy engine entered launch/run-data preparation' }
             }
             $global:AndroidLaunchBusyProcess=''
-            $owned=& "$fixture/scripts/run/qt6-android-start.ps1" -Abi $abi -Gpu $gpu -OutputDirectory $root -Emulator $emulator -RunName $runName -PassThru
+            $owned=& "$fixture/scripts/run/qt6-android-start.ps1" -Abi $abi -Gpu $gpu -OutputDirectory $root -Emulator $emulator -RunName $runName -EmulatorProfile $profile -PassThru
             if (Test-Path "$root/final-results.json") { throw 'Direct starter kept the prior aggregate PASS' }
             if ($global:AndroidLaunchCalls.Count -eq 1) {
                 [IO.File]::WriteAllText("$root/final-results.json",'current active owner report')
@@ -94,8 +97,8 @@ try {
             }
             $receipt=Get-Content -LiteralPath "$root/$runName/emulator-launch.json" -Raw | ConvertFrom-Json
             $actual=$global:AndroidLaunchCalls[$global:AndroidLaunchCalls.Count-1]
-            $expectedGpu=if ($abi -in @('x86','x86_64')) { 'swiftshader_indirect' } else { $gpu }
-            if ($receipt.abi -ne $abi -or $receipt.gpu_requested -ne $gpu -or $receipt.gpu_effective -ne $expectedGpu) { throw 'Wrong GPU receipt' }
+            $expectedGpu=if ($abi -in @('x86','x86_64') -or $profile -eq 'stock32') { 'swiftshader_indirect' } else { $gpu }
+            if ($receipt.emulator_profile -cne $profile -or $receipt.abi -ne $abi -or $receipt.gpu_requested -ne $gpu -or $receipt.gpu_effective -ne $expectedGpu) { throw 'Wrong GPU receipt' }
             $index=[Array]::IndexOf($receipt.arguments,'-gpu')
             if ($index -lt 0 -or $receipt.arguments[$index+1] -ne $expectedGpu) { throw 'Receipt differs from actual GPU arguments' }
             $quoted=@($receipt.arguments)
@@ -119,8 +122,8 @@ try {
     $free=Enter-AndroidArtifactLock $root
     if (!$free) { throw 'Failed startup retained its parent lease' }
     $free.Dispose()
-    if ($global:AndroidLaunchCalls.Count -ne 9) { throw 'Not all ABI/GPU combinations were exercised' }
-    Write-Output 'PASS: actual API21 identity capture precedes recorded launch; all four ABIs and both GPU requests'
+    if ($global:AndroidLaunchCalls.Count -ne 11) { throw 'Not all ABI/GPU combinations were exercised' }
+    Write-Output 'PASS: actual API21 identity capture precedes recorded launch; all four default ABIs plus explicit ARM64 stock32 and both GPU requests'
 } finally {
     if ($global:AndroidOwnedMockControls) {
         foreach ($control in $global:AndroidOwnedMockControls.Values) {

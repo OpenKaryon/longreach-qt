@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 param([ValidateSet('armeabi-v7a','arm64-v8a','x86','x86_64')][string]$Abi = 'armeabi-v7a', [Parameter(Mandatory)][string]$OutputDirectory, [Parameter(Mandatory)][string]$Emulator,
-      [string]$RunName='sdk-suite', [ValidateSet('on','mesa')][string]$Gpu='on',[switch]$PassThru)
+      [string]$RunName='sdk-suite', [ValidateSet('on','mesa')][string]$Gpu='on',[switch]$PassThru, [ValidateSet('default','stock32')][string]$EmulatorProfile='default')
 $ErrorActionPreference='Stop'
 . "$PSScriptRoot/android/android-emulator-state.ps1"
 . "$PSScriptRoot/android/android-owned-process.ps1"
 . "$PSScriptRoot/../build/android-api21/artifact-lock.ps1"
 $Gpu=$Gpu.ToLowerInvariant()
+if ($EmulatorProfile -eq 'stock32' -and $Abi -ne 'arm64-v8a') { throw 'stock32 requires ARM64' }
 $root=(Resolve-Path -LiteralPath $OutputDirectory).Path
 $media="$root/media/$Abi"
 # ARM64's kernel-qemu is ranchu; the Intel archives name it explicitly.
@@ -25,7 +26,7 @@ if (Test-Path -LiteralPath $run) { throw 'Archive the previous emulator run expl
 New-Item -ItemType Directory -Path $run | Out-Null
 Copy-Item -LiteralPath "$media/userdata.img" -Destination "$run/userdata-qemu.img"
 # The pinned Intel emulator uses host-side software GLES for both legacy GPU modes.
-$gpuMode = if ($Abi -in @('x86','x86_64')) { 'swiftshader_indirect' } else { $Gpu }
+$gpuMode = if ($Abi -in @('x86','x86_64') -or $EmulatorProfile -eq 'stock32') { 'swiftshader_indirect' } else { $Gpu }
 $arguments = @('-sysdir',$media,'-datadir',$run,'-system',"$media/system.img",'-kernel',"$media/$kernel",'-ramdisk',"$media/ramdisk.img",'-data',"$run/userdata-qemu.img",'-initdata',"$media/userdata.img",'-no-window','-no-audio','-no-snapshot','-no-snapstorage','-skin','480x800','-partition-size','1024','-memory','1024','-gpu',$gpuMode,'-port','5582','-no-boot-anim','-verbose','-show-kernel')
 if ($Abi -eq 'armeabi-v7a') {
     # Tools24 writes hardware-qemu.ini beside an AVD, or in -sysdir when no
@@ -65,14 +66,14 @@ if ($Abi -eq 'armeabi-v7a') {
       'tag.display=Default','target=android-21') |
         Set-Content -LiteralPath "$avdPath/config.ini" -Encoding ascii
     $engineOptions = @('-avd',$avdName,'-engine','qemu2','-accel','off')
-    if ($Abi -in @('x86','x86_64')) {
+    if ($Abi -in @('x86','x86_64') -or $EmulatorProfile -eq 'stock32') {
         $engineOptions += @('-feature','-Vulkan','-feature','-QuickbootFileBacked')
     }
     $arguments = $engineOptions + @('-shell-serial',"file:$run/kernel-shell.log") + @($arguments | Where-Object { $_ -ne '-no-audio' })
 }
 if ($Abi -in @('x86','x86_64')) { $arguments += @('-qemu','-cpu',$cpuModel) }
 # Save the unquoted argv used to construct this process invocation.
-@{schema_version=2;abi=$Abi;emulator=$Emulator;gpu_requested=$Gpu;gpu_effective=$gpuMode;arguments=@($arguments)} |
+@{schema_version=2;abi=$Abi;emulator_profile=$EmulatorProfile;emulator=$Emulator;gpu_requested=$Gpu;gpu_effective=$gpuMode;arguments=@($arguments)} |
     ConvertTo-Json -Depth 5 | Set-Content -LiteralPath "$run/emulator-launch.json" -Encoding utf8
 & python "$PSScriptRoot/android/android-api21-identity.py" capture --root $root --run $run --abi $Abi
 if ($LASTEXITCODE) { throw 'Cannot bind API21 launch to prepared emulator/media' }

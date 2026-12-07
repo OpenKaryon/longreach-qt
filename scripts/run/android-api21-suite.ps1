@@ -1,8 +1,17 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 param([ValidateSet(5,6)][int]$QtMajor = 6, [ValidateSet('armeabi-v7a','arm64-v8a','x86','x86_64')][string]$Abi = 'armeabi-v7a', [string]$RunName='sdk-suite', [ValidateSet('on','mesa')][string]$Gpu='on',
-      [string[]]$CaseNames, [switch]$SoundCacheTeardown, [switch]$SpeechBehavior, [switch]$AndroidExtrasBehavior, [switch]$PluginTlsOwner, [switch]$Api10Compatibility, [switch]$DebugQtPlugins, [ValidateSet('default','software')][string]$QtQuickBackend='default',
+      [string[]]$CaseNames, [switch]$SoundCacheTeardown, [switch]$SpeechBehavior, [switch]$AndroidExtrasBehavior, [switch]$PluginTlsOwner, [ValidateSet('0','45','90','180','270')][string]$CompassHeading='45', [switch]$Api10Compatibility, [switch]$DebugQtPlugins, [ValidateSet('default','software')][string]$QtQuickBackend='default',
       [string]$AndroidSdk=$env:ANDROID_HOME, [string]$OutputDirectory, [ValidateSet('default','x86')][string]$ActivityManagerAbi='default')
 $ErrorActionPreference='Stop'
+$CompassDiagnostic=$PSBoundParameters.ContainsKey('CompassHeading')
+$EmulatorProfile=if ($CompassDiagnostic) { 'stock32' } else { 'default' }
+if ($CompassDiagnostic) {
+    if ($QtMajor -ne 5 -or $Abi -ne 'arm64-v8a' -or $SoundCacheTeardown -or $SpeechBehavior -or $AndroidExtrasBehavior -or $PluginTlsOwner -or $Api10Compatibility -or $PSBoundParameters.ContainsKey('CaseNames')) {
+        throw 'CompassHeading requires an exclusive Qt5 ARM64 diagnostic without CaseNames'
+    }
+    if (!$PSBoundParameters.ContainsKey('RunName')) { $RunName='compass-'+$CompassHeading+'-'+[guid]::NewGuid().ToString('N') }
+    if ($RunName -cnotmatch '^[a-z0-9][a-z0-9-]{0,63}$') { throw 'Invalid compass diagnostic run name' }
+}
 if ($ActivityManagerAbi -eq 'x86' -and $Abi -ne 'x86_64') { throw 'The x86 Activity Manager helper requires an x86_64 guest' }
 if ($PluginTlsOwner) {
     if ($SoundCacheTeardown -or $SpeechBehavior -or $AndroidExtrasBehavior -or $Api10Compatibility -or $PSBoundParameters.ContainsKey('CaseNames')) {
@@ -60,7 +69,7 @@ if (!$OutputDirectory) {
         else { "$repo/artifacts/qt$QtMajor-android-lollipop$suffix" }
 }
 $root=(Resolve-Path -LiteralPath $OutputDirectory).Path
-if (($SoundCacheTeardown -or $SpeechBehavior -or $AndroidExtrasBehavior -or $PluginTlsOwner -or $Api10Compatibility) -and (Test-Path -LiteralPath (Join-Path $root $RunName))) {
+if (($SoundCacheTeardown -or $SpeechBehavior -or $AndroidExtrasBehavior -or $PluginTlsOwner -or $CompassDiagnostic -or $Api10Compatibility) -and (Test-Path -LiteralPath (Join-Path $root $RunName))) {
     throw 'Diagnostic run already exists; preserve it and choose another name'
 }
 . "$repo/scripts/build/android-api21/artifact-lock.ps1"
@@ -112,6 +121,8 @@ if ($SoundCacheTeardown) {
     $cases=@(@{App='qt-selftest';Name='api10-selftest';Arguments='--selftest';Strict=$false})
 } elseif ($PluginTlsOwner) {
     $cases=@(@{App='qt-selftest';Name='plugin-tls-owner';Arguments='--plugin-tls-owner';Strict=$false})
+} elseif ($CompassDiagnostic) {
+    $cases=@(@{App='qt-selftest';Name='compass-heading';Arguments="--compass-heading $CompassHeading";Strict=$false;Extended=$true})
 } elseif ($CaseNames) {
     foreach ($name in $CaseNames) {
         if ($name -notin $cases.Name) { throw "Unknown suite case: $name" }
@@ -126,8 +137,8 @@ foreach ($app in $apps) {
     if (!(Test-Path -LiteralPath "$root/apk/$app.apk")) { throw "Missing APK: $app" }
 }
 if ($QtMajor -eq 5 -and !(Test-Path -LiteralPath "$root/apk/extended/qt-selftest.apk")) { throw 'Missing extended Qt5 selftest APK' }
-& "$repo/scripts/fetch/qt6-android.ps1" -AndroidSdk $AndroidSdk -Scope test -Abi $Abi
-& python "$repo/scripts/build/qt6-android/prepare-emulator.py" --repo $repo --output $root --abi $Abi
+& "$repo/scripts/fetch/qt6-android.ps1" -AndroidSdk $AndroidSdk -Scope test -Abi $Abi -EmulatorProfile $EmulatorProfile
+& python "$repo/scripts/build/qt6-android/prepare-emulator.py" --repo $repo --output $root --abi $Abi --profile $EmulatorProfile
 if ($LASTEXITCODE) { throw 'Could not prepare API21 emulator inputs' }
 $emulatorName = switch ($Abi) {
     'x86' { 'emulator-32.1.11/emulator/emulator.exe' }
@@ -135,8 +146,9 @@ $emulatorName = switch ($Abi) {
     'arm64-v8a' { 'emulator-25.2.5/tools/emulator.exe' }
     default { 'tools/emulator-arm.exe' }
 }
+if ($CompassDiagnostic) { $emulatorName='emulator-32.1.11/emulator/emulator.exe' }
 $emulator="$root/media/$emulatorName"
-$emulatorOwner=& "$PSScriptRoot/qt6-android-start.ps1" -OutputDirectory $root -Emulator $emulator -RunName $RunName -Gpu $Gpu -Abi $Abi -PassThru
+$emulatorOwner=& "$PSScriptRoot/qt6-android-start.ps1" -OutputDirectory $root -Emulator $emulator -RunName $RunName -Gpu $Gpu -Abi $Abi -EmulatorProfile $EmulatorProfile -PassThru
 $run = "$root/$RunName"
 $outcomes = [Collections.Generic.List[object]]::new()
 $caseError=$null
@@ -151,6 +163,7 @@ try {
     if ($SpeechBehavior) { $runOptions.diagnostic="qt$QtMajor-tts-behavior" }
     if ($AndroidExtrasBehavior) { $runOptions.diagnostic='qt5-android-extras' }
     if ($PluginTlsOwner) { $runOptions.diagnostic="qt$QtMajor-plugin-tls-owner" }
+    if ($CompassDiagnostic) { $runOptions.diagnostic='qt5-compass-heading'; $runOptions.compass_heading=$CompassHeading }
     if ($Api10Compatibility) { $runOptions.diagnostic='qt5-api10-on-api21'; $runOptions += $forwardCoverage }
     Invoke-AndroidApi21Adb -Adb $adb -Parameters @('start-server') | Out-Null
     # Do not reset offline transports belonging to other ADB clients.
@@ -196,6 +209,11 @@ try {
         $logMarker = 'BEGIN-' + [guid]::NewGuid().ToString('N')
         $logMarker | Set-Content "$destination/log-marker.txt"
         Invoke-CheckedAndroidShell -Step launch-marker -Arguments @('log','-p','i','-t','LongreachCase',$logMarker) -OutputPath "$destination/launch-marker.stdout"
+        if ($CompassDiagnostic) {
+            & python "$PSScriptRoot/android/android-sensor-inputs.py" --directory $run --request-sha256 $emulatorOwner.RequestSha --profile api21-compass --heading $CompassHeading --output-directory $destination
+            if ($LASTEXITCODE) { throw 'Compass native input/readback failed' }
+            $sensorInputsSha=(Get-FileHash -LiteralPath "$destination/native-sensor-inputs.json" -Algorithm SHA256).Hash.ToLowerInvariant()
+        }
         $launchArguments = @('shell') + @(Get-ActivityManagerArguments @('am','start','-n',"$package/org.longreachqt.examples.SmokeActivity",'--es','applicationArguments',$case.Arguments))
         if ($DebugQtPlugins) { $launchArguments += @('--ez','debugQtPlugins','true') }
         if ($QtQuickBackend -ne 'default') {
@@ -203,6 +221,10 @@ try {
         }
         Get-AndroidVerifiedHash $apk $installedApkSha | Out-Null
         Get-AndroidVerifiedHash "$root/apk-manifest.json" $apkManifestSha | Out-Null
+        if ($CompassDiagnostic) {
+            # adb joins remote-shell argv again; preserve the multiword am extra.
+            $launchArguments=@('shell')+@($launchArguments | Select-Object -Skip 1 | ForEach-Object { ConvertTo-AndroidShellArgument $_ })
+        }
         Invoke-Adb $launchArguments | Set-Content -LiteralPath "$destination/launch.txt"
         $complete = $false
         $applicationPid = $null
@@ -279,13 +301,18 @@ try {
             & python "$repo/scripts/tests/android/require-android-plugin-owner.py" $stdout
             if ($LASTEXITCODE) { throw 'Plugin owner observations failed' }
             Get-AndroidVerifiedHash $stdout $stdoutSha | Out-Null
+        } elseif ($CompassDiagnostic) {
+            & python "$repo/scripts/tests/android/require-android-compass.py" $stdout --heading $CompassHeading
+            if ($LASTEXITCODE) { throw 'Compass observations failed' }
+            Get-AndroidVerifiedHash $stdout $stdoutSha | Out-Null
+            Get-AndroidVerifiedHash "$destination/native-sensor-inputs.json" $sensorInputsSha | Out-Null
         } elseif ($case.Strict) {
             & python "$repo/scripts/tests/require-modern-cpp.py" $stdout
             if ($LASTEXITCODE -ne 0) { throw 'C++23 must pass exactly25 checks without SKIP' }
         } elseif (!($report -match '^---- [^:]+: [1-9][0-9]* passed, 0 failed, [0-9]+ skipped ----\s*$')) {
             throw "$($case.Name) has no successful ordinary summary"
         }
-        if (!$SoundCacheTeardown -and !$SpeechBehavior -and !$AndroidExtrasBehavior -and !$PluginTlsOwner) {
+        if (!$SoundCacheTeardown -and !$SpeechBehavior -and !$AndroidExtrasBehavior -and !$PluginTlsOwner -and !$CompassDiagnostic) {
             $coverageApi=21; $coverageCase=$case.Name
             if ($Api10Compatibility) {
                 $coverageApi=10; $coverageCase='qt-selftest'
@@ -296,7 +323,7 @@ try {
             if ($Api10Compatibility) { Get-AndroidVerifiedHash "$repo/scripts/run/android/android-baselines.json" $forwardCoverage.coverage_policy_sha256 | Out-Null }
         }
         $summary = @($report | Where-Object { $_ -match 'passed,.*failed,.*skipped' })
-        if ($SpeechBehavior -or $AndroidExtrasBehavior -or $PluginTlsOwner) { $summary=@() }
+        if ($SpeechBehavior -or $AndroidExtrasBehavior -or $PluginTlsOwner -or $CompassDiagnostic) { $summary=@() }
         Get-AndroidVerifiedHash $apk $installedApkSha | Out-Null
         Get-AndroidVerifiedHash "$root/apk-manifest.json" $apkManifestSha | Out-Null
         Get-AndroidVerifiedHash "$run/run-options.json" $runOptionsSha | Out-Null
@@ -324,10 +351,11 @@ try {
         $outcomes[-1] | Add-Member -NotePropertyMembers @{
             case_cleanup_raw_logcat_sha256=(Get-FileHash "$destination/logcat-after-cleanup-raw.log" -Algorithm SHA256).Hash.ToLowerInvariant();
             case_cleanup_logcat_sha256=(Get-FileHash "$destination/logcat-after-cleanup.log" -Algorithm SHA256).Hash.ToLowerInvariant()}
-        if ($SoundCacheTeardown -or $SpeechBehavior -or $AndroidExtrasBehavior -or $PluginTlsOwner -or $Api10Compatibility) {
-            $diagnostic=if ($SoundCacheTeardown) { "qt$QtMajor-sound-cache-teardown" } elseif ($SpeechBehavior) { "qt$QtMajor-tts-behavior" } elseif ($AndroidExtrasBehavior) { 'qt5-android-extras' } elseif ($PluginTlsOwner) { "qt$QtMajor-plugin-tls-owner" } else { 'qt5-api10-on-api21' }
+        if ($SoundCacheTeardown -or $SpeechBehavior -or $AndroidExtrasBehavior -or $PluginTlsOwner -or $CompassDiagnostic -or $Api10Compatibility) {
+            $diagnostic=if ($SoundCacheTeardown) { "qt$QtMajor-sound-cache-teardown" } elseif ($SpeechBehavior) { "qt$QtMajor-tts-behavior" } elseif ($AndroidExtrasBehavior) { 'qt5-android-extras' } elseif ($PluginTlsOwner) { "qt$QtMajor-plugin-tls-owner" } elseif ($CompassDiagnostic) { 'qt5-compass-heading' } else { 'qt5-api10-on-api21' }
             $outcomes[-1] | Add-Member -NotePropertyMembers @{scope='single-case';qualification=$false;
                 diagnostic=$diagnostic;diagnostic_stdout_sha256=$stdoutSha}
+            if ($CompassDiagnostic) { $outcomes[-1] | Add-Member -NotePropertyName sensor_inputs_sha256 -NotePropertyValue $sensorInputsSha }
             if ($Api10Compatibility) { $outcomes[-1] | Add-Member -NotePropertyMembers $forwardCoverage }
             if ($AndroidExtrasBehavior) { $outcomes[-1] | Add-Member -NotePropertyMembers @{extras_services_sha256=(Get-FileHash -LiteralPath "$destination/extras-services.json").Hash.ToLowerInvariant()} }
         }
@@ -381,7 +409,7 @@ foreach ($outcome in $outcomes) {
         & python "$PSScriptRoot/android/android-extras-state.py" validate --case $extrasCase --package 'org.longreachqt.examples.qtselftest' --receipt "$extrasCase/extras-case-pending.json" --final-run $run
         if ($LASTEXITCODE) { throw 'Post-cleanup Service evidence is incomplete' }
     }
-    if ($SoundCacheTeardown -or $SpeechBehavior -or $AndroidExtrasBehavior -or $PluginTlsOwner -or $Api10Compatibility) { $outcome | Add-Member -NotePropertyName completed -NotePropertyValue $true }
+    if ($SoundCacheTeardown -or $SpeechBehavior -or $AndroidExtrasBehavior -or $PluginTlsOwner -or $CompassDiagnostic -or $Api10Compatibility) { $outcome | Add-Member -NotePropertyName completed -NotePropertyValue $true }
 }
 if ($Api10Compatibility) { Get-AndroidVerifiedHash "$repo/scripts/run/android/android-baselines.json" $forwardCoverage.coverage_policy_sha256 | Out-Null }
 Write-AndroidOwnedProcessJson "$run/results.json" $outcomes
@@ -402,6 +430,9 @@ if ($SoundCacheTeardown) {
 } elseif ($PluginTlsOwner) {
     & python "$PSScriptRoot/android/android-api21-plugin-owner.py" --root $root --run $RunName --abi $Abi --qt-major $QtMajor --artifact-lease-held
     if ($LASTEXITCODE) { throw 'API21 plugin owner diagnostic evidence is incomplete' }
+} elseif ($CompassDiagnostic) {
+    & python "$PSScriptRoot/android/android-api21-compass.py" --root $root --run $RunName --abi $Abi --artifact-lease-held
+    if ($LASTEXITCODE) { throw 'API21 compass diagnostic evidence is incomplete' }
 } elseif (!$CaseNames) {
     & python "$repo/scripts/build/android-api21/collect-results.py" --root $root --run $RunName --abi $Abi --qt-major $QtMajor --artifact-lease-held
     if ($LASTEXITCODE) { throw 'Incomplete API21 suite evidence' }

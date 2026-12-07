@@ -27,9 +27,21 @@ def write_json(path, value):
         temporary.unlink(missing_ok=True)
 
 
-def layout(abi):
+def layout(abi, profile="default"):
     if abi not in ABIS:
         raise ValueError('Unsupported API21 ABI')
+    if profile not in ('default', 'stock32') or (profile == 'stock32' and abi != 'arm64-v8a'):
+        raise ValueError('stock32 is an explicit ARM64-only diagnostic profile')
+    if profile == 'stock32':
+        prefix = 'emulator-32.1.11/'
+        return 'emulator-windows_x64-9536276.zip', prefix, {
+            'emulator': prefix + 'emulator/emulator.exe',
+            'engine_candidates': [prefix + 'emulator/qemu/windows-x86_64/qemu-system-aarch64-headless.exe',
+                                  prefix + 'emulator/qemu/windows-x86_64/qemu-system-aarch64.exe'],
+            **{key: abi + '/' + name for key, name in
+               [('kernel', 'kernel-qemu'), ('ramdisk', 'ramdisk.img'), ('system', 'system.img'),
+                ('userdata', 'userdata.img'), ('build_properties', 'build.prop')]},
+        }
     tools, prefix, frontend, engines = {
         'armeabi-v7a': ('tools_r24.4.1-windows.zip', '', 'tools/emulator-arm.exe', ['tools/emulator-arm.exe']),
         'arm64-v8a': ('tools_r25.2.5-windows.zip', 'emulator-25.2.5/', 'tools/emulator.exe',
@@ -130,7 +142,7 @@ def ready_path(output, abi):
 
 
 def validate_ready(ready, output, abi, repo, verify_files=True):
-    tools, prefix, roles = layout(abi)
+    tools, prefix, roles = layout(abi, ready.get('profile', 'default'))
     lock = json.loads((repo / LOCK).read_text())
     locked = {item['file']: item['sha256'] for item in lock['sources']}
     images = [name for name in locked if name.startswith(f'{abi}-21_r')]
@@ -139,7 +151,7 @@ def validate_ready(ready, output, abi, repo, verify_files=True):
     if (ready.get('schema_version') != 1 or ready.get('abi') != abi or ready.get('roles') != roles or
             ready.get('extractor_sha256') != digest(Path(__file__)) or
             ready.get('input_lock_sha256') != digest(repo / LOCK) or not files or
-            roots != [abi, prefix + ('emulator' if abi in ('x86', 'x86_64') else 'tools')] or
+            roots != [abi, prefix + ('emulator' if prefix.startswith('emulator-32') else 'tools')] or
             not {roles['emulator'], *roles['engine_candidates'], *[roles[key] for key in ('kernel', 'ramdisk', 'system', 'userdata', 'build_properties')], abi + '/system/build.prop'}.issubset(files) or
             any(locked.get(item['file']) != item['sha256'] for item in ready.get('archives', [])) or
             len(images) != 1 or len(ready.get('archives', [])) != 2 or {item['file'] for item in ready.get('archives', [])} != {tools, *images}):
@@ -154,12 +166,12 @@ def verify_ready(output, abi, repo, verify_files=True):
                           output, abi, repo, verify_files)
 
 
-def prepare(repo, output, abi):
+def prepare(repo, output, abi, profile="default"):
     root = output / 'media'
     root.mkdir(parents=True, exist_ok=True)
     ready_path(output, abi).unlink(missing_ok=True)
     lock = json.loads((repo / LOCK).read_text())
-    tools, prefix, roles = layout(abi)
+    tools, prefix, roles = layout(abi, profile)
     images = [item['file'] for item in lock['sources'] if item['file'].startswith(f'{abi}-21_r')]
     if len(images) != 1:
         raise ValueError('Expected one pinned API21 system image for ' + abi)
@@ -183,6 +195,8 @@ def prepare(repo, output, abi):
              'input_lock_sha256': digest(repo / LOCK), 'archives': archives, 'roles': roles, 'files': files,
              'owned_roots': [abi, prefix.rstrip('/') + '/emulator' if prefix.startswith('emulator-32')
                              else prefix + 'tools']}
+    if profile != 'default':
+        ready['profile'] = profile
     write_json(ready_path(output, abi), ready)
     verify_ready(output, abi, repo)
     return ready
@@ -193,8 +207,9 @@ def main(argv=None):
     parser.add_argument('--abi', choices=ABIS, default='armeabi-v7a')
     parser.add_argument('--repo', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--profile', choices=('default', 'stock32'), default='default')
     args = parser.parse_args(argv)
-    prepare(args.repo, args.output, args.abi)
+    prepare(args.repo, args.output, args.abi, args.profile)
     print(f'Prepared verified Android5.0.2/API21 {args.abi} emulator media')
 
 

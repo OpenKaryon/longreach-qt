@@ -17,7 +17,13 @@ def application_arguments(qt, case, options):
     speech = options.get('diagnostic', 'none') in ('qt5-tts-behavior', 'qt6-tts-behavior')
     extras = options.get('diagnostic', 'none') == 'qt5-android-extras'
     plugin = options.get('diagnostic', 'none') in ('qt5-plugin-tls-owner', 'qt6-plugin-tls-owner')
-    if plugin:
+    compass = options.get('diagnostic', 'none') == 'qt5-compass-heading'
+    if compass:
+        heading = options.get('compass_heading')
+        if qt != 5 or name != 'compass-heading' or heading not in ('0','45','90','180','270'):
+            raise ValueError('Compass requires one explicit Qt5 heading')
+        app, arguments = 'qt-selftest', '--compass-heading ' + heading
+    elif plugin:
         if qt not in (5, 6) or options['diagnostic'] != f'qt{qt}-plugin-tls-owner' or name != 'plugin-tls-owner':
             raise ValueError('Plugin owner requires exactly its explicit matching Qt5/Qt6 case')
         app, arguments = 'qt-selftest', '--plugin-tls-owner'
@@ -50,7 +56,7 @@ def application_arguments(qt, case, options):
         app, arguments = name, '--selftest'
     if case['app'] != app or case['arguments'] != arguments:
         raise ValueError('Unexpected API21 application/case arguments: ' + name)
-    expected_apk = 'apk/' + ('extended/' if qt == 5 and (name.endswith('-extended') or name == 'sound-cache-teardown') else '') + app + '.apk'
+    expected_apk = 'apk/' + ('extended/' if qt == 5 and (name.endswith('-extended') or name in ('sound-cache-teardown','compass-heading')) else '') + app + '.apk'
     if case.get('apk_relative') != expected_apk:
         raise ValueError('Unexpected API21 APK for case: ' + name)
     package = ('org.longreachqt.examples.qt6.' + app.replace('-', '_') if qt == 6
@@ -59,7 +65,7 @@ def application_arguments(qt, case, options):
                '/system/bin', 'com.android.commands.am.Am']
               if options.get('activity_manager_abi', 'default') == 'x86' else ['am'])
     result = ['shell', *helper, 'start', '-n', package + '/org.longreachqt.examples.SmokeActivity',
-              '--es', 'applicationArguments', arguments]
+              '--es', 'applicationArguments', ("'" + arguments + "'") if compass else arguments]
     if options['debug_qt_plugins']:
         result += ['--ez', 'debugQtPlugins', 'true']
     if options['qt_quick_backend'] != 'default':
@@ -88,7 +94,7 @@ def validate(run, qt, abi, records):
     elif 'activity_manager_helper_sha256' in options:
         raise ValueError('Default Activity Manager cannot claim an explicit helper witness')
     diagnostic = options.get('diagnostic', 'none')
-    if diagnostic not in ('none', 'qt5-sound-cache-teardown', 'qt6-sound-cache-teardown', 'qt5-api10-on-api21', 'qt5-tts-behavior', 'qt6-tts-behavior', 'qt5-android-extras', 'qt5-plugin-tls-owner', 'qt6-plugin-tls-owner'):
+    if diagnostic not in ('none', 'qt5-sound-cache-teardown', 'qt6-sound-cache-teardown', 'qt5-api10-on-api21', 'qt5-tts-behavior', 'qt6-tts-behavior', 'qt5-android-extras', 'qt5-plugin-tls-owner', 'qt6-plugin-tls-owner', 'qt5-compass-heading'):
         raise ValueError('Invalid API21 diagnostic mode')
     if diagnostic in ('qt5-sound-cache-teardown', 'qt6-sound-cache-teardown') and (qt not in (5, 6) or diagnostic != f'qt{qt}-sound-cache-teardown' or len(records) != 1 or records[0].get('name') != 'sound-cache-teardown'):
         raise ValueError('Sound diagnostic requires exactly one matching Qt5/Qt6 case')
@@ -101,6 +107,11 @@ def validate(run, qt, abi, records):
                 or records[0].get('name') != 'plugin-tls-owner'
                 or (qt == 5 and abi not in ('arm64-v8a', 'x86_64'))):
             raise ValueError('Plugin owner requires one explicit native API21 Qt5/Qt6 case')
+    if diagnostic == 'qt5-compass-heading':
+        if (qt != 5 or abi != 'arm64-v8a' or len(records) != 1 or records[0].get('name') != 'compass-heading'
+                or options.get('compass_heading') not in ('0','45','90','180','270')
+                or emulator.get('emulator_profile') != 'stock32'):
+            raise ValueError('Compass requires one Qt5 ARM64 stock32 heading case')
     if diagnostic == 'qt5-api10-on-api21':
         if qt != 5 or abi not in ('x86', 'armeabi-v7a') or len(records) != 1 or records[0].get('name') != 'api10-selftest':
             raise ValueError('API10 forward diagnostic requires one Qt5 ARMv7/x86 selftest')
@@ -109,7 +120,7 @@ def validate(run, qt, abi, records):
                     'coverage_policy_sha256': digest(Path(__file__).with_name('android-baselines.json'))}
         if any(type(options.get(key)) is not type(value) or options[key] != value for key, value in expected.items()):
             raise ValueError('API10 forward diagnostic source coverage binding differs')
-    gpu = 'swiftshader_indirect' if abi in ('x86', 'x86_64') else options['gpu_requested']
+    gpu = 'swiftshader_indirect' if abi in ('x86', 'x86_64') or emulator.get('emulator_profile') == 'stock32' else options['gpu_requested']
     if (emulator.get('schema_version') != 2 or emulator.get('abi') != abi or
             emulator.get('gpu_requested') != options['gpu_requested'] or emulator.get('gpu_effective') != gpu):
         raise ValueError('API21 emulator GPU receipt differs from run options')
@@ -124,6 +135,10 @@ def validate(run, qt, abi, records):
         if case.get('gpu') != gpu or case.get('launch_arguments') != application_arguments(qt, case, options):
             raise ValueError('Recorded API21 application launch differs from its options: ' + case['name'])
     reasons = []
+    if emulator.get('emulator_profile') == 'stock32':
+        reasons.append('Explicit stock32 diagnostic frontend; no default-suite qualification')
+    if diagnostic == 'qt5-compass-heading':
+        reasons.append('Qt5 input-controlled compass diagnostic; no full-suite, calibration or timestamp qualification')
     if diagnostic in ('qt5-sound-cache-teardown', 'qt6-sound-cache-teardown'):
         reasons.append(f'Qt{qt} sound-cache diagnostic; no full-suite qualification')
     if diagnostic in ('qt5-tts-behavior', 'qt6-tts-behavior'):

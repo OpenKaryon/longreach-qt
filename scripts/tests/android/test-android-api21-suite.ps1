@@ -37,9 +37,10 @@ function python {
     if ([IO.Path]::GetFileName($program) -eq 'android-api21-forward.py') { $global:Api21FixtureCalls.Add('forward-collector') }
     if ([IO.Path]::GetFileName($program) -eq 'android-api21-sound-cache.py') { $global:Api21FixtureCalls.Add('sound-collector') }
     if ([IO.Path]::GetFileName($program) -eq 'android-api21-tts.py') { $global:Api21FixtureCalls.Add('tts-collector') }
+    if ([IO.Path]::GetFileName($program) -eq 'android-api21-plugin-owner.py') { $global:Api21FixtureCalls.Add('plugin-collector') }
     if ([IO.Path]::GetFileName($program) -eq 'collect-results.py') { $global:Api21FixtureCalls.Add('full-collector') }
     if ([IO.Path]::GetFileName($program) -eq 'android-api21-exit.py') { $global:Api21FixtureCalls.Add('exit-verifier') }
-    if ([IO.Path]::GetFileName($program) -in @('android-api21-identity.py','collect-results.py','android-api21-sound-cache.py','android-api21-forward.py','android-api21-tts.py')) {
+    if ([IO.Path]::GetFileName($program) -in @('android-api21-identity.py','collect-results.py','android-api21-sound-cache.py','android-api21-forward.py','android-api21-tts.py','android-api21-plugin-owner.py')) {
         & $global:Api21FixturePython "$global:Api21FixtureHome/data.py" dispatch $actual @($args | Select-Object -Skip 1)
     } else {
         & $global:Api21FixturePython $actual @($args | Select-Object -Skip 1)
@@ -102,6 +103,15 @@ else:
         templates = root.parent / ('templates-tts-'+str(qt)+'-'+abi)
         templates.mkdir()
         (templates / 'tts-behavior.txt').write_text(fixture())
+    elif action == 'seed-plugin':
+        from test_android_plugin_owner_protocol import fixture
+        abi = sys.argv[5]
+        root.mkdir(parents=True, exist_ok=True)
+        artifacts = load(repo / 'scripts/build/android-api21/artifact-manifest.py')
+        fixtures.packaged(root, qt, artifacts, abi)
+        templates = root.parent / ('templates-plugin-'+str(qt)+'-'+abi)
+        templates.mkdir()
+        (templates / 'plugin-tls-owner.txt').write_text(fixture())
     elif action == 'seed-sound':
         abi = sys.argv[5]
         root.mkdir(parents=True, exist_ok=True)
@@ -153,6 +163,10 @@ function Invoke-AndroidApi21Adb {
                 'sound-duplicate-return' { $lines+='SOUND_CACHE: return=0' }
                 'sound-explicit-failure' { $lines+='FAIL: local sample did not become Ready' }
             }
+            $lines | Set-Content "$target/selftest.stdout"
+        } elseif ($global:Api21FixtureCase -eq 'plugin-tls-owner') {
+            $lines=@(Get-Content "$global:Api21FixtureHome/templates-plugin-$global:Api21FixtureQt-$global:Api21FixtureAbi/plugin-tls-owner.txt")
+            if ($global:Api21FixtureMutation -eq 'plugin-protocol') { $lines=$lines -creplace 'tls_before_unload=1','tls_before_unload=0' }
             $lines | Set-Content "$target/selftest.stdout"
         } elseif ($global:Api21FixtureCase -eq 'tts-behavior') {
             $lines=@(Get-Content "$global:Api21FixtureHome/templates-tts-$global:Api21FixtureQt-$global:Api21FixtureAbi/tts-behavior.txt")
@@ -222,6 +236,7 @@ function Invoke-AndroidApi21Adb {
                     $global:Api21FixtureCase=if ($global:Api21FixtureForward) { 'api10-selftest' }
                         elseif ($argument -eq '--sound-cache-teardown') { 'sound-cache-teardown' }
                         elseif ($argument -eq '--tts-behavior') { 'tts-behavior' }
+                        elseif ($argument -eq '--plugin-tls-owner') { 'plugin-tls-owner' }
                         elseif ($argument -eq '--modern-cpp') { if ($extended) { 'strict-cxx23-extended' } else { 'strict-cxx23' } }
                         elseif ($argument -eq '--gallery-selftest') { if ($app -eq 'widgets-gallery') { 'widgets-gui' } else { 'qml-gui' } }
                         elseif ($extended) { 'qt-selftest-extended' } else { $app }
@@ -573,6 +588,39 @@ $proof
         }
         Assert-Suite ($global:Api21FixtureCalls.Count -eq 0) 'Mixed TTS preflight reached metadata/device boundaries'
     } }
+    foreach ($qt in 5,6) {
+        $abis=if ($qt -eq 5) { @('arm64-v8a','x86_64') } else { @('armeabi-v7a','arm64-v8a','x86','x86_64') }
+        foreach ($abi in $abis) {
+            $global:Api21FixtureQt=$qt;$global:Api21FixtureAbi=$abi;$global:Api21FixtureForward=$false;$global:Api21FixtureMutation=''
+            $global:Api21FixtureTemplateDirectory=''
+            $root=Join-Path $fixture "plugin-$qt-$abi";$global:Api21FixtureRoot=$root
+            & $global:Api21FixturePython "$fixture/data.py" seed-plugin $RepoRoot $root $qt $abi
+            if ($LASTEXITCODE) { throw 'Could not seed plugin owner metadata' }
+            $entry=@{QtMajor=$qt;Abi=$abi;AndroidSdk="$fixture/sdk";OutputDirectory=$root;RunName='plugin-good';PluginTlsOwner=$true}
+            $global:Api21FixtureCalls.Clear()
+            & $runner @entry | Out-Null
+            $result=Get-Content "$root/plugin-good/plugin-tls-owner-result.json" -Raw | ConvertFrom-Json
+            Assert-Suite ($result.completed -and !$result.qualification -and $result.diagnostic -ceq "qt$qt-plugin-tls-owner" -and
+                $result.cases.Count -eq 1 -and $result.cases[0].apk_relative -ceq 'apk/qt-selftest.apk' -and
+                $result.cases[0].arguments -ceq '--plugin-tls-owner') 'Plugin owner lost its explicit core APK/arguments/scope'
+            Assert-Suite ($global:Api21FixtureStopped -and $global:Api21FixtureCalls.Contains('exit-verifier') -and
+                $global:Api21FixtureCalls.Contains('plugin-collector') -and !$global:Api21FixtureCalls.Contains('full-collector')) 'Plugin owner bypassed final cleanup/exit or published a full suite'
+            Assert-Suite (!(Test-Path "$root/final-results.json")) 'Plugin owner became a full-suite result'
+            Expect-SuiteFailure { & $runner @entry | Out-Null } 'run already exists'
+            foreach ($fault in 'plugin-protocol','sound-late-debuggerd','normal-late-stdout') {
+                $global:Api21FixtureMutation=$fault;$global:Api21FixtureStopped=$false;$entry.RunName=$fault
+                Expect-SuiteFailure { & $runner @entry | Out-Null } 'Plugin owner observations failed|Fatal cleanup error|Artifact bytes differ|API21 (plugin owner diagnostic|post-cleanup termination) evidence is incomplete'
+                Assert-Suite ($global:Api21FixtureStopped -and !(Test-Path "$root/$fault/plugin-tls-owner-result.json")) 'Failed plugin procedure advertised completion or bypassed cleanup'
+            }
+            $global:Api21FixtureMutation='';$global:Api21FixtureCalls.Clear()
+            foreach ($field in 'CaseNames','SoundCacheTeardown','SpeechBehavior','AndroidExtrasBehavior','Api10Compatibility') {
+                $bad=@{}+$entry;$bad.RunName='mixed-'+$field.ToLowerInvariant()
+                $bad[$field]=if ($field -eq 'CaseNames') { @('qt-selftest') } else { $true }
+                Expect-SuiteFailure { & $runner @bad | Out-Null } 'PluginTlsOwner requires an exclusive diagnostic'
+            }
+            Assert-Suite ($global:Api21FixtureCalls.Count -eq 0) 'Mixed plugin diagnostic reached device boundaries'
+        }
+    }
     $global:Api21FixtureMutation=''
     Write-Output 'PASS: ordinary full/selected Qt5/Qt6, sound/TTS and API10-forward API21 recordings across four ABIs require per-case cleanup/stdout and owned final capture; no ADB/emulator executes'
 

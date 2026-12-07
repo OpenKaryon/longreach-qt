@@ -1,9 +1,17 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 param([ValidateSet(5,6)][int]$QtMajor = 6, [ValidateSet('armeabi-v7a','arm64-v8a','x86','x86_64')][string]$Abi = 'armeabi-v7a', [string]$RunName='sdk-suite', [ValidateSet('on','mesa')][string]$Gpu='on',
-      [string[]]$CaseNames, [switch]$SoundCacheTeardown, [switch]$SpeechBehavior, [switch]$AndroidExtrasBehavior, [switch]$Api10Compatibility, [switch]$DebugQtPlugins, [ValidateSet('default','software')][string]$QtQuickBackend='default',
+      [string[]]$CaseNames, [switch]$SoundCacheTeardown, [switch]$SpeechBehavior, [switch]$AndroidExtrasBehavior, [switch]$PluginTlsOwner, [switch]$Api10Compatibility, [switch]$DebugQtPlugins, [ValidateSet('default','software')][string]$QtQuickBackend='default',
       [string]$AndroidSdk=$env:ANDROID_HOME, [string]$OutputDirectory, [ValidateSet('default','x86')][string]$ActivityManagerAbi='default')
 $ErrorActionPreference='Stop'
 if ($ActivityManagerAbi -eq 'x86' -and $Abi -ne 'x86_64') { throw 'The x86 Activity Manager helper requires an x86_64 guest' }
+if ($PluginTlsOwner) {
+    if ($SoundCacheTeardown -or $SpeechBehavior -or $AndroidExtrasBehavior -or $Api10Compatibility -or $PSBoundParameters.ContainsKey('CaseNames')) {
+        throw 'PluginTlsOwner requires an exclusive diagnostic without CaseNames'
+    }
+    if ($QtMajor -eq 5 -and $Abi -notin @('arm64-v8a','x86_64')) { throw 'Qt5 PluginTlsOwner requires a native API21 SDK ABI' }
+    if (!$PSBoundParameters.ContainsKey('RunName')) { $RunName='plugin-owner-'+[guid]::NewGuid().ToString('N') }
+    if ($RunName -cnotmatch '^[a-z0-9][a-z0-9-]{0,63}$') { throw 'Invalid plugin owner diagnostic run name' }
+}
 if ($AndroidExtrasBehavior) {
     if ($QtMajor -ne 5 -or $SoundCacheTeardown -or $SpeechBehavior -or $Api10Compatibility -or $PSBoundParameters.ContainsKey('CaseNames')) {
         throw 'AndroidExtras requires an exclusive QtMajor5 diagnostic without CaseNames'
@@ -52,7 +60,7 @@ if (!$OutputDirectory) {
         else { "$repo/artifacts/qt$QtMajor-android-lollipop$suffix" }
 }
 $root=(Resolve-Path -LiteralPath $OutputDirectory).Path
-if (($SoundCacheTeardown -or $SpeechBehavior -or $AndroidExtrasBehavior -or $Api10Compatibility) -and (Test-Path -LiteralPath (Join-Path $root $RunName))) {
+if (($SoundCacheTeardown -or $SpeechBehavior -or $AndroidExtrasBehavior -or $PluginTlsOwner -or $Api10Compatibility) -and (Test-Path -LiteralPath (Join-Path $root $RunName))) {
     throw 'Diagnostic run already exists; preserve it and choose another name'
 }
 . "$repo/scripts/build/android-api21/artifact-lock.ps1"
@@ -102,6 +110,8 @@ if ($SoundCacheTeardown) {
     $cases=@(@{App='qt-selftest';Name='android-extras';Arguments='--android-extras';Strict=$false})
 } elseif ($Api10Compatibility) {
     $cases=@(@{App='qt-selftest';Name='api10-selftest';Arguments='--selftest';Strict=$false})
+} elseif ($PluginTlsOwner) {
+    $cases=@(@{App='qt-selftest';Name='plugin-tls-owner';Arguments='--plugin-tls-owner';Strict=$false})
 } elseif ($CaseNames) {
     foreach ($name in $CaseNames) {
         if ($name -notin $cases.Name) { throw "Unknown suite case: $name" }
@@ -140,6 +150,7 @@ try {
     if ($SoundCacheTeardown) { $runOptions.diagnostic="qt$QtMajor-sound-cache-teardown" }
     if ($SpeechBehavior) { $runOptions.diagnostic="qt$QtMajor-tts-behavior" }
     if ($AndroidExtrasBehavior) { $runOptions.diagnostic='qt5-android-extras' }
+    if ($PluginTlsOwner) { $runOptions.diagnostic="qt$QtMajor-plugin-tls-owner" }
     if ($Api10Compatibility) { $runOptions.diagnostic='qt5-api10-on-api21'; $runOptions += $forwardCoverage }
     Invoke-AndroidApi21Adb -Adb $adb -Parameters @('start-server') | Out-Null
     # Do not reset offline transports belonging to other ADB clients.
@@ -264,13 +275,17 @@ try {
             & python "$repo/scripts/tests/android/require-android-extras.py" $stdout
             if ($LASTEXITCODE) { throw 'AndroidExtras observations failed' }
             Get-AndroidVerifiedHash $stdout $stdoutSha | Out-Null
+        } elseif ($PluginTlsOwner) {
+            & python "$repo/scripts/tests/android/require-android-plugin-owner.py" $stdout
+            if ($LASTEXITCODE) { throw 'Plugin owner observations failed' }
+            Get-AndroidVerifiedHash $stdout $stdoutSha | Out-Null
         } elseif ($case.Strict) {
             & python "$repo/scripts/tests/require-modern-cpp.py" $stdout
             if ($LASTEXITCODE -ne 0) { throw 'C++23 must pass exactly25 checks without SKIP' }
         } elseif (!($report -match '^---- [^:]+: [1-9][0-9]* passed, 0 failed, [0-9]+ skipped ----\s*$')) {
             throw "$($case.Name) has no successful ordinary summary"
         }
-        if (!$SoundCacheTeardown -and !$SpeechBehavior -and !$AndroidExtrasBehavior) {
+        if (!$SoundCacheTeardown -and !$SpeechBehavior -and !$AndroidExtrasBehavior -and !$PluginTlsOwner) {
             $coverageApi=21; $coverageCase=$case.Name
             if ($Api10Compatibility) {
                 $coverageApi=10; $coverageCase='qt-selftest'
@@ -281,7 +296,7 @@ try {
             if ($Api10Compatibility) { Get-AndroidVerifiedHash "$repo/scripts/run/android/android-baselines.json" $forwardCoverage.coverage_policy_sha256 | Out-Null }
         }
         $summary = @($report | Where-Object { $_ -match 'passed,.*failed,.*skipped' })
-        if ($SpeechBehavior -or $AndroidExtrasBehavior) { $summary=@() }
+        if ($SpeechBehavior -or $AndroidExtrasBehavior -or $PluginTlsOwner) { $summary=@() }
         Get-AndroidVerifiedHash $apk $installedApkSha | Out-Null
         Get-AndroidVerifiedHash "$root/apk-manifest.json" $apkManifestSha | Out-Null
         Get-AndroidVerifiedHash "$run/run-options.json" $runOptionsSha | Out-Null
@@ -309,8 +324,8 @@ try {
         $outcomes[-1] | Add-Member -NotePropertyMembers @{
             case_cleanup_raw_logcat_sha256=(Get-FileHash "$destination/logcat-after-cleanup-raw.log" -Algorithm SHA256).Hash.ToLowerInvariant();
             case_cleanup_logcat_sha256=(Get-FileHash "$destination/logcat-after-cleanup.log" -Algorithm SHA256).Hash.ToLowerInvariant()}
-        if ($SoundCacheTeardown -or $SpeechBehavior -or $AndroidExtrasBehavior -or $Api10Compatibility) {
-            $diagnostic=if ($SoundCacheTeardown) { "qt$QtMajor-sound-cache-teardown" } elseif ($SpeechBehavior) { "qt$QtMajor-tts-behavior" } elseif ($AndroidExtrasBehavior) { 'qt5-android-extras' } else { 'qt5-api10-on-api21' }
+        if ($SoundCacheTeardown -or $SpeechBehavior -or $AndroidExtrasBehavior -or $PluginTlsOwner -or $Api10Compatibility) {
+            $diagnostic=if ($SoundCacheTeardown) { "qt$QtMajor-sound-cache-teardown" } elseif ($SpeechBehavior) { "qt$QtMajor-tts-behavior" } elseif ($AndroidExtrasBehavior) { 'qt5-android-extras' } elseif ($PluginTlsOwner) { "qt$QtMajor-plugin-tls-owner" } else { 'qt5-api10-on-api21' }
             $outcomes[-1] | Add-Member -NotePropertyMembers @{scope='single-case';qualification=$false;
                 diagnostic=$diagnostic;diagnostic_stdout_sha256=$stdoutSha}
             if ($Api10Compatibility) { $outcomes[-1] | Add-Member -NotePropertyMembers $forwardCoverage }
@@ -366,7 +381,7 @@ foreach ($outcome in $outcomes) {
         & python "$PSScriptRoot/android/android-extras-state.py" validate --case $extrasCase --package 'org.longreachqt.examples.qtselftest' --receipt "$extrasCase/extras-case-pending.json" --final-run $run
         if ($LASTEXITCODE) { throw 'Post-cleanup Service evidence is incomplete' }
     }
-    if ($SoundCacheTeardown -or $SpeechBehavior -or $AndroidExtrasBehavior -or $Api10Compatibility) { $outcome | Add-Member -NotePropertyName completed -NotePropertyValue $true }
+    if ($SoundCacheTeardown -or $SpeechBehavior -or $AndroidExtrasBehavior -or $PluginTlsOwner -or $Api10Compatibility) { $outcome | Add-Member -NotePropertyName completed -NotePropertyValue $true }
 }
 if ($Api10Compatibility) { Get-AndroidVerifiedHash "$repo/scripts/run/android/android-baselines.json" $forwardCoverage.coverage_policy_sha256 | Out-Null }
 Write-AndroidOwnedProcessJson "$run/results.json" $outcomes
@@ -384,6 +399,9 @@ if ($SoundCacheTeardown) {
 } elseif ($Api10Compatibility) {
     & python "$PSScriptRoot/android/android-api21-forward.py" --root $root --run $RunName --abi $Abi --artifact-lease-held
     if ($LASTEXITCODE) { throw 'API21 forward diagnostic evidence is incomplete' }
+} elseif ($PluginTlsOwner) {
+    & python "$PSScriptRoot/android/android-api21-plugin-owner.py" --root $root --run $RunName --abi $Abi --qt-major $QtMajor --artifact-lease-held
+    if ($LASTEXITCODE) { throw 'API21 plugin owner diagnostic evidence is incomplete' }
 } elseif (!$CaseNames) {
     & python "$repo/scripts/build/android-api21/collect-results.py" --root $root --run $RunName --abi $Abi --qt-major $QtMajor --artifact-lease-held
     if ($LASTEXITCODE) { throw 'Incomplete API21 suite evidence' }

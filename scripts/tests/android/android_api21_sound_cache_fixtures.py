@@ -41,6 +41,9 @@ def prepare(root, abi='x86_64', name='fixture-run', *, kind='sound'):
     if kind in ('tts', 'tts6'):
         from test_android_tts_protocol import fixture
         text = fixture()
+    if kind in ('plugin', 'plugin6'):
+        from test_android_plugin_owner_protocol import fixture
+        text = fixture()
     (case / 'files/selftest.stdout').write_text(text)
     (case / 'files/selftest-result.txt').write_text('0\n')
     process = data.exit_evidence(case, package, 'BEGIN-' + uuid.uuid4().hex)

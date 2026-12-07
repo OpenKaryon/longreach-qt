@@ -22,6 +22,7 @@ def module(name, path):
 base = module('diagnostic_api21_base', REPO / 'scripts/build/android-api21/collect-results.py')
 protocol = module('sound_api21_protocol', REPO / 'scripts/tests/android/require-android-sound-cache.py')
 tts_protocol = module('tts_api21_protocol', REPO / 'scripts/tests/android/require-android-tts.py')
+plugin_protocol = module('plugin_owner_api21_protocol', REPO / 'scripts/tests/android/require-android-plugin-owner.py')
 extras_protocol = module('extras_api21_protocol', REPO / 'scripts/tests/android/require-android-extras.py')
 extras_state = module('extras_api21_state', Path(__file__).with_name('android-extras-state.py'))
 _identity = base._identity
@@ -42,6 +43,10 @@ SPECS = {
 SPECS['sound6'] = {**SPECS['sound'], 'qt_major': 6, 'apk': 'apk/qt-selftest.apk',
                    'diagnostic': 'qt6-sound-cache-teardown'}
 SPECS['tts6'] = {**SPECS['tts'], 'qt_major': 6, 'diagnostic': 'qt6-tts-behavior'}
+SPECS['plugin'] = {'name': 'plugin-tls-owner', 'apk': 'apk/qt-selftest.apk',
+                   'arguments': '--plugin-tls-owner', 'diagnostic': 'qt5-plugin-tls-owner',
+                   'output': 'plugin-tls-owner-result.json', 'history': 'plugin-tls-owner-previous-'}
+SPECS['plugin6'] = {**SPECS['plugin'], 'qt_major': 6, 'diagnostic': 'qt6-plugin-tls-owner'}
 
 
 def coverage_binding():
@@ -114,6 +119,8 @@ def validate(root, name, abi, kind):
         tts_protocol.validate(text)
     elif kind == 'extras':
         extras_protocol.validate(text)
+    elif kind in ('plugin', 'plugin6'):
+        plugin_protocol.validate(text)
     else:
         base._baselines.require(5, 10, abi, 'qt-selftest', text)
         summaries = [line for line in text.splitlines() if re.fullmatch(r'---- [^\n:]+: \d+ passed, \d+ failed, \d+ skipped ----\s*', line)]

@@ -248,3 +248,28 @@ request was accepted for enqueue; API15+ uses the provider `onStart` callback.
 Neither observes audio onset. Ready/Paused after stop/pause and a 250ms stable
 window do not prove that native audio work stopped or exclude arbitrarily late
 callbacks. Resume restarts the phrase; sample-position continuation is unqualified.
+
+
+The public API21 runner now exposes an explicit single-case route for a complete
+saved APK generation whose common core selftest was built with
+`-DSMOKE_ANDROID_PLUGIN_TLS_OWNER=ON` and packaged with its real probe plugin:
+
+```powershell
+./scripts/run/android-api21-suite.ps1 -QtMajor 5 -Abi arm64-v8a `
+    -OutputDirectory <matching-artifact-root> -RunName plugin-owner-new -PluginTlsOwner
+```
+
+It uses `apk/qt-selftest.apk` / `--plugin-tls-owner` and preserves the normal
+native-result, natural-process-exit, final-log and closed-owned-tree gates.
+`plugin-tls-owner-result.json` is always a single-case diagnostic with
+`qualification=false`. The six checks and three owner/TLS observations are
+required exactly; native0 alone cannot publish success. Other diagnostic switches
+and CaseNames are exclusive. Qt5 uses its native API21 ARM64/x64 profiles; Qt6
+supports its four API21 ABIs. The default suites do not enable this mode or
+rebuild/enable the plugin automatically.
+
+This source/host-checked route has no new guest result. The historical matrix
+above retains its local orchestration and original SDK/APK/runner identities;
+it was not executed through this later route. Existing correction/observer caps
+remain in force, including the deferred ARMv7 control. No live-TLS unload,
+arbitrary concurrency, OS unmapping or physical behavior is newly qualified.

@@ -16,7 +16,12 @@ def application_arguments(qt, case, options):
     forward = options.get('diagnostic', 'none') == 'qt5-api10-on-api21'
     speech = options.get('diagnostic', 'none') in ('qt5-tts-behavior', 'qt6-tts-behavior')
     extras = options.get('diagnostic', 'none') == 'qt5-android-extras'
-    if forward:
+    plugin = options.get('diagnostic', 'none') in ('qt5-plugin-tls-owner', 'qt6-plugin-tls-owner')
+    if plugin:
+        if qt not in (5, 6) or options['diagnostic'] != f'qt{qt}-plugin-tls-owner' or name != 'plugin-tls-owner':
+            raise ValueError('Plugin owner requires exactly its explicit matching Qt5/Qt6 case')
+        app, arguments = 'qt-selftest', '--plugin-tls-owner'
+    elif forward:
         if qt != 5 or name != 'api10-selftest':
             raise ValueError('API10 forward diagnostic requires exactly its Qt5 selftest case')
         app, arguments = 'qt-selftest', '--selftest'
@@ -83,7 +88,7 @@ def validate(run, qt, abi, records):
     elif 'activity_manager_helper_sha256' in options:
         raise ValueError('Default Activity Manager cannot claim an explicit helper witness')
     diagnostic = options.get('diagnostic', 'none')
-    if diagnostic not in ('none', 'qt5-sound-cache-teardown', 'qt6-sound-cache-teardown', 'qt5-api10-on-api21', 'qt5-tts-behavior', 'qt6-tts-behavior', 'qt5-android-extras'):
+    if diagnostic not in ('none', 'qt5-sound-cache-teardown', 'qt6-sound-cache-teardown', 'qt5-api10-on-api21', 'qt5-tts-behavior', 'qt6-tts-behavior', 'qt5-android-extras', 'qt5-plugin-tls-owner', 'qt6-plugin-tls-owner'):
         raise ValueError('Invalid API21 diagnostic mode')
     if diagnostic in ('qt5-sound-cache-teardown', 'qt6-sound-cache-teardown') and (qt not in (5, 6) or diagnostic != f'qt{qt}-sound-cache-teardown' or len(records) != 1 or records[0].get('name') != 'sound-cache-teardown'):
         raise ValueError('Sound diagnostic requires exactly one matching Qt5/Qt6 case')
@@ -91,6 +96,11 @@ def validate(run, qt, abi, records):
         raise ValueError('TTS diagnostic requires exactly one matching Qt5/Qt6 case')
     if diagnostic == 'qt5-android-extras' and (qt != 5 or len(records) != 1 or records[0].get('name') != 'android-extras'):
         raise ValueError('AndroidExtras requires exactly one explicit Qt5 diagnostic case')
+    if diagnostic in ('qt5-plugin-tls-owner', 'qt6-plugin-tls-owner'):
+        if (diagnostic != f'qt{qt}-plugin-tls-owner' or qt not in (5, 6) or len(records) != 1
+                or records[0].get('name') != 'plugin-tls-owner'
+                or (qt == 5 and abi not in ('arm64-v8a', 'x86_64'))):
+            raise ValueError('Plugin owner requires one explicit native API21 Qt5/Qt6 case')
     if diagnostic == 'qt5-api10-on-api21':
         if qt != 5 or abi not in ('x86', 'armeabi-v7a') or len(records) != 1 or records[0].get('name') != 'api10-selftest':
             raise ValueError('API10 forward diagnostic requires one Qt5 ARMv7/x86 selftest')
@@ -118,6 +128,8 @@ def validate(run, qt, abi, records):
         reasons.append(f'Qt{qt} sound-cache diagnostic; no full-suite qualification')
     if diagnostic in ('qt5-tts-behavior', 'qt6-tts-behavior'):
         reasons.append(f'Qt{qt} TTS behavior diagnostic; no full-suite or audible-output qualification')
+    if diagnostic in ('qt5-plugin-tls-owner', 'qt6-plugin-tls-owner'):
+        reasons.append(f'Qt{qt} bounded plugin/TLS owner diagnostic; no full-suite or OS-unmapping qualification')
     if diagnostic == 'qt5-android-extras':
         reasons.append('Qt5 AndroidExtras diagnostic; no full-suite qualification')
     if diagnostic == 'qt5-api10-on-api21':

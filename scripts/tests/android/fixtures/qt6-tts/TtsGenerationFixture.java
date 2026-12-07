@@ -7,6 +7,7 @@ import android.speech.tts.TextToSpeech;
 class TtsGenerationFixture extends QtTextToSpeech {
     static final List<String> events = new ArrayList<String>();
     TtsGenerationFixture(long id) { super(new android.content.Context(), id, "fixture"); }
+    void notifyInitialized(long id,boolean ok){events.add("init:"+id+":"+ok);}
     void notifyReady(long id,long g){events.add("ready:"+id+":"+g);}
     void notifyError(long id,long g,long reason){events.add("error:"+id+":"+g+":"+reason);}
     void notifySpeaking(long id,long g){events.add("start:"+id+":"+g);}
@@ -19,7 +20,8 @@ class TtsGenerationFixture extends QtTextToSpeech {
     public static void main(String[] args) {
         TextToSpeech.synchronousInit=true;
         TtsGenerationFixture e=new TtsGenerationFixture(41); TextToSpeech t=TextToSpeech.last;
-        expected("ready:41:0");
+        expected("init:41:true");
+        t.init.onInit(TextToSpeech.ERROR); expected();
         e.say("old",2); String old=t.ids.get(0);
         e.say("new",3); String current=t.ids.get(1);
         require(!old.equals(current),"utterance IDs reused");
@@ -45,10 +47,13 @@ class TtsGenerationFixture extends QtTextToSpeech {
         require(t.ids.size()==calls,"oversized speech reached provider");
         e.synthesize(oversized,8); expected("error:41:8:3");
         require(t.ids.size()==calls,"oversized synthesis reached provider");
+        e.say(oversized.substring(1),9); expected("error:41:9:3");
+        e.synthesize(oversized.substring(1),10); expected("error:41:10:3");
+        require(t.ids.size()==calls,"exact-limit input reached provider");
         t.result=TextToSpeech.SUCCESS; t.errorBeforeReturn=false;
-        e.say(oversized.substring(1),9);
-        require(t.ids.size()==calls+1,"exact-limit speech rejected");
-        t.progress.onDone(t.ids.get(calls)); expected("ready:41:9");
+        e.say(oversized.substring(2),11);
+        require(t.ids.size()==calls+1,"limit-minus-one speech rejected");
+        t.progress.onDone(t.ids.get(calls)); expected("ready:41:11");
         for(String bad:new String[]{null,"UtteranceId","UtteranceId:0","UtteranceId:-1","UtteranceId:01","UtteranceId:+1","UtteranceId:9223372036854775808","SynthesizeId:no"}){
             t.progress.onStart(bad);t.progress.onDone(bad);t.progress.onError(bad,-1);
             t.progress.onAudioAvailable(bad,new byte[0]);
@@ -57,7 +62,8 @@ class TtsGenerationFixture extends QtTextToSpeech {
         e.shutdown(); require(t.shutdowns==1,"shutdown not sent");
         TextToSpeech.synchronousInit=false;
         TtsGenerationFixture failed=new TtsGenerationFixture(42);
-        TextToSpeech.last.init.onInit(TextToSpeech.ERROR); expected("error:42:0:1");
+        TextToSpeech.last.init.onInit(TextToSpeech.ERROR); expected("init:42:false");
+        TextToSpeech.last.init.onInit(TextToSpeech.SUCCESS); expected();
         System.out.println("PASS Java inline/async init, request tokens, input/config errors, stop and synthesis callbacks");
     }
 }

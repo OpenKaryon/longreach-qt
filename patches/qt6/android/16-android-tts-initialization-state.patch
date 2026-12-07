@@ -1,0 +1,170 @@
+SPDX-License-Identifier: LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
+Subject: Separate Android speech initialization from utterance generations
+
+--- a/qtspeech/src/plugins/tts/android/src/qtexttospeech_android.cpp
++++ b/qtspeech/src/plugins/tts/android/src/qtexttospeech_android.cpp
+@@ -30,7 +30,7 @@
+ }
+ 
+ template <typename Function>
+-static void dispatchTextToSpeech(jlong id, jlong generation, Function function, bool terminal = false)
++static void enqueueTextToSpeech(jlong id, Function function)
+ {
+     QMutexLocker locker(&textToSpeechRegistry->mutex);
+     auto *tts = textToSpeechRegistry->objects.value(id, nullptr);
+@@ -39,12 +39,26 @@
+ 
+     // Enqueue while the registry protects the receiver's lifetime. Never run
+     // an initialization callback inline before its Java constructor returns.
+-    QMetaObject::invokeMethod(tts, [tts, generation, function, terminal] {
+-        // A canceled callback may already be queued before stop/pause/replace.
++    QMetaObject::invokeMethod(tts, [tts, function] { function(tts); }, Qt::QueuedConnection);
++}
++
++template <typename Function>
++static void dispatchTextToSpeech(jlong id, jlong generation, Function function, bool terminal = false)
++{
++    enqueueTextToSpeech(id, [generation, function, terminal](auto *tts) {
+         if (tts->acceptRequestGeneration(generation, terminal))
+             function(tts);
+-    }, Qt::QueuedConnection);
+-}
++    });
++}
++
++static void notifyInitialized(JNIEnv *env, jobject thiz, jlong id, jboolean success)
++{
++    Q_UNUSED(env);
++    Q_UNUSED(thiz);
++    // Initialization belongs to the engine, not to an utterance generation.
++    enqueueTextToSpeech(id, [success](auto *tts) { tts->processNotifyInitialized(success); });
++}
++Q_DECLARE_JNI_NATIVE_METHOD(notifyInitialized)
+ 
+ Q_DECLARE_JNI_CLASS(Locale, "java/util/Locale")
+ 
+@@ -145,6 +159,7 @@
+     if (clazz) {
+         g_qtSpeechClass = static_cast<jclass>(jniEnv->NewGlobalRef(clazz));
+         if (!jniEnv.registerNativeMethods(clazz, {
++            Q_JNI_NATIVE_METHOD(notifyInitialized),
+             Q_JNI_NATIVE_METHOD(notifyError),
+             Q_JNI_NATIVE_METHOD(notifyReady),
+             Q_JNI_NATIVE_METHOD(notifySpeaking),
+@@ -190,6 +205,18 @@
+     return QTextToSpeechEngine::capabilities();
+ }
+ 
++void QTextToSpeechEngineAndroid::processNotifyInitialized(bool success)
++{
++    if (m_initializationComplete)
++        return;
++    m_initializationComplete = true;
++    m_initialized = success;
++    if (success)
++        processNotifyReady();
++    else
++        processNotifyError(int(QTextToSpeech::ErrorReason::Initialization));
++}
++
+ bool QTextToSpeechEngineAndroid::acceptRequestGeneration(jlong generation, bool terminal)
+ {
+     if (generation != m_requestGeneration)
+@@ -211,6 +238,11 @@
+     if (text.isEmpty())
+         return;
+ 
++    if (!m_initialized) {
++        processNotifyError(int(QTextToSpeech::ErrorReason::Initialization));
++        return;
++    }
++
+     if (m_state == QTextToSpeech::Speaking)
+         stop(QTextToSpeech::BoundaryHint::Default);
+ 
+@@ -223,6 +255,11 @@
+ {
+     if (text.isEmpty())
+         return;
++
++    if (!m_initialized) {
++        processNotifyError(int(QTextToSpeech::ErrorReason::Initialization));
++        return;
++    }
+ 
+     m_errorReason = QTextToSpeech::ErrorReason::NoError;
+     m_text = text;
+@@ -338,6 +375,8 @@
+ void QTextToSpeechEngineAndroid::stop(QTextToSpeech::BoundaryHint boundaryHint)
+ {
+     Q_UNUSED(boundaryHint);
++    if (!m_initialized)
++        return;
+     // Cancel pending speech even if its queued onStart has not arrived yet.
+     nextRequestGeneration();
+     m_speech.callMethod<void>("stop");
+@@ -348,6 +387,8 @@
+ void QTextToSpeechEngineAndroid::pause(QTextToSpeech::BoundaryHint boundaryHint)
+ {
+     Q_UNUSED(boundaryHint);
++    if (!m_initialized)
++        return;
+     nextRequestGeneration();
+     if (m_state == QTextToSpeech::Paused)
+         return;
+--- a/qtspeech/src/plugins/tts/android/src/qtexttospeech_android.h
++++ b/qtspeech/src/plugins/tts/android/src/qtexttospeech_android.h
+@@ -46,6 +46,7 @@
+     QTextToSpeech::ErrorReason errorReason() const override;
+     QString errorString() const override;
+ 
++    void processNotifyInitialized(bool success);
+     bool acceptRequestGeneration(jlong generation, bool terminal);
+ 
+ public Q_SLOTS:
+@@ -64,6 +65,8 @@
+ 
+     jlong m_id = 0;
+     jlong m_requestGeneration = 0;
++    bool m_initializationComplete = false;
++    bool m_initialized = false;
+     QJniObject m_speech;
+     QTextToSpeech::State m_state = QTextToSpeech::Error;
+     QTextToSpeech::ErrorReason m_errorReason = QTextToSpeech::ErrorReason::Initialization;
+--- a/qtspeech/src/plugins/tts/android/jar/src/org/qtproject/qt/android/speech/QtTextToSpeech.java
++++ b/qtspeech/src/plugins/tts/android/jar/src/org/qtproject/qt/android/speech/QtTextToSpeech.java
+@@ -43,6 +43,7 @@
+     }
+ 
+     // Native callback functions
++    native void notifyInitialized(long id, boolean success);
+     native void notifyError(long id, long generation, long reason);
+     native void notifyReady(long id, long generation);
+     native void notifySpeaking(long id, long generation);
+@@ -54,6 +55,7 @@
+     private TextToSpeech mTts;
+     private final long mId;
+     private boolean mInitialized = false;
++    private boolean mInitializationComplete = false;
+     private float mPitch = 1.0f;
+     private float mRate = 1.0f;
+     private float mVolume = 1.0f;
+@@ -100,13 +102,16 @@
+     private final OnInitListener mTtsChangeListener = new OnInitListener() {
+         @Override
+         public void onInit(int status) {
++            if (mInitializationComplete)
++                return;
++            mInitializationComplete = true;
+             if (status == TextToSpeech.SUCCESS) {
+                 mInitialized = true;
+-                notifyReady(mId, 0);
++                notifyInitialized(mId, true);
+                 Log.d(TAG, "TTS initialized");
+             } else {
+                 mInitialized = false;
+-                notifyError(mId, 0, 1); // QTextToSpeech::ErrorReason::Initialization
++                notifyInitialized(mId, false);
+                 Log.w(TAG, "TTS initialization failed");
+             }
+         }

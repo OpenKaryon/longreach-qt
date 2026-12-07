@@ -188,8 +188,9 @@ void addSpeechChecks(SmokeReporter &r)
 namespace {
 
 // Keep these real-service diagnostics separate from the default smoke suite.
-// Muted synthesis observes engine callbacks, never audible output. Android's
-// Qt5 resume restarts the saved utterance; sample-position resume is not claimed.
+// Requested zero volume can be ignored by legacy providers. States observe
+// enqueue/provider callbacks, not audio output. Qt5 resume restarts the saved
+// utterance; sample-position resume is not claimed.
 class AndroidSpeechAttempt
 {
 public:
@@ -257,7 +258,7 @@ public:
             phase = previousPhase;
             return false;
         }
-        // Android rejects input beyond this limit before synthesis.
+        // Android rejects input at or above this limit before synthesis.
         // This exercises a normal input error, without depending on audio output.
         speech.say(QString(limit + 1, QLatin1Char('x')));
         const bool signaled = wait([&] { return errors > 0; }, 10000);
@@ -276,10 +277,14 @@ public:
             return false;
         }
         speech.stop();
-        const bool recovered = ready()
+        const bool reset = ready()
             && speech.errorReason() == QTextToSpeech::ErrorReason::NoError
             && speech.errorString().isEmpty();
-        reporter.observe(phase, QStringLiteral("recovered=%1 state=%2 reason=%3 callback_thread_ok=%4")
+        // Ready after stop is an adapter reset. Require a subsequent provider
+        // completion on this same engine before calling the input error recovered.
+        phase = QStringLiteral("speech/input-recovery-completion");
+        const bool recovered = reset && complete(QStringLiteral("Recovery."));
+        reporter.observe(phase, QStringLiteral("provider_completion=%1 state=%2 reason=%3 callback_thread_ok=%4")
             .arg(recovered).arg(stateName(speech.state()))
             .arg(speech.errorReason() == QTextToSpeech::ErrorReason::NoError
                  ? QStringLiteral("NoError") : QString::number(int(speech.errorReason())))
@@ -346,7 +351,9 @@ int runAndroidSpeechChecks()
     SmokeReporter r(QStringLiteral("tts-behavior"));
     r.setTrace(true);
     r.observe(QStringLiteral("speech/scope"), QStringLiteral(
-        "real Android engine; muted synthesis; bounded state observations; no audible-output claim"));
+        "real Android engine; requested synthesis volume=0 (legacy providers may ignore it); "
+        "Speaking below API15 means accepted enqueue, otherwise provider onStart; "
+        "stop/pause checks observe adapter state for 250ms; no audio-start/stop or arbitrarily late callback proof"));
     AndroidSpeechAttempt attempt(r);
     const auto check = [&r, &attempt](const char *name, const std::function<bool(QString &)> &fn) {
         attempt.begin(QString::fromLatin1(name));

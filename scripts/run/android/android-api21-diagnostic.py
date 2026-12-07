@@ -139,6 +139,15 @@ def validate(root, name, abi, kind):
     report.update(cpu)
     report.update(host)
     report.update(final)
+    if kind in ('tts', 'tts6'):
+        report['TTS_observation_scope'] = {
+            'Speaking': 'provider onStart callback; audio onset is not measured',
+            'stop_pause': 'Qt-facing state stable for at least 250ms; native audio cancellation unproven',
+            'arbitrarily_late_callbacks_qualified': False,
+            'audible_output_qualified': False,
+            'explicit_input_recovery_completion':
+                'OBSERVE: speech/input-recovery-completion - provider_completion=1 ' in text,
+        }
     if kind == 'extras':
         package = 'org.longreachqt.examples.qtselftest'
         report.update(extras_state.validate(case, package, record, run))

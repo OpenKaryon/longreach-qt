@@ -8,7 +8,7 @@ Subject: Reject oversized Android TTS input before provider callbacks can race
      {
 +        // API21 can invoke onError before speak() returns ERROR. Validate the
 +        // documented input boundary before that binder call so Input is final.
-+        if (text.length() > TextToSpeech.getMaxSpeechInputLength()) {
++        if (text.length() >= TextToSpeech.getMaxSpeechInputLength()) {
 +            notifyError(mId, generation, 3); // QTextToSpeech::ErrorReason::Input
 +            return;
 +        }
@@ -18,7 +18,7 @@ Subject: Reject oversized Android TTS input before provider callbacks can race
 @@ -236,4 +243,9 @@
      int synthesize(String text, long generation)
      {
-+        if (text.length() > TextToSpeech.getMaxSpeechInputLength()) {
++        if (text.length() >= TextToSpeech.getMaxSpeechInputLength()) {
 +            notifyError(mId, generation, 3); // QTextToSpeech::ErrorReason::Input
 +            return TextToSpeech.ERROR;
 +        }

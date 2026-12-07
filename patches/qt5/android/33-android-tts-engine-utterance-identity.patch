@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
+# Copyright (C) 2026 OpenKaryon
+# Route package-wide legacy speech completions to their real native owner.
+--- a/qtspeech/src/plugins/tts/android/jar/src/org/qtproject/qt5/android/speech/QtTextToSpeech.java
++++ b/qtspeech/src/plugins/tts/android/jar/src/org/qtproject/qt5/android/speech/QtTextToSpeech.java
+@@ -175,10 +175,24 @@
+         if (utteranceId == null || !utteranceId.startsWith(UTTERANCE_PREFIX))
+             return;
+         final String value = utteranceId.substring(UTTERANCE_PREFIX.length());
++        final int separator = value.indexOf(':');
++        if (separator <= 0 || separator == value.length() - 1)
++            return;
++        final String owner = value.substring(0, separator);
++        final String request = value.substring(separator + 1);
+         try {
+-            final long generation = Long.parseLong(value);
+-            if (generation > 0 && value.equals(Long.toString(generation)))
+-                notifyUtterance(mId, generation, speaking);
++            final long engineId = Long.parseLong(owner);
++            final long generation = Long.parseLong(request);
++            if (engineId <= 0 || generation <= 0 || !owner.equals(Long.toString(engineId))
++                    || !request.equals(Long.toString(generation)))
++                return;
++            // API10 keeps only the last callback registered for this package,
++            // even after that Java TextToSpeech is shut down. Route through the
++            // native live-engine registry using the utterance owner, not this
++            // callback object's owner. Modern per-instance listeners stay local.
++            if (Build.VERSION.SDK_INT >= 15 && engineId != mId)
++                return;
++            notifyUtterance(engineId, generation, speaking);
+         } catch (NumberFormatException ignored) {
+         }
+     }
+@@ -190,7 +204,7 @@
+         int result = -1;
+ 
+         HashMap<String, String> map = new HashMap<String, String>();
+-        map.put(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, UTTERANCE_PREFIX + Long.toString(generation));
++        map.put(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, UTTERANCE_PREFIX + Long.toString(mId) + ":" + Long.toString(generation));
+         map.put(TextToSpeech.Engine.KEY_PARAM_VOLUME, Float.toString(mVolume));
+         try {
+             result = mTts.speak(text, TextToSpeech.QUEUE_FLUSH, map);

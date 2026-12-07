@@ -22,16 +22,53 @@ class TtsGenerationFixture extends QtTextToSpeech {
         events.add(token + ":" + speaking);
     }
     static void require(boolean value, String message) { if (!value) throw new AssertionError(message); }
+    static class RoutingEngine extends QtTextToSpeech {
+        static final List<String> routes = new ArrayList<String>();
+        RoutingEngine(long id) {
+            super(new Context(), id);
+            if (!TextToSpeech.last.started) TextToSpeech.last.finishInit(TextToSpeech.SUCCESS);
+        }
+        public void notifyReady(long id) {}
+        public void notifyError(long id) { throw new AssertionError("routing fixture init error"); }
+        public void notifyUtterance(long id, long generation, boolean speaking) {
+            routes.add(id + ":" + generation + ":" + speaking);
+        }
+    }
+    static void twoEngineRouting(int api) {
+        RoutingEngine.routes.clear();
+        RoutingEngine a = new RoutingEngine(41L); TextToSpeech ta = TextToSpeech.last;
+        RoutingEngine b = new RoutingEngine(42L); TextToSpeech tb = TextToSpeech.last;
+        require(a.say("first", 1L) == TextToSpeech.SUCCESS, "first engine dispatch");
+        require(b.say("second", 1L) == TextToSpeech.SUCCESS, "second engine dispatch");
+        String first = ta.ids.get(0), second = tb.ids.get(0);
+        require(first.equals("QtSpeech:41:1") && second.equals("QtSpeech:42:1"), "owner not encoded");
+        if (api < 15) {
+            // Model AOSP's package-wide last-registration callback delivery.
+            tb.complete(first); tb.complete(second);
+            require(RoutingEngine.routes.equals(Arrays.asList("41:1:false", "42:1:false")), "legacy completion reached wrong engine");
+            b.shutdown(); RoutingEngine.routes.clear(); tb.complete(first);
+            require(RoutingEngine.routes.equals(Arrays.asList("41:1:false")), "last listener shutdown lost live first engine");
+        } else {
+            tb.progress.onDone(first);
+            require(RoutingEngine.routes.isEmpty(), "modern listener accepted foreign owner");
+            ta.progress.onDone(first); tb.progress.onDone(second);
+            require(RoutingEngine.routes.equals(Arrays.asList("41:1:false", "42:1:false")), "modern completion owner");
+            b.shutdown();
+        }
+        a.shutdown();
+        System.out.println("PASS actual Java two-engine routing API" + api + " (Android callback delivery modeled)");
+    }
     public static void main(String[] args) {
         for (int api : new int[] {10, 14, 15, 21}) {
             Build.VERSION.SDK_INT = api;
+            twoEngineRouting(api);
             TtsGenerationFixture e = new TtsGenerationFixture();
             TextToSpeech t = TextToSpeech.last;
             require(t.earlyRegistrations == 0, "listener must wait for bound service");
             require((api < 15) == (t.completed != null), "listener API boundary");
             require(e.say("A", 7L) == TextToSpeech.SUCCESS, "successful dispatch");
             require(e.say("B", Long.MAX_VALUE) == TextToSpeech.SUCCESS, "max-token dispatch");
-            require(t.ids.equals(Arrays.asList("QtSpeech:7", "QtSpeech:9223372036854775807")), "tag IDs");
+            require(t.ids.equals(Arrays.asList("QtSpeech:42:7", "QtSpeech:42:9223372036854775807")), "tag IDs");
             require(e.events.isEmpty(), "Speaking belongs to native legacy dispatch / modern onStart");
             if (api < 15) {
                 t.complete(t.ids.get(0)); t.complete(t.ids.get(1));
@@ -42,7 +79,7 @@ class TtsGenerationFixture extends QtTextToSpeech {
                 require(e.events.equals(Arrays.asList(Long.MAX_VALUE + ":true", "7:false", Long.MAX_VALUE + ":false")), "modern callbacks preserve token and policy");
             }
             e.events.clear();
-            for (String bad : new String[] {null, "UtteranceId", "QtSpeech:", "QtSpeech:0", "QtSpeech:-1", "QtSpeech:+7", "QtSpeech:07", "QtSpeech:7 ", "QtSpeech:9223372036854775808"}) {
+            for (String bad : new String[] {null, "UtteranceId", "QtSpeech:", "QtSpeech:0", "QtSpeech:-1", "QtSpeech:+7", "QtSpeech:07", "QtSpeech:7 ", "QtSpeech:9223372036854775808", "QtSpeech:42:0", "QtSpeech:0:1", "QtSpeech:042:1", "QtSpeech:42:01", "QtSpeech:42:1:2", "QtSpeech:9223372036854775808:1"}) {
                 if (api < 15) t.complete(bad);
                 else { t.progress.onStart(bad); t.progress.onDone(bad); t.progress.onError(bad); }
             }

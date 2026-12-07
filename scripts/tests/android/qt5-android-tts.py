@@ -129,7 +129,8 @@ def main():
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
     patch_names = ('21-api10-text-to-speech.patch', '26-android-tts-voice-enumeration.patch',
-                   '30-android-tts-utterance-generation.patch')
+                   '30-android-tts-utterance-generation.patch',
+                   '33-android-tts-engine-utterance-identity.patch')
     patch_hashes = {}
     environment = dict(os.environ, GIT_CEILING_DIRECTORIES=str(output))
     for name in patch_names:

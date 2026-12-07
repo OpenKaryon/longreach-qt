@@ -79,7 +79,9 @@ public class ActivityQuitFixture {
             Boundary.onUi(new Runnable(){public void run(){finishing.onDestroy();}});
             Boundary.require(Boundary.events.equals(complete),"late onDestroy must not clean up twice onAPI"+api);
         }
-        System.out.println("PASS API10/API21 explicit main return, UI delivery and late callback idempotence");
+        // System.exit is mocked above. The late call checks idempotence only;
+        // a real process exit prevents later Activity lifecycle delivery.
+        System.out.println("PASS API10/API21 main return, UI delivery and mocked-exit idempotence; later lifecycle unqualified");
         for(int api:new int[]{11,20,22,35}){
             reset(api,false);final QtActivityDelegate modern=QtNative.m_activityDelegate;
             QtNative.quitApp();delivered();Boundary.require(Boundary.events.equals(Arrays.asList("plugin-stop","activity-finish")),"other API lifecycle must retain onDestroy boundary");
@@ -167,7 +169,7 @@ def main():
     receipt = {'scope': 'host actual Qt5 Java main-return shutdown methods with recording Android/native boundaries',
                'android_guest_qualified': False, 'actual_native_cleanup_executed': False,
                'patches': patch_hashes, 'production_method_sha256': {n: hashlib.sha256(v.encode()).hexdigest() for n, v in methods.items()},
-               'limits': ['Paused action delivery and physical lifecycle are not qualified', 'Real fresh SDK/APK/guest exit checks remain required']}
+               'limits': ['API10/API21 explicit main return calls System.exit before later onPause/onStop/onDestroy; mocked late onDestroy tests idempotence only', 'Paused action delivery and physical lifecycle are not qualified', 'Real fresh SDK/APK/guest exit checks remain required']}
     (output / 'result.json').write_text(json.dumps(receipt, indent=2) + '\n')
     print((output / 'java.stdout').read_text(), end='')
 

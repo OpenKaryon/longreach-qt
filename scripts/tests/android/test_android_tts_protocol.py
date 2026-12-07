@@ -62,6 +62,18 @@ class SpeechProtocol(unittest.TestCase):
             with self.subTest(old=old), self.assertRaises(ValueError):
                 protocol.validate(fixture().replace(old, new))
 
+    def test_explicit_recovery_requires_completion_after_adapter_reset(self):
+        recovery = ('OBSERVE: speech/input-recovery-completion - state=Speaking\n'
+                    'OBSERVE: speech/input-recovery-completion - state=Ready\n'
+                    'OBSERVE: speech/input-recovery-completion - provider_completion=1 '
+                    'state=Ready reason=NoError callback_thread_ok=1\n')
+        protocol.validate(fixture() + recovery)
+        for changed in (recovery.replace('state=Speaking\n', 'initial=Ready\n'),
+                        recovery.replace('provider_completion=1', 'provider_completion=0'),
+                        recovery + recovery):
+            with self.assertRaisesRegex(ValueError, 'input recovery'):
+                protocol.validate(fixture() + changed)
+
     def test_explicit_failure_skip_and_false_summary_fail(self):
         for text in (fixture() + 'FAIL: audio service stopped\n', fixture() + 'SKIP: speech/engine\n',
                      fixture().replace('8 passed', '7 passed')):

@@ -232,3 +232,19 @@ after join. Natural application exit, final logs and owned process closure
 were independently verified. See the [qualification snapshot](../results/android-qualification-20261127.md).
 Other Qt5 ABIs and arbitrary plugin concurrency remain separately unqualified.
 Qt6 has its own per-ABI matrix in that snapshot; it is not inferred from Qt5.
+
+
+### Explicit main return and TTS observation limits
+
+On API10/API21, Qt5's explicit native-main return requests Activity finish and
+immediately performs Qt/JNI/thread cleanup followed by `System.exit(0)`. This is
+the bounded shutdown workaround, not a normal Activity lifecycle completion:
+later `onPause`/`onStop`/`onDestroy` delivery is not guaranteed. GUI pause/resume
+while main is still running is a separate behavior. Host tests mock process exit;
+their late `onDestroy` call checks idempotence and does not prove guest delivery.
+
+The TTS probe checks Qt-facing state order. Below API15, `Speaking` means the
+request was accepted for enqueue; API15+ uses the provider `onStart` callback.
+Neither observes audio onset. Ready/Paused after stop/pause and a 250ms stable
+window do not prove that native audio work stopped or exclude arbitrarily late
+callbacks. Resume restarts the phrase; sample-position continuation is unqualified.

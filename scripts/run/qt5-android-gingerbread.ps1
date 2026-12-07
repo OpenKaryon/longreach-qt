@@ -114,7 +114,15 @@ $receipt = @{
     started_utc=$caseAttempt.StartedUtc; completed=$false
 }
 if ($soundCacheTeardown) { $receipt.diagnostic='qt5-sound-cache-teardown' }
-if ($ttsBehavior) { $receipt.diagnostic='qt5-tts-behavior'; $receipt.diagnostic_arguments=$ApplicationArguments }
+if ($ttsBehavior) {
+    $receipt.diagnostic='qt5-tts-behavior'; $receipt.diagnostic_arguments=$ApplicationArguments
+    $receipt.tts_observation_scope=@{
+        Speaking='API10 accepted enqueue; provider start/audio onset unmeasured'
+        stop_pause='Qt-facing state stable for at least 250ms; native audio cancellation unproven'
+        arbitrarily_late_callbacks_qualified=$false
+        audible_output_qualified=$false
+    }
+}
 if ($extrasBehavior) { $receipt.diagnostic='qt5-android-extras'; $receipt.diagnostic_arguments=$ApplicationArguments }
 if ($crashHoldDiagnostic) { $receipt.diagnostic='android-post-main-crash-hold' }
 if ($BatchReceipt) {

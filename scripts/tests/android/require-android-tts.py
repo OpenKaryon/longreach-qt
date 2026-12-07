@@ -1,6 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 OpenKaryon
-"""Require explicit real-service TTS observations; process exit is separate."""
+"""Require Qt-facing TTS states; audio work and process exit are separate.
+
+Below API15, Speaking is emitted on accepted enqueue. On later APIs it follows
+the provider's onStart callback. Neither is proof of audible output. Stop/pause
+Ready/Paused and a 250ms stable window do not prove native work was cancelled or
+exclude arbitrarily late callbacks. Historical input-error Ready after stop is
+an adapter reset; a new explicit recovery phase additionally requires completion.
+"""
 import argparse
 from pathlib import Path
 import re
@@ -39,6 +46,12 @@ def validate(text):
                 actual.pop(0)
         if actual != list(expected):
             raise ValueError('TTS observed state order differs: ' + name)
+    if 'OBSERVE: speech/input-recovery-completion -' in text:
+        phase = r'^OBSERVE: speech/input-recovery-completion - '
+        if re.findall(phase + r'state=(.+?)\s*$', text, re.M) != ['Speaking', 'Ready']:
+            raise ValueError('TTS input recovery has no subsequent provider completion state order')
+        if len(re.findall(phase + r'provider_completion=1 state=Ready reason=NoError callback_thread_ok=1\s*$', text, re.M)) != 1:
+            raise ValueError('TTS input recovery did not complete successfully')
     for name, state in (('stop-active-request', 'Ready'), ('pause-stable-before-resume', 'Paused')):
         observed = re.findall(r'^OBSERVE: speech/' + name + r' - observation_ms=([0-9]+) final=' + state + r' callback_thread_ok=1\s*$', text, re.M)
         if len(observed) != 1 or int(observed[0]) < 250:

@@ -15,8 +15,10 @@
 #include <thread>
 #include <type_traits>
 #include <cstring>
+#include <cstdlib>
 
 using jlong = qlonglong;
+using jboolean = bool;
 using jint = int;
 using jbyte = signed char;
 using jobject = void *;
@@ -42,6 +44,7 @@ struct QAudioFormat {
     void setSampleFormat(SampleFormat f) { format = f; }
     bool isValid() const { return rate > 0 && channels > 0 && format != Unknown; }
 };
+static void notifyInitialized(JNIEnv *, jobject, jlong, jboolean);
 static void notifyReady(JNIEnv *, jobject, jlong, jlong);
 static void notifySpeaking(JNIEnv *, jobject, jlong, jlong);
 static void notifyError(JNIEnv *, jobject, jlong, jlong, jlong);
@@ -56,7 +59,7 @@ struct QJniObject {
     template<class T> T object() const { return reinterpret_cast<T>(const_cast<QJniObject *>(this)); }
     template<class T> static QJniObject construct(void *, jlong id, jstring) {
         QJniObject o; o.id = id;
-        if (inlineInit) notifyReady(nullptr, nullptr, id, 0);
+        if (inlineInit) notifyInitialized(nullptr, nullptr, id, true);
         return o;
     }
     void invoke(const char *name) const {
@@ -88,6 +91,7 @@ class QTextToSpeechEngineAndroid : public QTextToSpeechEngine {
 public:
     QTextToSpeechEngineAndroid(const QVariantMap &, QObject *);
     ~QTextToSpeechEngineAndroid();
+    void processNotifyInitialized(bool);
     bool acceptRequestGeneration(jlong, bool);
     jlong nextRequestGeneration();
     void say(const QString &); void synthesize(const QString &);
@@ -109,12 +113,27 @@ public:
     QStringList words;
     QByteArray audio;
     jlong m_id = 0, m_requestGeneration = 0;
+    bool m_initializationComplete = false, m_initialized = false;
     QJniObject m_speech;
     QTextToSpeech::State m_state = QTextToSpeech::Error;
     QTextToSpeech::ErrorReason m_errorReason = QTextToSpeech::ErrorReason::Initialization;
     QString m_errorString, m_text;
     QAudioFormat m_format;
 };
+
+// Keep real Qt global construction/destruction, but fail deterministically if
+// an adapter dereferences the already-destroyed registry. Its freed internals
+// may otherwise happen to look empty in a release build instead of crashing.
+#undef Q_GLOBAL_STATIC
+#define Q_GLOBAL_STATIC(TYPE, NAME) \
+    Q_GLOBAL_STATIC_WITH_ARGS(TYPE, NAME##Storage, ()) \
+    static struct { \
+        bool isDestroyed() const { return NAME##Storage.isDestroyed(); } \
+        TYPE *operator->() const { \
+            if (isDestroyed()) qFatal("TTS fixture: registry access after global destruction"); \
+            return NAME##Storage(); \
+        } \
+    } NAME;
 
 // ENGINE_IMPLEMENTATION
 
@@ -130,6 +149,16 @@ static QTextToSpeechEngineAndroid *engine() {
 }
 static void pass(const char *s) { std::cout << "PASS " << s << std::endl; }
 int main(int argc, char **argv) {
+    // Register before the first lazy registry construction: reverse atexit
+    // order delivers these callbacks only after its real Q_GLOBAL_STATIC dtor.
+    std::atexit([] {
+        require(textToSpeechRegistry.isDestroyed(), "registry did not reach actual global teardown");
+        notifyInitialized(nullptr, nullptr, 1, true);
+        notifyReady(nullptr, nullptr, 1, 0);
+        notifySpeaking(nullptr, nullptr, 1, 0);
+        notifyError(nullptr, nullptr, 1, 0, 4);
+        pass("late-callbacks-after-global-registry-destruction");
+    });
     QCoreApplication app(argc, argv);
     g_qtSpeechClass = reinterpret_cast<jclass>(1);
     try {
@@ -137,6 +166,42 @@ int main(int argc, char **argv) {
         require(e->states.size() == 1 && e->threadOK, "init owner delivery");
         e->say(""); require(lastToken == -1, "empty dispatch");
         delete e; pass("inline-init-queued-after-construction");
+
+        // Calls before either inline-queued or asynchronous init cannot
+        // consume the engine's initialization result or fake readiness.
+        for (bool queuedInit : {false, true}) {
+            result = 0; lastToken = -1; inlineInit = queuedInit;
+            e = new QTextToSpeechEngineAndroid({}, nullptr);
+            e->say("too early"); e->synthesize("too early");
+            require(lastToken == -1 && e->m_requestGeneration == 0, "pre-init dispatched an utterance");
+            require(e->errorReason() == QTextToSpeech::ErrorReason::Initialization, "pre-init reason");
+            e->stop(boundary); e->pause(boundary);
+            require(e->state() == QTextToSpeech::Error, "pre-init stop/pause faked readiness");
+            if (!queuedInit) notifyInitialized(nullptr, nullptr, e->m_id, true);
+            drain(); require(e->state() == QTextToSpeech::Ready, "successful init lost after early calls");
+            notifyInitialized(nullptr, nullptr, e->m_id, false); drain();
+            require(e->state() == QTextToSpeech::Ready, "duplicate init accepted");
+            e->say("after init"); drain();
+            require(e->state() == QTextToSpeech::Speaking, "dispatch after init failed");
+            delete e;
+        }
+        inlineInit = false; lastToken = -1;
+        e = new QTextToSpeechEngineAndroid({}, nullptr);
+        e->stop(boundary); e->pause(boundary);
+        notifyInitialized(nullptr, nullptr, e->m_id, false); drain();
+        e->stop(boundary); e->pause(boundary); e->say("failed init");
+        notifyInitialized(nullptr, nullptr, e->m_id, true); drain();
+        require(e->state() == QTextToSpeech::Error && e->errorReason() == QTextToSpeech::ErrorReason::Initialization && lastToken == -1, "failed init became Ready");
+        delete e; pass("early-requests-and-stop-preserve-initialization-result");
+
+        inlineInit = false;
+        e = new QTextToSpeechEngineAndroid({}, nullptr);
+        notifyError(nullptr, nullptr, e->m_id, 0, 2);
+        notifyInitialized(nullptr, nullptr, e->m_id, true); drain();
+        require(e->m_requestGeneration > 0 && e->state() == QTextToSpeech::Ready
+                && e->errorReason() == QTextToSpeech::ErrorReason::NoError,
+                "initialization was filtered as an obsolete request");
+        delete e; pass("initialization-independent-of-request-errors");
 
         e = engine(); result = -1; e->say("input rejected"); const auto failed = lastToken;
         require(e->errors == 0, "error dispatched inline");

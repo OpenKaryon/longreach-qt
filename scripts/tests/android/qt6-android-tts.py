@@ -53,7 +53,9 @@ def main():
                  '12-android-tts-callback-registration.patch',
                  '13-android-tts-error-state.patch',
                  '14-android-tts-request-generation.patch',
-                 '15-android-tts-input-length.patch'):
+                 '15-android-tts-input-length.patch',
+                 '16-android-tts-initialization-state.patch',
+                 '17-android-tts-registry-shutdown.patch'):
         patch = root / 'patches/qt6/android' / name
         patch_hashes[name] = hashlib.sha256(patch.read_bytes()).hexdigest()
         environment = dict(os.environ, GIT_CEILING_DIRECTORIES=str(output))
@@ -93,14 +95,14 @@ def main():
             actual[match[1]] = descriptors[index + 1].strip().removeprefix('descriptor: ')
     source = (prepared / NATIVE / 'qtexttospeech_android.cpp').read_text()
     expected = {}
-    types = {'jlong': 'J', 'jint': 'I', 'int': 'I', 'jbyteArray': '[B'}
+    types = {'jlong': 'J', 'jboolean': 'Z', 'jint': 'I', 'int': 'I', 'jbyteArray': '[B'}
     for name in actual:
         signature = re.search(r'static void ' + name + r'\(([^)]*)\)', source)
         if not signature:
             raise RuntimeError(f'Missing C++ JNI callback: {name}')
-        expected[name] = '(' + ''.join(types[re.search(r'\b(jlong|jint|int|jbyteArray)\b', p)[1]]
+        expected[name] = '(' + ''.join(types[re.search(r'\b(jlong|jboolean|jint|int|jbyteArray)\b', p)[1]]
                                       for p in signature[1].split(',')[2:]) + ')V'
-    if len(actual) != 7 or actual != expected:
+    if len(actual) != 8 or actual != expected:
         raise RuntimeError(f'Java/C++ callback descriptor mismatch: {actual} != {expected}')
     native_executed = False
     if args.qmake:
@@ -110,7 +112,7 @@ def main():
         jni = source.index('Q_DECL_EXPORT jint JNICALL JNI_OnLoad')
         constructor = source.index('QTextToSpeechEngineAndroid::QTextToSpeechEngineAndroid')
         capability = source.index('QTextToSpeech::Capabilities QTextToSpeechEngineAndroid::capabilities()')
-        generation = source.index('bool QTextToSpeechEngineAndroid::acceptRequestGeneration')
+        generation = source.index('void QTextToSpeechEngineAndroid::processNotifyInitialized')
         end = source.index("// Android API's pitch")
         implementation = source[first:jni] + source[constructor:capability] + source[generation:end]
         fixture = (fixtures / 'native.cpp').read_text()
@@ -127,7 +129,7 @@ def main():
         'scope': 'host Qt6 TTS adapter contracts', 'android_guest_qualified': False,
         'android_tts_engine_executed': False, 'audible_speech_qualified': False,
         'actual_java_adapter_executed': True, 'actual_cpp_state_methods_executed': native_executed,
-        'native_substitutes': 'Android/JNI calls, audio format and speech base; real Qt6 Core with --qmake',
+        'native_substitutes': 'Android/JNI calls, audio format, speech base; tracked registry access around real Q_GLOBAL_STATIC and Qt6 Core with --qmake',
         'native_descriptors': actual, 'patches': patch_hashes,
         'prepared_sources': {str(p.relative_to(prepared)): hashlib.sha256(p.read_bytes()).hexdigest()
                              for p in sorted(prepared.rglob('*')) if p.is_file()},

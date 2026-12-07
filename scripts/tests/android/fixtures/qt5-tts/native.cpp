@@ -168,6 +168,20 @@ int main(int argc, char **argv) {
         }
         pass("pause-resume-stop-both-api-paths");
 
+        sdk = 10;
+        auto *first = engine(); auto *second = engine();
+        first->say("first"); const auto firstToken = tokens.back();
+        second->say("second"); const auto secondToken = tokens.back();
+        require(firstToken == secondToken, "fixture requires colliding request generations");
+        event(first->m_id, firstToken, false); drain();
+        require(first->state() == QTextToSpeech::Ready && second->state() == QTextToSpeech::Speaking,
+                "encoded first-owner completion changed second engine");
+        const auto secondId = second->m_id; delete second;
+        first->say("still alive"); const auto later = tokens.back();
+        event(secondId, secondToken, false); event(first->m_id, later, false); drain();
+        require(first->state() == QTextToSpeech::Ready, "last listener destruction lost live owner");
+        delete first; pass("two-live-owners-and-last-listener-destruction");
+
         sdk = 10; e = engine(); e->say("A"); bool replaced = false;
         QObject::connect(e, &QTextToSpeechEngineAndroid::stateChanged, e, [&](QTextToSpeech::State state) {
             if (!replaced && state == QTextToSpeech::Ready) { replaced = true; e->say("C"); }

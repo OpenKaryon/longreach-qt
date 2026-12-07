@@ -375,6 +375,9 @@ Path(sys.argv[2]).write_text(fixture(), encoding='utf-8')
     $diagnostic=Get-Content "$($speech.OutputDirectory)/input-receipt.json" -Raw | ConvertFrom-Json
     Assert-Runner ($diagnostic.completed -and !$diagnostic.qualification -and $diagnostic.diagnostic -ceq 'qt5-tts-behavior' -and
         $diagnostic.diagnostic_arguments -ceq '--tts-behavior') 'TTS output was promoted to qualification or lost its explicit arguments'
+    Assert-Runner ($diagnostic.tts_observation_scope.Speaking -like '*accepted enqueue*' -and
+        !$diagnostic.tts_observation_scope.audible_output_qualified -and
+        !$diagnostic.tts_observation_scope.arbitrarily_late_callbacks_qualified) 'API10 enqueue state was promoted to audio/provider-start evidence'
     Assert-Runner ($diagnostic.apk_manifest_bound -and $diagnostic.apk_relative -ceq 'apk/multimedia-lab.apk' -and
         $diagnostic.process_exit_confirmed -and $diagnostic.termination_policy -ceq 'natural') 'TTS bypassed APK binding or natural exit'
     Assert-Runner ($diagnostic.diagnostic_stdout_sha256 -ceq $diagnostic.stdout_sha256 -and $global:Api10FixtureProcess.HasExited) 'TTS result lost its validated output or owned-tree closure'

@@ -282,8 +282,28 @@ utterance; sample-position continuation is not claimed. The250ms windows are
 bounded observations, not proof against arbitrarily late callbacks; deterministic
 host regressions separately exercise stale queued delivery and engine lifetime.
 
-Synthesis volume is zero. Successful states do not establish audible output.
+Synthesis requests volume zero, but the API10 TtsService ignores per-request
+volume. These checks can produce sound; successful states do not establish
+audible output. Host routing regressions now cover two live speech engines and
+the legacy package-wide completion listener. SDK/APK rebuild and guest
+requalification of that source fix remain separate from the recorded results.
 Source/recording tests or cross-compiled component objects do not qualify an
 actual Android TTS engine; fresh completed guest receipts are still required.
 The [API21 diagnostic route](qt5-android-lollipop.md#explicit-tts-behavior-diagnostic)
 uses the same observations with the API21 engine callback path.
+
+
+### Explicit main return and TTS observation limits
+
+On API10/API21, Qt5's explicit native-main return requests Activity finish and
+immediately performs Qt/JNI/thread cleanup followed by `System.exit(0)`. This is
+the bounded shutdown workaround, not a normal Activity lifecycle completion:
+later `onPause`/`onStop`/`onDestroy` delivery is not guaranteed. GUI pause/resume
+while main is still running is a separate behavior. Host tests mock process exit;
+their late `onDestroy` call checks idempotence and does not prove guest delivery.
+
+The TTS probe checks Qt-facing state order. Below API15, `Speaking` means the
+request was accepted for enqueue; API15+ uses the provider `onStart` callback.
+Neither observes audio onset. Ready/Paused after stop/pause and a 250ms stable
+window do not prove that native audio work stopped or exclude arbitrarily late
+callbacks. Resume restarts the phrase; sample-position continuation is unqualified.

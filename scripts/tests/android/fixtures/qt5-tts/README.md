@@ -12,3 +12,10 @@ recording Android substitutes. Native cases compile the changed dispatch,
 state and lifecycle methods against real QtCore, replacing JNI/Android calls
 and the speech base interface. This checks queued delivery, reentrancy and
 object lifetime, not Android ABI linkage, a real TTS engine or audible speech.
+
+Legacy API10 completion delivery is modeled as AOSP's single callback per
+application package: both live engines use generation1, but the actual Java
+adapter forwards the encoded owner ID into the existing native registry.
+The second listener's shutdown must not consume the first engine's completion;
+modern per-instance listeners reject foreign owners. This verifies routing,
+not independent simultaneous provider queues or actual Android callbacks.

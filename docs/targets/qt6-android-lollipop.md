@@ -280,6 +280,17 @@ sample-position resume or arbitrary delayed callbacks. This describes the
 available diagnostic; a guest PASS requires its own recorded execution.
 
 
+Host regressions now keep engine initialization separate from utterance
+generations: early say/synthesize report Initialization, and stop/pause cannot
+fake Ready before initialization or after its failure. Initialization is
+accepted once, including inline-queued and asynchronous delivery. API21 input
+at or above its length limit is rejected before the provider call. Patched Java,
+all eight JNI descriptors and ten production-method/Qt6 Core queue scenarios
+passed on the host; a negative init-generation control failed as expected.
+These source fixes require rebuilt Android SDKs/APKs and separate guest checks;
+the recorded producer identities and existing ABI results are unchanged.
+
+
 ### Explicit WAV teardown diagnostic
 
 With current examples/APKs, `-QtMajor 6 -SoundCacheTeardown` uses the normal
@@ -327,3 +338,21 @@ receipts are not fabricated or retried. See the per-ABI
 [qualification snapshot](../results/android-qualification-20261127.md).
 These results do not replace the baseline full11 or qualify concurrency,
 OS mapping removal, other launch profiles or physical behavior.
+
+
+The shared TTS probe now requires a short provider completion on the same engine
+after the input error and stop/reset. `Ready` alone is no longer called recovery
+in that phase. New reports identify this explicit completion separately; old
+reports keep their original eight-check scope and do not inherit the new phase.
+API21 `Speaking` observes provider `onStart`, not audio onset. Stop/pause checks
+measure Qt-facing state for a bounded250ms window, with no native audio-stop or
+arbitrarily late callback guarantee. These probe changes need future native
+SDK/APK/guest evidence; 64-bit providers remain unqualified.
+
+
+Late TTS JNI events also check whether the global engine registry has already
+been destroyed, before locking or reading it. Eleven host production-method
+scenarios pass, including actual Qt global teardown with explicit access
+tracking. A negative control without this guard fails the teardown check;
+this is not Android shutdown or arbitrary concurrent-destruction qualification.
+The new backport still requires a rebuilt Android SDK and separate guest checks.

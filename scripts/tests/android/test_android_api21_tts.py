@@ -33,6 +33,11 @@ class Api21Speech(unittest.TestCase):
                 self.assertTrue(report['completed'])
                 self.assertFalse(report['qualification'])
                 self.assertEqual(report['cases'][0]['app'], 'multimedia-lab')
+                scope = report['TTS_observation_scope']
+                self.assertIn('provider onStart callback', scope['Speaking'])
+                self.assertFalse(scope['audible_output_qualified'])
+                self.assertFalse(scope['arbitrarily_late_callbacks_qualified'])
+                self.assertFalse(scope['explicit_input_recovery_completion'])
                 self.assertEqual(report['cases'][0]['apk_relative'], 'apk/multimedia-lab.apk')
                 self.assertFalse((root / 'final-results.json').exists())
                 prior = (run / 'tts-behavior-result.json').read_bytes()

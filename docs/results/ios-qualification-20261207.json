@@ -1,0 +1,1728 @@
+{
+  "schema_version": 1,
+  "snapshot_date_UTC": "2026-12-07",
+  "scope": "Recovered original Simulator checkpoints; metadata recovery only, no new SDK or native run",
+  "contributing_tree_hash_definition": "SHA256 of UTF-8 compact JSON mapping relative contributor paths to recorded SHA256, keys sorted, ensure_ascii=False",
+  "source_witness_scope": "Published Git/file witnesses identify contributing source bytes (including explicitly recorded CRLF checkout variants); they do not replace original SDK/client fingerprints or manufacture a whole-tree producer commit",
+  "global_limits": [
+    "No physical devices, device ARM/signing, audible output or hardware qualification",
+    "Historical checkpoints do not qualify current shared HEAD, all UI/lifecycle paths or future rebuilds",
+    "Final Qt5 AVFoundation result is a plugin-only continuation of a clean parent; fresh complete final SDK4.0 and SDK4.3 branch rebuilds remain open",
+    "Legacy native main/PID receipts do not provide an OS application exit status; modern simctl success provides a weaker exit observation",
+    "Some historical SDK recipe inputs lack an exact single public Git-tree witness; original file-ledger fingerprints and explicit exceptions are retained",
+    "Screenshots, SDKs, full manifests, failed attempts and complete logs stay in the local archive"
+  ],
+  "profiles": [
+    {
+      "profile": "Qt4-iOS3.2",
+      "Qt": "4.8.7",
+      "architecture": "i386",
+      "runtime": {
+        "version": "3.2",
+        "build": "7W367a",
+        "SDKSettings_canonical_json_sha256": "fd261d0066880ea3974ae960ebbc5e7b3e8871081757c3ea5056d023595bc7c6",
+        "frameworks_sha256": {
+          "CoreFoundation": "ad31a51d6c83fdc4b25590c6948015f69f6b3b866554d25305c62e00563d926b",
+          "Foundation": "68e4cd701c30ecef3859a216f5df011e1ff454061813f3839ba46ac155490ead",
+          "UIKit": "55a43c680dada9eb3e45dc644d0180d880aea20c29b24b84e0c1b6f637a4a3b5",
+          "OpenGLES": "d93e34804ea12f5cf020e8a23e757582bea28aa4f064ee1d0c88ec56785562d1"
+        },
+        "service_sha256": {
+          "SpringBoard": "9b6fe0b51987a9ddca593cbbea9e3145413409977d4c6ec77f3f1c1c83ce8663"
+        },
+        "service_binding_scope": "per-case receipt",
+        "device_family": 2,
+        "application_data_version": "4.3"
+      },
+      "source": {
+        "recorded_client_base_commit": "9e53df941b4bb6633fa7aaa9d442fc923b0d248a",
+        "sdk_inputs_sha256": "51abd8c7c73764872f674c46b46102598e1adf9e49b3fd231098f39e31401a6b",
+        "sdk_contributing_file_tree_sha256": "2f44cc8d960c47acf967adf0370925f0878d9674ceb8b2d6b5630144b0dbe96c",
+        "sdk_contributing_files": 91,
+        "client_inputs_sha256": "42d0b70465c46be43ec39ec9a33abc25b23cdbd6020615ade32756608c904dcf",
+        "client_contributing_file_tree_sha256": "d8d1a74662a129db6c8541257af645b4a620960c9d6c51e7be00ebb53d4f41e6",
+        "client_contributing_files": 211,
+        "source_commit_scope": "A recorded base commit is not a relabelled producer; exact contributing inputs are bound by their immutable ledgers",
+        "published_file_witnesses": {
+          "SDK": {
+            "published_commit": "d9ddc15cef5debc3c9d9619f4dcd94b9e50bf503",
+            "Git_tree": "5293f03f8840c6ea9eb7fcd42b8b6b5b59969cb6",
+            "ledger_files": 91,
+            "matching_files": 91,
+            "exact_selected_file_match": true,
+            "nonmatching_contributors": {},
+            "additional_exact_file_witnesses": {},
+            "unresolved_original_recipe_contributors": {},
+            "checkout_byte_variants": {},
+            "scope": "Selected-file/explicit checkout-byte witness only; original input fingerprint is preserved"
+          },
+          "client": {
+            "published_commit": "d9ddc15cef5debc3c9d9619f4dcd94b9e50bf503",
+            "Git_tree": "5293f03f8840c6ea9eb7fcd42b8b6b5b59969cb6",
+            "ledger_files": 211,
+            "matching_files": 211,
+            "exact_selected_file_match": true,
+            "nonmatching_contributors": {},
+            "additional_exact_file_witnesses": {},
+            "unresolved_original_recipe_contributors": {},
+            "checkout_byte_variants": {
+              "tests/gl-heavy-gallery/embeddedwindow.h": "CRLF checkout",
+              "tests/qt-selftest/checks_net.cpp": "CRLF checkout"
+            },
+            "scope": "Selected-file/explicit checkout-byte witness only; original input fingerprint is preserved"
+          }
+        }
+      },
+      "SDK": {
+        "fingerprint": "85d4b04a878ea6210c8e3cbee9e1ecc6339a9de4876d40285065d14948b7dfd0",
+        "toolchain_image_id": "sha256:5321eea5fa36119dbfd74373a86939ba9630f632727a8e437952991eb9a8cfb1",
+        "installed_manifest_sha256": "0ad3c9b56eedfbf56d7bade1f499f0397c21d11cd8a06933ae5c24f2eeb97b32",
+        "compiler_sha256": "5aa3a6f7ac32028ea38149afae3e17e95ebb656bdc2d42c60562e6cb136d7458",
+        "Apple_SDK_version": "3.2",
+        "Apple_SDK_archive_sha256": "1fc743f8c44f58843da3c1d8fdab32dfe97245d184d5dc0bc07713fb8855ccdb",
+        "runtime_SDK43_archive_sha256": null,
+        "clean_complete_selected_Qt_build": true
+      },
+      "payload_id": "4f1816280d014d5b82e47714d6a2b550",
+      "payload_manifest_sha256": "6aa040093042e07634b9019933b58ef6c36284f004232c2ef180d47bfbac2b43",
+      "payload_archive_sha256": null,
+      "batch_receipt_sha256": "200ffabdb5f75b72a525995905ae99fd4e60d5e3aac6b26e25cbe857945bac72",
+      "runtime_provider_receipt_sha256": "56930d8f9a9b78cf047f1c17c725531b8c3f411e5c7ab43eca1404408c1c1447",
+      "native_results_archive_sha256": "64da05005a530ed939e413ce9f5d1938a2e53941794743faa0bba3fd56045e7d",
+      "negative_identity_receipt_sha256": "2bd9e3ff150d8dbd70f280fc3682864d5c589ca219f687d85dbbc83ea224a455",
+      "API_counts": {
+        "FAIL": 0,
+        "SKIP": 135,
+        "PASS": 359
+      },
+      "applications": [
+        {
+          "name": "qt-selftest",
+          "executable_sha256": "497a02a7c2a5cc9f7c8c7fa90103744062022b83b84659f7d7991e496dcadb46",
+          "bundle_files_sha256": "7771289c616bb1e651c0a78c1f739e5c52d65ab757efe283a432adb9ce935a4d",
+          "bundle_files": 2,
+          "counts": {
+            "FAIL": 0,
+            "SKIP": 119,
+            "PASS": 115
+          },
+          "stdout_sha256": "928a988923d57dd6614319d93d1e56149f8fb3d98f90019abcabaf719e3e4483",
+          "named_checks_sha256": "7120034ba798dbfda9633e96973d5920f00e3f539b102c6f83520bd6c9f79a60",
+          "packaged_named_expectation": false,
+          "native_main_return": 0
+        },
+        {
+          "name": "widgets-gallery",
+          "executable_sha256": "c685170778506640b0fa5d0956f4408cc0b35b2b4e567a1a3cbab7e05fcd47b1",
+          "bundle_files_sha256": "10c3bbc26a5f83328baa5887f199801a16d313d9edb0816fd58a389586c47acb",
+          "bundle_files": 2,
+          "counts": {
+            "FAIL": 0,
+            "SKIP": 10,
+            "PASS": 139
+          },
+          "stdout_sha256": "f34defc310b4a62caa1b1d0134d431d539196a491fe86bec335b3ab673986950",
+          "named_checks_sha256": "b7b3005d6fd585c08ca884639ba2af16ca73f5ae5a0332ad2ddb2983f7a292ca",
+          "packaged_named_expectation": false,
+          "native_main_return": 0
+        },
+        {
+          "name": "graphics-gallery",
+          "executable_sha256": "4c2891a15eb84cf9cf119b196dbf00e6b803bdd5cc720e55b436ff63c010a140",
+          "bundle_files_sha256": "bd2b4ecdcae274d6dc79213084f8343d0182413f089050d7a53468dad03e60b9",
+          "bundle_files": 2,
+          "counts": {
+            "FAIL": 0,
+            "SKIP": 0,
+            "PASS": 32
+          },
+          "stdout_sha256": "e23124ef353814c311aeed47deb016ab854c62c40bd6cd45507e64e5309789ce",
+          "named_checks_sha256": "b854bafa327fd0a050c0c7a01707ba7c386d011d8f8be2ae079c856afcc394c4",
+          "packaged_named_expectation": false,
+          "native_main_return": 0
+        },
+        {
+          "name": "painting-lab",
+          "executable_sha256": "cf407a9dfa4a5cb6a1fd37035017d5bf79be09ae03d625e0788ccaec20eb382e",
+          "bundle_files_sha256": "33a2f7564b3c4a5717a4715496a143d9ad2700625b8f4d70c956da285696d99b",
+          "bundle_files": 2,
+          "counts": {
+            "FAIL": 0,
+            "SKIP": 0,
+            "PASS": 17
+          },
+          "stdout_sha256": "36ed3a0aa4be1244b1d57bf35218f2d8b4b0617c65d5a221ca68f2c227420b61",
+          "named_checks_sha256": "b4e1aa1e3fbcbf5fabd2745860138e7dc5c612f5c09ba2621e6e3a71cfbe8848",
+          "packaged_named_expectation": false,
+          "native_main_return": 0
+        },
+        {
+          "name": "multimedia-lab",
+          "executable_sha256": "9760b069d4b7bef9239c66c116619234a5541ad4aa6daaa5a1834556397a7791",
+          "bundle_files_sha256": "331cc235629bf8138941ebeb39701107d0e1328992c7818c377e0a64dbe8085d",
+          "bundle_files": 2,
+          "counts": {
+            "FAIL": 0,
+            "SKIP": 3,
+            "PASS": 9
+          },
+          "stdout_sha256": "8d6d7ae0712002168330de3072436d995b5349eeff32be3b9f3ab658cf564a28",
+          "named_checks_sha256": "d3074fd9814d108932feb255564665761fbb0763fd1f702d54636c61ea8ba22f",
+          "packaged_named_expectation": false,
+          "native_main_return": 0
+        },
+        {
+          "name": "gl-heavy-gallery",
+          "executable_sha256": "5f638b460cd0282d94248e50f57b2b54da472fa4ccb48345ec4b8244ceee0510",
+          "bundle_files_sha256": "105216e00d04a0b026fba2ba3e75ab2c5209e9acbc143dd6a31ab0b2a9b02550",
+          "bundle_files": 2,
+          "counts": {
+            "FAIL": 0,
+            "SKIP": 1,
+            "PASS": 13
+          },
+          "stdout_sha256": "3c02a3dadfecb1a6ec9911ac8bc14625a2e60828820afe2d732b86b9bf2989a3",
+          "named_checks_sha256": "9b7d68749dcf6cdb43bbe65bcbd286f98b6a560eed2309d54fcf46961db58133",
+          "packaged_named_expectation": false,
+          "native_main_return": 0
+        },
+        {
+          "name": "quick-qml-gallery",
+          "executable_sha256": "05afca64cb94cd8493d44765fa9af2fbe61e73a41f696fad7c8addda937e3f99",
+          "bundle_files_sha256": "508aec647f0f0050dc1252bb67d04f25b55cea8332250d027655f64ff0b1eb6e",
+          "bundle_files": 2,
+          "counts": {
+            "FAIL": 0,
+            "SKIP": 0,
+            "PASS": 32
+          },
+          "stdout_sha256": "08a2feb585b87cd4277085cc9fbaae72314d76b8572b1e899c477341d6c0c0fb",
+          "named_checks_sha256": "a73f26e874bb4b1004e0636940ace1fa350be30679a1eba1a88adbd942227356",
+          "packaged_named_expectation": false,
+          "native_main_return": 0
+        },
+        {
+          "name": "network-gui",
+          "executable_sha256": "4030241af91b9a2b8e9316c54722452daaa30edc13813fd9662e09ef8315a080",
+          "bundle_files_sha256": "2b2dd95e8be1a8fc13126d785289c6758a29237379afe7b5ee066a69d62b13c3",
+          "bundle_files": 2,
+          "counts": {
+            "FAIL": 0,
+            "SKIP": 2,
+            "PASS": 2
+          },
+          "stdout_sha256": "02edcb3f80317e6b3ae43b2b2c45f68fcf13547deb088f56a90191f25efbe0f2",
+          "named_checks_sha256": "933a74a36e1cad1c2e985ff092ae29119ec704e8adc2bbd5f45d91d083388e1d",
+          "packaged_named_expectation": false,
+          "native_main_return": 0
+        }
+      ],
+      "separate_suites": [
+        {
+          "suite": "API",
+          "result_sha256": "f1ea02e82dac50f00148a36c291bf2a2a39b335402319afa0f252f4b954a2df6",
+          "counts": {
+            "PASS": 359,
+            "FAIL": 0,
+            "SKIP": 135
+          }
+        }
+      ],
+      "exit_scope": {
+        "native_main_PID_receipt_verified": true,
+        "natural_PID_disappearance_verified": true,
+        "OS_exit_status_available": false,
+        "crash_observation_seconds": 3
+      },
+      "new_runtime_execution": false
+    },
+    {
+      "profile": "Qt4-iOS4.3",
+      "Qt": "4.8.7",
+      "architecture": "i386",
+      "runtime": {
+        "version": "4.3",
+        "build": "8F192",
+        "SDKSettings_canonical_json_sha256": "518588df412f566e3e6d5d5058ce4bc7c371e9a0974eabe5febff20560706934",
+        "frameworks_sha256": {
+          "CoreFoundation": "1518e2da878e5c581f3020df456ad4a17bdbd64c636f44a355cfe45c600ec702",
+          "Foundation": "b098f336c2f2c9dc5da1d6629fb2a8c852032f75431ab555cc2da449099905e4",
+          "UIKit": "cdb5970db438915cf876d2bf5bc4c871717725ed92a836a6b43084b98c9fd416",
+          "OpenGLES": "0c2f6124cb471460766ffd6bf35105e66d21fea9f6ddd73cc946ac0f27565464"
+        },
+        "service_sha256": {
+          "SpringBoard": "03d378db7e1663b785e8470e6e3d776ac41a20af70fcf4c38793dadd3b6b831f"
+        },
+        "service_binding_scope": "per-case receipt",
+        "device_family": 1,
+        "application_data_version": "4.3"
+      },
+      "source": {
+        "recorded_client_base_commit": "9e53df941b4bb6633fa7aaa9d442fc923b0d248a",
+        "sdk_inputs_sha256": "745cffeef3f03de533e8f8850b7fbe37d89cb62310e90a22ea5dc44bdb120189",
+        "sdk_contributing_file_tree_sha256": "2f44cc8d960c47acf967adf0370925f0878d9674ceb8b2d6b5630144b0dbe96c",
+        "sdk_contributing_files": 91,
+        "client_inputs_sha256": "69a5a8e1c8574a1e4ba9c94c3a4a87cb3cdd6d167a47359bb366e017ea16d74e",
+        "client_contributing_file_tree_sha256": "d8d1a74662a129db6c8541257af645b4a620960c9d6c51e7be00ebb53d4f41e6",
+        "client_contributing_files": 211,
+        "source_commit_scope": "A recorded base commit is not a relabelled producer; exact contributing inputs are bound by their immutable ledgers",
+        "published_file_witnesses": {
+          "SDK": {
+            "published_commit": "d9ddc15cef5debc3c9d9619f4dcd94b9e50bf503",
+            "Git_tree": "5293f03f8840c6ea9eb7fcd42b8b6b5b59969cb6",
+            "ledger_files": 91,
+            "matching_files": 91,
+            "exact_selected_file_match": true,
+            "nonmatching_contributors": {},
+            "additional_exact_file_witnesses": {},
+            "unresolved_original_recipe_contributors": {},
+            "checkout_byte_variants": {},
+            "scope": "Selected-file/explicit checkout-byte witness only; original input fingerprint is preserved"
+          },
+          "client": {
+            "published_commit": "d9ddc15cef5debc3c9d9619f4dcd94b9e50bf503",
+            "Git_tree": "5293f03f8840c6ea9eb7fcd42b8b6b5b59969cb6",
+            "ledger_files": 211,
+            "matching_files": 211,
+            "exact_selected_file_match": true,
+            "nonmatching_contributors": {},
+            "additional_exact_file_witnesses": {},
+            "unresolved_original_recipe_contributors": {},
+            "checkout_byte_variants": {
+              "tests/gl-heavy-gallery/embeddedwindow.h": "CRLF checkout",
+              "tests/qt-selftest/checks_net.cpp": "CRLF checkout"
+            },
+            "scope": "Selected-file/explicit checkout-byte witness only; original input fingerprint is preserved"
+          }
+        }
+      },
+      "SDK": {
+        "fingerprint": "f0f28acc4e9bd7cfa819cff241d58ab65303988bd7ed8ff92c10436dce33d1b7",
+        "toolchain_image_id": "sha256:5321eea5fa36119dbfd74373a86939ba9630f632727a8e437952991eb9a8cfb1",
+        "installed_manifest_sha256": "e48a64559a2404054fb12508682dfa2ad0ae3748d04c50ae78f6a01f8864e3cb",
+        "compiler_sha256": "5aa3a6f7ac32028ea38149afae3e17e95ebb656bdc2d42c60562e6cb136d7458",
+        "Apple_SDK_version": "4.3",
+        "Apple_SDK_archive_sha256": "d1ef27d945f5a24c6482342c2b5683e6aa63b3b8cc926f2d6614a17ffb1319c4",
+        "runtime_SDK43_archive_sha256": null,
+        "clean_complete_selected_Qt_build": true
+      },
+      "payload_id": "644291f9a52e4412902d3e0861698f29",
+      "payload_manifest_sha256": "617473162ef914394ac2783a60928c7e4c19405a02681c8ce516a1f7e7f58b14",
+      "payload_archive_sha256": null,
+      "batch_receipt_sha256": "948dd7bed5ea9d481d6eb2f681a62a8387937b6e09d3ed08922e07074bff41b6",
+      "runtime_provider_receipt_sha256": "3d5dbae425ed0ff3315bbaf28415a7c0bdd364075fe579826e0bd3ef48d81eac",
+      "native_results_archive_sha256": "38e321f6a81520b4cab335f40a3c8062fbf368e31b3917135ad7ed4e1570c209",
+      "negative_identity_receipt_sha256": "a1123d7a1a5afc095fafe9df0427681758de952d39cd7529ca19e108086534bb",
+      "API_counts": {
+        "FAIL": 0,
+        "SKIP": 135,
+        "PASS": 359
+      },
+      "applications": [
+        {
+          "name": "qt-selftest",
+          "executable_sha256": "39ef46b7de988f9efa78111d3a9ad1a67aef40ac68493980f5c101af330ef7fa",
+          "bundle_files_sha256": "db5d2ce9533f243f823f4efa101749eeb7dff70de0baba5e9d9c661eb3a956d0",
+          "bundle_files": 2,
+          "counts": {
+            "FAIL": 0,
+            "SKIP": 119,
+            "PASS": 115
+          },
+          "stdout_sha256": "c4c065fdfd2d98a739f50dd963d246501495e13910f747c33d878105102653ef",
+          "named_checks_sha256": "7120034ba798dbfda9633e96973d5920f00e3f539b102c6f83520bd6c9f79a60",
+          "packaged_named_expectation": false,
+          "native_main_return": 0
+        },
+        {
+          "name": "widgets-gallery",
+          "executable_sha256": "1aa31236ec5a154b70a8bd24b111bc6c77156114a3cdea41e87b79a2be299da9",
+          "bundle_files_sha256": "2227b30e0a7849797084f89c3ca5634a9ed632280c1d52d0d09e24b4761cda3a",
+          "bundle_files": 2,
+          "counts": {
+            "FAIL": 0,
+            "SKIP": 10,
+            "PASS": 139
+          },
+          "stdout_sha256": "95d169ab3b18c18de021036972620ac0cca0edef457f9116de770cbb11d9b7b2",
+          "named_checks_sha256": "b7b3005d6fd585c08ca884639ba2af16ca73f5ae5a0332ad2ddb2983f7a292ca",
+          "packaged_named_expectation": false,
+          "native_main_return": 0
+        },
+        {
+          "name": "graphics-gallery",
+          "executable_sha256": "d65a8c9b51b1573c97d3ab89bc735d3de469a32e8a2c86a588ccf1bdf253958e",
+          "bundle_files_sha256": "b1092cbd94adb791866635e3ecf5bfd5ebae00e50bcb4d298ab9683b7c39e19c",
+          "bundle_files": 2,
+          "counts": {
+            "FAIL": 0,
+            "SKIP": 0,
+            "PASS": 32
+          },
+          "stdout_sha256": "2a7aa593315fb3a8a2574af7c54eab8c7f691b2d079db1b50da605187e14393b",
+          "named_checks_sha256": "b854bafa327fd0a050c0c7a01707ba7c386d011d8f8be2ae079c856afcc394c4",
+          "packaged_named_expectation": false,
+          "native_main_return": 0
+        },
+        {
+          "name": "painting-lab",
+          "executable_sha256": "4c715dccd566b1c38d51f1778b08c1115a779fb5e96388e46f91494728525395",
+          "bundle_files_sha256": "cf2333339397590b10dacd24fad27f34ad8447af00dee4205731672c1f0c4418",
+          "bundle_files": 2,
+          "counts": {
+            "FAIL": 0,
+            "SKIP": 0,
+            "PASS": 17
+          },
+          "stdout_sha256": "06413381de5d8f64f3ead8da66ff5549fcb6932292339aaa0cc2e26cb78f03f1",
+          "named_checks_sha256": "b4e1aa1e3fbcbf5fabd2745860138e7dc5c612f5c09ba2621e6e3a71cfbe8848",
+          "packaged_named_expectation": false,
+          "native_main_return": 0
+        },
+        {
+          "name": "multimedia-lab",
+          "executable_sha256": "ada153e0b97c3d7710525c81940f94ea17a46963933b59c1b60d2b6d3a44d399",
+          "bundle_files_sha256": "9721dd3c4dc2369a780a93ff58a7f636a7c773550bc900475b21730608fd37a5",
+          "bundle_files": 2,
+          "counts": {
+            "FAIL": 0,
+            "SKIP": 3,
+            "PASS": 9
+          },
+          "stdout_sha256": "99db0a8150c1ac8765f02a1d8e0ab7cb498703d51d675c954303eda42a2e3115",
+          "named_checks_sha256": "d3074fd9814d108932feb255564665761fbb0763fd1f702d54636c61ea8ba22f",
+          "packaged_named_expectation": false,
+          "native_main_return": 0
+        },
+        {
+          "name": "gl-heavy-gallery",
+          "executable_sha256": "3ce8fb28b3f11663faf931a9ae974899833894ac1fd370b2417b57855c1f55e3",
+          "bundle_files_sha256": "7ce89250ae0351e0da78df96a05dbc2a80b409c3c78b612608add76e4112c370",
+          "bundle_files": 2,
+          "counts": {
+            "FAIL": 0,
+            "SKIP": 1,
+            "PASS": 13
+          },
+          "stdout_sha256": "57ae18867f69d930dba7dc8f0d6db265b8061636ad784786b1ec0f827bfcaabb",
+          "named_checks_sha256": "9b7d68749dcf6cdb43bbe65bcbd286f98b6a560eed2309d54fcf46961db58133",
+          "packaged_named_expectation": false,
+          "native_main_return": 0
+        },
+        {
+          "name": "quick-qml-gallery",
+          "executable_sha256": "3b648aa2172feef5a8ab9f759ff338ba09c2f5f36999b105867d1409a3b331d4",
+          "bundle_files_sha256": "52463911ff16abc3e5a73456b851c37c73a495c1d9db6ce9a77424bda26ddbff",
+          "bundle_files": 2,
+          "counts": {
+            "FAIL": 0,
+            "SKIP": 0,
+            "PASS": 32
+          },
+          "stdout_sha256": "8f4927c91d49ac90f0e23a0e9a4e3dfe6aeeb13769538c3cb925a557024e6c2b",
+          "named_checks_sha256": "a73f26e874bb4b1004e0636940ace1fa350be30679a1eba1a88adbd942227356",
+          "packaged_named_expectation": false,
+          "native_main_return": 0
+        },
+        {
+          "name": "network-gui",
+          "executable_sha256": "6763c4ce118d213d7b7bd48d9c432e2618ac40958912d23e4bf04f9fb15c20f4",
+          "bundle_files_sha256": "7d3292e735d6173b35b1a58fc2f6d35a823d81dfae94a40e69ed3a8a7acfae80",
+          "bundle_files": 2,
+          "counts": {
+            "FAIL": 0,
+            "SKIP": 2,
+            "PASS": 2
+          },
+          "stdout_sha256": "fb92258e47dcc3bea375749ebe97761a46e8dc60a45520bf7484e55c7051ca2e",
+          "named_checks_sha256": "933a74a36e1cad1c2e985ff092ae29119ec704e8adc2bbd5f45d91d083388e1d",
+          "packaged_named_expectation": false,
+          "native_main_return": 0
+        }
+      ],
+      "separate_suites": [
+        {
+          "suite": "API",
+          "result_sha256": "5697e03fc8a16257d29f1d35e1c8138b19d97e91412330706e04dced865aedca",
+          "counts": {
+            "PASS": 359,
+            "FAIL": 0,
+            "SKIP": 135
+          }
+        }
+      ],
+      "exit_scope": {
+        "native_main_PID_receipt_verified": true,
+        "natural_PID_disappearance_verified": true,
+        "OS_exit_status_available": false,
+        "crash_observation_seconds": 3
+      },
+      "new_runtime_execution": false
+    },
+    {
+      "profile": "Qt5-iOS4.3",
+      "Qt": "5.15.19",
+      "architecture": "i386",
+      "runtime": {
+        "version": "4.3",
+        "build": "8F192",
+        "SDKSettings_canonical_json_sha256": "518588df412f566e3e6d5d5058ce4bc7c371e9a0974eabe5febff20560706934",
+        "frameworks_sha256": {},
+        "service_sha256": {
+          "SpringBoard": "03d378db7e1663b785e8470e6e3d776ac41a20af70fcf4c38793dadd3b6b831f"
+        },
+        "service_binding_scope": "batch provider preflight",
+        "device_family": 1,
+        "application_data_version": "4.3"
+      },
+      "source": {
+        "recorded_client_base_commit": null,
+        "sdk_inputs_sha256": "6cf237316a74e8209e6caf30b069fdf83873c4588a6bc6d7ea0f1e3e757adb35",
+        "sdk_contributing_file_tree_sha256": "ee5c320af5e12b6f73877232da01c7b6008c695ae934c9e9cee3cb7e586a77ae",
+        "sdk_contributing_files": 50,
+        "client_inputs_sha256": "b51d46d12d616de166b84d0b97f95a8c584fd23913ebd4af0a677a0d9df18970",
+        "client_contributing_file_tree_sha256": "5a74e589c9789dd8e81d5c08b9aa0932afe6ff054082e9939931aef9f4ff209b",
+        "client_contributing_files": 214,
+        "source_commit_scope": "A recorded base commit is not a relabelled producer; exact contributing inputs are bound by their immutable ledgers",
+        "published_file_witnesses": {
+          "SDK": {
+            "published_commit": "9e53df941b4bb6633fa7aaa9d442fc923b0d248a",
+            "Git_tree": "5c8fbcb1e6017367150481c7646a314091d4be60",
+            "ledger_files": 50,
+            "matching_files": 49,
+            "exact_selected_file_match": false,
+            "nonmatching_contributors": {
+              "patches/qt5/ios-legacy-modules/01-avfoundation-legacy.patch": "f491d5c9644e751ef3883ced52c5e93227989582206ebe06f346f285ffd275d6"
+            },
+            "additional_exact_file_witnesses": {},
+            "unresolved_original_recipe_contributors": {
+              "patches/qt5/ios-legacy-modules/01-avfoundation-legacy.patch": "f491d5c9644e751ef3883ced52c5e93227989582206ebe06f346f285ffd275d6"
+            },
+            "checkout_byte_variants": {},
+            "scope": "Selected-file/explicit checkout-byte witness only; original input fingerprint is preserved"
+          },
+          "client": {
+            "published_commit": "9e53df941b4bb6633fa7aaa9d442fc923b0d248a",
+            "Git_tree": "5c8fbcb1e6017367150481c7646a314091d4be60",
+            "ledger_files": 214,
+            "matching_files": 214,
+            "exact_selected_file_match": true,
+            "nonmatching_contributors": {},
+            "additional_exact_file_witnesses": {},
+            "unresolved_original_recipe_contributors": {},
+            "checkout_byte_variants": {
+              "scripts/build/ios-legacy/export.py": "CRLF checkout",
+              "tests/gl-heavy-gallery/embeddedwindow.h": "CRLF checkout",
+              "tests/qt-selftest/checks_net.cpp": "CRLF checkout"
+            },
+            "scope": "Selected-file/explicit checkout-byte witness only; original input fingerprint is preserved"
+          }
+        }
+      },
+      "SDK": {
+        "fingerprint": "d046c69b73801b572df4b4fdb887c11cbc95cb3ecdc4290ef120d32f445fd47c",
+        "toolchain_image_id": "sha256:e5ace9d9b95a2634d0bbc314055db62580a97d34155272d1da2e1ad8b617cb27",
+        "installed_manifest_sha256": "d8f1ee35c5625905d15164701e1bb4fcf41a7de0e1015a99db9eecc35fcb4f6b",
+        "compiler_sha256": "977a35db1718b9663f6f709ccf5707ab4eb476fccff95e7964cc9d7193c10bbb",
+        "Apple_SDK_version": "4.3",
+        "Apple_SDK_archive_sha256": "d1ef27d945f5a24c6482342c2b5683e6aa63b3b8cc926f2d6614a17ffb1319c4",
+        "runtime_SDK43_archive_sha256": null,
+        "clean_complete_selected_Qt_build": true
+      },
+      "payload_id": "a27659007bf94d909b510aa919d2e036",
+      "payload_manifest_sha256": "3825d9c6d2c81271ab4723572637d566404b9e76caa5e8c0b1f439475559f6fd",
+      "payload_archive_sha256": "68df3f76b56f8f372010cada41a6555394a592694ef402096b0e875e9a0ea166",
+      "batch_receipt_sha256": "28b600f395c9450d2bfd1788e6ac02a96b1d1536d9c357e4c6ee748d731459f6",
+      "runtime_provider_receipt_sha256": "9cde3e48bfbbb1254309118b05291d05d9a34ea27bb1f0a9e18ccb52150fef6f",
+      "native_results_archive_sha256": "2954b222e2fcf3125dd83e32af617d14e481dc48c71ca56b226ef8a835ba25cf",
+      "negative_identity_receipt_sha256": "3a17e5a6b084b7fd21020d5653b570f8563da668c465ade2235992bb19e63bd2",
+      "API_counts": {
+        "FAIL": 0,
+        "SKIP": 103,
+        "PASS": 506
+      },
+      "applications": [
+        {
+          "name": "qt-selftest",
+          "executable_sha256": "3571dcf4100d533595dd2ac657ae4eb5f2f2436aba5e3f8f497ee12badaefcac",
+          "bundle_files_sha256": "b0888815b404675ec104396e740a6f6bd4d60076159b9037f5c4ee94965aaa9b",
+          "bundle_files": 2,
+          "counts": {
+            "FAIL": 0,
+            "SKIP": 73,
+            "PASS": 288
+          },
+          "stdout_sha256": "4df01465b2e9edb3c47ca5f6d0f3852add6536534966d3bcd9d5c2b7daa3b581",
+          "named_checks_sha256": "5891c88244ecf8c210b69dcb1a30e29df6c2d2843066f8ee984f1335f7062692",
+          "packaged_named_expectation": true,
+          "native_main_return": 0
+        },
+        {
+          "name": "widgets-gallery",
+          "executable_sha256": "3ffae1b44ac504cd81edde6f55a16cde6f79b82bef879c64a78e779222d142ff",
+          "bundle_files_sha256": "3eb46029e577b06e9b57e7a7d350fa99c9963a6c61978805fbf2adb999ecf295",
+          "bundle_files": 2,
+          "counts": {
+            "FAIL": 0,
+            "SKIP": 9,
+            "PASS": 87
+          },
+          "stdout_sha256": "d06e88e5461612000aed7bd2ccb741929543fb0ebf73c1d52b916afdf585b796",
+          "named_checks_sha256": "68a1dd63ae93304c967e9615e79027e3f2fee9de6c0367d47a8415c15772986f",
+          "packaged_named_expectation": true,
+          "native_main_return": 0
+        },
+        {
+          "name": "graphics-gallery",
+          "executable_sha256": "b822139f561e6d1054f793bbb8e81571c9b6c1ba74870c2b88c33fdd0be86ba9",
+          "bundle_files_sha256": "9ae65efcdace1e32ec5de44a614ec5251db225a7df42ee857bcff326e00ea641",
+          "bundle_files": 2,
+          "counts": {
+            "FAIL": 0,
+            "SKIP": 0,
+            "PASS": 32
+          },
+          "stdout_sha256": "83ec8687728bc7541a50d118f9f32b488330ed28e578659bddaf92b34f765935",
+          "named_checks_sha256": "b854bafa327fd0a050c0c7a01707ba7c386d011d8f8be2ae079c856afcc394c4",
+          "packaged_named_expectation": true,
+          "native_main_return": 0
+        },
+        {
+          "name": "painting-lab",
+          "executable_sha256": "daae00e5cf6fb7f5ccd798383bb07233ddd89d3c25eb29d39c29a1065660a6a0",
+          "bundle_files_sha256": "b766c9338e710701e7db08978b892c72d504b1df629ecfba7f47301ff25d1a81",
+          "bundle_files": 2,
+          "counts": {
+            "FAIL": 0,
+            "SKIP": 4,
+            "PASS": 12
+          },
+          "stdout_sha256": "63b8fc61cb14cdfa76092591da3728afba3cc9d42110e000782986021d7f1b89",
+          "named_checks_sha256": "4a5914c2a9b329e335516c7a3dae716d79026e0ea086b017295eb9e4af0b9f19",
+          "packaged_named_expectation": true,
+          "native_main_return": 0
+        },
+        {
+          "name": "multimedia-lab",
+          "executable_sha256": "752ad8f0534ae39e4d7034be61095d3c671ccf94aec081dc3b7524dad5ef1faf",
+          "bundle_files_sha256": "a73dd26bd984481064f011334d7e763bbdf76d5e07278f48cac60f20b1042f31",
+          "bundle_files": 2,
+          "counts": {
+            "FAIL": 0,
+            "SKIP": 1,
+            "PASS": 3
+          },
+          "stdout_sha256": "0a9ce30a5d668fc70c192e4f8d5ef40f092a29f3157f12aa8e7289efdca25a25",
+          "named_checks_sha256": "1e41caba80d631f0abaad700fd496d584cfb080f00e04a5157907dc5e5fb1172",
+          "packaged_named_expectation": true,
+          "native_main_return": 0
+        },
+        {
+          "name": "gl-heavy-gallery",
+          "executable_sha256": "baf3c718c3eddf019eed1e1dbeca63d9b180974a1fa62a807c0401941b0cc679",
+          "bundle_files_sha256": "d7d5f90420198478c6705e3cbdecc4548aed6a21553492567d3f2a6ef0077aab",
+          "bundle_files": 2,
+          "counts": {
+            "FAIL": 0,
+            "SKIP": 6,
+            "PASS": 53
+          },
+          "stdout_sha256": "c50246771f25eec0147f7406c2ef447f664ce5bfa20a67cd9fdd927fc24ba3c9",
+          "named_checks_sha256": "0d225f60b76259d4e3ad04f60904c1e2faca6601f7172584bc4619a9725d2161",
+          "packaged_named_expectation": true,
+          "native_main_return": 0
+        },
+        {
+          "name": "quick-qml-gallery",
+          "executable_sha256": "9af42db27dfe34828bbb079f9083a8a2c07338ff299f49c06fcb3d9314cd46ce",
+          "bundle_files_sha256": "f4039b9c63dc7639e9889dd2ec19e87346aadc019dde5018f12e9a0ee6f862b8",
+          "bundle_files": 2,
+          "counts": {
+            "FAIL": 0,
+            "SKIP": 10,
+            "PASS": 24
+          },
+          "stdout_sha256": "c1cfbaf89e5273c2e726f6caf22b3bb985c7fd766c0f6f48af8b6da658d2ebd0",
+          "named_checks_sha256": "1338a3fae171004bff223f39cb4ab29b3a8db8f87dd5057d87475c94ba775910",
+          "packaged_named_expectation": true,
+          "native_main_return": 0
+        },
+        {
+          "name": "network-gui",
+          "executable_sha256": "4fb183f6c290e0fc9b3a36eca2299363dac8b97820577cafcd3444f1cde9edab",
+          "bundle_files_sha256": "790d2a403c5732ebaab12dda12ad57827c6e2856354410269047b14ca708126f",
+          "bundle_files": 2,
+          "counts": {
+            "FAIL": 0,
+            "SKIP": 0,
+            "PASS": 7
+          },
+          "stdout_sha256": "5dc87842dc224d1dd3ac33647a2dac8d43b9f44951f3f0876ae80226928d3366",
+          "named_checks_sha256": "24f1365ec222f2a6ca9509652c60e88a09a6c4236efc9396b667cca8cea23c70",
+          "packaged_named_expectation": true,
+          "native_main_return": 0
+        }
+      ],
+      "separate_suites": [
+        {
+          "suite": "qml",
+          "result_sha256": "af25a56d840c2cdadef4d2f535bd98229c191a7589a9cefa7c1ae2f76458efff",
+          "counts": {
+            "PASS": 50,
+            "FAIL": 0,
+            "SKIP": 0
+          }
+        },
+        {
+          "suite": "API",
+          "result_sha256": "d53f63b3e2a47fff16e35a6cbafc4ae2c69b9ca22e286f13b584b9a9fbf1ee4b",
+          "counts": {
+            "PASS": 506,
+            "FAIL": 0,
+            "SKIP": 103
+          }
+        },
+        {
+          "suite": "gl",
+          "result_sha256": "110758f834e1bb9d11746a3102aa89ea9d413d0dca829d4a6300c4a0cd48b7fd",
+          "counts": {
+            "PASS": 4,
+            "FAIL": 0,
+            "SKIP": 0
+          }
+        }
+      ],
+      "exit_scope": {
+        "native_main_PID_receipt_verified": true,
+        "natural_PID_disappearance_verified": true,
+        "OS_exit_status_available": false,
+        "crash_observation_seconds": 3
+      },
+      "new_runtime_execution": false
+    },
+    {
+      "profile": "Qt6-iOS5.0",
+      "Qt": "6.8.5",
+      "architecture": "i386",
+      "runtime": {
+        "version": "5.0",
+        "build": "9A334",
+        "SDKSettings_canonical_json_sha256": "66df0e3177c4ea9a7fe4e60f271391dbefb181abf9b6abda35e059a8a27d99e8",
+        "frameworks_sha256": {
+          "CoreFoundation": "87b27c0b3e0289219121308ede7368579bc153d0a0bae6f6d509bb38ecf49cc2",
+          "Foundation": "86977dfc906e9d4e8c5d529f1013e5b0162d8de3d0025fdf4edd2d53ede627f6",
+          "UIKit": "d7b61ef7b9b8837c7b86ec7ebed20ad279e3e747b4246f869d32762f363e0fcb",
+          "OpenGLES": "9abad703312243bfa9967beab5379e620260356728fc75871110b24ce925c124"
+        },
+        "service_sha256": {
+          "SpringBoard": "b4d3e529374952a07bc99a20e279ee16d87207ca128bdc778bc472ec96678c4b"
+        },
+        "service_binding_scope": "per-case receipt",
+        "device_family": 1,
+        "application_data_version": "4.3"
+      },
+      "source": {
+        "recorded_client_base_commit": null,
+        "sdk_inputs_sha256": "a8d5b6d6c6008045f84b45c8779acef05a107fc1a6c017920f56dbc5e7b8a3cf",
+        "sdk_contributing_file_tree_sha256": "dca36bad2db7a4b51614f930244315f057db13508bd897fd0605f5db38e92eac",
+        "sdk_contributing_files": 49,
+        "client_inputs_sha256": "2348d0b2c8e22af60b2e9e83aad8e8aba294cbc89b6ce4baf1cf4c27934bffc5",
+        "client_contributing_file_tree_sha256": "5a74e589c9789dd8e81d5c08b9aa0932afe6ff054082e9939931aef9f4ff209b",
+        "client_contributing_files": 214,
+        "source_commit_scope": "A recorded base commit is not a relabelled producer; exact contributing inputs are bound by their immutable ledgers",
+        "published_file_witnesses": {
+          "SDK": {
+            "published_commit": "9e53df941b4bb6633fa7aaa9d442fc923b0d248a",
+            "Git_tree": "5c8fbcb1e6017367150481c7646a314091d4be60",
+            "ledger_files": 49,
+            "matching_files": 48,
+            "exact_selected_file_match": false,
+            "nonmatching_contributors": {
+              "patches/qt6/ios-legacy-gui/02-uikit-gui.patch": "bae3024a51278b6e3b9e477ad0cc3d938946c74f619d991b69bc73562e32c700"
+            },
+            "additional_exact_file_witnesses": {
+              "patches/qt6/ios-legacy-gui/02-uikit-gui.patch": {
+                "commit": "3ffbc82b24452c737e7f9b747acee7f54c2958aa",
+                "Git_blob": "05eebb372e5871f86c1afc12ea3e43e8f6c61908",
+                "checkout_bytes": "Git blob"
+              }
+            },
+            "unresolved_original_recipe_contributors": {},
+            "checkout_byte_variants": {},
+            "scope": "Selected-file/explicit checkout-byte witness only; original input fingerprint is preserved"
+          },
+          "client": {
+            "published_commit": "9e53df941b4bb6633fa7aaa9d442fc923b0d248a",
+            "Git_tree": "5c8fbcb1e6017367150481c7646a314091d4be60",
+            "ledger_files": 214,
+            "matching_files": 214,
+            "exact_selected_file_match": true,
+            "nonmatching_contributors": {},
+            "additional_exact_file_witnesses": {},
+            "unresolved_original_recipe_contributors": {},
+            "checkout_byte_variants": {
+              "scripts/build/ios-legacy/export.py": "CRLF checkout",
+              "tests/gl-heavy-gallery/embeddedwindow.h": "CRLF checkout",
+              "tests/qt-selftest/checks_net.cpp": "CRLF checkout"
+            },
+            "scope": "Selected-file/explicit checkout-byte witness only; original input fingerprint is preserved"
+          }
+        },
+        "EAGL_preprocessor_equivalence": {
+          "receipt_sha256": "ae9dc20fd290de92a5000ad3b6e80b6eb1391393eb46197afcc47bbd60b5be2e",
+          "published_recipe_witness": "9e53df941b4bb6633fa7aaa9d442fc923b0d248a",
+          "preprocessed_sha256": "e53fa10d18bf265190f24aaf7859c723fbdde676fdc19151419cd84b5156dc2b",
+          "preprocessed_bytes": 6164317,
+          "scope": "Original SDK5/Clang compile command; byte-identical complete QIOSContext translation unit. Original SDK fingerprint retained"
+        }
+      },
+      "SDK": {
+        "fingerprint": "df7e16a7b1a005500b75e99ab9ed1dbed069c81266f5e5cb9b41fdce87878335",
+        "toolchain_image_id": "sha256:a6d16474bfcd87d4144662d0905c69f723cc785af96576bba7f908517357cbef",
+        "installed_manifest_sha256": "fedb01ae7b85560d3cd2ab84ad87a3350b49a8397993907327713da80a53755a",
+        "compiler_sha256": "977a35db1718b9663f6f709ccf5707ab4eb476fccff95e7964cc9d7193c10bbb",
+        "Apple_SDK_version": "5.0",
+        "Apple_SDK_archive_sha256": "75ecb9b5e77742a00307219d6117d7d43fdefa90e51ae0457f39f87170702366",
+        "runtime_SDK43_archive_sha256": "d1ef27d945f5a24c6482342c2b5683e6aa63b3b8cc926f2d6614a17ffb1319c4",
+        "clean_complete_selected_Qt_build": true
+      },
+      "payload_id": "1efd50eda39d4f6c839462497dbfcf19",
+      "payload_manifest_sha256": "d12fe48e68cab875ad126c80c1cc5e89e1348e93a8fdaad65527f34a51e05002",
+      "payload_archive_sha256": "5e084abe598c05cdcf178241f39b46f17af04fd293d1a3e1a8658c6935a13419",
+      "batch_receipt_sha256": "e2dad0b5952932dc0e4bc0fd94f9fc6219369cf3e2e2b898fca75f4514f2e1b9",
+      "runtime_provider_receipt_sha256": "539a03dc0ab05c960fe1b8d9d438e67ca49e4dbc88e6f90c76b9d73ef806a92f",
+      "native_results_archive_sha256": "a3c93e42c03fd102aff98b35265d3161cdd0a5481ed5843b205f446d4bf7424e",
+      "negative_identity_receipt_sha256": "6dd5de4f0801e70097ce1ac87308c4958bbfdbaace24cb1c7f071e562d15034f",
+      "API_counts": {
+        "FAIL": 0,
+        "SKIP": 86,
+        "PASS": 499
+      },
+      "applications": [
+        {
+          "name": "qt-selftest",
+          "executable_sha256": "74968e99fe46a513acb7bd84a5a57a4e119827ea0fd4e914df3efc50802d84ce",
+          "bundle_files_sha256": "983a10110515534615009656800dc35d20514594cc1ff98a29f5b69b4261c3fb",
+          "bundle_files": 2,
+          "counts": {
+            "FAIL": 0,
+            "SKIP": 71,
+            "PASS": 263
+          },
+          "stdout_sha256": "8232ddf98ff308770cce1f84abc9f8c3498351bb27a2a0515574bc890a48d7f2",
+          "named_checks_sha256": "75286442815ad6df0c47fe6caeea10ed49b1dae202380e31669ca3685503cd3f",
+          "packaged_named_expectation": true,
+          "native_main_return": 0
+        },
+        {
+          "name": "widgets-gallery",
+          "executable_sha256": "70febdb2bb6e1d0881047bd318704fe297ef0a161dda3e47b11e8b64ad30f943",
+          "bundle_files_sha256": "a3ad50a83e06f80b091708926718889d17269d23351d92db9404909d22d87556",
+          "bundle_files": 2,
+          "counts": {
+            "FAIL": 0,
+            "SKIP": 4,
+            "PASS": 92
+          },
+          "stdout_sha256": "5f1b4f51cac97407f541174b6e1bd3e1ea6fb5529d2df265897a473a16b6d583",
+          "named_checks_sha256": "5cc11ce5668ed010c5e09d290a5d08c2defc76a08f02097791e9d6ca568d5116",
+          "packaged_named_expectation": true,
+          "native_main_return": 0
+        },
+        {
+          "name": "graphics-gallery",
+          "executable_sha256": "2c47fb9dc94e3e12d4d42e8f38ee445d021bcd827780e8f0cc236906af4f6c76",
+          "bundle_files_sha256": "ccfb2cd42e4bcec3ad629091ac96c7df0b2bf7d1bfaced9eb533aa0b99f769f4",
+          "bundle_files": 2,
+          "counts": {
+            "FAIL": 0,
+            "SKIP": 0,
+            "PASS": 32
+          },
+          "stdout_sha256": "ced02a903184888c2f226bd9fd568736229e15587dd9e1eec9d53a657fb18804",
+          "named_checks_sha256": "b854bafa327fd0a050c0c7a01707ba7c386d011d8f8be2ae079c856afcc394c4",
+          "packaged_named_expectation": true,
+          "native_main_return": 0
+        },
+        {
+          "name": "painting-lab",
+          "executable_sha256": "cc189e294f6ffc8f846f03393a489209aef1010aa7a6b964fdcbf164520200da",
+          "bundle_files_sha256": "0ac408487b029afc22bb24d72e1477142f0a2f902948333ae74a900e1971d492",
+          "bundle_files": 2,
+          "counts": {
+            "FAIL": 0,
+            "SKIP": 0,
+            "PASS": 17
+          },
+          "stdout_sha256": "ee5cf3ca3e39956c60082f7b81340bd55327d36b91804fd66adeb540b563af3d",
+          "named_checks_sha256": "b4e1aa1e3fbcbf5fabd2745860138e7dc5c612f5c09ba2621e6e3a71cfbe8848",
+          "packaged_named_expectation": true,
+          "native_main_return": 0
+        },
+        {
+          "name": "multimedia-lab",
+          "executable_sha256": "ac3c60335e57fb62eda1c3d8e46ca88f22af8eadb88653e532a3f749a443b779",
+          "bundle_files_sha256": "0980347d228e0e0376d725407881622de6a18d807bdd325cac34503995452013",
+          "bundle_files": 2,
+          "counts": {
+            "FAIL": 0,
+            "SKIP": 1,
+            "PASS": 3
+          },
+          "stdout_sha256": "548fd52c3d58c544df04ebb13004169d97a45b8e1b3d97c9312011111c21b877",
+          "named_checks_sha256": "1e41caba80d631f0abaad700fd496d584cfb080f00e04a5157907dc5e5fb1172",
+          "packaged_named_expectation": true,
+          "native_main_return": 0
+        },
+        {
+          "name": "gl-heavy-gallery",
+          "executable_sha256": "8fb24e50405ccc8770542732ce000c5a5f01bdbf77399f9b8c0c56e635196ee7",
+          "bundle_files_sha256": "b857e60388a19c4b4a6b2a31488890a77af6d5bf1847b9591a6e182c74c148ea",
+          "bundle_files": 2,
+          "counts": {
+            "FAIL": 0,
+            "SKIP": 4,
+            "PASS": 55
+          },
+          "stdout_sha256": "7a67a12264facd63e327e520475e396e41aadae541cbe0ec46d3c27d9803cf53",
+          "named_checks_sha256": "3cc408e34dcd328da4d77911dc14e62b68a9f4d18fe2159c9a9fae448c70ccec",
+          "packaged_named_expectation": true,
+          "native_main_return": 0
+        },
+        {
+          "name": "quick-qml-gallery",
+          "executable_sha256": "13620844a595551e7c4b953b337b0eaf7193c4d834678dac24c308ab69ef0911",
+          "bundle_files_sha256": "f08158f48c580cc2498bc9b421c6503a70be7eb5a0d037731cacdd9bcf6087b5",
+          "bundle_files": 2,
+          "counts": {
+            "FAIL": 0,
+            "SKIP": 6,
+            "PASS": 30
+          },
+          "stdout_sha256": "4c4e1f5be49dbda0f19a894366aaac106acbf403f0b54f5d4cdf621508c175fb",
+          "named_checks_sha256": "6bb5e1214eec095afe15f7799258f721175e6dcca44172efee1dbcc6ea54c488",
+          "packaged_named_expectation": true,
+          "native_main_return": 0
+        },
+        {
+          "name": "network-gui",
+          "executable_sha256": "402c5161195543a869b5d2928791db4f7a9fe683fe03093b9f85d2b8018daee8",
+          "bundle_files_sha256": "1a57302f68f971351afcd3ef166bb8c4062906558a4414f5f191120f0c23d642",
+          "bundle_files": 2,
+          "counts": {
+            "FAIL": 0,
+            "SKIP": 0,
+            "PASS": 7
+          },
+          "stdout_sha256": "2dbf04ca65650041581fd775c07527513d56cced5d2b3d765741ed9dbda47dfb",
+          "named_checks_sha256": "24f1365ec222f2a6ca9509652c60e88a09a6c4236efc9396b667cca8cea23c70",
+          "packaged_named_expectation": true,
+          "native_main_return": 0
+        }
+      ],
+      "separate_suites": [
+        {
+          "suite": "API",
+          "result_sha256": "d564265b11d8dc651231882bca4a47fb965f66c3cf8dbc1b2ba2d3d6e3a7696c",
+          "counts": {
+            "PASS": 499,
+            "FAIL": 0,
+            "SKIP": 86
+          }
+        },
+        {
+          "suite": "gl",
+          "result_sha256": "68c948f851659f6310bbb7a422ea45a89f466b0bd266085acfbf52409d10f2f6",
+          "counts": {
+            "PASS": 4,
+            "FAIL": 0,
+            "SKIP": 0
+          }
+        },
+        {
+          "suite": "qml",
+          "result_sha256": "c701a56326601563eec787d742a7f9140bd2f72604e40e347b03c58d4b648fe0",
+          "counts": {
+            "PASS": 50,
+            "FAIL": 0,
+            "SKIP": 0
+          }
+        }
+      ],
+      "exit_scope": {
+        "native_main_PID_receipt_verified": true,
+        "natural_PID_disappearance_verified": true,
+        "OS_exit_status_available": false,
+        "crash_observation_seconds": 3
+      },
+      "new_runtime_execution": false
+    },
+    {
+      "profile": "Qt5-iOS4.0-final-AVFoundation",
+      "Qt": "5.15.19",
+      "architecture": "i386",
+      "runtime": {
+        "version": "4.0",
+        "build": "8A293",
+        "SDKSettings_canonical_json_sha256": "12cfcf23ffac72bd587330399a7ea20d636b49e2918b34df0f8a920059cf36f8",
+        "frameworks_sha256": {
+          "CoreFoundation": "1f25ecb4c90a0c31c7c1a5c35884fee82ad25f5e0cf8975e2f77dca23127e179",
+          "Foundation": "17d0d431e123a79270e926c4c5d65fb3f1df478750984a204c90a21fd56bacd9",
+          "UIKit": "2fd9eb6c39470e408a26445f591e208110df12640db733b0830a0989e5addf7f",
+          "OpenGLES": "cd04f9b34dc99d6c06fd60dccda679137443f80f78e99ff2908238e224df0de6"
+        },
+        "service_sha256": {
+          "SpringBoard": "1494aa6aaf9173988c8f2c9f7e4dcdef68282d47db83a00b86b31708187d0fe1"
+        },
+        "service_binding_scope": "per-case receipt",
+        "device_family": 1,
+        "application_data_version": "4.3"
+      },
+      "source": {
+        "recorded_client_base_commit": null,
+        "sdk_inputs_sha256": "0542a3535f93a9eb9a72339fe5fd7e916c30b9afb16c54890432daabd7df5f32",
+        "sdk_contributing_file_tree_sha256": "4f84bf7def8a12fd5349633ea41adcf337b9453fab333d3b8ebc99528bc68ce6",
+        "sdk_contributing_files": 67,
+        "client_inputs_sha256": "7c0d5508328a9b38770cfb20130ab6ca491341685e70dfe0388c9fe6f10dfd3f",
+        "client_contributing_file_tree_sha256": "cafd665cdd52e20dc9f0db28b4a2904cb341470940c95ea2da15b637cc27ea8d",
+        "client_contributing_files": 215,
+        "source_commit_scope": "A recorded base commit is not a relabelled producer; exact contributing inputs are bound by their immutable ledgers",
+        "published_file_witnesses": {
+          "SDK": {
+            "published_commit": "77122eea36dba7e113f152a3b4e4250024ce0112",
+            "Git_tree": "b972c2f89aecdf70695e0f702fc93da951e53764",
+            "ledger_files": 67,
+            "matching_files": 65,
+            "exact_selected_file_match": false,
+            "nonmatching_contributors": {
+              "patches/qt5/ios-legacy-modules/01-avfoundation-legacy.patch": "f491d5c9644e751ef3883ced52c5e93227989582206ebe06f346f285ffd275d6",
+              "patches/qt5/ios-legacy-modules/03-ios40-avasset-player.patch": "678b7dfa4671c6dcbf940414de8ab9fdb4bac3ff3cb4ef81236febd87f37b4ba"
+            },
+            "additional_exact_file_witnesses": {},
+            "unresolved_original_recipe_contributors": {
+              "patches/qt5/ios-legacy-modules/01-avfoundation-legacy.patch": "f491d5c9644e751ef3883ced52c5e93227989582206ebe06f346f285ffd275d6",
+              "patches/qt5/ios-legacy-modules/03-ios40-avasset-player.patch": "678b7dfa4671c6dcbf940414de8ab9fdb4bac3ff3cb4ef81236febd87f37b4ba"
+            },
+            "checkout_byte_variants": {},
+            "scope": "Selected-file/explicit checkout-byte witness only; original input fingerprint is preserved"
+          },
+          "client": {
+            "published_commit": "77122eea36dba7e113f152a3b4e4250024ce0112",
+            "Git_tree": "b972c2f89aecdf70695e0f702fc93da951e53764",
+            "ledger_files": 215,
+            "matching_files": 215,
+            "exact_selected_file_match": true,
+            "nonmatching_contributors": {},
+            "additional_exact_file_witnesses": {},
+            "unresolved_original_recipe_contributors": {},
+            "checkout_byte_variants": {
+              "scripts/build/ios-legacy/export.py": "CRLF checkout",
+              "tests/gl-heavy-gallery/embeddedwindow.h": "CRLF checkout",
+              "tests/qt-selftest/checks_net.cpp": "CRLF checkout"
+            },
+            "scope": "Selected-file/explicit checkout-byte witness only; original input fingerprint is preserved"
+          }
+        },
+        "inherited_SDK_ledger_scope": "Original base recipe ledger plus explicit plugin source overrides in SDK.continuation; preserve both layers instead of relabelling a clean producer"
+      },
+      "SDK": {
+        "fingerprint": "a4cf9d8f3c3c7089e851b124546dc90de0f75f6ad2bb8d4d210140da4049a525",
+        "toolchain_image_id": "sha256:5321eea5fa36119dbfd74373a86939ba9630f632727a8e437952991eb9a8cfb1",
+        "installed_manifest_sha256": "30e9638bfd477bac5c8a4102d003f32db39543f0d8f112f2a24a69ba737dc23a",
+        "compiler_sha256": "5aa3a6f7ac32028ea38149afae3e17e95ebb656bdc2d42c60562e6cb136d7458",
+        "Apple_SDK_version": "4.0",
+        "Apple_SDK_archive_sha256": "7f09f7843d008f0f8c68be3dc538473c1aa0ae2e2dde02fb413b397d4657d907",
+        "runtime_SDK43_archive_sha256": null,
+        "clean_complete_selected_Qt_build": false,
+        "continuation": {
+          "scope": "AVFoundation-only diagnostic continuation of positive clean SDK. Not a clean SDK rebuild.",
+          "parent_clean_fingerprint": "af9a4ecbfdeaf15c12a9a10cf802e836ba40e99a342e8d5d3e3b6f8dbd95e170",
+          "parent_installed_manifest_sha256": "959bbfba952040ee72e7092b79abc99896ec10e78ab925e56e99583de024e620",
+          "derivation_receipt_sha256": "c9f4bbbf11f6f6a5d94c723c7f170d777707fdfd75f9c39549669e89bf2c4631",
+          "installed_provider_files": 39909,
+          "changed_installed_files": {
+            "plugins/mediaservice/libqavfmediaplayer.a": {
+              "before": "de091b8979def284d60343a32381136acc27d047bb1be0d0399e9f620956c0d4",
+              "after": "208548d6869575e731f1a5a3f63c59a6fd307504433b750d08453b5d9bb7ba24"
+            }
+          },
+          "applied_patch_sha256": {
+            "patches/qt5/ios-legacy-modules/03-ios40-avasset-player.patch": "678b7dfa4671c6dcbf940414de8ab9fdb4bac3ff3cb4ef81236febd87f37b4ba",
+            "patches/qt5/ios-legacy-modules/07-avfoundation-load-state.patch": "d99c58c50d9a41185a7a776af4366646a710d05610190da1376bf70faea6468a"
+          },
+          "local_builder_helpers_sha256": {
+            "build-diagnostic01.py": "a00e8fa687f6738893b38aa1a9684d576748e6900bd0878226bfd4f5ad1e8c3e",
+            "resume-avf01.sh": "0c8a6f2fa377974500190b3e5567dff757ff2c1d6e35b4f191e872dabd9ff853",
+            "media-control.cpp": "b143ec92d71354913c5b84200ee488d3e0c3e66208bc6a40284222078bef8202",
+            "media-control.pro": "3ae363a30dfd741fd1b0cda59625008c2fcb4232fd375f55c8a4c52c6ef19587",
+            "control-entry.cpp": "574aaee923789ec77f4e6ca68441fa87b63ab894288e100acdc2dc6c20a95e43"
+          },
+          "final_AVFoundation_session_source_replay_sha256": "b58816961baa7f03b7d8ef683f8b380f99d3af2298ba228e0227ce35205d5931",
+          "replay_scope": "Same compiled Objective-C++ session source; not all SDK byte inputs and not a clean rebuild"
+        }
+      },
+      "payload_id": "918233cfcb604ec8b751d06ed9c8690a",
+      "payload_manifest_sha256": "07077162adf2306da84ad0b24fc7df78cba9f87591a61f2afc08cb3da6227fb3",
+      "payload_archive_sha256": "ff7935241373120da2b41d7bac21d0701087e3b896634a1008e2e39af422941b",
+      "batch_receipt_sha256": "989417a2baff7b6229b3e3309c2988bc4a13b2be60f37a8437dc3241e27c0e04",
+      "runtime_provider_receipt_sha256": "7bd9ec86f6b7a18a39aa1048f453ba792c4d138a7ab3a0354e755e7404af4b07",
+      "native_results_archive_sha256": "7320464ea2769e2e74afa5b19c1b6de69e0d576fd2367c3f91946510f1926323",
+      "negative_identity_receipt_sha256": "d8b538dc5fec0efb403031f4324abbf53b632fb03f70c5fff31f307d9c886bb6",
+      "API_counts": {
+        "FAIL": 0,
+        "SKIP": 103,
+        "PASS": 506
+      },
+      "applications": [
+        {
+          "name": "qt-selftest",
+          "executable_sha256": "55a472ad559698946b82bbe029b776bcf67f99528aea4f546513746ebe4c2fb9",
+          "bundle_files_sha256": "90a591601c33ce10716a8f4736ecc7f66bd0da038f8aa56eed926dcd095cf336",
+          "bundle_files": 2,
+          "counts": {
+            "FAIL": 0,
+            "SKIP": 73,
+            "PASS": 288
+          },
+          "stdout_sha256": "f11fcdbba50ae98d4fd3d95948d6f7876a7ef0e141f6bbff007696b6dd45f62d",
+          "named_checks_sha256": "5891c88244ecf8c210b69dcb1a30e29df6c2d2843066f8ee984f1335f7062692",
+          "packaged_named_expectation": true,
+          "native_main_return": 0
+        },
+        {
+          "name": "widgets-gallery",
+          "executable_sha256": "2ea7c43e1962eba75bd72cbe48059ef384021a5cc9a81aa937d5e908ae3c1d4c",
+          "bundle_files_sha256": "569f06318eb31beb6ce3083cf7a62f515abe43cddbfb47f9e5b1c34c105b903f",
+          "bundle_files": 2,
+          "counts": {
+            "FAIL": 0,
+            "SKIP": 9,
+            "PASS": 87
+          },
+          "stdout_sha256": "f710d2d2af12e0d2fa3862d2e59fb2d0703a74c4b366d5f8c9daf7eba1302cc7",
+          "named_checks_sha256": "68a1dd63ae93304c967e9615e79027e3f2fee9de6c0367d47a8415c15772986f",
+          "packaged_named_expectation": true,
+          "native_main_return": 0
+        },
+        {
+          "name": "graphics-gallery",
+          "executable_sha256": "ac80e8f189b1a0e90685b7943895a18c3adc829b7404156705f8afb88c3b04a1",
+          "bundle_files_sha256": "db0a245fac5b82342b413d44d769fe9499844e8ce33bbb604982caef86941fee",
+          "bundle_files": 2,
+          "counts": {
+            "FAIL": 0,
+            "SKIP": 0,
+            "PASS": 32
+          },
+          "stdout_sha256": "58a23eb1f4fc22eec1dba0bc293aa7a7ce62a771dfbac920a8fb69dfebafbc2d",
+          "named_checks_sha256": "b854bafa327fd0a050c0c7a01707ba7c386d011d8f8be2ae079c856afcc394c4",
+          "packaged_named_expectation": true,
+          "native_main_return": 0
+        },
+        {
+          "name": "painting-lab",
+          "executable_sha256": "b3703cc6b08ca6ff6bd349835797cf87c695b3585b3ee13c735617526abc8e54",
+          "bundle_files_sha256": "a4d74e15629b41085d7fb1ed51f38610de04bb4e60921753a8abf347743fd35f",
+          "bundle_files": 2,
+          "counts": {
+            "FAIL": 0,
+            "SKIP": 4,
+            "PASS": 12
+          },
+          "stdout_sha256": "f49eb4ae6afe3fbce23dda68a5792b35999537cc6c4ed5610abc77052839d851",
+          "named_checks_sha256": "4a5914c2a9b329e335516c7a3dae716d79026e0ea086b017295eb9e4af0b9f19",
+          "packaged_named_expectation": true,
+          "native_main_return": 0
+        },
+        {
+          "name": "multimedia-lab",
+          "executable_sha256": "531cb72d31c34376331ed15a165457159dbfc5b043e74f6781fd97dd50094573",
+          "bundle_files_sha256": "df55cebf07c6dbb757b8912b77cb56855eb201ee27315508c11c22eef2c4c402",
+          "bundle_files": 2,
+          "counts": {
+            "FAIL": 0,
+            "SKIP": 1,
+            "PASS": 3
+          },
+          "stdout_sha256": "b84bdb142cdaefa49790ba636146b77229eb9c5b9388b43418c2a7d5b24bbc0a",
+          "named_checks_sha256": "1e41caba80d631f0abaad700fd496d584cfb080f00e04a5157907dc5e5fb1172",
+          "packaged_named_expectation": true,
+          "native_main_return": 0
+        },
+        {
+          "name": "gl-heavy-gallery",
+          "executable_sha256": "1601cceed17bc1502e8e03b1ba3805d4d377e1e945554991103b96a6a18364f7",
+          "bundle_files_sha256": "709c6019a21eac815594c7081e0d2615f59821d6e4f107f1af5b7937f4579292",
+          "bundle_files": 2,
+          "counts": {
+            "FAIL": 0,
+            "SKIP": 6,
+            "PASS": 53
+          },
+          "stdout_sha256": "3e4f9197683ef14b423ce7c51051d6b68825782074b649ede0a3e512e51224e7",
+          "named_checks_sha256": "0d225f60b76259d4e3ad04f60904c1e2faca6601f7172584bc4619a9725d2161",
+          "packaged_named_expectation": true,
+          "native_main_return": 0
+        },
+        {
+          "name": "quick-qml-gallery",
+          "executable_sha256": "d190f2e163a5fc9faa84e800c3e4b9b6e2405d558e931d9ac6fffd792839ae67",
+          "bundle_files_sha256": "a7270d3af65260803b3bcbee12bee21da20759e7103d5afaac2ec54b09c6e9e9",
+          "bundle_files": 2,
+          "counts": {
+            "FAIL": 0,
+            "SKIP": 10,
+            "PASS": 24
+          },
+          "stdout_sha256": "d22dfd919e7224ce0a23826fa027f0bfdc1cd45766542eaf8f681a7930e8d8dc",
+          "named_checks_sha256": "1338a3fae171004bff223f39cb4ab29b3a8db8f87dd5057d87475c94ba775910",
+          "packaged_named_expectation": true,
+          "native_main_return": 0
+        },
+        {
+          "name": "network-gui",
+          "executable_sha256": "267c093d2330dbd361b86d05c4396d212a880606cf407c7b02ed054c67b812ce",
+          "bundle_files_sha256": "808f92ebb52d93ec0060793e137aa05d15053574c845ce110b761e21cd6d651f",
+          "bundle_files": 2,
+          "counts": {
+            "FAIL": 0,
+            "SKIP": 0,
+            "PASS": 7
+          },
+          "stdout_sha256": "e3832766846015af551940c84f1bd3b784f01b31d70c40601be12a3324e177ab",
+          "named_checks_sha256": "24f1365ec222f2a6ca9509652c60e88a09a6c4236efc9396b667cca8cea23c70",
+          "packaged_named_expectation": true,
+          "native_main_return": 0
+        }
+      ],
+      "separate_suites": [
+        {
+          "suite": "gl",
+          "result_sha256": "a67a33bd185f226c50890ead97ddb13053b88bb52cac6ade43a94b971a352e08",
+          "counts": {
+            "PASS": 4,
+            "FAIL": 0,
+            "SKIP": 0
+          }
+        },
+        {
+          "suite": "API",
+          "result_sha256": "15ddb45c9aaaa9e429486a8985f6764e53f197d60305bccbbbabc3d5e8132583",
+          "counts": {
+            "PASS": 506,
+            "FAIL": 0,
+            "SKIP": 103
+          }
+        },
+        {
+          "suite": "playback",
+          "result_sha256": "ff226aa78f7bc58471763e17820d028870dbc5fb7d3731a1408d980773946bfe",
+          "counts": {
+            "PASS": 12,
+            "FAIL": 0,
+            "SKIP": 0
+          }
+        },
+        {
+          "suite": "qml",
+          "result_sha256": "bfb3999f3333690f4e777ab63bab74f1933b190199118b839497a4d07e526469",
+          "counts": {
+            "PASS": 50,
+            "FAIL": 0,
+            "SKIP": 0
+          }
+        }
+      ],
+      "exit_scope": {
+        "native_main_PID_receipt_verified": true,
+        "natural_PID_disappearance_verified": true,
+        "OS_exit_status_available": false,
+        "crash_observation_seconds": 3
+      },
+      "new_runtime_execution": false
+    },
+    {
+      "profile": "Qt5-iOS17.2",
+      "Qt": "5.15.19",
+      "architecture": "x86_64",
+      "runtime": {
+        "version": "17.2",
+        "build": "21C62",
+        "identifier": "com.apple.CoreSimulator.SimRuntime.iOS-17-2",
+        "Xcode": "Xcode 15.2\nBuild version 15C500b",
+        "runtime_binary_hashes_verified": false,
+        "runtime_scope": "Recorded simctl runtime descriptor; no legacy-style framework/SpringBoard hash proof"
+      },
+      "source": {
+        "recorded_client_base_commit": null,
+        "sdk_inputs_sha256": "c503bc900b981759d39877f24721d93da80e9dfe0e9a4a8694db804509c47545",
+        "sdk_contributing_file_tree_sha256": "f4695ed231251df6df11afe40c3107624db4bbdae027760f26cb045e4b95d836",
+        "sdk_contributing_files": 52,
+        "client_inputs_sha256": "2f44401b06d21a283b20b5f80d1183bab6bb65ad13d52f7f8bbbeee784c9982f",
+        "client_contributing_file_tree_sha256": "10a34e02476e222a0e088f1e4931e460ac383845646c298a2d1223c4c52f4d6c",
+        "client_contributing_files": 208,
+        "source_commit_scope": "A recorded base commit is not a relabelled producer; exact contributing inputs are bound by their immutable ledgers",
+        "published_file_witnesses": {
+          "SDK": {
+            "published_commit": "9e53df941b4bb6633fa7aaa9d442fc923b0d248a",
+            "Git_tree": "5c8fbcb1e6017367150481c7646a314091d4be60",
+            "ledger_files": 52,
+            "matching_files": 50,
+            "exact_selected_file_match": false,
+            "nonmatching_contributors": {
+              "scripts/build/ios-qtcore/configure-qt6.sh": "1247224caea65a0a3c70a081a9de4f21844e89e318f59484e8034fb25bbfb407",
+              "patches/qt5/ios-legacy-modules/01-avfoundation-legacy.patch": "f491d5c9644e751ef3883ced52c5e93227989582206ebe06f346f285ffd275d6"
+            },
+            "additional_exact_file_witnesses": {},
+            "unresolved_original_recipe_contributors": {
+              "scripts/build/ios-qtcore/configure-qt6.sh": "1247224caea65a0a3c70a081a9de4f21844e89e318f59484e8034fb25bbfb407",
+              "patches/qt5/ios-legacy-modules/01-avfoundation-legacy.patch": "f491d5c9644e751ef3883ced52c5e93227989582206ebe06f346f285ffd275d6"
+            },
+            "checkout_byte_variants": {},
+            "scope": "Selected-file/explicit checkout-byte witness only; original input fingerprint is preserved"
+          },
+          "client": {
+            "published_commit": "9e53df941b4bb6633fa7aaa9d442fc923b0d248a",
+            "Git_tree": "5c8fbcb1e6017367150481c7646a314091d4be60",
+            "ledger_files": 208,
+            "matching_files": 208,
+            "exact_selected_file_match": true,
+            "nonmatching_contributors": {},
+            "additional_exact_file_witnesses": {},
+            "unresolved_original_recipe_contributors": {},
+            "checkout_byte_variants": {
+              "tests/gl-heavy-gallery/embeddedwindow.h": "CRLF checkout",
+              "tests/qt-selftest/checks_net.cpp": "CRLF checkout",
+              "scripts/build/ios-examples/export-apps.py": "CRLF checkout"
+            },
+            "scope": "Selected-file/explicit checkout-byte witness only; original input fingerprint is preserved"
+          }
+        },
+        "unused_other_generation_input": {
+          "receipt_sha256": "5c8db77dd5d77e2e8a3cdc8fc211949b7e89498758e876f7c9f2c20ffb6b822e",
+          "files": [
+            "scripts/build/ios-qtcore/configure-qt6.sh"
+          ],
+          "scope": "Qt5 SDK invokes configure-qt5.sh only. The changed configure-qt6.sh is an unused other-generation input in the conservative broad snapshot. No Qt5 source/patch/driver/compiler/client changed and no producer ID relabeled."
+        }
+      },
+      "SDK": {
+        "fingerprint": "91afb9577d665bf96c8ecee9f578370747ceb3eeac0beb1a9755b3a4216e2257",
+        "toolchain_image_id": "sha256:1a092d89547ddc4b598bdf1bf1a9aaf2c6035f3ff9bc3e172ddd6a03c2e84ea9",
+        "installed_manifest_sha256": "62dc654f27bf740cf5e995e8beaade6163f02f64d03b07672e2f550e88c54d92",
+        "compiler_sha256": "1f1178d451586c87b9f2e47c9a0a9db22245b945c9152431effa7a756d0f3294",
+        "Apple_SDK_version": "17.2",
+        "Apple_SDK_archive_sha256": "f07e891fe382bc139d6480b16dc48b85c18d0644da38a43fb4b32e9a20e404c2",
+        "runtime_SDK43_archive_sha256": null,
+        "clean_complete_selected_Qt_build": true
+      },
+      "application_manifest_sha256": "e8074a2ff0ee8d2cc5ddd372574aad7e8c9c274190851773fbecc55a55e2e314",
+      "transfer_manifest_sha256": "6b3f3c3fd968191f925f0a712bbaba098d46ed7a06af346a58e8ec0b90d539bf",
+      "native_receipt_sha256": "277bbcd32159f2695afc46d52cb6caba3a0123ce34a1c334e0e5509d4d863fda",
+      "native_results_archive_sha256": "276104bca7e1834390f3cf8495bdf8c74885c5e4ff09b7b02a6c70b49b7ba82f",
+      "negative_identity_record_sha256": "7adddc9d7f3075eea9e81691c316f6de01b59aef84f556c4939c6428fc0a5cfa",
+      "API_counts": {
+        "PASS": 492,
+        "FAIL": 0,
+        "SKIP": 116
+      },
+      "applications": [
+        {
+          "name": "qt-selftest",
+          "executable_sha256": "a5127c54dc84df4739776a6683128436027117df8f4f14dc6e447cada4e9dd64",
+          "bundle_files_sha256": "8ffdc612af4b0ea6f5226995945283b301013666ae42d777b93c5a94f56320e1",
+          "bundle_files": 2,
+          "counts": {
+            "PASS": 273,
+            "FAIL": 0,
+            "SKIP": 87
+          },
+          "captured_output_utf8_sha256": "9b345c3917ebc9f9311aabefa45085c35a56c59f23e68791c0ef40c76aed7000",
+          "named_checks_sha256": "8f2d5d6de2448e9044ac6382f41bef708d688b1e53c22575d2857d10b9241204",
+          "native_main_return": null
+        },
+        {
+          "name": "widgets-gallery",
+          "executable_sha256": "2eb1c387e1f65bbea00c90f3246c6d9070206a575b989058c7cb348c0334df91",
+          "bundle_files_sha256": "99b7348c2771920cf5af330c9769c31b8657ba5094733261de85ac2738da621c",
+          "bundle_files": 2,
+          "counts": {
+            "PASS": 87,
+            "FAIL": 0,
+            "SKIP": 9
+          },
+          "captured_output_utf8_sha256": "2a964e8df379b4bec59ecf96ef61d88ab09d9db12a46f5eaadfb812e7dab6006",
+          "named_checks_sha256": "68a1dd63ae93304c967e9615e79027e3f2fee9de6c0367d47a8415c15772986f",
+          "native_main_return": null
+        },
+        {
+          "name": "graphics-gallery",
+          "executable_sha256": "da0f19a02461be994cd4f2e91369b997134cd5c72b84c6979d4a72a560e03880",
+          "bundle_files_sha256": "3fa30ffd1628617992bebd28f7b3ca0fe8404af860cca01667654162de2969ad",
+          "bundle_files": 2,
+          "counts": {
+            "PASS": 32,
+            "FAIL": 0,
+            "SKIP": 0
+          },
+          "captured_output_utf8_sha256": "21d5a89990f4505e23d35c720ca475db0146c2b4c6b491737328ad0855bcffeb",
+          "named_checks_sha256": "b854bafa327fd0a050c0c7a01707ba7c386d011d8f8be2ae079c856afcc394c4",
+          "native_main_return": null
+        },
+        {
+          "name": "painting-lab",
+          "executable_sha256": "a6be822a818ede43ec64bdebc7a797d6746bf1d6a4bad723e9809e01b3aed80a",
+          "bundle_files_sha256": "0fa5875e7ba7ae5170d242a22e7cccb59b0bb145d8eea0afdb326cf2d4ce3849",
+          "bundle_files": 2,
+          "counts": {
+            "PASS": 12,
+            "FAIL": 0,
+            "SKIP": 4
+          },
+          "captured_output_utf8_sha256": "741c7aca5d3450f4df3a0e42aa1464b377ffe78e63a561f7a33cf58d3cbc5990",
+          "named_checks_sha256": "4a5914c2a9b329e335516c7a3dae716d79026e0ea086b017295eb9e4af0b9f19",
+          "native_main_return": null
+        },
+        {
+          "name": "multimedia-lab",
+          "executable_sha256": "4537c3ea84f0b1d0359aca2bd4abe576d8d90fecda902d78145298c3e5121099",
+          "bundle_files_sha256": "3165d5972cfa65a751a75ce89130fbe5855cc36fe2a36868a3881b844c2ce1c6",
+          "bundle_files": 2,
+          "counts": {
+            "PASS": 4,
+            "FAIL": 0,
+            "SKIP": 0
+          },
+          "captured_output_utf8_sha256": "d4887af56e78e1d529483a7e21353334b59a213c268c37fda18197f9de02c30a",
+          "named_checks_sha256": "5e6e6da9831ee1c5b6c476e3ba26789f3bad021e95d4d36982b47de43c4e8d2b",
+          "native_main_return": null
+        },
+        {
+          "name": "gl-heavy-gallery",
+          "executable_sha256": "d7af23144301230fa8d53268e0bfffd079565136870a1864f60af9226783d162",
+          "bundle_files_sha256": "439f4efd294e3dc67b154022bc3241820ab85780917d40de79e5d4df493554d6",
+          "bundle_files": 2,
+          "counts": {
+            "PASS": 53,
+            "FAIL": 0,
+            "SKIP": 6
+          },
+          "captured_output_utf8_sha256": "a7300853865bf66f666d14b2a8ac7c12276bc4562ce591121f8df7ffa80ad049",
+          "named_checks_sha256": "0d225f60b76259d4e3ad04f60904c1e2faca6601f7172584bc4619a9725d2161",
+          "native_main_return": null
+        },
+        {
+          "name": "quick-qml-gallery",
+          "executable_sha256": "c7c7194281bbf03f9caedfff6baba43e12aff1bafe27efa910dd1ee727532bec",
+          "bundle_files_sha256": "ddda02722a0746109b5c0f6f395c3f1396f8aae0482e8f1a2d0ec994d77ba321",
+          "bundle_files": 2,
+          "counts": {
+            "PASS": 24,
+            "FAIL": 0,
+            "SKIP": 10
+          },
+          "captured_output_utf8_sha256": "8c128c032d222cc59f9472de581d9a0d970932c8e3300df2d5afb11fc1f7e7d3",
+          "named_checks_sha256": "1338a3fae171004bff223f39cb4ab29b3a8db8f87dd5057d87475c94ba775910",
+          "native_main_return": null
+        },
+        {
+          "name": "network-gui",
+          "executable_sha256": "45d7f0ae81300b9522084eeb17567ad35b930b16487861b1f369808fd39a98d9",
+          "bundle_files_sha256": "48e00ad37f5bb17b0325ddda1de4e7fccacefd95677927ac84629c0a1764c539",
+          "bundle_files": 2,
+          "counts": {
+            "PASS": 7,
+            "FAIL": 0,
+            "SKIP": 0
+          },
+          "captured_output_utf8_sha256": "85266b2fcf1d4b5ec5200f40799eea04779b810c34f945993e524922921022fd",
+          "named_checks_sha256": "24f1365ec222f2a6ca9509652c60e88a09a6c4236efc9396b667cca8cea23c70",
+          "native_main_return": null
+        }
+      ],
+      "separate_suites": [
+        {
+          "suite": "API",
+          "result_record_sha256": "77e683ccff267fc2656ea5a92ccf7b349f04d1bbc507ed906b2526e93dee4ecd",
+          "counts": {
+            "PASS": 492,
+            "FAIL": 0,
+            "SKIP": 116
+          }
+        },
+        {
+          "suite": "qml",
+          "result_record_sha256": "7541aed9d600b779e0a55076989efec8de89ed78f3b81f1ef18c5ba5d8ebea44",
+          "counts": {
+            "PASS": 50,
+            "FAIL": 0,
+            "SKIP": 0
+          }
+        },
+        {
+          "suite": "gl",
+          "result_record_sha256": "69eba8967d9eb9c2dc7f6b9ea91317589ab19190ea4fceb1bbbba40c8362db54",
+          "counts": {
+            "PASS": 4,
+            "FAIL": 0,
+            "SKIP": 0
+          }
+        }
+      ],
+      "ordinary_capture_count": 8,
+      "ordinary_capture_records_sha256": "2a25258bb10cd6295a96f1beba298daa9a048e6eb3550fa4b601765b7b59a1ea",
+      "exit_scope": {
+        "native_main_PID_receipt_verified": false,
+        "OS_exit_status_verified": false,
+        "ordinary_windows_explicitly_terminated": true,
+        "scope": "simctl/driver success and complete API summaries; no exact application-main/PID exit0 proof"
+      },
+      "new_runtime_execution": false
+    },
+    {
+      "profile": "Qt6-iOS17.2",
+      "Qt": "6.8.5",
+      "architecture": "x86_64",
+      "runtime": {
+        "version": "17.2",
+        "build": "21C62",
+        "identifier": "com.apple.CoreSimulator.SimRuntime.iOS-17-2",
+        "Xcode": "Xcode 15.2\nBuild version 15C500b",
+        "runtime_binary_hashes_verified": false,
+        "runtime_scope": "Recorded simctl runtime descriptor; no legacy-style framework/SpringBoard hash proof"
+      },
+      "source": {
+        "recorded_client_base_commit": null,
+        "sdk_inputs_sha256": "10b65216becb011a8f83ef15e6656d9b98ab76c6a0256a317cf064410af4aa56",
+        "sdk_contributing_file_tree_sha256": "381428058f25377a8f5948d45d848cf9a1b00b676ac0385ece117d50e14f950d",
+        "sdk_contributing_files": 51,
+        "client_inputs_sha256": "c7d26a11fcf311d0b3ef519ac6a26c4cb8fb4de4c7c8c69d8f0420b987409fa4",
+        "client_contributing_file_tree_sha256": "10a34e02476e222a0e088f1e4931e460ac383845646c298a2d1223c4c52f4d6c",
+        "client_contributing_files": 208,
+        "source_commit_scope": "A recorded base commit is not a relabelled producer; exact contributing inputs are bound by their immutable ledgers",
+        "published_file_witnesses": {
+          "SDK": {
+            "published_commit": "9e53df941b4bb6633fa7aaa9d442fc923b0d248a",
+            "Git_tree": "5c8fbcb1e6017367150481c7646a314091d4be60",
+            "ledger_files": 51,
+            "matching_files": 51,
+            "exact_selected_file_match": true,
+            "nonmatching_contributors": {},
+            "additional_exact_file_witnesses": {},
+            "unresolved_original_recipe_contributors": {},
+            "checkout_byte_variants": {},
+            "scope": "Selected-file/explicit checkout-byte witness only; original input fingerprint is preserved"
+          },
+          "client": {
+            "published_commit": "9e53df941b4bb6633fa7aaa9d442fc923b0d248a",
+            "Git_tree": "5c8fbcb1e6017367150481c7646a314091d4be60",
+            "ledger_files": 208,
+            "matching_files": 208,
+            "exact_selected_file_match": true,
+            "nonmatching_contributors": {},
+            "additional_exact_file_witnesses": {},
+            "unresolved_original_recipe_contributors": {},
+            "checkout_byte_variants": {
+              "tests/gl-heavy-gallery/embeddedwindow.h": "CRLF checkout",
+              "tests/qt-selftest/checks_net.cpp": "CRLF checkout",
+              "scripts/build/ios-examples/export-apps.py": "CRLF checkout"
+            },
+            "scope": "Selected-file/explicit checkout-byte witness only; original input fingerprint is preserved"
+          }
+        }
+      },
+      "SDK": {
+        "fingerprint": "27541819b3d2e0f116c8c4901c1fadfbde1632dab910b6387d70af27fc2536f7",
+        "toolchain_image_id": "sha256:a6d16474bfcd87d4144662d0905c69f723cc785af96576bba7f908517357cbef",
+        "installed_manifest_sha256": "2090c3aa2767d6dd42b454d5bd49c49dadc3b43c83f2b3021818d27260fae8f4",
+        "compiler_sha256": "977a35db1718b9663f6f709ccf5707ab4eb476fccff95e7964cc9d7193c10bbb",
+        "Apple_SDK_version": "17.2",
+        "Apple_SDK_archive_sha256": "f07e891fe382bc139d6480b16dc48b85c18d0644da38a43fb4b32e9a20e404c2",
+        "runtime_SDK43_archive_sha256": null,
+        "clean_complete_selected_Qt_build": true
+      },
+      "application_manifest_sha256": "d813a28cfa0ca77422639d6b1275c2c71d6963d97c06ca6a322a31561869dede",
+      "transfer_manifest_sha256": "9d42fc49d7a357e7dac012e0bb7f19a931dcf7003b3f6513de04f5243108364b",
+      "native_receipt_sha256": "a3922392673ed667820742f04eb031255c7ccb1b2b18f826c99c0b35f777a3ea",
+      "native_results_archive_sha256": "6796c816d8862d5b77f738e5ac66dddf0d8a4b0d963ede36f75e1118ddf9ff13",
+      "negative_identity_record_sha256": "9cdad0a3824b521a3c82d7e5a9c5f28f7a5c97f11bf32d2d005e885f1169f8b0",
+      "API_counts": {
+        "PASS": 485,
+        "FAIL": 0,
+        "SKIP": 99
+      },
+      "applications": [
+        {
+          "name": "qt-selftest",
+          "executable_sha256": "fd3003ec900af9400d7a78e5f3e8ab7fa0bece9fdeaf4d7dfed9c43645ebe068",
+          "bundle_files_sha256": "34a041d0809938eb288b0283fb5061541468087ca7840f7c9d4008a779fe318a",
+          "bundle_files": 2,
+          "counts": {
+            "PASS": 247,
+            "FAIL": 0,
+            "SKIP": 86
+          },
+          "captured_output_utf8_sha256": "c26a01e3565fc502da3b3ff8587b27ceea84171d63a96e4d525bceede098a025",
+          "named_checks_sha256": "00bf2185790d27b2eae734e24199a91bb337c6cb401078a65fed819df2359daa",
+          "native_main_return": null
+        },
+        {
+          "name": "widgets-gallery",
+          "executable_sha256": "e860ec8a89cee33f6f342e3721b5a9c351993b27103506e8eb7a2f0abec1e594",
+          "bundle_files_sha256": "7a3e0cee88d059efd66aa95a1499d55f218f78bce0e4b3c870fb71e50c4911eb",
+          "bundle_files": 2,
+          "counts": {
+            "PASS": 92,
+            "FAIL": 0,
+            "SKIP": 4
+          },
+          "captured_output_utf8_sha256": "c286046d71be70878cac60ad08d9d2689aa4aef158dd10dfdc2ca632f8a360f0",
+          "named_checks_sha256": "5cc11ce5668ed010c5e09d290a5d08c2defc76a08f02097791e9d6ca568d5116",
+          "native_main_return": null
+        },
+        {
+          "name": "graphics-gallery",
+          "executable_sha256": "9a1fb082f8f3b55756dfebfd0e6d19914d8c4dd57922ffc8082ca2253cb7e91f",
+          "bundle_files_sha256": "bbad9a2f26c83fb71fd194acbc8c4e9048fe4fd0349483d2c6ed632362bd88bd",
+          "bundle_files": 2,
+          "counts": {
+            "PASS": 32,
+            "FAIL": 0,
+            "SKIP": 0
+          },
+          "captured_output_utf8_sha256": "9400e711549daf75a79b136ad27cb638f6a3cc4e969896ae8bf5a2ce12507d1a",
+          "named_checks_sha256": "b854bafa327fd0a050c0c7a01707ba7c386d011d8f8be2ae079c856afcc394c4",
+          "native_main_return": null
+        },
+        {
+          "name": "painting-lab",
+          "executable_sha256": "775664e1d474da04b82fcd1777af63fd785e1242e29bf15a998c8142d61de6aa",
+          "bundle_files_sha256": "37804fa3cf308ed2fd16df248e7dfcb2df12eb03fa8397388d95f9f2d412fecc",
+          "bundle_files": 2,
+          "counts": {
+            "PASS": 17,
+            "FAIL": 0,
+            "SKIP": 0
+          },
+          "captured_output_utf8_sha256": "5633a455605f6e800c15ae20cf1a8c252d918113e51c13266ba2562ead49e80e",
+          "named_checks_sha256": "b4e1aa1e3fbcbf5fabd2745860138e7dc5c612f5c09ba2621e6e3a71cfbe8848",
+          "native_main_return": null
+        },
+        {
+          "name": "multimedia-lab",
+          "executable_sha256": "353ffb5ffe399e8238522bba81b02d2097fdfa9a42c12bc250938f1c92ee7984",
+          "bundle_files_sha256": "8c9e6da3e571699294cea4cc81c60c85cff9e19f81caab403960b84709bd1956",
+          "bundle_files": 2,
+          "counts": {
+            "PASS": 4,
+            "FAIL": 0,
+            "SKIP": 0
+          },
+          "captured_output_utf8_sha256": "bdc60f1e54cf22719bf0191c1363778f6dcefbe0613965ce86a4c7fb39b031ce",
+          "named_checks_sha256": "5e6e6da9831ee1c5b6c476e3ba26789f3bad021e95d4d36982b47de43c4e8d2b",
+          "native_main_return": null
+        },
+        {
+          "name": "gl-heavy-gallery",
+          "executable_sha256": "38a401a430eff2ede329336556025b09b76a2d8c3e37e0bf726f9e1a89f228bc",
+          "bundle_files_sha256": "486e449524b4bfa9818d52f16f7b047e13b0209f63d66d3a9d6a3c21a5cc1114",
+          "bundle_files": 2,
+          "counts": {
+            "PASS": 55,
+            "FAIL": 0,
+            "SKIP": 4
+          },
+          "captured_output_utf8_sha256": "89cb57f6a419dceffad504b5d93382fcf1e0f4b26ddcd917063cf2ec90a356c9",
+          "named_checks_sha256": "3cc408e34dcd328da4d77911dc14e62b68a9f4d18fe2159c9a9fae448c70ccec",
+          "native_main_return": null
+        },
+        {
+          "name": "quick-qml-gallery",
+          "executable_sha256": "21a230be8807fca3fc7f4bb24e63d96f2450506c4da7103abe8146b47be2d851",
+          "bundle_files_sha256": "0e23d1c53869d336063e0b944484117df207d28db8ef72bbe7fad6df4055702a",
+          "bundle_files": 2,
+          "counts": {
+            "PASS": 31,
+            "FAIL": 0,
+            "SKIP": 5
+          },
+          "captured_output_utf8_sha256": "2c498b1a164c33585d33fa515f9aee291ef6eed97e163192a9d827bf8ac4f6b8",
+          "named_checks_sha256": "47e0ac227d320411458372c258d18b10da7c801ca54431bd79b737b7b46e84af",
+          "native_main_return": null
+        },
+        {
+          "name": "network-gui",
+          "executable_sha256": "b69ffa3d7c9d22b4f0a42052ec0d0c3b15bcbb1fd3aa6bc4f8f9f0c20c27e19b",
+          "bundle_files_sha256": "e99549b23dfc9047aa8521c71e3bcc98763d59723a0f6ea4cceea1bb0ca94b13",
+          "bundle_files": 2,
+          "counts": {
+            "PASS": 7,
+            "FAIL": 0,
+            "SKIP": 0
+          },
+          "captured_output_utf8_sha256": "4b897c945f2cb064dfb56b79469e8f963c5e0ef8cf939579233cc6d1ba22465d",
+          "named_checks_sha256": "24f1365ec222f2a6ca9509652c60e88a09a6c4236efc9396b667cca8cea23c70",
+          "native_main_return": null
+        }
+      ],
+      "separate_suites": [
+        {
+          "suite": "API",
+          "result_record_sha256": "5c7d94a9b4cbc789b8da7005f421b160703b749da9c9167b5c2bf7e88dcb0c83",
+          "counts": {
+            "PASS": 485,
+            "FAIL": 0,
+            "SKIP": 99
+          }
+        },
+        {
+          "suite": "qml",
+          "result_record_sha256": "010270fcc16911176835113c33e4e1c9acc7f2174a8816ddf6316031d51c7bbf",
+          "counts": {
+            "PASS": 50,
+            "FAIL": 0,
+            "SKIP": 0
+          }
+        },
+        {
+          "suite": "gl",
+          "result_record_sha256": "c87c580c8f0b885d9502de7ee988aa5ac92e6b9ce6888edc4e24290c74c13e31",
+          "counts": {
+            "PASS": 4,
+            "FAIL": 0,
+            "SKIP": 0
+          }
+        }
+      ],
+      "ordinary_capture_count": 8,
+      "ordinary_capture_records_sha256": "d57016a02222592c886e835199768916f9e37241b749807a768d395ed68c89a9",
+      "exit_scope": {
+        "native_main_PID_receipt_verified": false,
+        "OS_exit_status_verified": false,
+        "ordinary_windows_explicitly_terminated": true,
+        "scope": "simctl/driver success and complete API summaries; no exact application-main/PID exit0 proof"
+      },
+      "new_runtime_execution": false
+    }
+  ],
+  "separate_controls": {
+    "Qt5_WAV4_0_binary_on_runtime4_3": {
+      "scope": "Forward-runtime regression only: unchanged original-SDK4.0/min4.0 binary on original runtime4.3. Does not compile or qualify the SDK4.3-specific API branch.",
+      "SDK_profile": "Qt5-iOS4.0-final-AVFoundation",
+      "target_runtime": "4.3",
+      "runtime_build": "8F192",
+      "executable_sha256": "531cb72d31c34376331ed15a165457159dbfc5b043e74f6781fd97dd50094573",
+      "counts": {
+        "FAIL": 0,
+        "SKIP": 0,
+        "PASS": 12
+      },
+      "result_sha256": "6dd3838be57acd1424a1057ee3d3026f299c99f39bed91c7aa2e3dfa28275e7a",
+      "results_archive_sha256": "1b33a0586b272d926b066b5b6cff30afa04dd5480f89f3a6ceab4453edadf105",
+      "verification_receipt_sha256": "d860141553460eb84f1b87bc480776fb2f3bd1846c29a58365704ead165a7a5f",
+      "initial_launcher_packaging_failure_retained": true,
+      "new_runtime_execution": false
+    }
+  },
+  "evidence_summary_sha256": "8bf7539be2de14d7acfe8f90d3bc54e55e4e5712ad25f5e53f19d7c50b1b9eb3"
+}

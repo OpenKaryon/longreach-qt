@@ -2,6 +2,10 @@
 <!-- Copyright (C) 2026 OpenKaryon -->
 # Experimental Qt6 examples on the original iOS5.0 Simulator
 
+Original SDK/client/runtime identities and coverage limits are bound in the
+[compact qualification snapshot](results/ios-qualification-20261207.md).
+Historical checkpoints do not qualify the current shared HEAD.
+
 ## Clean recipe qualification — 2026-12-05
 
 A fresh complete selected Qt6 SDK and all eight common clients repeated API 499/0/86, QML 50/0/0, GL 4/0/0, negative identity, original Apple runtime identities and eight ordinary GUI scenes on Simulator5.0.

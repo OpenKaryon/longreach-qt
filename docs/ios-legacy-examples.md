@@ -2,6 +2,10 @@
 <!-- Copyright (C) 2026 OpenKaryon -->
 # Experimental Qt5 examples on original iOS4.0/4.3 Simulators
 
+Original SDK/client/runtime identities and coverage limits are bound in the
+[compact qualification snapshot](results/ios-qualification-20261207.md).
+Historical checkpoints do not qualify the current shared HEAD.
+
 ## iOS4.0 research checkpoint — 2026-12-06
 
 A fresh complete selected Qt5 SDK and all eight common C++23 clients passed on

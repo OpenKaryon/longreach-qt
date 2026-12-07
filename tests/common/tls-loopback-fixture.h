@@ -63,6 +63,7 @@ static const char kTlsLoopbackKey[] =
 // Leaf validity: 2026-11-01 through 2028-11-01 UTC (731 days). Regenerate
 // before expiry. All material is test-only; the server key is intentionally
 // public. The CA private key is not retained. The Qt4 fixture above is unchanged.
+// Rotation/CI policy: docs/tls-loopback-fixture.md (180 day expiry margin).
 static const char kTlsVerifiedLoopbackCa[] =
 "-----BEGIN CERTIFICATE-----\n"
 "MIIDMTCCAhmgAwIBAgIUM+vuNKEHh/QzC5YkRk44Susm6ZkwDQYJKoZIhvcNAQEL\n"

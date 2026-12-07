@@ -179,7 +179,8 @@ or the absolute support minimum does not follow from this result.
   TLS_AES_256_GCM_SHA384 and an explicit fixture CA, with VerifyPeer and hostname
   verification. System/public CA discovery and production TLS distribution are
   not qualified. The common Qt5/Qt6 leaf fixture expires on 2028-11-01 and must
-  be rotated before then. Qt4 fixture material is preserved unchanged.
+  be rotated before then. CI enforces a 180 day rotation margin; see the
+  [fixture maintenance procedure](tls-loopback-fixture.md). Qt4 material is unchanged.
 - Speech has no native AVSpeechSynthesizer engine before iOS7; CoreBluetooth is
   absent in SDK4.3 and CoreMotion magnetic-field APIs start with iOS5. No physical
   sensor, camera, Bluetooth/NFC/GPS, audible sound or device/signing claim is made.

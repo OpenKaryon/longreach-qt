@@ -20,6 +20,8 @@ jobs:
           python3 -c "import ast, pathlib;
           [ast.parse(p.read_text(encoding='utf-8'), filename=str(p))
           for p in pathlib.Path('scripts').rglob('*.py')]"
+      - name: Check loopback TLS fixture validity (180 day rotation margin)
+        run: python3 scripts/tests/tls-loopback-fixture.py --minimum-days 180
       - name: Check tooling regressions
         run: |
           python3 -m unittest discover -s scripts/tests -p test_tooling.py

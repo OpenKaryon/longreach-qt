@@ -26,6 +26,8 @@ jobs:
           python3 -m unittest discover -s scripts/tests/android -p 'test_*.py'
       - name: Check x86 futex syscall behavior
         run: python3 scripts/tests/android/qt5-android-futex.py patches/qt5/android/x86/01-api10-futex-stub.patch "$RUNNER_TEMP/qt5-futex" --compiler g++
+      - name: Check ARMv5 probe worker coordination on host
+        run: python3 scripts/tests/android/armv5-atomic-contention.py "$RUNNER_TEMP/armv5-atomic-contention" --cxx g++
       - name: Check Android phase routing
         shell: pwsh
         run: |

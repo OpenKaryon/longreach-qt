@@ -25,6 +25,16 @@ class Armv5Atomic(unittest.TestCase):
         self.assertEqual(protocol.validate(fixture()), 10)
         self.assertEqual(protocol.validate(fixture().replace('helper_version=3', 'helper_version=5')), 10)
 
+    def test_coordinated_and_historical_transcripts_have_different_scope(self):
+        old = fixture()
+        new = old.replace('final=4096', 'final=4096 coordinated_start=1 cooperative_yields=1024').replace(
+            'final=a3a2a1a0', 'final=a3a2a1a0 coordinated_start=1 cooperative_yields=1024')
+        self.assertEqual(protocol.validate(new), 10)
+        self.assertIn('historical uncoordinated', protocol.contention_scope(old))
+        self.assertIn('coordinated start and cooperative yielding', protocol.contention_scope(new))
+        with self.assertRaises(ValueError):
+            protocol.validate(new.replace('coordinated_start=1', 'coordinated_start=0', 1))
+
     def test_cpp23_totals_do_not_replace_atomic_evidence(self):
         with self.assertRaisesRegex(ValueError, 'helper version'):
             protocol.validate('SUMMARY: 25 passed, 0 failed, 0 skipped\n')

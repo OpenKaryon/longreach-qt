@@ -49,6 +49,8 @@ Java_org_longreachqt_donut_ProbeActivity_runProbe(JNIEnv *env, jobject, jstring 
 #if defined(__arm__) && __ANDROID_API__ == 4
     atomicPassed = LongreachArmv5Atomic::run();
 #endif
+    if (!atomicPassed)
+        std::printf("STRICT_PROBE: modern_cpp_executed=0 reason=armv5-atomic-failure\n");
     const int result = atomicPassed ? longreachProbeMain() : 2;
     std::fflush(stdout);
     std::FILE *log = std::fopen("strict-cxx23.log", "r");

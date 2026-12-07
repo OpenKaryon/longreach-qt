@@ -232,8 +232,8 @@ function Invoke-DonutRun([string] $Profile) {
                 $report | Set-Content -Encoding utf8 -LiteralPath "$run/strict-cxx23-guest.stdout"
                 # Preserve the strict report even when JNI reports a failure.
                 if (!($logs -match 'Classic locale check passed')) { throw 'Classic locale result was absent.' }
-                Invoke-DonutCommand python @("$repo/scripts/tests/require-modern-cpp.py", "$run/strict-cxx23-guest.stdout")
                 if ($installedSdk) { Invoke-DonutCommand python @("$repo/scripts/tests/android/require-armv5-atomic.py", "$run/strict-cxx23-guest.stdout") }
+                Invoke-DonutCommand python @("$repo/scripts/tests/require-modern-cpp.py", "$run/strict-cxx23-guest.stdout")
             }
         }
         if ($expected.ContainsKey($Profile) -and !($logs -match [regex]::Escape($expected[$Profile]))) { throw "Expected $Profile probe result was absent." }

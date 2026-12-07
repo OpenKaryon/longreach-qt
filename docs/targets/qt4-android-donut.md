@@ -172,8 +172,15 @@ The API4-only strict client calls all eight exported compatibility symbols
 directly: barrier,32-bit CAS/add/sub/AND/exchange and8-bit CAS/exchange. Byte
 operations check all four byte lanes and preserve neighboring bits. Four
 pthreads perform1024 word increments each,then1024 exchanges per byte lane.
+New source waits for every created worker at a common start gate and yields
+between operations, recording `coordinated_start=1 cooperative_yields=1024`.
 The `ARMV5_ATOMIC:` transcript records kernel helper version and ten exact
-direct/contended observations alongside the unchanged25C++23 checks.
+observations alongside the unchanged25C++23 checks. Historical transcripts
+without these markers retain their uncoordinated-worker scope: actual overlap
+was not established. `barrier-call` proves a call returned, not memory ordering.
+An atomic failure now explicitly records that the C++23 section did not run.
+Host synchronization/substitute-atomic checks do not qualify the kernel helpers;
+the strengthened source still needs its own future API4 client/guest evidence.
 
 Installed-SDK diagnostics require both transcripts and retain independent
 resident JNI/owned-tree cleanup checks. A nonzero strict JNI result still

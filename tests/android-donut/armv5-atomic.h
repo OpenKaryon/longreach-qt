@@ -13,6 +13,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <pthread.h>
+#include <sched.h>
 
 namespace LongreachArmv5Atomic {
 // Distinct C++ identifiers force calls to the actual compatibility symbols,
@@ -36,18 +37,51 @@ inline bool record(const char *name, bool passed)
 }
 constexpr int Workers = 4;
 constexpr int Iterations = 1024;
-struct Work { volatile uint32_t *word; int lane; };
+struct StartGate {
+    pthread_mutex_t mutex;
+    pthread_cond_t condition;
+    int ready;
+    bool released;
+};
+struct Work { volatile uint32_t *word; int lane; StartGate *gate; };
+inline void requirePthread(int result)
+{
+    if (result) {
+        printf("ARMV5_ATOMIC: pthread-operation=FAIL error=%d\n", result);
+        fflush(stdout);
+        // Never unwind invocation data while another worker can still use it.
+        abort();
+    }
+}
+inline void awaitStart(Work *work)
+{
+    StartGate &gate = *work->gate;
+    requirePthread(pthread_mutex_lock(&gate.mutex));
+    ++gate.ready;
+    requirePthread(pthread_cond_broadcast(&gate.condition));
+    while (!gate.released)
+        requirePthread(pthread_cond_wait(&gate.condition, &gate.mutex));
+    requirePthread(pthread_mutex_unlock(&gate.mutex));
+}
 inline void *increment(void *opaque)
 {
     Work *work = static_cast<Work *>(opaque);
-    for (int i = 0; i < Iterations; ++i) add32(work->word, 1);
+    awaitStart(work);
+    for (int i = 0; i < Iterations; ++i) {
+        add32(work->word, 1);
+        sched_yield();
+    }
     return nullptr;
 }
 inline void *exchangeLane(void *opaque)
 {
     Work *work = static_cast<Work *>(opaque);
     volatile uint8_t *byte = reinterpret_cast<volatile uint8_t *>(work->word) + work->lane;
-    for (int i = 0; i < Iterations; ++i) exchange8(byte, static_cast<uint8_t>(i));
+    awaitStart(work);
+    for (int i = 0; i < Iterations; ++i) {
+        exchange8(byte, static_cast<uint8_t>(i));
+        sched_yield();
+    }
     exchange8(byte, static_cast<uint8_t>(0xa0 + work->lane));
     return nullptr;
 }
@@ -59,14 +93,24 @@ inline bool threads(volatile uint32_t *word, void *(*function)(void *))
         pthread_attr_destroy(&attributes);
         return false;
     }
+    StartGate gate = {PTHREAD_MUTEX_INITIALIZER, PTHREAD_COND_INITIALIZER, 0, false};
     pthread_t workers[Workers];
     Work work[Workers];
     int created = 0;
     for (int i = 0; i < Workers; ++i) {
-        work[i] = {word, i};
+        work[i] = {word, i, &gate};
         if (pthread_create(&workers[i], &attributes, function, &work[i])) break;
         ++created;
     }
+    // Every created worker reaches the gate before any measured operation.
+    // Yielding between operations also permits progress on a one-core guest;
+    // neither this nor a single-core result proves physical SMP ordering.
+    requirePthread(pthread_mutex_lock(&gate.mutex));
+    while (gate.ready != created)
+        requirePthread(pthread_cond_wait(&gate.condition, &gate.mutex));
+    gate.released = true;
+    requirePthread(pthread_cond_broadcast(&gate.condition));
+    requirePthread(pthread_mutex_unlock(&gate.mutex));
     const bool attributesClosed = pthread_attr_destroy(&attributes) == 0;
     for (int i = 0; i < created; ++i) {
         if (pthread_join(workers[i], nullptr)) {
@@ -76,7 +120,9 @@ inline bool threads(volatile uint32_t *word, void *(*function)(void *))
             abort();
         }
     }
-    return created == Workers && attributesClosed;
+    const bool conditionClosed = pthread_cond_destroy(&gate.condition) == 0;
+    const bool mutexClosed = pthread_mutex_destroy(&gate.mutex) == 0;
+    return created == Workers && attributesClosed && conditionClosed && mutexClosed;
 }
 inline bool run()
 {
@@ -124,14 +170,14 @@ inline bool run()
     word = 0;
     if (!threads(&word, increment)) return record("word-contention", false);
     const uint32_t count = read(&word);
-    printf("ARMV5_ATOMIC: word-contention=%s workers=4 iterations=1024 final=%u\n",
+    printf("ARMV5_ATOMIC: word-contention=%s workers=4 iterations=1024 final=%u coordinated_start=1 cooperative_yields=1024\n",
            count == Workers * Iterations ? "PASS" : "FAIL", unsigned(count));
     fflush(stdout);
     if (count != Workers * Iterations) return false;
     word = 0;
     if (!threads(&word, exchangeLane)) return record("byte-contention", false);
     const uint32_t lanes = read(&word);
-    printf("ARMV5_ATOMIC: byte-contention=%s workers=4 iterations=1024 final=%08x\n",
+    printf("ARMV5_ATOMIC: byte-contention=%s workers=4 iterations=1024 final=%08x coordinated_start=1 cooperative_yields=1024\n",
            lanes == 0xa3a2a1a0u ? "PASS" : "FAIL", unsigned(lanes));
     fflush(stdout);
     return lanes == 0xa3a2a1a0u;

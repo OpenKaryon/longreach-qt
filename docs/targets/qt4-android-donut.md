@@ -295,3 +295,13 @@ all fixture binaries remain inert data. Actual prepared media and guest
 evidence are recorded separately in the qualification snapshot.
 Older diagnostic receipts missing this prepared-cache chain remain historical;
 do not backfill them or claim a fresh Android result.
+
+
+Gallery export now requires complete decoding of the capture's non-interlaced
+RGB8/RGBA8 PNG profile: chunk CRCs, terminated compressed pixels, all scanline
+filters and IEND are checked before the minimum200×200 dimensions. A header or
+an updated stored hash cannot turn truncated pixels into visual evidence.
+Unsupported PNG profiles fail explicitly. This host checker has pixel/filter
+and saved-report fixtures; it does not supply the still-missing API4 guest PNGs.
+For installed-SDK strict diagnostics the atomic transcript is checked before
+the C++23 transcript, so an early atomic failure is reported at its own gate.

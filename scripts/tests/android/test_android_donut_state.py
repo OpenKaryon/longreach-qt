@@ -302,6 +302,17 @@ class DonutState(unittest.TestCase):
                 state.verify(self.root, run, completing=True)
             self.assertFalse(state.common.read_json(run / 'run-inputs.json')['completed'])
 
+    def test_rebound_truncated_gallery_pixels_are_not_visual_evidence(self):
+        for corrupted in (reports.png()[:24], reports.png()[:-12]):
+            run, record = self.attempt('quick')
+            name = state.QUICK_PNGS[0]
+            (run / name).write_bytes(corrupted)
+            record['case_outputs'][name] = state.common.digest(run / name)
+            self.save(run, record)
+            with self.assertRaisesRegex(ValueError, 'gallery PNG'):
+                state.verify(self.root, run, completing=True)
+            self.assertFalse(state.common.read_json(run / 'run-inputs.json')['completed'])
+
     def test_gallery_png_change_after_completion_is_rejected(self):
         run, _ = self.attempt('quick')
         state.verify(self.root, run, completing=True)

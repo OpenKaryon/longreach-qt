@@ -6,6 +6,9 @@ Original SDK/client/runtime identities and coverage limits are bound in the
 [compact qualification snapshot](results/ios-qualification-20261207.md).
 Historical checkpoints do not qualify the current shared HEAD.
 
+The common Qt5 Qt3D metaobject repair also has a [fresh non-iOS SDK and strict
+link/render control](results/qt5-qt3d-shader-ownership-20261207.md).
+
 ## Clean recipe qualification — 2026-12-05
 
 Fresh Qt5/Qt6 SDK17.2 builds with the same legacy backports repeated API 492/0/116 and485/0/99, separate QML 50/0/0 and GL 4/0/0 each, negative identity and eight ordinary GUI scenes each.

@@ -125,6 +125,7 @@ RUN --network=none \
     --mount=type=bind,source=patches/qt5/linux-arm64-llvm/02-mapbox-clang21.patch,target=/src/mapbox-clang21.patch \
     --mount=type=bind,source=${DOWNLOAD_DIR}/${QT_DISTRO},target=/src/qt.tar.xz \
     --mount=type=bind,source=scripts/build/license-configure-args.sh,target=/src/license-configure-args.sh \
+    --mount=type=bind,source=scripts/tests/qt5-qt3d-shader-ownership.py,target=/src/qt5-shader-ownership.py \
     PARALLEL_JOBS="$PARALLEL_JOBS" bash /src/qt5-lucid/build-qt-llvm.sh
 
 FROM toolchain AS sdk

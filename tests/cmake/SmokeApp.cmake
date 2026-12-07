@@ -309,9 +309,9 @@ function(smoke_apply_platform_flags target)
         target_link_libraries(${target} PRIVATE Threads::Threads)
     endif()
 
-    # Qt 5.15 defines QShaderLanguage::staticMetaObject in both libQt5Gui.a and
-    # libQt53DRender.a. GNU ld takes the first; lld (Clang everywhere here but
-    # Apple) rejects the duplicate, so it is allowed there.
+    # Retained SDKs built before Qt5 patch29 can define the shader-language
+    # metaobject in both QtGui and Qt3DRender. Keep their compatibility workaround;
+    # fresh SDK ownership and strict links are checked separately without it.
     if(NOT APPLE AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
         set_property(TARGET ${target} APPEND_STRING PROPERTY
                      LINK_FLAGS " -Wl,--allow-multiple-definition")

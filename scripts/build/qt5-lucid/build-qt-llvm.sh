@@ -53,3 +53,8 @@ if [ "$profile" != lgpl-friendly ]; then
     done
 fi
 test "$("$prefix/bin/qmake" -query QT_VERSION)" = "$version"
+
+# Global patch29 must remove the second strong shader-language metaobject,
+# including on these non-iOS static SDKs. Inspect and strictly link real objects.
+python3 /src/qt5-shader-ownership.py --sdk "$prefix" \
+    --llvm-bindir /opt/llvm-21/bin --output /build/qt5-shader-language-probe

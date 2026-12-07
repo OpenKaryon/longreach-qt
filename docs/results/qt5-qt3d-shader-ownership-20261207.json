@@ -1,0 +1,118 @@
+{
+  "schema_version": 1,
+  "scope": "Fresh non-iOS static Qt5 SDK from the common patch set; Linux x86_64 API/GL observation only",
+  "source_commit": "7a475d8326adf30885c33b36dc403a7da682555b",
+  "source_Git_tree": "c2bb3a2dac0e207023bf2e5f78cc3ec04f432fcb",
+  "contributing_inputs_sha256": "d94594abff4182f7f3ba6d204ea5e22254f8c1436002af1282329562150573e4",
+  "Qt_source_archive_sha256": "173c2326dae138bbb0d98921e9d911e55c00163d93a6db29f294b5e19ff306ae",
+  "Qt3D_patch29_sha256": "bea2a915d0df3e3e2805858038aec2d48ad23c2ba8c08ab68dea7b0a6b95a47b",
+  "build_recipe_sha256": "772beb7104a308e77ad29250fc6eac7e6b1d7f3be66e2e05dca39bb32b3628c2",
+  "base_toolchain_provider_image_id": "sha256:d593642e44de773ca20173730383cf019f9874bed7337e65b4bf2c13d7e06d86",
+  "base_installed_Qt_SDK_reused": false,
+  "fresh_complete_selected_Qt_SDK": true,
+  "SDK_archive_sha256": "95f32cad360e7b448d6550b554d98716de545e0e59b4e5b90262ab38eba6dd3c",
+  "SDK_installed_manifest_sha256": "c3e410c84d6188618d8fd4f3973ecf33f810b509a19d9aa9d830e3880137ad05",
+  "SDK_installed_files": 10473,
+  "strict_common_app_executable_sha256": "d11d72faaacb5c390212cb10efd36a2c96f2db976120408034dcbac1646418e5",
+  "strict_link_flags": "-static-libstdc++ -static-libgcc  -Wl,-s",
+  "compile_commands_sha256": "00d5f8786ef6b19d34a162fae0b06e7699a66f4c49cc941c7206c96986aad900",
+  "positive_ownership_probe": {
+    "schema_version": 1,
+    "scope": "Real static ELF objects; no Android/iOS runtime or full application qualification",
+    "Gui_archive_sha256": "16dace35946ca75780056786dcea3bb87838f5c66d3b354f353fa934e6429d54",
+    "Qt3DRender_archive_sha256": "ecd38a2177f952023c08369d0866d62710a7247afd1571d0c270f5bdac4cf6b4",
+    "Gui_definition_count": 1,
+    "Qt3DRender_definition_count": 0,
+    "strict_partial_link_exit": 0,
+    "passed": true,
+    "objects": [
+      {
+        "member": "qshaderlanguage.o",
+        "object_sha256": "152e75d7475a725fd86d31127111e204781a7ab5b5d3aaf09d209aee2d6b59a9",
+        "definition_count": 0
+      },
+      {
+        "member": "moc_qshaderlanguage_p.o",
+        "object_sha256": "94e303555a79e6030a92e4b85386478cd0d4d26209d68eac7417e23ea62bdcaf",
+        "definition_count": 1
+      },
+      {
+        "member": "qshaderlanguage.o",
+        "object_sha256": "bc06d2c0ffcd7ac327223f1cb97a8a8aa220b183a610a150073707852156cb9b",
+        "definition_count": 0
+      }
+    ]
+  },
+  "negative_original_SDK_probe": {
+    "Gui_archive_sha256": "16dace35946ca75780056786dcea3bb87838f5c66d3b354f353fa934e6429d54",
+    "Qt3DRender_archive_sha256": "129e62aa96a6bf2a4e25624cc7e86e64a3cb4063a02440f9a6e31b83f7df37e8",
+    "Gui_definition_count": 1,
+    "Qt3DRender_definition_count": 1,
+    "strict_partial_link_exit": 1,
+    "passed": false
+  },
+  "ownership_probe_source_sha256": "2e26521d2f12a3cacc1df1504a5464726b82928d9aae205d24a294a59b9afedb",
+  "runtime": {
+    "image_id": "sha256:698ea7831b6eeb3fcf72f8c1e0aa7cc5d29eed956e8166d5637134f69cbb73c5",
+    "environment": "Debian12, Xvfb, Mesa22.3.6 llvmpipe LLVM15.0.6 software OpenGL4.5",
+    "packages_manifest_sha256": "b5bcb91d2bbc90243f4ab398e4169eb8a711470397774134331d53543ccde31b"
+  },
+  "API_counts": {
+    "PASS": 53,
+    "FAIL": 0,
+    "SKIP": 6
+  },
+  "API_named_SKIPs": [
+    "charts/color-axis - QColorAxis is Qt 6 only",
+    "qt3d/geometry-views - the geometry-view split is Qt 6 only",
+    "qt3d/core-aspect-settings-and-picking-proxy - QCoreAspect and QPickingProxy are Qt 6 only",
+    "graphs/theme - QtGraphs is not in this SDK",
+    "graphs/legend-data - QtGraphs is not in this SDK",
+    "graphs/widget-items - QtGraphsWidgets is not in this SDK"
+  ],
+  "API_stdout_sha256": "bcabf9d7434275e301979d9d16418c30822bb1608a8ce64b5bf11cbf82ac311e",
+  "API_stderr_sha256": "81500859bc0e0963539d84af887fdb93bedfdb1e484e8f8907d4f812e4ee6af5",
+  "render_counts": {
+    "PASS": 4,
+    "FAIL": 0,
+    "SKIP": 0
+  },
+  "render_stdout_sha256": "c44d609b984348562bb98b2e31e5618ee36380d2c24a39e26c9ab219bca0d3f7",
+  "render_stderr_sha256": "24d254521e76539799b5b5cc707abacb2667baa5a65368482580bab6484e7983",
+  "render_frames": [
+    {
+      "name": "gl-bars-return.png",
+      "sha256": "64ca0285d53f66c37be3b44205acbd3288742199d17c2ec5fd29515dbbff3edc",
+      "width": 320,
+      "height": 300
+    },
+    {
+      "name": "gl-bars.png",
+      "sha256": "64ca0285d53f66c37be3b44205acbd3288742199d17c2ec5fd29515dbbff3edc",
+      "width": 320,
+      "height": 300
+    },
+    {
+      "name": "gl-qt3d.png",
+      "sha256": "1d5fadcbcd259aed0af2c2afbf043d63e1475bb767bb039d938d5e5bbf4a5bc8",
+      "width": 816,
+      "height": 544
+    },
+    {
+      "name": "gl-scatter.png",
+      "sha256": "e2a8433205ab3409c34d6f2d0c4fa96a5494feb634fd44d86224d92c7b2afbf6",
+      "width": 320,
+      "height": 300
+    }
+  ],
+  "visual_review": "Four captured frames inspected: Bars, Scatter, Bars-return and the five-mesh Qt3D scene render; no ordinary-interaction/full-lifecycle claim",
+  "retained_initial_controls": [
+    "Extraction-only attempt01 superseded before completed SDK to export SDK before client validation",
+    "First bare SDK/tools-image app launch failed because libGL.so.1 was absent; the complete SDK archive and strict-linked binary were retained before the isolated runtime was prepared"
+  ],
+  "limits": [
+    "No new Android or iOS guest qualification",
+    "No runtime qualification for the Linux2.11/glibc floor, other ABIs, physical GPU or hardware",
+    "The public recipe at the recorded commit produced this SDK; the new post-install probe was executed separately against its exact archived libraries and changes no Qt compiler/source inputs"
+  ]
+}

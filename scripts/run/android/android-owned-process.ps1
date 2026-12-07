@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-. "$PSScriptRoot/android-adb-endpoint.ps1"
+. "$PSScriptRoot/android-adb.ps1"
 # A process handle and creation time identify the supervisor, never a PID alone.
 function Get-AndroidOwnedProcessKey([string]$Directory) {
     [IO.Path]::TrimEndingDirectorySeparator([IO.Path]::GetFullPath($Directory))
@@ -125,6 +125,7 @@ function Start-AndroidOwnedProcess {
     }
 }
 function Start-AndroidOwnedLogCapture([string]$Directory,[string]$Adb,[string]$Serial,[string]$RemoteFile) {
+    Assert-AndroidPinnedAdb $Adb
     $control=Get-AndroidOwnedProcess $Directory
     if(!$control.Process -or $control.Process.HasExited){throw 'Owned emulator must be running before log capture'}
     $requestPath=Join-Path $Directory 'host-logcat-request.json'

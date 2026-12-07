@@ -52,6 +52,27 @@ def verify_files(root, expected, kind):
         path = root / name
         if not path.is_file() or digest(path) != sha:
             raise ValueError('Pinned Windows ' + kind + ' input differs: ' + name)
+    # Check only the selected payload roots, not other installed SDK versions.
+    # Unexpected loadable siblings must not hide behind matching expected files.
+    roots = set()
+    for name in expected:
+        parts = PurePosixPath(name).parts
+        roots.add(root if len(parts) == 1 else root.joinpath(*parts[:2 if parts[0] == 'build-tools' else 1]))
+    known = {name.casefold() for name in expected}
+    for directory in roots:
+        for path in directory.rglob('*'):
+            if (path.is_file() and path.suffix.casefold() in ('.exe', '.dll', '.jar', '.bat', '.cmd')
+                    and path.relative_to(root).as_posix().casefold() not in known):
+                raise ValueError('Unexpected executable Windows ' + kind + ' input: ' + path.relative_to(root).as_posix())
+
+
+def preflight_java_launcher(launcher, name):
+    profile, _ = windows_profile()
+    if launcher.name.casefold() != name + '.exe' or launcher.parent.name.casefold() != 'bin':
+        raise ValueError('Pinned Windows Java requires its JDK bin/' + name + '.exe; launcher wrappers are unsupported')
+    home = require_home(launcher.parent.parent)
+    verify_files(home, profile['jdk_files'], 'JDK')
+    return profile
 
 
 def verify_adb(adb):
@@ -84,12 +105,16 @@ def require_home(home):
 
 def settings(launcher, compiler=False):
     launcher = Path(launcher).resolve(strict=True)
+    profile = preflight_java_launcher(launcher, 'javac' if compiler else 'java') if is_windows_host() else None
     output = subprocess.check_output([str(launcher), '-J-XshowSettings:properties' if compiler else '-XshowSettings:properties', '-version'],
                                      text=True, stderr=subprocess.STDOUT, timeout=15)
     homes = re.findall(r'^\s*java\.home\s*=\s*(.+?)\s*$', output, re.M)
     if len(homes) != 1:
         raise ValueError('Cannot determine one actual java.home from: ' + str(launcher))
-    return require_home(homes[0]), output
+    home = require_home(homes[0])
+    if profile:
+        verify_files(home, profile['jdk_files'], 'JDK')
+    return home, output
 
 
 def java_toolchain(javac=None):
@@ -101,6 +126,8 @@ def java_toolchain(javac=None):
     versions = re.findall(r'^javac\s+(.+?)\s*$', output, re.M)
     if len(versions) != 1:
         raise ValueError('Missing javac version in compiler properties output')
+    if is_windows_host() and 'javac ' + versions[0] != windows_profile()[0]['javac_version']:
+        raise ValueError('Pinned Windows javac version differs')
     return {'launcher': str(launcher), 'home': str(home), 'java': str(executable(home, 'java')),
             'javac': str(executable(home, 'javac')), 'keytool': str(executable(home, 'keytool')),
             'javac_version': 'javac ' + versions[0]}
@@ -108,6 +135,9 @@ def java_toolchain(javac=None):
 
 def snapshot(android_sdk, javac=None, *, android_jar=None):
     android_sdk = Path(android_sdk).resolve(strict=True)
+    if is_windows_host():
+        profile, _ = windows_profile()
+        verify_files(android_sdk, profile['sdk_files'], 'Android SDK')
     compiler = java_toolchain(javac)
     roots, labels, launchers, selection = [], {}, {'javac': Path(compiler['launcher'])}, {}
 

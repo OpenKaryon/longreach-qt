@@ -172,6 +172,33 @@ class WindowsHostProfile(unittest.TestCase):
         self.assertEqual(adb['profile_sha256'],expected)
         self.assertEqual(snapshot['tool_sha256']['android-sdk/platform-tools/adb.exe'],adb['adb_sha256'])
 
+    def test_windows_preflight_refuses_changed_java_before_any_tool_executes(self):
+        launcher = self.java / 'bin/javac.exe'
+        launcher.write_bytes(b'changed compiler launcher')
+        with patch.object(host.subprocess, 'check_output', side_effect=AssertionError('preflight executed a tool')):
+            with self.assertRaisesRegex(ValueError, 'Pinned Windows JDK input differs'):
+                host.java_toolchain(launcher)
+
+    def test_windows_sdk_preflight_precedes_java_discovery(self):
+        (self.android / 'platform-tools/AdbWinApi.dll').write_bytes(b'changed companion')
+        with patch.object(host.subprocess, 'check_output', side_effect=AssertionError('preflight executed Java')):
+            with self.assertRaisesRegex(ValueError, 'Pinned Windows Android SDK input differs'):
+                host.snapshot(self.android, self.java / 'bin/javac.exe')
+
+    def test_unlisted_loadable_siblings_are_refused_before_tools_execute(self):
+        for root, relative, action in (
+                (self.java, 'bin/extra.dll', lambda: host.java_toolchain(self.java / 'bin/javac.exe')),
+                (self.android, 'platform-tools/extra.dll', lambda: host.verify_adb(self.android / 'platform-tools/adb.exe')),
+                (self.android, 'build-tools/36.0.0/extra.dll', lambda: host.snapshot(self.android, self.java / 'bin/javac.exe'))):
+            path = root / relative
+            path.write_bytes(b'unlisted fixture sibling')
+            try:
+                with patch.object(host.subprocess, 'check_output', side_effect=AssertionError('preflight executed a tool')):
+                    with self.assertRaisesRegex(ValueError, 'Unexpected executable Windows'):
+                        action()
+            finally:
+                path.unlink()
+
     def test_matching_version_text_cannot_hide_different_tool_bytes(self):
         for relative in ('build-tools/36.0.0/lib/d8.jar','platform-tools/AdbWinApi.dll'):
             with self.subTest(relative=relative):

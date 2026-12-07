@@ -104,6 +104,7 @@ function Invoke-AndroidExitQuery {
     $broken=(New-Item -ItemType Directory -Path "$fixture/broken-helper").FullName
     Copy-Item -LiteralPath "$RepoRoot/scripts/run/android/android-owned-process.ps1" -Destination "$broken/android-owned-process.ps1"
     Copy-Item -LiteralPath "$RepoRoot/scripts/run/android/android-adb-endpoint.ps1" -Destination "$broken/android-adb-endpoint.ps1"
+    Copy-Item -LiteralPath "$RepoRoot/scripts/run/android/android-adb.ps1" -Destination "$broken/android-adb.ps1"
     try {
         . "$broken/android-owned-process.ps1"
         $directory=New-OwnedDirectory 'missing supervisor script'

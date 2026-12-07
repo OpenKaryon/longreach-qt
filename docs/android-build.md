@@ -131,14 +131,24 @@ and the JDK source archive are outside that executable input set.
 
 Install/extract those releases into the selected Android SDK and JDK homes.
 Set both `JAVA_HOME` and the compiler/runtime entries on `PATH` accordingly;
-wrappers remain recorded, and every actual selected JDK home must match the
-profile. No command silently installs, updates or replaces host tools.
+every actual selected JDK home must match the profile. On Windows, Java
+launchers must be the pinned JDK `bin/java.exe` or `bin/javac.exe`: arbitrary
+launcher wrappers are refused before execution. Portable non-Windows provenance
+still records launcher-selected homes. No command silently installs, updates or
+replaces host tools; archive URLs/hashes are installation provenance, not an
+automatic provisioning recipe.
 Packaging refuses different JDK/Build Tools/platform-tools bytes even when
 version text or directory names match. The profile itself is bound to APK
 provenance. Docker's Linux SDK compiler JDK is a separate pinned build input.
 
-Boot queries and the shared ADB client constructor check the pinned ADB
-bundle in-process, including its companion DLLs, before launching a client.
+Windows Java launchers/homes are verified before the first settings/version
+command; packaging's SDK inputs are checked before Java discovery. Expected
+payload hashes and unexpected loadable siblings are checked in the selected
+JDK, Build Tools and platform-tools roots; other SDK versions are separate.
+Boot queries, the shared ADB constructor, direct exit queries and owned log
+capture check the pinned ADB bundle in-process, including its companion DLLs,
+before launching a client. These are input preflight checks, not a sandbox or
+a guarantee against concurrent external mutation of the host tool installation.
 The existing command/output deadlines and owned-process cleanup remain.
 This version/content precondition does not qualify a guest or replace its
 functional tests. To change a supported host release, update the archive

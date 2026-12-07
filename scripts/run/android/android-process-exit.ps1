@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-. "$PSScriptRoot/android-adb-endpoint.ps1"
+. "$PSScriptRoot/android-adb.ps1"
 # Copyright (C) 2026 OpenKaryon
 # A native result file precedes Qt global teardown. Require observed process exit.
 . "$PSScriptRoot/android-api21-log.ps1"
@@ -60,6 +60,7 @@ function Test-AndroidApplicationPresent([string[]]$Ps,[string]$Package,[int]$Pro
 function Invoke-AndroidExitQuery {
     param([string]$Adb,[string]$Serial,[string[]]$Command,[string]$Directory,[string]$Name,
           [int]$TimeoutMilliseconds=5000,[switch]$AllowNonzero)
+    Assert-AndroidPinnedAdb $Adb
     $stdout=Join-Path $Directory ($Name+'.stdout')
     $stderr=Join-Path $Directory ($Name+'.stderr')
     $query=$null

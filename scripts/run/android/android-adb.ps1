@@ -12,11 +12,20 @@ function Confirm-AndroidPinnedAdbFiles([string]$Adb,$Profile) {
         if (!$Profile.sdk_files.PSObject.Properties['platform-tools/'+$name]) { throw 'Pinned Windows profile lacks an ADB runtime role' }
     }
     $prefix='platform-tools/'
+    $known=[Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
     foreach ($entry in $Profile.sdk_files.PSObject.Properties | Where-Object { $_.Name.StartsWith($prefix,[StringComparison]::Ordinal) }) {
-        $path=Join-Path $directory $entry.Name.Substring($prefix.Length)
+        $relative=$entry.Name.Substring($prefix.Length)
+        $known.Add($relative.Replace('/',[IO.Path]::DirectorySeparatorChar)) | Out-Null
+        $path=Join-Path $directory $relative
         if ($entry.Value -cnotmatch '^[0-9a-f]{64}$' -or !(Test-Path -LiteralPath $path -PathType Leaf) -or
                 (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant() -cne $entry.Value) {
             throw "Pinned Windows platform-tools input differs: $($entry.Name)"
+        }
+    }
+    foreach ($path in Get-ChildItem -LiteralPath $directory -File -Recurse) {
+        $relative=[IO.Path]::GetRelativePath($directory,$path.FullName)
+        if ($path.Extension.ToLowerInvariant() -in @('.dll','.exe','.jar','.bat','.cmd') -and !$known.Contains($relative)) {
+            throw "Unexpected executable Windows platform-tools input: $relative"
         }
     }
 }

@@ -14,6 +14,9 @@ $global:AndroidExitQueryStub=$null
 $global:AndroidExitQueryChildId=0
 $global:AndroidExitQueryChildTicks=0
 $global:AndroidExitQueryCalls=[Collections.Generic.List[string]]::new()
+# The process fixture substitutes its executable. Release-byte policy is
+# exercised independently by the CI-only host preflight regression.
+function Assert-AndroidPinnedAdb([string]$Adb) { }
 function Start-Process {
     param($FilePath,[string[]]$ArgumentList,$WindowStyle,[switch]$PassThru,$RedirectStandardOutput,$RedirectStandardError)
     if ($FilePath -cne $global:AndroidExitQueryStub -or $WindowStyle -ne 'Hidden') { throw 'Unexpected query process' }

@@ -106,7 +106,7 @@ No new Android runtime qualification is claimed by this followup.
 ## Build the SDK, then the shared applications
 
 Use the ready LLVM21 macOS host images, pinned Qt archives and a complete SDK
-from a licensed Xcode15.2 installation described in [ios-qtcore.md](ios-qtcore.md#inputs).
+from a licensed Xcode 15.2 installation described in [ios-qtcore.md](ios-qtcore.md#inputs).
 The normal pinned `llvm-project-21.1.8.src.tar.xz` archive is also required
 (SHA256 `4633a23617fa31a3ea51242586ea7fb1da7140e426bd62fc164261fe036aa142`).
 The recipe builds its unmodified compiler-rt availability helper for iOS
@@ -169,7 +169,7 @@ request C++23; this does not qualify the entire C++23 standard library.
 
 ## Run on a Mac
 
-Transfer and extract the archive on a Mac with Xcode15.2 and the iOS17.2
+Transfer and extract the archive on a Mac with Xcode 15.2 and the iOS17.2
 runtime. Obtain the UUID of an available x86_64 Simulator with
 `xcrun simctl list devices available`. Python3.9+ can run:
 
@@ -229,3 +229,8 @@ The [clean Qt6/iOS5.0 checkpoint](results/ios-qt6-ios50-clean-20261207.md)
 now binds a fresh complete selected SDK and eight current common apps to
 native API 500/0/86, QML 50/0/0 and GL 4/0/0. Available audio output PASS and
 absent input SKIP are separate; this is not a Qt6 WAV playback qualification.
+
+The [current-client Simulator17.2 regression](results/ios-modern-20261208.md)
+now passes Qt5 API 493/0/116 and Qt6 API 486/0/99, each QML 50/0/0 and GL 4/0/0.
+Both retained SDK identities, new source/binary/native records and 16 reviewed
+ordinary captures are bound explicitly; raw images/logs stay local.

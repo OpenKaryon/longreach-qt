@@ -71,8 +71,11 @@ See the [SDK4.0](docs/results/ios-qt5-ios40-clean-20261207.md) and
 The separate fresh Qt6/SDK5.0 review producer now passes **API 500/0/86,
 QML 50/0/0 and GL 4/0/0**, including the available-output check with absent input
 reported separately. See the [Qt6 producer/runtime record](docs/results/ios-qt6-ios50-clean-20261207.md).
-Other profiles retain their original source-bound results; modern iOS and
-Android new-source qualification gates remain open.
+Fresh common clients on retained modern SDKs now also pass Simulator17.2:
+**Qt5 API 493/0/116, Qt6 API 486/0/99; each QML 50/0/0 and GL 4/0/0**.
+See the [new source/runtime bindings](docs/results/ios-modern-20261208.md)
+and the 16 reviewed ordinary-window captures recorded there. Historical producers
+remain separate; Android new-source qualification remains open.
 
 [Modern iOS recipes](docs/ios-examples.md), [Qt4 legacy recipes](docs/ios-qt4.md)
 and [legacy Qt5/Qt6 recipes](docs/ios-legacy-build.md) keep SDK and installed-client

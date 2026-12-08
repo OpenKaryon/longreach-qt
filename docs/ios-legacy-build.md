@@ -161,3 +161,8 @@ The [clean Qt6/iOS5.0 checkpoint](results/ios-qt6-ios50-clean-20261207.md)
 now binds a fresh complete selected SDK and eight current common apps to
 native API 500/0/86, QML 50/0/0 and GL 4/0/0. Available audio output PASS and
 absent input SKIP are separate; this is not a Qt6 WAV playback qualification.
+
+The [current-client Simulator17.2 regression](results/ios-modern-20261208.md)
+now passes Qt5 API 493/0/116 and Qt6 API 486/0/99, each QML 50/0/0 and GL 4/0/0.
+Both retained SDK identities, new source/binary/native records and 16 reviewed
+ordinary captures are bound explicitly; raw images/logs stay local.

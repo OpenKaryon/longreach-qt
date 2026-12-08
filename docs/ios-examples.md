@@ -212,3 +212,7 @@ The API suite and window-render suite report separate summaries.
 
 For the separate Qt6/original SDK5.0 experiment, see
 [Qt6 legacy GUI and the same eight common examples](ios-qt6-legacy-gui.md).
+
+The [shared-application controls](results/ios-common-regressions-20261207.md)
+record fresh Qt4/Qt5/Qt6 desktop clients, independent audio-direction checks and
+the remaining Android/iOS native qualification gates.

@@ -1,0 +1,1139 @@
+{
+  "schema_version": 1,
+  "record_id": "ios-20261207",
+  "source": {
+    "base_commit": "a1e8e7052409ab94fef0a61d5f328934a82ab093",
+    "contributors": 206,
+    "canonical_raw_contributor_map_sha256": "c7142c759a0610a167528d7bd0f86c66e42e74800f8efd856b3b8202b7523988",
+    "canonical_LF_contributor_map_sha256": "b349d66c41cdc1549f9931c2d2253db807630a75d2a453a545331253633495a6",
+    "map_encoding": "SHA256 of UTF-8 compact JSON object of relative_path:raw_file_sha256, sort_keys=True, separators comma/colon",
+    "base_git_blob_exact_matches": 203,
+    "explicit_CRLF_variants_of_base_Git_blobs": 2,
+    "source_overrides": [
+      {
+        "path": "tests/qt-selftest/checks_multimedia.cpp",
+        "recorded_bytes_sha256": "b5a17c3cef585e9b9f53e1bdd2246ae41784cb9f779c81027a4dcd4d03a72f48",
+        "LF_bytes_sha256": "b5a17c3cef585e9b9f53e1bdd2246ae41784cb9f779c81027a4dcd4d03a72f48"
+      }
+    ],
+    "scope": "Frozen common tests tree; producer is base plus explicit source override, not whole clean base commit"
+  },
+  "purpose": "Non-iOS common-app controls; no Android/iOS/device or Linux minimum-runtime qualification",
+  "native_environment": "Debian12 container, Xvfb 1280x1024x24, Mesa software GL, Noto CJK; software-only PulseAudio for additional audio controls",
+  "outcome_encoding": "named_outcomes_sha256 is UTF-8 compact sorted-key JSON of ordered status/name/detail objects, separators comma/colon, ensure_ascii=False",
+  "profiles": [
+    {
+      "generation": "qt4",
+      "sdk": {
+        "provider_image_id": "sha256:e7ac6a3e0b5fbf7dd93a806e5fef7f1d59dff7b62b8b3c326a2466de54ab6096",
+        "fresh_SDK": false,
+        "scope": "Retained installed SDK, fresh shared apps; no fresh Qt4 SDK claim",
+        "sdk_archive_sha256": null,
+        "reference": null
+      },
+      "client_build_request_sha256": "75ec5785aa5ed6735d0a9a7831d6e938f3050dfe9971198607410367f9404e93",
+      "client_driver_sha256": "7abb67789bd7d35b30ef23c12473c7871e5d4451876c02417bce823f445e7ca0",
+      "compile_log_sha256": "bf517e64f89d8184295847eba8ec7d822e3200f4158c8cc790cff756938fbfc9",
+      "runtime_image_id": "sha256:77be581447037d34cbfcda172ac973bcdc9fb52e34032ff06450867be08e286f",
+      "runtime_packages_sha256": "e285293f3010058ef925256d2460e5f0f32e129a947a8f0e7b7497aa246a67a3",
+      "engine_started_utc": "2026-12-08T00:06:52.0711371Z",
+      "engine_finished_utc": "2026-12-08T00:07:01.748094985Z",
+      "container_overall_exit": 0,
+      "ordinary_eight_app_totals": {
+        "PASS": 396,
+        "FAIL": 0,
+        "SKIP": 129
+      },
+      "actual_retained_executable_sha256": {
+        "widgets-gallery": "e0d47b8a3c39faa08f310b65048b487a19975c43e9d56c8d807268c19eeb316c",
+        "smoke-runner": "969d220429c8accd5953934c8e9db3edbbf1b585a737cf583fcf449890867b38",
+        "quick-qml-gallery": "bd49f5e699d815bb2030886a3e19210e0181a11c32af9c471948f4cd06eebd44",
+        "qt-selftest": "c229df83f421a89d95a897eb053dd6e17edb74c76f9f454c4e3e4d6e985ef580",
+        "painting-lab": "4afc434015e620bfb79ee260190d3ec999fd85c9602907d83bb597e6cc5c5290",
+        "network-gui": "2e8022ab007db519d7c000a48acd06273b2a2b194fa083e688ce981f09b79ac2",
+        "multimedia-lab": "84c721b0aae75f5488d0668042eb0d526232e667c3ca0d3f217cfead7f2498ef",
+        "graphics-gallery": "a8f6a051cdeb4d7f7e2179136858c02da5d653974bdf66ef9b94b5d03ffe1f7d",
+        "gl-heavy-gallery": "8c6893d93796d9d6411d7332cbaee7abc05ec4c70079450a159d9d4936c87261"
+      },
+      "cases": [
+        {
+          "case": "qt-selftest",
+          "app": "qt-selftest",
+          "arguments": [
+            "--selftest"
+          ],
+          "exit": 0,
+          "counts": {
+            "PASS": 145,
+            "FAIL": 0,
+            "SKIP": 116
+          },
+          "Qt_compiled_and_runtime": "4.8.7",
+          "named_outcomes_sha256": "cacc4d23d79a7b559c2a09d83434e5769994de3ecf9c86d78e57cb4c15146877",
+          "stdout_sha256": "1856b7b2b22014d7f6371bd6e654adfab34ae6499838860737278df6d33d741b",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "audio_routes": []
+        },
+        {
+          "case": "widgets-gallery",
+          "app": "widgets-gallery",
+          "arguments": [
+            "--selftest"
+          ],
+          "exit": 0,
+          "counts": {
+            "PASS": 141,
+            "FAIL": 0,
+            "SKIP": 9
+          },
+          "Qt_compiled_and_runtime": "4.8.7",
+          "named_outcomes_sha256": "c0717f72a084bad90607938c4f986d5bc105b2b4c86df6830075380eca080000",
+          "stdout_sha256": "93bb556fc668df858d3c2539a01b840d6a544da9a82710138ed6fbb349ed1010",
+          "stderr_sha256": "0d946337b4ef53b028a0459f1f586bf88a5d5ec2645972a7c1a2d01ca0c43ac5",
+          "audio_routes": []
+        },
+        {
+          "case": "graphics-gallery",
+          "app": "graphics-gallery",
+          "arguments": [
+            "--selftest"
+          ],
+          "exit": 0,
+          "counts": {
+            "PASS": 32,
+            "FAIL": 0,
+            "SKIP": 0
+          },
+          "Qt_compiled_and_runtime": "4.8.7",
+          "named_outcomes_sha256": "45455161e4e8d0860d78514abd285daa3bc93f28a843326e9a027731620ab412",
+          "stdout_sha256": "b7bf6d456625a6f770796291274503d5db266d23188662236d754a424385bcb0",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "audio_routes": []
+        },
+        {
+          "case": "painting-lab",
+          "app": "painting-lab",
+          "arguments": [
+            "--selftest"
+          ],
+          "exit": 0,
+          "counts": {
+            "PASS": 17,
+            "FAIL": 0,
+            "SKIP": 0
+          },
+          "Qt_compiled_and_runtime": "4.8.7",
+          "named_outcomes_sha256": "8ff4e52134be6e34a3678f1ef4a65b5ffcf5c38f0fab4a12812ebfef8b8419b3",
+          "stdout_sha256": "631a51b279f6660d5fb4d66cad8ef81d59586753e3ee989ca9303a532bc351f1",
+          "stderr_sha256": "6aeae8775661cc0bdac73c3ee73b48004500f60d77c4ce4eae53bf09c54bf192",
+          "audio_routes": []
+        },
+        {
+          "case": "multimedia-lab",
+          "app": "multimedia-lab",
+          "arguments": [
+            "--selftest"
+          ],
+          "exit": 0,
+          "counts": {
+            "PASS": 9,
+            "FAIL": 0,
+            "SKIP": 3
+          },
+          "Qt_compiled_and_runtime": "4.8.7",
+          "named_outcomes_sha256": "1010bb93d507c95288349cb85013284ce3e54e6128d8615943fd6c6dcb998c9d",
+          "stdout_sha256": "5d904079c0c5f2af13b36f3dc2c5a45ffb803f003d8cb63db96905466e432e80",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "audio_routes": []
+        },
+        {
+          "case": "gl-heavy-gallery",
+          "app": "gl-heavy-gallery",
+          "arguments": [
+            "--selftest"
+          ],
+          "exit": 0,
+          "counts": {
+            "PASS": 14,
+            "FAIL": 0,
+            "SKIP": 0
+          },
+          "Qt_compiled_and_runtime": "4.8.7",
+          "named_outcomes_sha256": "1f94a30371169ed9659dda3bb1bf94b08aeb2a2754e2e739b5bae174b7ca6ec0",
+          "stdout_sha256": "76ea358a0bc8addc3c74ff42ffa6a56714b077e85b43d93da0bcf80ec21fca32",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "audio_routes": []
+        },
+        {
+          "case": "quick-qml-gallery",
+          "app": "quick-qml-gallery",
+          "arguments": [
+            "--selftest"
+          ],
+          "exit": 0,
+          "counts": {
+            "PASS": 32,
+            "FAIL": 0,
+            "SKIP": 0
+          },
+          "Qt_compiled_and_runtime": "4.8.7",
+          "named_outcomes_sha256": "f13f40d29ade08053f5f2b34ab81f9d63e703da9f3a638c46ec9a1d2e7c7ea50",
+          "stdout_sha256": "e654d80f80ddde6f9f8fa1a1b8867e8cf15b4f5aed47af384a3442c11fc571f3",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "audio_routes": []
+        },
+        {
+          "case": "network-gui",
+          "app": "network-gui",
+          "arguments": [
+            "--selftest"
+          ],
+          "exit": 0,
+          "counts": {
+            "PASS": 6,
+            "FAIL": 0,
+            "SKIP": 1
+          },
+          "Qt_compiled_and_runtime": "4.8.7",
+          "named_outcomes_sha256": "2b3b75a109972c7f86bf0b53759dda25fc469ceb443b933474a709b62c3c0147",
+          "stdout_sha256": "54a1935274d4aa57c3dedfd83e9c294b11f5144c80023661801138ccfe096a27",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "audio_routes": []
+        }
+      ],
+      "raw_result_archive_sha256": "47d23037ca86318836c273c3f6992da46e4356b065d1b85f2d115278ceececf0",
+      "result_rows_sha256": "d37b2df97e281f6de5f7f1a4707591199cb5f51be520c99d5e183c3f58eaa45b",
+      "frames": [
+        {
+          "relative_path": "./9751d08a50c24fcc81848ef36ee96d23/qml-gallery-compact.png",
+          "sha256": "5300ab2cfff8b01a26b85151a6422d759ae60c62685ff055a84726d52d1e20d1",
+          "bytes": 21041
+        },
+        {
+          "relative_path": "./9751d08a50c24fcc81848ef36ee96d23/qml-gallery-pages.png",
+          "sha256": "67ba13fc5348667e925fea767e2b5318bdd3355373aa5263d65b4e1f7d3a6d7a",
+          "bytes": 105782
+        },
+        {
+          "relative_path": "./9751d08a50c24fcc81848ef36ee96d23/qml-page-10.png",
+          "sha256": "16ba30b3e2912112c7c910e93e0ab49b9878355d3bd9055d96cccfcd97d63347",
+          "bytes": 63573
+        },
+        {
+          "relative_path": "./9751d08a50c24fcc81848ef36ee96d23/qml-page-07.png",
+          "sha256": "07f3acb7f5d37071eb92e5cde64d5fa118c972cdcf56ff7b7cc629bc1064e9c6",
+          "bytes": 64006
+        },
+        {
+          "relative_path": "./9751d08a50c24fcc81848ef36ee96d23/qml-page-00.png",
+          "sha256": "67424fb4b9346a27a82b4d4791da4a28215f580134466d2c924d81dbe1073c1c",
+          "bytes": 59020
+        },
+        {
+          "relative_path": "./783260ea26ee4099a2f53c0b26cf3da8/gl-gallery-frame.png",
+          "sha256": "221df670abb6f814049260c8c1d8ffd5d3e970344061f2c0c716c2875d327b12",
+          "bytes": 14878
+        },
+        {
+          "relative_path": "./e9b99588876a4969a8bca976b2581bd3/multimedia-lab-pages.png",
+          "sha256": "e6381a4876a74d471146356794be368469f8f7b7a21e06718ed6c7bec9daffa2",
+          "bytes": 18948
+        },
+        {
+          "relative_path": "./a45340590ff349acae52e3de507c0efe/painting-lab-pages.png",
+          "sha256": "98ce8088d0769860f182060ee53fce746e46361d9654d92db0afd65a15aca467",
+          "bytes": 28108
+        },
+        {
+          "relative_path": "./a45340590ff349acae52e3de507c0efe/painting-preview.png",
+          "sha256": "53d7cc584586a004a7bec28c50482fc463438b4837708be9193c75f104a863dd",
+          "bytes": 10373
+        },
+        {
+          "relative_path": "./a45340590ff349acae52e3de507c0efe/painting-preview-dialog.png",
+          "sha256": "a0822b425c661a5e887bed23adaaf3f8989227359c0ccb644457cbe6b9e5c0dd",
+          "bytes": 16517
+        },
+        {
+          "relative_path": "./39c5c0c7a8254bc28bb8702fe40e1353/graphics-shaped-window.png",
+          "sha256": "a151190ec5cd762c8c00dbcadb74daf292907f48b9f2609f1156d8cd28e7804e",
+          "bytes": 36382
+        },
+        {
+          "relative_path": "./39c5c0c7a8254bc28bb8702fe40e1353/graphics-gallery-pages.png",
+          "sha256": "6cb10b66efe5465b6c6e88c420ad8ba75c042d81bb9e5f2d2f9cf57e621fc6be",
+          "bytes": 44424
+        },
+        {
+          "relative_path": "./5a0743cb37e3411685e1d71960e94320/widgets-gallery-compact.png",
+          "sha256": "423882c7d7f6813972590a025ce25f927b0ff3b31a7d97c928dd51d20b8d3053",
+          "bytes": 16290
+        },
+        {
+          "relative_path": "./5a0743cb37e3411685e1d71960e94320/widgets-gallery-pages.png",
+          "sha256": "6a4c450efb210f6c2977cf5c8a498381dcb0d32280b1c375f70f84d5e2cccdaa",
+          "bytes": 231871
+        }
+      ]
+    },
+    {
+      "generation": "qt5",
+      "sdk": {
+        "provider_image_id": "sha256:d593642e44de773ca20173730383cf019f9874bed7337e65b4bf2c13d7e06d86",
+        "fresh_SDK": true,
+        "scope": "Fresh Qt5 SDK from the common recipe; old image supplies only compiler/sysroot",
+        "sdk_archive_sha256": "95f32cad360e7b448d6550b554d98716de545e0e59b4e5b90262ab38eba6dd3c",
+        "reference": "qt5-qt3d-shader-ownership-20261207.json"
+      },
+      "client_build_request_sha256": "ca5294de7054b6d4409f7cae50d59872ca591a362188625e016d63f5165d6626",
+      "client_driver_sha256": "51714a973cd83729aa9e4eb11f79f92a9f18cbe0fb89214db75c4d839090933a",
+      "compile_log_sha256": "5c20ddc78d198c3a0e7d7ca49a3feb726bba83d0945e3b61a7e46527f2b21ac4",
+      "runtime_image_id": "sha256:73f6e8d8764d30b994ecd59011e82d6a98acad493dfc538a13f38b464ce0f400",
+      "runtime_packages_sha256": "0235e267383a7b4c5f37c5d4ff1a42dc936a53153dc4d77054ef99e8c54c8ca4",
+      "engine_started_utc": "2026-12-07T23:55:34.384644315Z",
+      "engine_finished_utc": "2026-12-07T23:56:19.005083468Z",
+      "container_overall_exit": 0,
+      "ordinary_eight_app_totals": {
+        "PASS": 546,
+        "FAIL": 0,
+        "SKIP": 86
+      },
+      "actual_retained_executable_sha256": {
+        "widgets-gallery": "e03af96adc4e9a454e4d70d5ea1e26d38406928cebe0a44a93d3c416acc16598",
+        "quick-qml-gallery": "94a4bdca11f6f43b5975860257be09a1f30e25a2c94fe1d9a2f90c706872c616",
+        "qt-selftest": "70c9fb68b50566e6bd3f53e60112f3f8a8d8dc9dc9a4e0890a90e1ae90732e2e",
+        "painting-lab": "3ca83a42ce843611fc6c8bf5cc277c78f577ffcc329388db629362dc7c66cc6e",
+        "network-gui": "6026fef34708979295523c600e38990060a945f1bd787e77432c5809957470bd",
+        "multimedia-lab": "2ca7e48c5a576e83eed4c947d0ce4c2d29849540c839e8e5b552960f7268de0f",
+        "graphics-gallery": "0e5e91363c16cb1c9b6c085b2d026bd9dec2c8be3f7cb2365bda915ab28e71ed",
+        "gl-heavy-gallery": "d11d72faaacb5c390212cb10efd36a2c96f2db976120408034dcbac1646418e5",
+        "audio-route-probe": "cd2dfd59d95227e4297321e49e36c67a5bb4655855744d15f1644a795e5e6804"
+      },
+      "cases": [
+        {
+          "case": "qt-selftest",
+          "app": "qt-selftest",
+          "arguments": [
+            "--selftest"
+          ],
+          "exit": 0,
+          "counts": {
+            "PASS": 312,
+            "FAIL": 0,
+            "SKIP": 62
+          },
+          "Qt_compiled_and_runtime": "5.15.19",
+          "named_outcomes_sha256": "90fb5b9bf21995b6655f11d392754b9f867f8a3a4ac78e03a3b08c6f224f055d",
+          "stdout_sha256": "3de6d16af3977f25e7045b379829397de9c114de8ee8fe27ed6c959471b03aae",
+          "stderr_sha256": "0deccf574f52a1e1a663d026e21e2c57ed1be26ce32ee2f2d9606a3f19628107",
+          "audio_routes": [
+            "input=0 output=0"
+          ]
+        },
+        {
+          "case": "widgets-gallery",
+          "app": "widgets-gallery",
+          "arguments": [
+            "--selftest"
+          ],
+          "exit": 0,
+          "counts": {
+            "PASS": 91,
+            "FAIL": 0,
+            "SKIP": 5
+          },
+          "Qt_compiled_and_runtime": "5.15.19",
+          "named_outcomes_sha256": "d01a1f0335d5d118e5589c7ca4da03e3669a3afe7959cf0ef47d8130e017dfd8",
+          "stdout_sha256": "98fd2696dbfe928bec08fe9d1e2ca84757c585d0a3135402bec30f935763eed2",
+          "stderr_sha256": "5c8d6b820c1c8ebb5120c19e024ea05ed74c0f808099d475a3720eac3e69a09d",
+          "audio_routes": []
+        },
+        {
+          "case": "graphics-gallery",
+          "app": "graphics-gallery",
+          "arguments": [
+            "--selftest"
+          ],
+          "exit": 0,
+          "counts": {
+            "PASS": 32,
+            "FAIL": 0,
+            "SKIP": 0
+          },
+          "Qt_compiled_and_runtime": "5.15.19",
+          "named_outcomes_sha256": "45455161e4e8d0860d78514abd285daa3bc93f28a843326e9a027731620ab412",
+          "stdout_sha256": "bc98e1555f742e3bddf66529478ca72c593831b6cd3565ab329607e123dc00ca",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "audio_routes": []
+        },
+        {
+          "case": "painting-lab",
+          "app": "painting-lab",
+          "arguments": [
+            "--selftest"
+          ],
+          "exit": 0,
+          "counts": {
+            "PASS": 17,
+            "FAIL": 0,
+            "SKIP": 0
+          },
+          "Qt_compiled_and_runtime": "5.15.19",
+          "named_outcomes_sha256": "8ff4e52134be6e34a3678f1ef4a65b5ffcf5c38f0fab4a12812ebfef8b8419b3",
+          "stdout_sha256": "a39f8d6563c7c43789f1cac3e8e01b3e7372752cf93f6caac75e8bd1b7966225",
+          "stderr_sha256": "6aeae8775661cc0bdac73c3ee73b48004500f60d77c4ce4eae53bf09c54bf192",
+          "audio_routes": []
+        },
+        {
+          "case": "multimedia-lab",
+          "app": "multimedia-lab",
+          "arguments": [
+            "--selftest"
+          ],
+          "exit": 0,
+          "counts": {
+            "PASS": 3,
+            "FAIL": 0,
+            "SKIP": 1
+          },
+          "Qt_compiled_and_runtime": "5.15.19",
+          "named_outcomes_sha256": "9f463f4f0d12bca3c22d1d62ba38ec2c7c77f71902c9bb0842159ff1b98faad9",
+          "stdout_sha256": "90c4dd8372a0e3daf7b06ba01dd62bb5f322fb0f613329be0cc6f151e0f4bad7",
+          "stderr_sha256": "f60dea4053df4cb1d0b443438f967aed0ad0063911297aea737924c98afd61c0",
+          "audio_routes": []
+        },
+        {
+          "case": "gl-heavy-gallery",
+          "app": "gl-heavy-gallery",
+          "arguments": [
+            "--selftest"
+          ],
+          "exit": 0,
+          "counts": {
+            "PASS": 53,
+            "FAIL": 0,
+            "SKIP": 6
+          },
+          "Qt_compiled_and_runtime": "5.15.19",
+          "named_outcomes_sha256": "d7b82a61464ebd332e57a883706884d6c18ff7287ae2cb413c918a68e5023f29",
+          "stdout_sha256": "bcabf9d7434275e301979d9d16418c30822bb1608a8ce64b5bf11cbf82ac311e",
+          "stderr_sha256": "81500859bc0e0963539d84af887fdb93bedfdb1e484e8f8907d4f812e4ee6af5",
+          "audio_routes": []
+        },
+        {
+          "case": "quick-qml-gallery",
+          "app": "quick-qml-gallery",
+          "arguments": [
+            "--selftest"
+          ],
+          "exit": 0,
+          "counts": {
+            "PASS": 31,
+            "FAIL": 0,
+            "SKIP": 12
+          },
+          "Qt_compiled_and_runtime": "5.15.19",
+          "named_outcomes_sha256": "9a1b544e7d29c87919267ccb3a98682cb52ca0e3f6863aef97be27713a62c4e5",
+          "stdout_sha256": "2d80ae5a44156f3fc69db3029521d0a89939190ce7a25ca0d3b1372c66c72cfb",
+          "stderr_sha256": "3e4af1450cd06596baa964695056ba4c596a017ccab9589c4c0d6966058435c4",
+          "audio_routes": []
+        },
+        {
+          "case": "network-gui",
+          "app": "network-gui",
+          "arguments": [
+            "--selftest"
+          ],
+          "exit": 0,
+          "counts": {
+            "PASS": 7,
+            "FAIL": 0,
+            "SKIP": 0
+          },
+          "Qt_compiled_and_runtime": "5.15.19",
+          "named_outcomes_sha256": "4001b2c9ce523dc0b8d4b02ab264657a221e54f508fe50f6a3c6741537d03b82",
+          "stdout_sha256": "c49f9dd188d1e0cbb93aa32ca883311afa4db13c077f855aaf63499030c40611",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "audio_routes": []
+        },
+        {
+          "case": "quick-qml-gallery-render",
+          "app": "quick-qml-gallery",
+          "arguments": [
+            "--gallery-selftest"
+          ],
+          "exit": 0,
+          "counts": {
+            "PASS": 50,
+            "FAIL": 0,
+            "SKIP": 0
+          },
+          "Qt_compiled_and_runtime": "5.15.19",
+          "named_outcomes_sha256": "597fdfdcc1871256645bcc136fa4476cc9b2c8eeace2f394ec89220f81b42a45",
+          "stdout_sha256": "710b4940ffe5cf47c2525c0c738ca1ce383a7094c8554fda02e28d3c1b2d9fd8",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "audio_routes": []
+        },
+        {
+          "case": "gl-heavy-gallery-render",
+          "app": "gl-heavy-gallery",
+          "arguments": [
+            "--gallery-selftest"
+          ],
+          "exit": 0,
+          "counts": {
+            "PASS": 4,
+            "FAIL": 0,
+            "SKIP": 0
+          },
+          "Qt_compiled_and_runtime": "5.15.19",
+          "named_outcomes_sha256": "306dceafe7a01808f892bcc5e34f98a3ee1cce2f14aea6ed8f764b3174514cd2",
+          "stdout_sha256": "c44d609b984348562bb98b2e31e5618ee36380d2c24a39e26c9ab219bca0d3f7",
+          "stderr_sha256": "7590a575b6d143677196cd9c46dd944c92ab5e0faad1f3aa3903bb3103d9bc46",
+          "audio_routes": []
+        },
+        {
+          "case": "audio-no-server",
+          "app": "audio-route-probe",
+          "arguments": [],
+          "exit": 0,
+          "counts": {
+            "PASS": 4,
+            "FAIL": 0,
+            "SKIP": 2
+          },
+          "Qt_compiled_and_runtime": "5.15.19",
+          "named_outcomes_sha256": "9be72d13253a738402b7ef5a071c102ecffd42bdc1bd07c120f8fe6a9190c012",
+          "stdout_sha256": "b60cee3547472030159e1b7de8328775538d521bcb6214be9b7a57f7a0c0ceb8",
+          "stderr_sha256": "e470c0f4875cee7a63a435d27e65d01f377e8ab6680df1ed369df0337509f221",
+          "audio_routes": [
+            "input=0 output=0"
+          ]
+        },
+        {
+          "case": "audio-null-sink",
+          "app": "audio-route-probe",
+          "arguments": [],
+          "exit": 0,
+          "counts": {
+            "PASS": 6,
+            "FAIL": 0,
+            "SKIP": 0
+          },
+          "Qt_compiled_and_runtime": "5.15.19",
+          "named_outcomes_sha256": "afd30ea6c750efb46b7a21573bb1bea2488072346eaaef12726a9df39f7c4c88",
+          "stdout_sha256": "d6397a525262145e7066c131fb6a6b2df252ad5ab4ec7efb6d068987f65c500d",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "audio_routes": [
+            "input=1 output=1"
+          ]
+        },
+        {
+          "case": "multimedia-playback-null-sink",
+          "app": "multimedia-lab",
+          "arguments": [
+            "--selftest-playback"
+          ],
+          "exit": 0,
+          "counts": {
+            "PASS": 12,
+            "FAIL": 0,
+            "SKIP": 0
+          },
+          "Qt_compiled_and_runtime": "5.15.19",
+          "named_outcomes_sha256": "5b481e4534f08d05f51b079162f7774179dae068fa9bd5204e3b177dd96de53d",
+          "stdout_sha256": "b905e4dae3125d6d077db62f956829039937b8a990de848618a798c2067df69e",
+          "stderr_sha256": "49563f7392f896156268479d20782606eb9150c4f9ce4eaa4b5e2eed502ee445",
+          "audio_routes": []
+        },
+        {
+          "case": "audio-pipe-source",
+          "app": "audio-route-probe",
+          "arguments": [],
+          "exit": 0,
+          "counts": {
+            "PASS": 5,
+            "FAIL": 0,
+            "SKIP": 1
+          },
+          "Qt_compiled_and_runtime": "5.15.19",
+          "named_outcomes_sha256": "e232037da24e7d731f6a1a34dbfecc4464217776ce7945d6f17045ea1473529e",
+          "stdout_sha256": "817dfbefb897b5a877385ed6adb784482a4f8881f1d0f731c0212c44bea51b4b",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "audio_routes": [
+            "input=1 output=0"
+          ]
+        }
+      ],
+      "raw_result_archive_sha256": "8e53340726c150f1b704179fe90085a18a94843feaf92da879e82bab105aa418",
+      "result_rows_sha256": "1cec4ba77203db06ba1a31764656114cd5f210b42aeb8a2d21f1eb31c548a9fc",
+      "frames": [
+        {
+          "relative_path": "./54a2257a30be45e18315114d70f5d01c/gl-qt3d.png",
+          "sha256": "ab7bf1bf765ca030471c381e42f81b9fde582965c3be32760035c9f495375433",
+          "bytes": 50346
+        },
+        {
+          "relative_path": "./54a2257a30be45e18315114d70f5d01c/gl-bars-return.png",
+          "sha256": "64ca0285d53f66c37be3b44205acbd3288742199d17c2ec5fd29515dbbff3edc",
+          "bytes": 17844
+        },
+        {
+          "relative_path": "./54a2257a30be45e18315114d70f5d01c/gl-scatter.png",
+          "sha256": "e2a8433205ab3409c34d6f2d0c4fa96a5494feb634fd44d86224d92c7b2afbf6",
+          "bytes": 13411
+        },
+        {
+          "relative_path": "./54a2257a30be45e18315114d70f5d01c/gl-bars.png",
+          "sha256": "64ca0285d53f66c37be3b44205acbd3288742199d17c2ec5fd29515dbbff3edc",
+          "bytes": 17844
+        },
+        {
+          "relative_path": "./77f7cddd5cda445cb851fb399858e92a/quick-gallery-13.png",
+          "sha256": "e05aaa51e78e767164555011323253fb8e80b4635118f82352cd8e30ccd870c2",
+          "bytes": 37205
+        },
+        {
+          "relative_path": "./77f7cddd5cda445cb851fb399858e92a/quick-gallery-12.png",
+          "sha256": "a36ed7c7eef0090d11e1b9a53810bf670b0f8f06e8e933990582115fd0fdb28e",
+          "bytes": 41033
+        },
+        {
+          "relative_path": "./77f7cddd5cda445cb851fb399858e92a/quick-gallery-11.png",
+          "sha256": "9188e7a7a517d1993cb125c1c658b8986b346edc19c8073ed2d1f2935f4477f3",
+          "bytes": 32018
+        },
+        {
+          "relative_path": "./77f7cddd5cda445cb851fb399858e92a/quick-gallery-10.png",
+          "sha256": "1d48370730265b8c4df387bf0e4747683d1e2e44dcf8c06b8d04db349ce317cc",
+          "bytes": 54069
+        },
+        {
+          "relative_path": "./77f7cddd5cda445cb851fb399858e92a/quick-gallery-09.png",
+          "sha256": "5512e49fef9ce1d468cc2b9c971b13c3c20dda1b5dc9d3f72d100b93dc86144d",
+          "bytes": 81255
+        },
+        {
+          "relative_path": "./77f7cddd5cda445cb851fb399858e92a/quick-gallery-08.png",
+          "sha256": "2995d4b633c48ccdf83cf1a606b6b726a68623590f0794b756bb280f5b49487f",
+          "bytes": 126583
+        },
+        {
+          "relative_path": "./77f7cddd5cda445cb851fb399858e92a/quick-gallery-07.png",
+          "sha256": "924bfb35853f6178cc81331688d5ba9d9cb3868af50a98fc57830a403b5bf67b",
+          "bytes": 86440
+        },
+        {
+          "relative_path": "./77f7cddd5cda445cb851fb399858e92a/quick-gallery-06.png",
+          "sha256": "c5b9dcc9d77e0140ed4a2ab0318d5ccc14454eeff6221ee4e6f57b0354a2ddb2",
+          "bytes": 102185
+        },
+        {
+          "relative_path": "./77f7cddd5cda445cb851fb399858e92a/quick-gallery-05.png",
+          "sha256": "a40bfd2cc680cbb95fd4a5a716a0c454f139e8e6ab3517ec6ecba27f0d9a08ce",
+          "bytes": 78658
+        },
+        {
+          "relative_path": "./77f7cddd5cda445cb851fb399858e92a/quick-gallery-04.png",
+          "sha256": "7514cb3d3ead7397c1d992ae639a187c1b8484d79d135d14d9d3b5d067600d9e",
+          "bytes": 59196
+        },
+        {
+          "relative_path": "./77f7cddd5cda445cb851fb399858e92a/quick-gallery-03.png",
+          "sha256": "c63da4be59c887b3d95f8f3971821b534f3c7a60640c1c79be50a48e30ddaa1f",
+          "bytes": 71710
+        },
+        {
+          "relative_path": "./77f7cddd5cda445cb851fb399858e92a/quick-gallery-02.png",
+          "sha256": "33abfc379bfc8453d28b188b167d6f30bedfc427bb643b6bab857d83881e4299",
+          "bytes": 49536
+        },
+        {
+          "relative_path": "./77f7cddd5cda445cb851fb399858e92a/quick-gallery-01.png",
+          "sha256": "3bdf1b6434013ebee5ce7d5a1baf2015689ddf9b1c854ab8dc0c638899d5d5dc",
+          "bytes": 82847
+        },
+        {
+          "relative_path": "./77f7cddd5cda445cb851fb399858e92a/quick-gallery.png",
+          "sha256": "b850163ebf38b0c437b2a7447a2dde038b36f82656db57da1c78b14148ba981e",
+          "bytes": 45181
+        },
+        {
+          "relative_path": "./3de26a9b5447442f8f8c5e78dba270d3/painting-lab-pages.png",
+          "sha256": "902e7765b30f076121b2a522a019e3c8112b5fa1bcee2029ddaf8d318980bc9e",
+          "bytes": 24672
+        },
+        {
+          "relative_path": "./3de26a9b5447442f8f8c5e78dba270d3/painting-preview.png",
+          "sha256": "e4001b4eca35350af8a6c72eba26dc1bd292f42af25f7ab5c4412c48d3d956fa",
+          "bytes": 8642
+        },
+        {
+          "relative_path": "./3de26a9b5447442f8f8c5e78dba270d3/painting-preview-dialog.png",
+          "sha256": "8a3040f8019bf1c1898ad89b6bbcca064e8adab22cea95f8158a11f1330c6901",
+          "bytes": 18889
+        },
+        {
+          "relative_path": "./4c8b8faa74154877a8ccc6ff30e1cd9b/graphics-shaped-window.png",
+          "sha256": "3f61d192c8cf32415866763d34a22d30e112e14eed9bf68318750b929add846e",
+          "bytes": 36686
+        },
+        {
+          "relative_path": "./4c8b8faa74154877a8ccc6ff30e1cd9b/graphics-gallery-pages.png",
+          "sha256": "251468c8dd8ad218f98949b242f7eab9bd982bc304a241e84425b4d8753204dd",
+          "bytes": 39670
+        },
+        {
+          "relative_path": "./8f014f3ee7dc4a54bc6c2ec8cb78bd39/widgets-gallery-compact.png",
+          "sha256": "8db71c0c5d760639ef235457e3f254964e1100a297b7553aa82d5c87dab4c3ac",
+          "bytes": 15756
+        },
+        {
+          "relative_path": "./8f014f3ee7dc4a54bc6c2ec8cb78bd39/widgets-gallery-pages.png",
+          "sha256": "7e3df3c1b703e24d47d5ff88b89a781522fed3a6a6157693e2ad65359bae331c",
+          "bytes": 197612
+        }
+      ]
+    },
+    {
+      "generation": "qt6",
+      "sdk": {
+        "provider_image_id": "sha256:ba9b36bbb5a3225cdf9db2e56a631c0be72f898ecab7fc3a2aa499cab05b7788",
+        "fresh_SDK": false,
+        "scope": "Retained installed SDK, fresh shared apps; no fresh Qt6 SDK claim",
+        "sdk_archive_sha256": null,
+        "reference": null
+      },
+      "client_build_request_sha256": "121b059bf7f3976e21698e29e972e0d5cb1d4df71d6fdbcc8ca8820478a0b5b9",
+      "client_driver_sha256": "fdeeccf536085459802525eb49269a7c529c218927a16d9d5e36c79f4bfcd6c3",
+      "compile_log_sha256": "487f4d9478cee6b00b17992daa337037cc213fa762ad891be64f782bf55d0135",
+      "runtime_image_id": "sha256:77be581447037d34cbfcda172ac973bcdc9fb52e34032ff06450867be08e286f",
+      "runtime_packages_sha256": "e285293f3010058ef925256d2460e5f0f32e129a947a8f0e7b7497aa246a67a3",
+      "engine_started_utc": "2026-12-08T00:03:34.428215018Z",
+      "engine_finished_utc": "2026-12-08T00:04:17.172179812Z",
+      "container_overall_exit": 1,
+      "ordinary_eight_app_totals": {
+        "PASS": 561,
+        "FAIL": 0,
+        "SKIP": 52
+      },
+      "actual_retained_executable_sha256": {
+        "widgets-gallery": "e7ce6c5661c82eedb86cf06e8976de48a7a2202986efe3756c31cd0e46e19308",
+        "quick-qml-gallery": "33d65df253047ce81c2bf8bfbfd6c300ccbd7bd48482bcde7adbf314abe98021",
+        "qt-selftest": "8265a45dcbbafeb8be741a25c85c45a5dbfa83c52475b79c543351e7b7ff6e4c",
+        "painting-lab": "8ff4fb687066bb17951ebc1999665bf4be63cdf45e763850758294a6a8552f76",
+        "network-gui": "7b0a26224bfbbaee5b33b1eb8ad1eec1ffb5a14492e86c307860b76555a758e4",
+        "multimedia-lab": "bc235a9a195b72fa2ee27d69dd3086b20da8083167b35302a4554fb48ccb5c93",
+        "graphics-gallery": "d38fb7226991925c5c742216c8ff4a2e004962dd875d3f6790376b7145165407",
+        "gl-heavy-gallery": "ff904d8e70bb67cc5e7944f9041643e6ed692be4a00f8c95e66ac8391ed868cf",
+        "audio-route-probe": "bacb83f715a43c24506ca82ff9dab0ff775594fe5ee1655aeb3a7f9d8b9da42c"
+      },
+      "cases": [
+        {
+          "case": "qt-selftest",
+          "app": "qt-selftest",
+          "arguments": [
+            "--selftest"
+          ],
+          "exit": 0,
+          "counts": {
+            "PASS": 314,
+            "FAIL": 0,
+            "SKIP": 39
+          },
+          "Qt_compiled_and_runtime": "6.8.5",
+          "named_outcomes_sha256": "42722d09bd74f2e80277f9bd3a03d490486939a434bf9795135e16c83b5de7b8",
+          "stdout_sha256": "36403e89b61fd9b86970e67cff68c38a1377689baad5d15d694111b80bcbae3f",
+          "stderr_sha256": "fba6a8bba43b04597625ab927672dfc52ed5bce58aeec12a7309412a4826002b",
+          "audio_routes": [
+            "input=0 output=0"
+          ]
+        },
+        {
+          "case": "widgets-gallery",
+          "app": "widgets-gallery",
+          "arguments": [
+            "--selftest"
+          ],
+          "exit": 0,
+          "counts": {
+            "PASS": 92,
+            "FAIL": 0,
+            "SKIP": 4
+          },
+          "Qt_compiled_and_runtime": "6.8.5",
+          "named_outcomes_sha256": "5e2fa93552708cd47a2492feca21bc58d492a58290c8b6db4b380236ab7efa9f",
+          "stdout_sha256": "dd2f32b1ff60e05eae345c21f114614c3a4bf2f7d6dc7d00a3368a64d0bd33c8",
+          "stderr_sha256": "9fa2dac544d9244fa9bcdfd72f8c1c07bc731d3682303bef8703248915562b07",
+          "audio_routes": []
+        },
+        {
+          "case": "graphics-gallery",
+          "app": "graphics-gallery",
+          "arguments": [
+            "--selftest"
+          ],
+          "exit": 0,
+          "counts": {
+            "PASS": 32,
+            "FAIL": 0,
+            "SKIP": 0
+          },
+          "Qt_compiled_and_runtime": "6.8.5",
+          "named_outcomes_sha256": "45455161e4e8d0860d78514abd285daa3bc93f28a843326e9a027731620ab412",
+          "stdout_sha256": "27cb5565e8ac6764d19b04bf636f1eab0750a6bae0e6fb0b15b2c9028f953224",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "audio_routes": []
+        },
+        {
+          "case": "painting-lab",
+          "app": "painting-lab",
+          "arguments": [
+            "--selftest"
+          ],
+          "exit": 0,
+          "counts": {
+            "PASS": 17,
+            "FAIL": 0,
+            "SKIP": 0
+          },
+          "Qt_compiled_and_runtime": "6.8.5",
+          "named_outcomes_sha256": "8ff4e52134be6e34a3678f1ef4a65b5ffcf5c38f0fab4a12812ebfef8b8419b3",
+          "stdout_sha256": "58dc153204dbf0286efb6fa3c4d5bee492cf44aeaa091cd298386d86a8073d41",
+          "stderr_sha256": "3ff07c1997be151616c628d800c4e9ed7049e2f0c917b652e6a9c9012975a221",
+          "audio_routes": []
+        },
+        {
+          "case": "multimedia-lab",
+          "app": "multimedia-lab",
+          "arguments": [
+            "--selftest"
+          ],
+          "exit": 0,
+          "counts": {
+            "PASS": 3,
+            "FAIL": 0,
+            "SKIP": 1
+          },
+          "Qt_compiled_and_runtime": "6.8.5",
+          "named_outcomes_sha256": "9f463f4f0d12bca3c22d1d62ba38ec2c7c77f71902c9bb0842159ff1b98faad9",
+          "stdout_sha256": "5cf68c5ff8e85daa025604206ff2939278724812d2aa35712feaafac4650cace",
+          "stderr_sha256": "83bfb89f5e9cbc511eed38841c293517ef356bcbbb40a4943ad2f920325793f5",
+          "audio_routes": []
+        },
+        {
+          "case": "gl-heavy-gallery",
+          "app": "gl-heavy-gallery",
+          "arguments": [
+            "--selftest"
+          ],
+          "exit": 0,
+          "counts": {
+            "PASS": 55,
+            "FAIL": 0,
+            "SKIP": 4
+          },
+          "Qt_compiled_and_runtime": "6.8.5",
+          "named_outcomes_sha256": "dc216331ab7e64a63cfdcf5b883f344711592702d63ddea0079bdeb4e44ed536",
+          "stdout_sha256": "751199b0e7a960bc00b03569ae7eee405aef87dbb594c24ec3b110c1a310da32",
+          "stderr_sha256": "81500859bc0e0963539d84af887fdb93bedfdb1e484e8f8907d4f812e4ee6af5",
+          "audio_routes": []
+        },
+        {
+          "case": "quick-qml-gallery",
+          "app": "quick-qml-gallery",
+          "arguments": [
+            "--selftest"
+          ],
+          "exit": 0,
+          "counts": {
+            "PASS": 41,
+            "FAIL": 0,
+            "SKIP": 4
+          },
+          "Qt_compiled_and_runtime": "6.8.5",
+          "named_outcomes_sha256": "be32869100a6fbec8a3d12a85c5b1717cebb3828acd9453bd520fbbf6d47ef76",
+          "stdout_sha256": "546a93e0f89c4c8629158f3763087cf0184fd0b0a10870fad957b4dadee77779",
+          "stderr_sha256": "04b8d95ca1847b2fe3d20fb885ccf4b2209cec3ee3a8f3d666780dd11d97dfb3",
+          "audio_routes": []
+        },
+        {
+          "case": "network-gui",
+          "app": "network-gui",
+          "arguments": [
+            "--selftest"
+          ],
+          "exit": 0,
+          "counts": {
+            "PASS": 7,
+            "FAIL": 0,
+            "SKIP": 0
+          },
+          "Qt_compiled_and_runtime": "6.8.5",
+          "named_outcomes_sha256": "4001b2c9ce523dc0b8d4b02ab264657a221e54f508fe50f6a3c6741537d03b82",
+          "stdout_sha256": "5dd612fb40eac2e161b532e5a3cbe37d39ae52d414f5d4dcb38e0222e72a98cf",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "audio_routes": []
+        },
+        {
+          "case": "quick-qml-gallery-render",
+          "app": "quick-qml-gallery",
+          "arguments": [
+            "--gallery-selftest"
+          ],
+          "exit": 0,
+          "counts": {
+            "PASS": 50,
+            "FAIL": 0,
+            "SKIP": 0
+          },
+          "Qt_compiled_and_runtime": "6.8.5",
+          "named_outcomes_sha256": "597fdfdcc1871256645bcc136fa4476cc9b2c8eeace2f394ec89220f81b42a45",
+          "stdout_sha256": "7945d62828a5834a9cec6854fb0e22919424274a3f15cd412550d1f1d4b6c2b4",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "audio_routes": []
+        },
+        {
+          "case": "gl-heavy-gallery-render",
+          "app": "gl-heavy-gallery",
+          "arguments": [
+            "--gallery-selftest"
+          ],
+          "exit": 0,
+          "counts": {
+            "PASS": 4,
+            "FAIL": 0,
+            "SKIP": 0
+          },
+          "Qt_compiled_and_runtime": "6.8.5",
+          "named_outcomes_sha256": "306dceafe7a01808f892bcc5e34f98a3ee1cce2f14aea6ed8f764b3174514cd2",
+          "stdout_sha256": "10d86126e140d7eae5ac44fe70444845be7c7d05712637f2340a48e729fcd2a9",
+          "stderr_sha256": "f775c2287da9ff3d4d21196e94eac40a1b929f92e5d53b96cb0381fd90e1e40a",
+          "audio_routes": []
+        },
+        {
+          "case": "audio-no-server",
+          "app": "audio-route-probe",
+          "arguments": [],
+          "exit": 0,
+          "counts": {
+            "PASS": 4,
+            "FAIL": 0,
+            "SKIP": 2
+          },
+          "Qt_compiled_and_runtime": "6.8.5",
+          "named_outcomes_sha256": "9be72d13253a738402b7ef5a071c102ecffd42bdc1bd07c120f8fe6a9190c012",
+          "stdout_sha256": "3fd7ba03eb2bfc0583272f3fe8225a60207412ddd6e9312217b3476e7989c295",
+          "stderr_sha256": "ce1ad4fd6673cf8a0e71ea911b812a5da220c439a3f7da25c1e3334fdab7c461",
+          "audio_routes": [
+            "input=0 output=0"
+          ]
+        },
+        {
+          "case": "audio-null-sink",
+          "app": "audio-route-probe",
+          "arguments": [],
+          "exit": 0,
+          "counts": {
+            "PASS": 4,
+            "FAIL": 0,
+            "SKIP": 2
+          },
+          "Qt_compiled_and_runtime": "6.8.5",
+          "named_outcomes_sha256": "9be72d13253a738402b7ef5a071c102ecffd42bdc1bd07c120f8fe6a9190c012",
+          "stdout_sha256": "3fd7ba03eb2bfc0583272f3fe8225a60207412ddd6e9312217b3476e7989c295",
+          "stderr_sha256": "ce1ad4fd6673cf8a0e71ea911b812a5da220c439a3f7da25c1e3334fdab7c461",
+          "audio_routes": [
+            "input=0 output=0"
+          ]
+        },
+        {
+          "case": "multimedia-playback-null-sink",
+          "app": "multimedia-lab",
+          "arguments": [
+            "--selftest-playback"
+          ],
+          "exit": 1,
+          "counts": {
+            "PASS": 1,
+            "FAIL": 1,
+            "SKIP": 0
+          },
+          "Qt_compiled_and_runtime": "6.8.5",
+          "named_outcomes_sha256": "9427aae90bd19e781faf10c0cc538aa30e9040f2a745f3610094e66723bbeb43",
+          "stdout_sha256": "23f99de614159ebc248d0dcfca67787c0a926964e75b4594745ffbc5230cf424",
+          "stderr_sha256": "2691b3411107fd19c15ac3e72f314d4e2474723a02460fa5742521715c83944c",
+          "audio_routes": []
+        },
+        {
+          "case": "audio-pipe-source",
+          "app": "audio-route-probe",
+          "arguments": [],
+          "exit": 0,
+          "counts": {
+            "PASS": 4,
+            "FAIL": 0,
+            "SKIP": 2
+          },
+          "Qt_compiled_and_runtime": "6.8.5",
+          "named_outcomes_sha256": "9be72d13253a738402b7ef5a071c102ecffd42bdc1bd07c120f8fe6a9190c012",
+          "stdout_sha256": "3fd7ba03eb2bfc0583272f3fe8225a60207412ddd6e9312217b3476e7989c295",
+          "stderr_sha256": "ce1ad4fd6673cf8a0e71ea911b812a5da220c439a3f7da25c1e3334fdab7c461",
+          "audio_routes": [
+            "input=0 output=0"
+          ]
+        }
+      ],
+      "raw_result_archive_sha256": "0ea00cb09b96e1f182f80eaade91ec9d53f4a504cd070db88937930a268fceec",
+      "result_rows_sha256": "3835d94cfac26c28b80c6f92d482fe831de74061f25c962ad50bddb3d7274181",
+      "frames": [
+        {
+          "relative_path": "./fcd10516b93d4bb8b6d9faeb8d7c232e/gl-qt3d.png",
+          "sha256": "5a2af9614be968167e8f646940977f85c26340cf3fd3bedb4584edf936ad36f3",
+          "bytes": 48412
+        },
+        {
+          "relative_path": "./fcd10516b93d4bb8b6d9faeb8d7c232e/gl-bars-return.png",
+          "sha256": "95a84abe1c0fd8c5b7ebda72ffe5250c28f5f99a2533c24ec7a0e17c54c4c8cc",
+          "bytes": 18008
+        },
+        {
+          "relative_path": "./fcd10516b93d4bb8b6d9faeb8d7c232e/gl-scatter.png",
+          "sha256": "d9a17a6a04da8402918a82e95d6752f07ae2cfd4930b174ac3fb5063873cc448",
+          "bytes": 13301
+        },
+        {
+          "relative_path": "./fcd10516b93d4bb8b6d9faeb8d7c232e/gl-bars.png",
+          "sha256": "95a84abe1c0fd8c5b7ebda72ffe5250c28f5f99a2533c24ec7a0e17c54c4c8cc",
+          "bytes": 18008
+        },
+        {
+          "relative_path": "./f099f97d0d6644edb18691d959f4e278/quick-gallery-13.png",
+          "sha256": "2fce76f506e84e47179abb4358506a3f6aae19883437323ce3934f3250a8dad6",
+          "bytes": 37435
+        },
+        {
+          "relative_path": "./f099f97d0d6644edb18691d959f4e278/quick-gallery-12.png",
+          "sha256": "1306d050c0714c2cf152c3ae62652f3bbae8c76335581c13193fcbef950d7707",
+          "bytes": 41203
+        },
+        {
+          "relative_path": "./f099f97d0d6644edb18691d959f4e278/quick-gallery-11.png",
+          "sha256": "c3e7a328f7bc204d421f42fdb5190793b01201816c8f1beed7ae340d5e1827a1",
+          "bytes": 32241
+        },
+        {
+          "relative_path": "./f099f97d0d6644edb18691d959f4e278/quick-gallery-10.png",
+          "sha256": "70bcb061680979d4094f5489ca955577e010260c8080ab71cfae4b4c1a784665",
+          "bytes": 55093
+        },
+        {
+          "relative_path": "./f099f97d0d6644edb18691d959f4e278/quick-gallery-09.png",
+          "sha256": "6e2a6cbb906d96459a90cf1013d446046b40148132149ad051a67df5274e955e",
+          "bytes": 61980
+        },
+        {
+          "relative_path": "./f099f97d0d6644edb18691d959f4e278/quick-gallery-08.png",
+          "sha256": "75b57e1ab107dccd9978f66fe474434106bd9c2d46933e276c25d43d1765a424",
+          "bytes": 126069
+        },
+        {
+          "relative_path": "./f099f97d0d6644edb18691d959f4e278/quick-gallery-07.png",
+          "sha256": "d9a6a5e90572e1d16297cfe59d797399ae9fff306528a4096c7daf8ef946c761",
+          "bytes": 90233
+        },
+        {
+          "relative_path": "./f099f97d0d6644edb18691d959f4e278/quick-gallery-06.png",
+          "sha256": "fc3587df22036d2d2cf93a1953bccadf73c58334f13503a989a83bf67c8d8ab4",
+          "bytes": 105756
+        },
+        {
+          "relative_path": "./f099f97d0d6644edb18691d959f4e278/quick-gallery-05.png",
+          "sha256": "406f9b41a7d7093ff75c83a893ab8d2b0963786f4563a65e16c02ac272b36901",
+          "bytes": 80106
+        },
+        {
+          "relative_path": "./f099f97d0d6644edb18691d959f4e278/quick-gallery-04.png",
+          "sha256": "ee1213487d6355b555e79662f01b2a8b03fb3ecb641b952d2e3060372c636c48",
+          "bytes": 59156
+        },
+        {
+          "relative_path": "./f099f97d0d6644edb18691d959f4e278/quick-gallery-03.png",
+          "sha256": "654ddff7a315d5f9eabd78d2b3edef9881c81ddb0ec0a3570d628183884a50d8",
+          "bytes": 72488
+        },
+        {
+          "relative_path": "./f099f97d0d6644edb18691d959f4e278/quick-gallery-02.png",
+          "sha256": "58fe4706f4e8d2ce087b49430536e8a2726223f43d77a69e2a8f1278ae8eed3b",
+          "bytes": 50779
+        },
+        {
+          "relative_path": "./f099f97d0d6644edb18691d959f4e278/quick-gallery-01.png",
+          "sha256": "065039e875026be706aad416da6415994afbe476599632c446b89201de902596",
+          "bytes": 83311
+        },
+        {
+          "relative_path": "./f099f97d0d6644edb18691d959f4e278/quick-gallery.png",
+          "sha256": "23ed6e3c3351108b758dd0abcfb21fa5c00666fa4edcd6087bb7cc0687b7fdcc",
+          "bytes": 45800
+        },
+        {
+          "relative_path": "./92d8b5e971dd447c97286dacf5140a16/painting-lab-pages.png",
+          "sha256": "774cafcaef21f931fdbebf053191886b07900e8173f67efc9e90bffaba3a0436",
+          "bytes": 25228
+        },
+        {
+          "relative_path": "./92d8b5e971dd447c97286dacf5140a16/painting-preview.png",
+          "sha256": "d39a10b7878a6dfc4a23a1b8b442ebff1ca76bfa1a7e3559a09b3ac05514bb5d",
+          "bytes": 9002
+        },
+        {
+          "relative_path": "./92d8b5e971dd447c97286dacf5140a16/painting-preview-dialog.png",
+          "sha256": "085c687cc1563bcbb0104d3aacef1388ced8ff7414cd1a33ac9ea6e686b65296",
+          "bytes": 15576
+        },
+        {
+          "relative_path": "./2c1b8f770c7941caa69fcb9d538bc208/graphics-shaped-window.png",
+          "sha256": "b3214b0132bcabbe8f7da209e16dc443834baf11d01dde427b5f9db877f79484",
+          "bytes": 37096
+        },
+        {
+          "relative_path": "./2c1b8f770c7941caa69fcb9d538bc208/graphics-gallery-pages.png",
+          "sha256": "219befb80b9a2883d0412f148d284178415924d1edef61fc307e70b8776c9c62",
+          "bytes": 41475
+        },
+        {
+          "relative_path": "./892669855b624827983c06d7873a9b61/widgets-gallery-compact.png",
+          "sha256": "1533b08ad849d4fe32469747f9446577dc34567be1b318fc757ebe3b7bc17b85",
+          "bytes": 17786
+        },
+        {
+          "relative_path": "./892669855b624827983c06d7873a9b61/widgets-gallery-pages.png",
+          "sha256": "8546933bcdc2c4cd23cc85411f590fbfab5d05ccac5bd7eb57ed6f5314eee06b",
+          "bytes": 210440
+        }
+      ]
+    }
+  ],
+  "retained_negative_controls": [
+    "Qt5 client harness attempt01: parent lacked child-scope Qt imported targets, no compilation; corrected parent find_package in attempt02.",
+    "Runtime image first build used a bare local image ID unsupported by BuildKit FROM; corrected to verified local tag, no SDK change.",
+    "Qt6 client attempt01: missing explicit /opt/openssl-3 discovery; attempt02: non-PIC retained Wayland resolver rejected default PIE; attempt03 explicitly links non-PIE.",
+    "Qt6 native attempt01: loader127 missing xcb support libraries; runtime v2 adds them, identical apps rerun as native attempt02.",
+    "Qt5 extra output-only ALSA attempt01: unavailable offscreen plugin, app not started; attempt02 Xvfb starts, but ALSA configuration exposes neither route. This does not qualify output-only coverage.",
+    "Qt6 native attempt02 additional WAV: actual FAIL, fixtures1 PASS and completion timeout1 FAIL; no QMediaPlayer backend. Overall container exit1 retained although ordinary API/QML/GL passed."
+  ],
+  "visual_review": [
+    "Qt5 QML Controls2 first page",
+    "Qt5 compact Widgets Buttons page",
+    "Qt6 QML Controls2 first page",
+    "Qt6 compact Widgets Buttons page"
+  ],
+  "limits": [
+    "Android current-source/SDK/app/guest qualification remains open; recorded guest coverage limits were not restarted.",
+    "New iOS native app qualification for the split audio check names remains open; historical snapshot is unchanged.",
+    "Qt4 and Qt6 clients use retained immutable SDK providers; only Qt5 SDK was freshly built.",
+    "Qt6 desktop WAV functional coverage is not qualified by this retained SDK; do not convert the failure to SKIP or PASS.",
+    "No hardware, audible sound, microphone capture, device signing, other ABI or Linux floor claim."
+  ]
+}

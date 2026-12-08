@@ -164,44 +164,50 @@ void checkAudioValueTypes(SmokeReporter &r)
         Q_UNUSED(supported);   // may legitimately be false with no real backend
         return true == (all.size() >= 0);   // just confirms the call doesn't crash
     });
-    r.check("multimedia/audioinput-output-construct", [&](QString &d) {
-        // With no audio backend at all - a container with no ALSA/PulseAudio,
-        // no gstreamer plugins - QAudioInput/Output construct but have no
-        // device behind them, so setVolume() has nothing to store and the
-        // read-back is meaningless. Detect that instead of asserting into it.
+    // Route availability is independent: an output-only host still exercises
+    // its output object. Each missing direction has its own named SKIP.
 #if QT_VERSION_MAJOR < 6
-        const QAudioDeviceInfo inputDevice = QAudioDeviceInfo::defaultInputDevice();
-        const QAudioDeviceInfo outputDevice = QAudioDeviceInfo::defaultOutputDevice();
-        r.observe(QStringLiteral("multimedia/default-audio-routes"),
-                  QStringLiteral("input=%1 output=%2").arg(!inputDevice.isNull()).arg(!outputDevice.isNull()));
-        if (outputDevice.isNull() || inputDevice.isNull()) {
-            r.skip(d, QStringLiteral("both default input and output backends are required"));
-            return false;
-        }
-        QAudioFormat fmt; fmt.setSampleRate(8000); fmt.setChannelCount(1); fmt.setSampleSize(8);
-        QAudioInput input(inputDevice, fmt);
-        QAudioOutput output(outputDevice, fmt);
+    const QAudioDeviceInfo inputDevice = QAudioDeviceInfo::defaultInputDevice();
+    const QAudioDeviceInfo outputDevice = QAudioDeviceInfo::defaultOutputDevice();
+    using AudioInput = QAudioInput;
+    using AudioOutput = QAudioOutput;
 #else
-        // QAudioInput/QAudioOutput were renamed QAudioSource/QAudioSink in
-        // Qt 6 (the old names now mean something else entirely: the input and
-        // output *routes* of a capture session).
-        const QAudioDevice inputDevice = QMediaDevices::defaultAudioInput();
-        const QAudioDevice outputDevice = QMediaDevices::defaultAudioOutput();
-        r.observe(QStringLiteral("multimedia/default-audio-routes"),
-                  QStringLiteral("input=%1 output=%2").arg(!inputDevice.isNull()).arg(!outputDevice.isNull()));
-        if (outputDevice.isNull() || inputDevice.isNull()) {
-            r.skip(d, QStringLiteral("both default input and output backends are required"));
+    const QAudioDevice inputDevice = QMediaDevices::defaultAudioInput();
+    const QAudioDevice outputDevice = QMediaDevices::defaultAudioOutput();
+    using AudioInput = QAudioSource;
+    using AudioOutput = QAudioSink;
+#endif
+    r.observe(QStringLiteral("multimedia/default-audio-routes"),
+              QStringLiteral("input=%1 output=%2").arg(!inputDevice.isNull()).arg(!outputDevice.isNull()));
+    const auto checkRoute = [&](QString &d, bool capture) {
+        const auto device = capture ? inputDevice : outputDevice;
+        if (device.isNull()) {
+            r.skip(d, capture ? QStringLiteral("default input backend unavailable")
+                              : QStringLiteral("default output backend unavailable"));
             return false;
         }
-        QAudioFormat fmt; fmt.setSampleRate(8000); fmt.setChannelCount(1);
+        QAudioFormat fmt;
+        fmt.setSampleRate(8000);
+        fmt.setChannelCount(1);
+#if QT_VERSION_MAJOR < 6
+        fmt.setSampleSize(8);
+        fmt.setCodec(QStringLiteral("audio/pcm"));
+        fmt.setSampleType(QAudioFormat::UnSignedInt);
+#else
         fmt.setSampleFormat(QAudioFormat::UInt8);
-        QAudioSource input(inputDevice, fmt);
-        QAudioSink output(outputDevice, fmt);
 #endif
-        input.setVolume(0.5);
+        // This checks construction/configuration, not streaming or audible sound.
+        if (capture) {
+            AudioInput input(device, fmt);
+            input.setVolume(0.5);
+            return qFuzzyCompare(input.volume(), 0.5);
+        }
+        AudioOutput output(device, fmt);
         output.setVolume(0.5);
-        return qFuzzyCompare(input.volume(), 0.5) && qFuzzyCompare(output.volume(), 0.5);
-    });
+        return qFuzzyCompare(output.volume(), 0.5);
+    };
+    r.check("multimedia/audioinput-construct", [&](QString &d) { return checkRoute(d, true); });
+    r.check("multimedia/audiooutput-construct", [&](QString &d) { return checkRoute(d, false); });
     r.check("multimedia/audiobuffer", [&](QString &d) {
         // QAudioFormat needs codec + sample type set to be isValid(), or
         // QAudioBuffer's constructor silently leaves it null (sampleCount 0).

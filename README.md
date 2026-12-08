@@ -49,7 +49,7 @@ separate common WAV playback check now passes **12/0/0** on Simulator4.0,
 including duration, EndOfMedia, cancellation/replacement and error recovery. Device
 ARM/signing, physical hardware and full lifecycle coverage remain open.
 
-The legacy iOS API matrices are Qt4 **359/0/135** on both 3.2 and 4.3, Qt5 **506/0/103** on 4.0 and 4.3, and
+The historical legacy iOS API matrices are Qt4 **359/0/135** on both 3.2 and 4.3, Qt5 **506/0/103** on 4.0 and 4.3, and
 Qt6 **499/0/86** (PASS/FAIL/SKIP). Qt5/Qt6 separately passed QML **50/0/0**
 and GL **4/0/0** on their old runtimes. Fresh iOS17.2 regression repeated
 Qt5 **492/0/116** and Qt6 **485/0/99**, with separate QML **50/0/0** and
@@ -62,6 +62,13 @@ reports' limits remain part of each result. The new Qt4/3.2 run and its 4.3
 regression add 18 captured GUI images; Qt5/4.0 adds 23. These images were
 reviewed locally outside Git.
 Device/ARM/signing, untested floors, hardware and full lifecycle coverage remain open.
+
+Review requalification now repeats Qt5/iOS4.0 with a fresh complete SDK and eight
+current common clients: **API 507/0/103, QML 50/0/0, GL 4/0/0 and WAV12/0/0**.
+The extra API check comes from the independent audio-direction inventory.
+See the [new producer/runtime bindings](docs/results/ios-qt5-ios40-clean-20261207.md).
+Other profiles retain their original source-bound results; new mobile-source
+and Android qualification gates remain open.
 
 [Modern iOS recipes](docs/ios-examples.md), [Qt4 legacy recipes](docs/ios-qt4.md)
 and [legacy Qt5/Qt6 recipes](docs/ios-legacy-build.md) keep SDK and installed-client

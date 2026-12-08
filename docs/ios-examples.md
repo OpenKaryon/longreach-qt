@@ -216,3 +216,7 @@ For the separate Qt6/original SDK5.0 experiment, see
 The [shared-application controls](results/ios-common-regressions-20261207.md)
 record fresh Qt4/Qt5/Qt6 desktop clients, independent audio-direction checks and
 the remaining Android/iOS native qualification gates.
+
+The [clean Qt5/iOS4.0 checkpoint](results/ios-qt5-ios40-clean-20261207.md)
+now confirms a complete final SDK build, eight new shared apps and native
+API 507/0/103, QML 50/0/0, GL 4/0/0 and WAV12/0/0 with exact producer bindings.

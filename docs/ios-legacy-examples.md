@@ -202,10 +202,15 @@ OpenSSL/LLVM archive hashes, keeps threading and OS entropy, builds static
 libraries and compiler-rt generic atomics with a matching i686 CPU baseline,
 and records installed-library hashes. Configure Qt with `-openssl-linked`
 and link `ssl`, `crypto` and `longreach-atomic`; keep the original SDK immutable.
-This component does not replace the still-pending public GUI build coordinator.
+The [public SDK/client coordinator](ios-legacy-build.md) now records the full
+selected GUI/module build and separate client/native qualification.
 
 Screenshots, SDKs, binaries, full logs and native JSON are local artifacts, not
 repository content. Keep only source/patches and compact coverage summaries in Git.
 
 For the separate Qt6/original SDK5.0 experiment, see
 [Qt6 legacy GUI and the same eight common examples](ios-qt6-legacy-gui.md).
+
+The [clean Qt5/iOS4.0 checkpoint](results/ios-qt5-ios40-clean-20261207.md)
+now confirms a complete final SDK build, eight new shared apps and native
+API 507/0/103, QML 50/0/0, GL 4/0/0 and WAV12/0/0 with exact producer bindings.

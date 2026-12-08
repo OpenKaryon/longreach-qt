@@ -58,3 +58,9 @@ test "$("$prefix/bin/qmake" -query QT_VERSION)" = "$version"
 # including on these non-iOS static SDKs. Inspect and strictly link real objects.
 python3 /src/qt5-shader-ownership.py --sdk "$prefix" \
     --llvm-bindir /opt/llvm-21/bin --output /build/qt5-shader-language-probe
+
+# Force Qt's bundled XInput object to resolve against the old core libxcb.
+/opt/llvm-runtime-lucid/bin/target-cc /src/qt5-xcb-lucid-link.c \
+    "$prefix/lib/libQt5XcbQpa.a" \
+    /opt/sysroot-lucid/usr/local/lib/libxcb-lucid-compat.a \
+    -lxcb -ldl -o /build/qt5-xcb-link-probe

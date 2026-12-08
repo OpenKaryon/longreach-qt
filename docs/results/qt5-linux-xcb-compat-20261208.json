@@ -1,0 +1,54 @@
+{
+  "date_UTC": "2026-12-08",
+  "problem": "Qt bundled XInput calls original xcb_str_sizeof, absent in Lucid libxcb1.5; sysroot compatibility archive previously provided only the renamed helper",
+  "image": {
+    "base_image": "sha256:d593642e44de773ca20173730383cf019f9874bed7337e65b4bf2c13d7e06d86",
+    "base_tag": "longreach-qt5-linux-amd64-llvm21-xcb-base:d593642e44de",
+    "derived_image": "sha256:37881745f5ab30e25fbe0274558b63aef48e96aeb96050e561b8c418f1edde31",
+    "derived_tag": "qt5-linux-amd64-llvm21:xcb-compat-20261208",
+    "scope": "only compatibility archive rebuilt; original Qt retained",
+    "source_sha256": {
+      "scripts/build/qt5-lucid/xcb-lucid-compat.c": "29924ba1623a51c252ad3d0a4f395688367679c5345c6a7f849b4f14d31bc82f",
+      "scripts/tests/qt5-xcb-lucid-link.c": "782fd7dfe988ba2124f524caaa5978fc9ef58e3699096108d9d21eea409b22b3",
+      "docker/qt5/linux/Dockerfile-xcb-compat": "ad18f4df6344db8f0a8a0676f2033d4938da1d49f66d7f404c1dec3bb3f55bd5"
+    }
+  },
+  "repair_scope": "Existing Qt and compiler retained; only sysroot compatibility archive recompiled. Not a full SDK rebuild or downstream runtime qualification.",
+  "compat_archive_sha256": "f45abc002656553d4321ef26cdad6ae47954ec7bee0549530c3b80bdee2c6bf3",
+  "unchanged_Qt5XcbQpa_archive_sha256": "e1b111b693450b01dd64d712de250ad977e1ae900926874d308c0457f2c8903a",
+  "negative_control": {
+    "original_image_link_fails": "undefined symbol: xcb_str_sizeof",
+    "log_sha256": "49cd651e6d2cd5473aa3abcd97ab888b4d1283edbf85f26e7ff7b67e34275896"
+  },
+  "bundled_xinput_probe": {
+    "link": "PASS against old core libxcb, without libxcb-xinput.a",
+    "runtime": "PASS under original Lucid loader and sysroot libraries",
+    "string_lengths": [
+      0,
+      1,
+      2,
+      3,
+      127,
+      254,
+      255
+    ],
+    "empty_list_input_devices_reply": "PASS",
+    "overlay_build_log_sha256": "607338af52afee346758d82192d9b923c1666b2ac75fb614f60467940bca8b55"
+  },
+  "qualification_limits": [
+    "No downstream GUI/native runtime execution",
+    "No native Linux build fallback",
+    "No new whole-SDK build after post-install gate addition",
+    "amd64 overlay tested; i386/arm64 not newly qualified",
+    "Raw build outputs, logs and full linker-input receipt remain local"
+  ],
+  "downstream_validation": {
+    "scope": "Private downstream identities, source status, executable hashes and full receipts retained locally; only aggregate build outcomes published",
+    "original_objects_relink_exit": 0,
+    "original_linker_input_count": 159,
+    "clean_cross_build_exit": 0,
+    "built_target_count": 5,
+    "GLIBC_2_11_gate": "PASS for all five artifacts",
+    "highest_GLIBC_requirement": "2.9"
+  }
+}

@@ -4,7 +4,7 @@
 /*
  * Core libxcb functions newer than Lucid's libxcb 1.5 that the 1.11
  * extension wrappers call. The wrappers are compiled with these names
- * redirected here (see build-xdeps.sh); each forwards to the system libxcb's
+ * redirected here (see build-xdeps.sh); non-pure calls forward to system libxcb's
  * function when it has one (looked up at run time, so a binary built for
  * Lucid still uses it on newer systems) and otherwise takes the path a
  * 1.5-era library would.
@@ -20,6 +20,7 @@
 #include <stdlib.h>
 #include <unistd.h>
 #include <xcb/xcb.h>
+#include <xcb/xcbext.h>
 
 void qt_lucid_xcb_send_fd(xcb_connection_t *c, int fd)
 {
@@ -74,6 +75,16 @@ void qt_lucid_xcb_discard_reply(xcb_connection_t *c, unsigned int sequence)
 int qt_lucid_xcb_str_sizeof(const void *buffer)
 {
     return (int)(sizeof(xcb_str_t) + ((const xcb_str_t *)buffer)->name_len);
+}
+
+/* Qt's bundled XInput sources are compiled outside build-xdeps.sh and use
+ * the original ABI name. Lucid's core libxcb does not export this pure
+ * helper. Keep both entry points in the same compatibility object so static
+ * clients resolve it regardless of whether they use our renamed wrappers
+ * or Qt's bundled generator output. No dlsym forwarding is needed here. */
+int xcb_str_sizeof(const void *buffer)
+{
+    return qt_lucid_xcb_str_sizeof(buffer);
 }
 
 int qt_lucid_xcb_sumof(uint8_t *list, int len)

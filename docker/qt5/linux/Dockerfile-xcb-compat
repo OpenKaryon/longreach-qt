@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 OpenKaryon
+# A derived sysroot repair for an existing LLVM21 Lucid amd64 SDK.
+# This does not rebuild Qt. For a full SDK use the ordinary Linux Dockerfile.
+ARG SDK_IMAGE=qt5-linux-amd64-llvm21:latest
+FROM ${SDK_IMAGE}
+COPY scripts/build/qt5-lucid/xcb-lucid-compat.c /opt/longreach-xcb-compat/xcb-lucid-compat.c
+COPY scripts/tests/qt5-xcb-lucid-link.c /opt/longreach-xcb-compat/qt5-xcb-lucid-link.c
+RUN --network=none /opt/llvm-runtime-lucid/bin/target-cc -O2 -fPIC -c /opt/longreach-xcb-compat/xcb-lucid-compat.c -o /tmp/xcb-lucid-compat.o && \
+    /opt/llvm-21/bin/llvm-ar rcs /opt/sysroot-lucid/usr/local/lib/libxcb-lucid-compat.a /tmp/xcb-lucid-compat.o && \
+    /opt/llvm-runtime-lucid/bin/target-cc /opt/longreach-xcb-compat/qt5-xcb-lucid-link.c /opt/qt5-linux-amd64-llvm/lib/libQt5XcbQpa.a /opt/sysroot-lucid/usr/local/lib/libxcb-lucid-compat.a -lxcb -ldl -o /tmp/xcb-link-probe && \
+    /opt/sysroot-lucid/lib/ld-linux-x86-64.so.2 --library-path /opt/llvm-runtime-lucid/lib:/opt/sysroot-lucid/lib:/opt/sysroot-lucid/usr/lib /tmp/xcb-link-probe && \
+    rm /tmp/xcb-lucid-compat.o /tmp/xcb-link-probe
+LABEL org.openkaryon.longreach-qt.xcb-compat="bundled-xinput-str-sizeof-v1"

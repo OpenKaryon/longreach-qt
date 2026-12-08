@@ -144,3 +144,7 @@ and Debian 12 i386 in containers. arm64: 8/8 (510 and 511 checks) on Ubuntu
   from. An older one (14.04's 1.4, say) counts as missing: Qt uses xcb, and
   `QT_QPA_PLATFORM=wayland` reports that no Wayland display is available.
 - arm64 has run only in emulated containers, not on hardware.
+
+The [bundled XInput compatibility repair](../results/qt5-linux-xcb-compat-20261208.md)
+resolves `xcb_str_sizeof` for static clients on Lucid. It includes a derived
+LLVM21 amd64 SDK layer and a real bundled-object link gate in the full recipe.

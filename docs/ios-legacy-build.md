@@ -156,3 +156,8 @@ and `IOS_CACHE_SALT=<fresh-id>`.
 The [separate clean Qt5/SDK4.3 branch](results/ios-qt5-ios43-clean-20261207.md)
 now passes API 507/0/103, QML 50/0/0, GL 4/0/0 and WAV12/0/0 with new SDK/client
 identities; this is distinct from forwarding the SDK4.0 binary to runtime4.3.
+
+The [clean Qt6/iOS5.0 checkpoint](results/ios-qt6-ios50-clean-20261207.md)
+now binds a fresh complete selected SDK and eight current common apps to
+native API 500/0/86, QML 50/0/0 and GL 4/0/0. Available audio output PASS and
+absent input SKIP are separate; this is not a Qt6 WAV playback qualification.

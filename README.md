@@ -68,8 +68,11 @@ builds, each with eight new common clients: **API 507/0/103, QML 50/0/0, GL 4/0/
 and WAV12/0/0**. The extra API check comes from independent audio directions.
 See the [SDK4.0](docs/results/ios-qt5-ios40-clean-20261207.md) and
 [SDK4.3](docs/results/ios-qt5-ios43-clean-20261207.md) producer/runtime bindings.
-Other profiles retain their original source-bound results; new mobile-source
-and Android qualification gates remain open.
+The separate fresh Qt6/SDK5.0 review producer now passes **API 500/0/86,
+QML 50/0/0 and GL 4/0/0**, including the available-output check with absent input
+reported separately. See the [Qt6 producer/runtime record](docs/results/ios-qt6-ios50-clean-20261207.md).
+Other profiles retain their original source-bound results; modern iOS and
+Android new-source qualification gates remain open.
 
 [Modern iOS recipes](docs/ios-examples.md), [Qt4 legacy recipes](docs/ios-qt4.md)
 and [legacy Qt5/Qt6 recipes](docs/ios-legacy-build.md) keep SDK and installed-client

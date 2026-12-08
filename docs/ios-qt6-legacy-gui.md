@@ -128,3 +128,8 @@ Android environment and coverage limits remain unchanged.
 Screenshots, SDKs, binaries, full logs, source-replay manifests and original
 failed runs belong in the local artifact archive. Git contains only source,
 patches and compact summaries.
+
+The [clean Qt6/iOS5.0 checkpoint](results/ios-qt6-ios50-clean-20261207.md)
+now binds a fresh complete selected SDK and eight current common apps to
+native API 500/0/86, QML 50/0/0 and GL 4/0/0. Available audio output PASS and
+absent input SKIP are separate; this is not a Qt6 WAV playback qualification.

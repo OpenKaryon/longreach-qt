@@ -78,3 +78,26 @@ desktop controls now recorded and mobile gates still open.
 
 Device/ARM/signing, physical hardware and complete UI/lifecycle support remain
 separate gates. The same eight shared applications are used throughout.
+
+## Native payload expectations after the audio split
+
+The public legacy exporter now includes complete named expectations rather
+than relying on local payload overlays. `scripts/run/ios-legacy/native-expectations.json`
+retains the original Qt5 SDK4.0/4.3 and Qt6 SDK5.0 baseline maps, with hashes bound
+to the historical snapshot. The Qt5 maps match exactly across both SDK profiles.
+The explicit inventory transformation uses the original hash-bound native route
+observations: Qt5 input1/output1, Qt6 input0/output1. Each available direction
+must now PASS independently; absent input on Qt6 remains one named SKIP.
+
+Predicted new API contracts are Qt5 **507/0/103** and Qt6 **500/0/86**. These
+are expectations, not new runtime results. All other names/statuses remain the
+original independent contract. Fresh SDK/app/native checks must confirm them;
+do not change the contract to fit an unexpected result. Functional unit tests
+verify the historical bindings, exact inventory delta and supported SDK profiles.
+
+The exporter also emits focused QML/GL payloads using the newly built common
+bundles and the original independently bound named requirements (50 and 4 PASS).
+Qt5 additionally emits the 12-check WAV contract from the original SDK4.0 run;
+its SDK4.3 branch still requires its own new native confirmation. Qt6 gets no
+invented WAV qualification profile. The focused result hashes and source profile
+are retained in each expectation lineage.

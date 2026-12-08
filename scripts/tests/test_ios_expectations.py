@@ -1,0 +1,118 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 OpenKaryon
+"""Functional legacy payload inventory regressions; no builds, guests or security scans."""
+import hashlib
+import importlib.util
+import json
+from pathlib import Path
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+spec = importlib.util.spec_from_file_location('ios_expectations', ROOT / 'scripts/run/ios-legacy/expectations.py')
+expectations = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(expectations)
+
+
+def canonical(value):
+    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(',', ':'), ensure_ascii=False).encode()).hexdigest()
+
+
+class LegacyNativeExpectationTests(unittest.TestCase):
+    def test_baselines_match_exact_original_native_witnesses(self):
+        data = json.loads(expectations.DATA.read_text(encoding='utf-8'))
+        snapshot_path = ROOT / data['snapshot_path']
+        self.assertEqual(hashlib.sha256(snapshot_path.read_bytes()).hexdigest(), data['snapshot_sha256'])
+        profiles = {p['profile']: p for p in json.loads(snapshot_path.read_text(encoding='utf-8'))['profiles']}
+        for generation, config in data['profiles'].items():
+            for name in config['native_witnesses']:
+                original = profiles[name]
+                witness = data['native_witnesses'][name]
+                self.assertEqual(original['payload_manifest_sha256'], witness['payload_manifest_sha256'])
+                self.assertEqual(original['native_results_archive_sha256'], witness['native_results_archive_sha256'])
+                self.assertEqual(original['SDK']['fingerprint'], witness['SDK_fingerprint'])
+                self.assertEqual(len(original['applications']), 8)
+                for app in original['applications']:
+                    checks = data['baselines'][generation][app['name']]
+                    self.assertEqual(canonical(checks), app['named_checks_sha256'])
+                    self.assertEqual(expectations.counts(checks), [app['counts'][k] for k in ['PASS', 'FAIL', 'SKIP']])
+                    self.assertEqual(canonical(checks), witness['named_checks_sha256'][app['name']])
+                    if app['name'] == 'qt-selftest':
+                        self.assertEqual(app['stdout_sha256'], witness['selftest_stdout_sha256'])
+                self.assertEqual(data['native_route_observations'][generation], witness['native_default_audio_routes'])
+
+    def test_new_inventory_uses_each_recorded_native_route(self):
+        for generation, version, totals, routes in [
+                ('qt5', '4.0', [507, 0, 103], {'input': True, 'output': True}),
+                ('qt5', '4.3', [507, 0, 103], {'input': True, 'output': True}),
+                ('qt6', '5.0', [500, 0, 86], {'input': False, 'output': True})]:
+            with self.subTest(generation=generation, version=version):
+                checks, provenance = expectations.profile(generation, version)
+                self.assertEqual(len(checks), 8)
+                self.assertEqual([sum(expectations.counts(app)[i] for app in checks.values()) for i in range(3)], totals)
+                self.assertNotIn('multimedia/audioinput-output-construct', checks['qt-selftest'])
+                for direction, present in routes.items():
+                    self.assertEqual(checks['qt-selftest']['multimedia/audio%s-construct' % direction], 'PASS' if present else 'SKIP')
+                self.assertEqual(provenance['native_route_observations'], routes)
+
+    def test_all_other_named_outcomes_remain_the_original_contract(self):
+        data = json.loads(expectations.DATA.read_text(encoding='utf-8'))
+        for generation, version in [('qt5', '4.0'), ('qt5', '4.3'), ('qt6', '5.0')]:
+            original = json.loads(json.dumps(data['baselines'][generation]))
+            original['qt-selftest'].pop('multimedia/audioinput-output-construct')
+            current, _ = expectations.profile(generation, version)
+            current['qt-selftest'].pop('multimedia/audioinput-construct')
+            current['qt-selftest'].pop('multimedia/audiooutput-construct')
+            self.assertEqual(current, original)
+
+    def test_unknown_sdk_profiles_have_no_fallback(self):
+        for generation, version in [('qt4', '3.2'), ('qt5', '5.0'), ('qt6', '4.0'), ('qt6', '17.2')]:
+            with self.assertRaises(ValueError):
+                expectations.profile(generation, version)
+
+    def test_current_common_source_has_the_declared_named_inventory(self):
+        source = (ROOT / 'tests/qt-selftest/checks_multimedia.cpp').read_text(encoding='utf-8')
+        self.assertNotIn('r.check("multimedia/audioinput-output-construct"', source)
+        for direction in ['input', 'output']:
+            self.assertEqual(source.count('r.check("multimedia/audio%s-construct"' % direction), 1)
+
+
+    def test_focused_contracts_reuse_new_bundles_and_preserve_the_base_payload(self):
+        data = json.loads(expectations.DATA.read_text(encoding='utf-8'))
+        snapshot = json.loads((ROOT / data['snapshot_path']).read_text(encoding='utf-8'))
+        profiles = {p['profile']: p for p in snapshot['profiles']}
+        for generation, version in [('qt5', '4.0'), ('qt6', '5.0')]:
+            checks, provenance = expectations.profile(generation, version)
+            manifest = {'payload_id': 'new-producer', 'native_expectation_provenance': provenance,
+                        'apps': [{'name': name, 'bundle_id': 'new.' + name} for name in checks]}
+            original = json.loads(json.dumps(manifest))
+            focused = expectations.focused_payloads(manifest, generation)
+            self.assertEqual(manifest, original)
+            self.assertEqual(set(focused), {'gallery-qml.json', 'gallery-gl.json', 'playback.json'} if generation == 'qt5' else {'gallery-qml.json', 'gallery-gl.json'})
+            for kind, baseline in data['focused_baselines'][generation].items():
+                filename = 'playback.json' if kind == 'playback' else 'gallery-' + kind + '.json'
+                payload = focused[filename]
+                self.assertEqual(payload['payload_id'], 'new-producer')
+                self.assertEqual(len(payload['apps']), 1)
+                app = payload['apps'][0]
+                self.assertEqual(app['bundle_id'], 'new.' + baseline['app'])
+                self.assertEqual(app['expected_checks'], baseline['expected_checks'])
+                self.assertEqual(app['expected_counts'], [50 if kind == 'qml' else 4 if kind == 'gl' else 12, 0, 0])
+                witness = next(s for s in profiles[baseline['native_profile']]['separate_suites'] if s['suite'] == kind)
+                self.assertEqual(witness['result_sha256'], baseline['native_result_sha256'])
+                self.assertEqual(app['expected_counts'], [witness['counts'][key] for key in ['PASS', 'FAIL', 'SKIP']])
+
+
+    def test_selected_app_builds_emit_only_matching_focused_payloads(self):
+        for generation, version, name, wanted in [
+                ('qt5', '4.0', 'qt-selftest', set()),
+                ('qt5', '4.3', 'quick-qml-gallery', {'gallery-qml.json'}),
+                ('qt5', '4.0', 'multimedia-lab', {'playback.json'}),
+                ('qt6', '5.0', 'multimedia-lab', set())]:
+            _, provenance = expectations.profile(generation, version)
+            manifest = {'payload_id': 'selected', 'native_expectation_provenance': provenance,
+                        'apps': [{'name': name, 'bundle_id': 'selected.' + name}]}
+            self.assertEqual(set(expectations.focused_payloads(manifest, generation)), wanted)
+
+
+if __name__ == '__main__':
+    unittest.main()

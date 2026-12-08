@@ -220,3 +220,7 @@ the remaining Android/iOS native qualification gates.
 The [clean Qt5/iOS4.0 checkpoint](results/ios-qt5-ios40-clean-20261207.md)
 now confirms a complete final SDK build, eight new shared apps and native
 API 507/0/103, QML 50/0/0, GL 4/0/0 and WAV12/0/0 with exact producer bindings.
+
+The [separate clean Qt5/SDK4.3 branch](results/ios-qt5-ios43-clean-20261207.md)
+now passes API 507/0/103, QML 50/0/0, GL 4/0/0 and WAV12/0/0 with new SDK/client
+identities; this is distinct from forwarding the SDK4.0 binary to runtime4.3.

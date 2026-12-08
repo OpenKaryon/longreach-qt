@@ -63,10 +63,11 @@ regression add 18 captured GUI images; Qt5/4.0 adds 23. These images were
 reviewed locally outside Git.
 Device/ARM/signing, untested floors, hardware and full lifecycle coverage remain open.
 
-Review requalification now repeats Qt5/iOS4.0 with a fresh complete SDK and eight
-current common clients: **API 507/0/103, QML 50/0/0, GL 4/0/0 and WAV12/0/0**.
-The extra API check comes from the independent audio-direction inventory.
-See the [new producer/runtime bindings](docs/results/ios-qt5-ios40-clean-20261207.md).
+Review requalification now covers separate fresh complete Qt5 SDK4.0 and SDK4.3
+builds, each with eight new common clients: **API 507/0/103, QML 50/0/0, GL 4/0/0
+and WAV12/0/0**. The extra API check comes from independent audio directions.
+See the [SDK4.0](docs/results/ios-qt5-ios40-clean-20261207.md) and
+[SDK4.3](docs/results/ios-qt5-ios43-clean-20261207.md) producer/runtime bindings.
 Other profiles retain their original source-bound results; new mobile-source
 and Android qualification gates remain open.
 

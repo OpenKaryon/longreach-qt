@@ -76,3 +76,8 @@ were explicitly terminated after capture. No device ARM/signing, audible output,
 hardware, arbitrary interaction or full lifecycle qualification is implied.
 Original failures, earlier attempts and the initial forward-launch packaging
 failure remain in the local archive. Metadata recovery does not erase them.
+
+Additional exact source-file evidence is available in the
+[mixed-EOL reconstruction supplement](ios-source-witness-supplement-20261207.md).
+It resolves the original AVFoundation01 input in three SDK ledgers without
+changing this snapshot JSON or any original producer/runtime identity.

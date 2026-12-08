@@ -21,7 +21,14 @@ class LegacyNativeExpectationTests(unittest.TestCase):
     def test_baselines_match_exact_original_native_witnesses(self):
         data = json.loads(expectations.DATA.read_text(encoding='utf-8'))
         snapshot_path = ROOT / data['snapshot_path']
-        self.assertEqual(hashlib.sha256(snapshot_path.read_bytes()).hexdigest(), data['snapshot_sha256'])
+        # The retained authoring snapshot used CRLF, while Git stores LF.
+        # Reconstruct each explicit complete-file representation and match the
+        # original recorded SHA; never substitute a normalized producer ID.
+        lf = snapshot_path.read_bytes().replace(b'\r\n', b'\n')
+        variants = {'Git LF JSON': lf, 'explicit CRLF JSON': lf.replace(b'\n', b'\r\n')}
+        matched = [name for name, value in variants.items()
+                   if hashlib.sha256(value).hexdigest() == data['snapshot_sha256']]
+        self.assertEqual(len(matched), 1)
         profiles = {p['profile']: p for p in json.loads(snapshot_path.read_text(encoding='utf-8'))['profiles']}
         for generation, config in data['profiles'].items():
             for name in config['native_witnesses']:

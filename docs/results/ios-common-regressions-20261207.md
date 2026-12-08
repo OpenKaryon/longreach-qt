@@ -101,3 +101,10 @@ Qt5 additionally emits the 12-check WAV contract from the original SDK4.0 run;
 its SDK4.3 branch still requires its own new native confirmation. Qt6 gets no
 invented WAV qualification profile. The focused result hashes and source profile
 are retained in each expectation lineage.
+
+The expectation lineage preserves the original **CRLF authoring bytes** of the
+public snapshot JSON. Git stores its LF representation. The focused functional
+test reconstructs the explicit LF/CRLF representations and requires the recorded
+SHA to match exactly one; it does not replace any producer fingerprint with a
+normalized hash. Both native SDK input bytes and snapshot metadata byte variants
+remain explicitly distinguishable.

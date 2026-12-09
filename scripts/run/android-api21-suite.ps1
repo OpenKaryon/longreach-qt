@@ -290,7 +290,9 @@ try {
             if ($LASTEXITCODE) { throw 'Sound-cache pre-exit protocol failed' }
             Get-AndroidVerifiedHash $stdout $soundStdoutHash | Out-Null
         } elseif ($SpeechBehavior) {
-            & python "$repo/scripts/tests/android/require-android-tts.py" $stdout
+            $ttsArguments=@($stdout)
+            if ($QtMajor -eq 6) { $ttsArguments+='--require-input-boundaries' }
+            & python "$repo/scripts/tests/android/require-android-tts.py" @ttsArguments
             if ($LASTEXITCODE) { throw 'TTS behavior observations failed' }
             Get-AndroidVerifiedHash $stdout $stdoutSha | Out-Null
         } elseif ($AndroidExtrasBehavior) {

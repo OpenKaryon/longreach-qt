@@ -113,14 +113,14 @@ else:
         templates.mkdir()
         (templates / 'api10-selftest.txt').write_text(fixtures.stdout(5,10,abi,'qt-selftest'))
     elif action == 'seed-tts':
-        from test_android_tts_protocol import fixture
+        from test_android_tts_protocol import fixture, boundary_fixture
         abi = sys.argv[5]
         root.mkdir(parents=True, exist_ok=True)
         artifacts = load(repo / 'scripts/build/android-api21/artifact-manifest.py')
         fixtures.packaged(root, qt, artifacts, abi)
         templates = root.parent / ('templates-tts-'+str(qt)+'-'+abi)
         templates.mkdir()
-        (templates / 'tts-behavior.txt').write_text(fixture())
+        (templates / 'tts-behavior.txt').write_text(fixture() + (boundary_fixture() if qt == 6 else ''))
     elif action == 'seed-compass':
         from test_android_compass_protocol import fixture
         abi=sys.argv[5]
@@ -609,6 +609,9 @@ $proof
         Assert-Suite ($global:Api21FixtureStopped -and $global:Api21FixtureCalls.Contains('tts-collector') -and
             $global:Api21FixtureCalls.Contains('exit-verifier') -and !$global:Api21FixtureCalls.Contains('full-collector')) 'TTS route bypassed cleanup/exit or used the full collector'
         foreach ($name in $reports) { Assert-Suite (!(Test-Path (Join-Path $root $name))) "TTS route published full-suite $name" }
+        if ($qt -eq 6) {
+            Assert-Suite ($diagnostic.TTS_observation_scope.input_boundary_evidence.contract -eq 2) 'New Qt6 route did not validate both input boundaries'
+        }
         $saved=[IO.File]::ReadAllText("$root/tts-good/tts-behavior-result.json")
         $global:Api21FixtureCalls.Clear()
         Expect-SuiteFailure { & $runner @entry | Out-Null } 'run already exists'

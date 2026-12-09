@@ -292,7 +292,10 @@ New transcripts identify `input_boundary_contract=2` and both ordered
 `boundary=at-limit` / `boundary=above-limit` attempts. The collector records
 validated `input_boundary_evidence`; it is null for historical transcripts
 without the marker, which do not qualify the two boundaries. For a fresh
-boundary qualification, require the new contract explicitly:
+boundary qualification, new Qt6 `-SpeechBehavior` runs require this contract
+automatically. Qt5 runs retain their own protocol; reading historical Qt6
+receipts without boundary evidence remains supported. To validate a standalone
+Qt6 transcript, require the new contract explicitly:
 
 ```sh
 python3 scripts/tests/android/require-android-tts.py selftest.stdout --require-input-boundaries

@@ -172,6 +172,7 @@ def validate(root, name, abi, kind):
             'audible_output_qualified': False,
             'explicit_input_recovery_completion':
                 'OBSERVE: speech/input-recovery-completion - provider_completion=1 ' in text,
+            'input_boundary_evidence': tts_protocol.input_boundary_evidence(text),
         }
     if kind == 'extras':
         package = 'org.longreachqt.examples.qtselftest'

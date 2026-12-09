@@ -10,6 +10,7 @@ import unittest
 from unittest.mock import patch
 
 import android_api21_sound_cache_fixtures as fixture
+from test_android_tts_protocol import boundary_fixture
 
 ROOT = Path(__file__).resolve().parents[3]
 spec = importlib.util.spec_from_file_location('tts_collector', ROOT / 'scripts/run/android/android-api21-tts.py')
@@ -38,6 +39,7 @@ class Api21Speech(unittest.TestCase):
                 self.assertFalse(scope['audible_output_qualified'])
                 self.assertFalse(scope['arbitrarily_late_callbacks_qualified'])
                 self.assertFalse(scope['explicit_input_recovery_completion'])
+                self.assertIsNone(scope['input_boundary_evidence'])
                 self.assertEqual(report['cases'][0]['apk_relative'], 'apk/multimedia-lab.apk')
                 self.assertFalse((root / 'final-results.json').exists())
                 prior = (run / 'tts-behavior-result.json').read_bytes()
@@ -108,6 +110,19 @@ class Api21Speech(unittest.TestCase):
                     fixture.rebind_final(run, record)
                 fixture.save(run, record)
                 with self.assertRaises(ValueError): tts.collect(root, run.name, 'arm64-v8a', qt_major=6)
+
+    def test_qt6_boundary_observations_are_validated_and_reported_separately(self):
+        with self.ready(abi='x86', qt_major=6) as (root, run, record):
+            stdout = run / 'tts-behavior/files/selftest.stdout'
+            with stdout.open('a') as stream:
+                stream.write(boundary_fixture())
+            fixture.rebind_stdout(run, record)
+            fixture.save(run, record)
+            report = tts.collect(root, run.name, 'x86', qt_major=6)
+            self.assertEqual(report['TTS_observation_scope']['input_boundary_evidence'],
+                             {'contract': 2, 'input_limit': 4096, 'input_lengths': [4096, 4097]})
+            self.assertTrue(report['TTS_observation_scope']['explicit_input_recovery_completion'])
+            self.assertFalse(report['qualification'])
 
     def test_tts_major_cannot_be_relabelled_without_matching_inputs(self):
         with self.ready() as (root, run, record):

@@ -36,6 +36,23 @@ def fixture():
     return '\n'.join(lines) + '\n'
 
 
+def boundary_fixture():
+    # Independent transcript for the strengthened Qt6 compound case.
+    return ('OBSERVE: speech/input-error-and-recover - input_boundary_contract=2 input_limit=4096\n'
+            'OBSERVE: speech/input-error-and-recover - boundary=at-limit input_limit=4096 input_length=4096 '
+            'state=Error reason=Input errors=1 callback_thread_ok=1\n'
+            'OBSERVE: speech/input-error-and-recover - boundary=at-limit reset=1 state=Ready reason=NoError '
+            'error_string_empty=1 callback_thread_ok=1\n'
+            'OBSERVE: speech/input-error-and-recover - boundary=above-limit input_limit=4096 input_length=4097 '
+            'state=Error reason=Input errors=1 callback_thread_ok=1\n'
+            'OBSERVE: speech/input-error-and-recover - boundary=above-limit reset=1 state=Ready reason=NoError '
+            'error_string_empty=1 callback_thread_ok=1\n'
+            'OBSERVE: speech/input-recovery-completion - state=Speaking\n'
+            'OBSERVE: speech/input-recovery-completion - state=Ready\n'
+            'OBSERVE: speech/input-recovery-completion - provider_completion=1 '
+            'state=Ready reason=NoError callback_thread_ok=1\n')
+
+
 class SpeechProtocol(unittest.TestCase):
     def test_complete_eight_case_transcript(self):
         protocol.validate(fixture())
@@ -79,6 +96,48 @@ class SpeechProtocol(unittest.TestCase):
                      fixture().replace('8 passed', '7 passed')):
             with self.subTest(text=text[-100:]), self.assertRaises(ValueError):
                 protocol.validate(text)
+
+    def test_both_input_boundaries_reset_and_complete_without_ninth_case(self):
+        text = fixture() + boundary_fixture()
+        for newline in ('\n', '\r\n'):
+            protocol.validate(text.replace('\n', newline), require_input_boundaries=True)
+        self.assertEqual(protocol.input_boundary_evidence(text),
+                         {'contract': 2, 'input_limit': 4096, 'input_lengths': [4096, 4097]})
+
+    def test_historical_eight_cases_do_not_qualify_new_input_boundaries(self):
+        protocol.validate(fixture())
+        self.assertIsNone(protocol.input_boundary_evidence(fixture()))
+        with self.assertRaisesRegex(ValueError, 'versioned contract'):
+            protocol.validate(fixture(), require_input_boundaries=True)
+
+    def test_exact_limit_cannot_be_replaced_by_a_second_over_limit_attempt(self):
+        text = fixture() + boundary_fixture().replace('input_length=4096', 'input_length=4097')
+        with self.assertRaisesRegex(ValueError, 'both ordered errors'):
+            protocol.validate(text)
+
+    def test_boundaries_require_independent_resets_and_real_provider_recovery(self):
+        for old, new in (('boundary=at-limit reset=1', 'boundary=at-limit reset=0'),
+                         ('boundary=above-limit reset=1', 'boundary=above-limit reset=0'),
+                         ('error_string_empty=1', 'error_string_empty=0'),
+                         ('reason=Input errors=1', 'reason=Input errors=2'),
+                         ('provider_completion=1', 'provider_completion=0')):
+            with self.subTest(old=old), self.assertRaises(ValueError):
+                protocol.validate(fixture() + boundary_fixture().replace(old, new))
+        incomplete = boundary_fixture().split('OBSERVE: speech/input-recovery-completion')[0]
+        with self.assertRaisesRegex(ValueError, 'recovery'):
+            protocol.validate(fixture() + incomplete)
+
+    def test_boundary_contract_must_be_unique_supported_and_complete(self):
+        lines = boundary_fixture().splitlines(keepends=True)
+        for changed in (''.join(lines[1:]), ''.join(lines[:1] + lines),
+                        boundary_fixture().replace('contract=2', 'contract=3'),
+                        boundary_fixture().replace('input_limit=4096', 'input_limit=65537'),
+                        ''.join(lines[5:] + lines[:5]),
+                        ''.join(lines[1:5] + lines[:1] + lines[5:]),
+                        ''.join(lines[:1] + lines[3:5] + lines[1:3] + lines[5:]),
+                        ''.join(lines[:2] + lines[3:])):
+            with self.subTest(changed=changed[:100]), self.assertRaises(ValueError):
+                protocol.validate(fixture() + changed)
 
 
 if __name__ == '__main__':

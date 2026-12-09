@@ -27,13 +27,45 @@ EXPECTED_STATES = {
 }
 
 
-def validate(text):
+def input_boundary_evidence(text, required=False):
+    """Versioned evidence; historical eight-case reports do not prove both limits."""
+    phase = r'^OBSERVE: speech/input-error-and-recover - '
+    markers = re.findall(phase + r'input_boundary_contract=([^\r\n]*)\s*$', text, re.M)
+    boundaries = re.findall(phase + r'(boundary=[^\r\n]*)\s*$', text, re.M)
+    if not markers:
+        if required or boundaries:
+            raise ValueError('TTS input boundaries have no versioned contract')
+        return None
+    if len(markers) != 1 or not re.fullmatch(r'2 input_limit=[1-9][0-9]*', markers[0]):
+        raise ValueError('TTS input boundaries have an ambiguous or unsupported contract')
+    limit = int(markers[0].split('=')[-1])
+    if limit > 65536:
+        raise ValueError('TTS input boundaries have an invalid input limit')
+    expected = []
+    for boundary, length in (('at-limit', limit), ('above-limit', limit + 1)):
+        expected += [f'boundary={boundary} input_limit={limit} input_length={length} '
+                     'state=Error reason=Input errors=1 callback_thread_ok=1',
+                     f'boundary={boundary} reset=1 state=Ready reason=NoError '
+                     'error_string_empty=1 callback_thread_ok=1']
+    if boundaries != expected:
+        raise ValueError('TTS input boundaries require both ordered errors and independent resets')
+    relevant = re.findall(r'^OBSERVE: speech/(input-error-and-recover|input-recovery-completion) - '
+                          r'(input_boundary_contract=[^\r\n]*|boundary=[^\r\n]*|state=Speaking)\s*$', text, re.M)
+    ordered = [('input-error-and-recover', 'input_boundary_contract=' + markers[0])]
+    ordered += [('input-error-and-recover', value) for value in expected]
+    ordered += [('input-recovery-completion', 'state=Speaking')]
+    if relevant != ordered:
+        raise ValueError('TTS input boundaries require recovery after both resets')
+    return {'contract': 2, 'input_limit': limit, 'input_lengths': [limit, limit + 1]}
+
+
+def validate(text, require_input_boundaries=False):
     if re.search(r'^(FAIL|SKIP):', text, re.M):
         raise ValueError('TTS behavior requires all eight checks without FAIL/SKIP')
     outcomes = re.findall(r'^PASS: (.+?)\s*$', text, re.M)
     if outcomes != ['speech/' + name for name in CASES]:
         raise ValueError('Missing, duplicate, unordered or unknown TTS behavior result')
-    if re.findall(r'^(---- [^\r\n]+ ----)[ \t]*$', text, re.M) != ['---- tts-behavior: 8 passed, 0 failed, 0 skipped ----']:
+    if re.findall(r'^(---- [^\r\n]+ ----)[ \t]*\r?$', text, re.M) != ['---- tts-behavior: 8 passed, 0 failed, 0 skipped ----']:
         raise ValueError('TTS behavior summary differs from eight explicit results')
     ready = re.findall(r'^OBSERVE: speech/android-ready-and-voices - engines=([^\n]*) voices=([1-9][0-9]*) state=Ready callback_thread_ok=1\s*$', text, re.M)
     if len(ready) != 1 or 'android' not in ready[0][0].split(','):
@@ -46,7 +78,8 @@ def validate(text):
                 actual.pop(0)
         if actual != list(expected):
             raise ValueError('TTS observed state order differs: ' + name)
-    if 'OBSERVE: speech/input-recovery-completion -' in text:
+    boundaries = input_boundary_evidence(text, required=require_input_boundaries)
+    if boundaries or 'OBSERVE: speech/input-recovery-completion -' in text:
         phase = r'^OBSERVE: speech/input-recovery-completion - '
         if re.findall(phase + r'state=(.+?)\s*$', text, re.M) != ['Speaking', 'Ready']:
             raise ValueError('TTS input recovery has no subsequent provider completion state order')
@@ -63,9 +96,11 @@ def validate(text):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('stdout', type=Path)
+    parser.add_argument('--require-input-boundaries', action='store_true',
+                        help='Require Qt6 exact-limit and above-limit errors, resets and recovery')
     args = parser.parse_args()
     try:
-        validate(args.stdout.read_text(encoding='utf-8-sig'))
+        validate(args.stdout.read_text(encoding='utf-8-sig'), args.require_input_boundaries)
     except (OSError, ValueError) as error:
         parser.exit(1, str(error) + '\n')
     print('TTS behavior observations: PASS; native/host exit and audible output need separate evidence')

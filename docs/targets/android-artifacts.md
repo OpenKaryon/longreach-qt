@@ -258,6 +258,40 @@ The owned-host `frontend_signaled` field means a signaled Windows process handle
 after wait, not a delivered shutdown signal; the receipt states its passive
 grace/Job-termination policy explicitly.
 
+## Independent audio coverage
+
+New Qt5/Qt6 selftests emit `multimedia/default-audio-routes` and separate
+`audioinput-construct` / `audiooutput-construct` outcomes. Both outcomes must
+match the observed route inventory. The reported totals retain both checks.
+For comparison with the historical one-check coverage floor, the Android gate
+removes the additional slot: one PASS when either route exists, otherwise
+one SKIP. This preserves the old PASS floor and SKIP ceiling for the remaining
+checks. An extra audio PASS cannot compensate for a lost ordinary PASS; two
+unavailable routes do not permit another unrelated SKIP. Historical combined
+reports keep their original policy.
+
+## Qt6 TTS input boundaries
+
+The common `multimedia-lab --tts-behavior` diagnostic keeps its eight-case
+summary. Its Qt6 compound input-error check now tries both the exact Android
+speech input limit and one character above it. Each must emit one Input error
+and independently reset to Ready with an empty error string. A subsequent
+short utterance must reach Speaking and then Ready on the same engine.
+These observations describe errors, adapter resets and provider completion;
+they do not establish audible output or exclude arbitrarily late callbacks.
+
+New transcripts identify `input_boundary_contract=2` and both ordered
+`boundary=at-limit` / `boundary=above-limit` attempts. The collector records
+validated `input_boundary_evidence`; it is null for historical transcripts
+without the marker, which do not qualify the two boundaries. For a fresh
+boundary qualification, require the new contract explicitly:
+
+```sh
+python3 scripts/tests/android/require-android-tts.py selftest.stdout --require-input-boundaries
+```
+
+Host transcript checks do not qualify a rebuilt SDK/APK or an Android guest.
+
 ## Qt5 AndroidExtras behavior
 
 Build the current core `qt-selftest` APK before running this explicit diagnostic.

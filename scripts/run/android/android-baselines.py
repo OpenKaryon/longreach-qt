@@ -75,6 +75,42 @@ def audio_coverage(stdout, counts):
     return (counts[0] - int(has_route), counts[1], counts[2] - int(not has_route))
 
 
+def qml_renderer_coverage(qt, api, stdout, counts):
+    """Only API10 may omit the three operations unavailable in software Qt Quick.
+
+    Preserve raw totals. All 47 remaining named checks are mandatory, so this
+    cannot trade a lost layout, capture or control for an unavailable shader.
+    Historical reports without a renderer observation retain their old policy.
+    """
+    markers = re.findall(r'^OBSERVE: qml/gallery-renderer(?: - ([^\r\n]*))?\r?$', stdout, re.M)
+    if not markers and 'OBSERVE: qml/gallery-renderer' not in stdout:
+        return counts
+    if markers not in (['backend=software'], ['backend=graphics']):
+        raise ValueError('QML coverage requires one unambiguous renderer observation')
+    software = markers[0] == 'backend=software'
+    if software and (qt, api) != (5, 10):
+        raise ValueError('Software QML rendering is not qualified for this Android profile')
+    required = {'qml/gallery-section-count', 'qml/gallery-first-frame',
+                'qml/gallery-controls-fit', 'qml/gallery-popup-controls-fit', 'qml/gallery-table-delegates'}
+    required.update(f'qml/gallery-{kind}/{page:02}'
+                    for kind in ('layout', 'pixels', 'artifact') for page in range(14))
+    unavailable = {'qml/gallery-shader/08', 'qml/gallery-shader/09', 'qml/gallery-particle-pixels'}
+    outcomes = re.findall(r'^(PASS|FAIL|SKIP): (.+?)(?: - [^\r\n]*)?\r?$', stdout, re.M)
+    names = [name for _, name in outcomes]
+    actual = tuple(sum(status == value for status, _ in outcomes) for value in ('PASS', 'FAIL', 'SKIP'))
+    if len(names) != len(set(names)) or actual != counts:
+        raise ValueError('QML renderer named outcomes differ from the summary or are duplicated')
+    if not software:
+        if counts != (50, 0, 0) or set(names) != required | unavailable:
+            raise ValueError('Graphics QML requires all 50 named checks including shaders and particles')
+        return counts
+    if ({name for status, name in outcomes if status == 'PASS'} != required
+            or {name for status, name in outcomes if status == 'SKIP'} != unavailable
+            or counts != (47, 0, 3)):
+        raise ValueError('Software QML requires all 47 ordinary checks and exactly three unsupported operations')
+    return counts[0], counts[1], 0  # Only the gate excludes the explicit unsupported operations.
+
+
 def require(qt, api, abi, case, stdout):
     case = ALIASES.get(case, case)
     key = f'{qt}/{api}/{abi}'
@@ -84,6 +120,8 @@ def require(qt, api, abi, case, stdout):
         raise ValueError(f'{key}/{case}: expected one unambiguous summary')
     counts = tuple(map(int, summaries[0]))
     coverage = audio_coverage(stdout, counts) if qt in (5, 6) and case in ('qt-selftest', 'qt-selftest-extended') else counts
+    if case == 'qml-gui':
+        coverage = qml_renderer_coverage(qt, api, stdout, counts)
     if coverage[0] < baseline['min_pass'] or coverage[1] or coverage[2] > baseline['max_skip']:
         raise ValueError(f'{key}/{case}: coverage {coverage} (native {counts}), expected at least {baseline["min_pass"]} PASS and at most {baseline["max_skip"]} SKIP')
     lines = stdout.splitlines()

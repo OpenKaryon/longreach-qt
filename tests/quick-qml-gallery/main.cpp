@@ -27,6 +27,7 @@
 #include <QElapsedTimer>
 #include <QImage>
 #include <QQuickWindow>
+#include <QSGRendererInterface>
 #include <QQuickItem>
 #include <QTimer>
 #include <QOperatingSystemVersion>
@@ -89,6 +90,7 @@ static int runGallerySelftest(QApplication &app, QQmlApplicationEngine &engine)
     int frames = 0;
     int page = -1;
     int framesBeforePage = 0;
+    bool softwareRenderer = false;
     const int sectionCount = window->property("sectionCount").toInt();
     reporter.check("qml/gallery-section-count", [&](QString &detail) {
         detail = QStringLiteral("sections=%1").arg(sectionCount);
@@ -110,6 +112,9 @@ static int runGallerySelftest(QApplication &app, QQmlApplicationEngine &engine)
                     .arg(window->property("compact").toBool());
                 return frames > 0 && window->isVisible() && window->width() > 0 && window->height() > 0;
             });
+            softwareRenderer = window->rendererInterface()->graphicsApi() == QSGRendererInterface::Software;
+            reporter.observe("qml/gallery-renderer", softwareRenderer
+                ? QStringLiteral("backend=software") : QStringLiteral("backend=graphics"));
             page = 0;
         }
         const QString suffix = QStringLiteral("/%1").arg(page, 2, 10, QLatin1Char('0'));
@@ -181,6 +186,10 @@ static int runGallerySelftest(QApplication &app, QQmlApplicationEngine &engine)
         if ((page == 8 || page == 9) && pages && pages->childItems().size() == 14) {
             QQuickItem *current = pages->childItems().at(page);
             reporter.check(QStringLiteral("qml/gallery-shader") + suffix, [&](QString &detail) {
+                if (softwareRenderer) {
+                    reporter.skip(detail, QStringLiteral("Qt Quick software renderer does not support ShaderEffect"));
+                    return true;
+                }
                 auto *shader = findVisualItem(current, QStringLiteral("gallery-shader"));
                 if (!shader || !shader->isVisible() || image.isNull()) {
                     detail = QStringLiteral("visible shader or captured pixels missing");
@@ -223,6 +232,10 @@ static int runGallerySelftest(QApplication &app, QQmlApplicationEngine &engine)
         }
         if (page == 9) {
             reporter.check("qml/gallery-particle-pixels", [&](QString &detail) {
+                if (softwareRenderer) {
+                    reporter.skip(detail, QStringLiteral("Qt Quick software renderer does not support particles"));
+                    return true;
+                }
                 auto *field = findVisualItem(window->contentItem(), QStringLiteral("gallery-particle-field"));
                 if (!field || image.isNull() || field->width() <= 0 || field->height() <= 0) {
                     detail = QStringLiteral("particle field or captured pixels are missing");

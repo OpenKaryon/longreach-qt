@@ -14,6 +14,68 @@ spec.loader.exec_module(gate)
 
 
 class CoverageTests(unittest.TestCase):
+    def software_qml_report(self):
+        names = ['qml/gallery-section-count', 'qml/gallery-first-frame',
+                 'qml/gallery-controls-fit', 'qml/gallery-popup-controls-fit', 'qml/gallery-table-delegates']
+        for page in range(14):
+            names += [f'qml/gallery-{kind}/{page:02}' for kind in ('layout', 'pixels', 'artifact')]
+        lines = ['OBSERVE: qml/gallery-renderer - backend=software'] + ['PASS: ' + name for name in names]
+        lines += ['SKIP: ' + name + ' - unsupported by the actual software renderer'
+                  for name in ('qml/gallery-shader/08', 'qml/gallery-shader/09', 'qml/gallery-particle-pixels')]
+        return '\n'.join(lines) + '\n---- quick-qml-gallery-render: 47 passed, 0 failed, 3 skipped ----\n'
+
+    def test_api10_software_qml_keeps_actual_counts_and_requires_every_ordinary_check(self):
+        report = self.software_qml_report()
+        for abi in ('x86', 'armeabi-v7a'):
+            for newline in ('\n', '\r\n'):
+                with self.subTest(abi=abi, newline=newline):
+                    self.assertEqual(gate.require(5, 10, abi, 'quick-qml-gallery-render', report.replace('\n', newline)), (47, 0, 3))
+
+    def test_software_qml_cannot_trade_missing_layout_for_another_pass(self):
+        report = self.software_qml_report().replace('PASS: qml/gallery-layout/03', 'PASS: fixture/compensating-check')
+        with self.assertRaisesRegex(ValueError, '47 ordinary'):
+            gate.require(5, 10, 'x86', 'qml-gui', report)
+
+    def test_software_qml_requires_exact_unavailable_operations_and_truthful_totals(self):
+        report = self.software_qml_report()
+        changed = [report.replace('SKIP: qml/gallery-shader/08', 'SKIP: fixture/unexpected-loss'),
+                   report.replace('PASS: qml/gallery-layout/03', 'PASS: qml/gallery-layout/02'),
+                   report.replace('3 skipped', '0 skipped'),
+                   report.replace('PASS: qml/gallery-layout/03', 'SKIP: qml/gallery-layout/03').replace('47 passed', '46 passed').replace('3 skipped', '4 skipped'),
+                   report.replace('PASS: qml/gallery-layout/03', 'FAIL: qml/gallery-layout/03').replace('47 passed', '46 passed').replace('0 failed', '1 failed')]
+        for text in changed:
+            with self.subTest(text=text[-160:]), self.assertRaises(ValueError):
+                gate.require(5, 10, 'x86', 'qml-gui', text)
+
+    def test_api21_never_inherits_api10_software_exceptions(self):
+        for qt, abi in ((5, 'x86_64'), (6, 'x86')):
+            with self.subTest(qt=qt, abi=abi), self.assertRaisesRegex(ValueError, 'not qualified'):
+                gate.require(qt, 21, abi, 'qml-gui', self.software_qml_report())
+
+    def test_graphics_qml_still_requires_shader_and_particle_success(self):
+        report = self.software_qml_report().replace('backend=software', 'backend=graphics')
+        report = report.replace('SKIP:', 'PASS:').replace('47 passed', '50 passed').replace('3 skipped', '0 skipped')
+        self.assertEqual(gate.require(6, 21, 'x86', 'qml-gui', report), (50, 0, 0))
+        missing = report.replace('PASS: qml/gallery-layout/03\n', '').replace('50 passed', '49 passed')
+        with self.assertRaises(ValueError):
+            gate.require(6, 21, 'x86', 'qml-gui', missing)
+        report = report.replace('PASS: qml/gallery-shader/08', 'SKIP: qml/gallery-shader/08').replace('50 passed', '49 passed').replace('0 skipped', '1 skipped')
+        with self.assertRaises(ValueError):
+            gate.require(6, 21, 'x86', 'qml-gui', report)
+
+    def test_software_qml_requires_an_unambiguous_actual_renderer(self):
+        report = self.software_qml_report()
+        for text in (report + 'OBSERVE: qml/gallery-renderer - backend=software\n',
+                     report.replace('backend=software', 'backend=unknown'),
+                     report.replace('backend=software', 'backend=graphics'),
+                     report.replace('OBSERVE: qml/gallery-renderer - backend=software\n', '')):
+            with self.subTest(text=text[-100:]), self.assertRaises(ValueError):
+                gate.require(5, 10, 'x86', 'qml-gui', text)
+
+    def test_historical_qml_reports_keep_the_original_policy(self):
+        report = '---- quick-qml-gallery-render: 3 passed, 0 failed, 0 skipped ----\n'
+        self.assertEqual(gate.require(5, 10, 'x86', 'qml-gui', report), (3, 0, 0))
+
     def audio_report(self, target, capture=0, playback=0):
         base = gate.policy(*target, 'qt-selftest')
         # Start with exactly the historical floor and ceiling, including one

@@ -129,6 +129,12 @@ Android application targets are shared libraries, loaded by QtActivity.
   locales are not provided by this profile.
 - Stock API10 emulator rendering uses Qt Quick's software backend.
   This does not establish GPU rendering or real-device hardware support.
+  The common gallery reports its actual renderer. With software rendering,
+  its two ShaderEffect checks and particle-pixel check are explicitly SKIP:
+  [Qt documents these unsupported operations](https://doc.qt.io/qt-6/qtquick-visualcanvas-adaptations-software.html).
+  The API10 gate requires all 47 other named layout, control and capture checks;
+  it preserves raw `47/0/3` totals and permits no additional SKIP. API21 keeps
+  its graphics requirement. Historical captures retain their original results.
 - QtWebEngine is excluded. Google Billing is optional: without its Java
   classes QtPurchasing uses Qt's generic backend, not real purchases.
 - Later Android APIs are guarded at runtime. Android's accessibility-node

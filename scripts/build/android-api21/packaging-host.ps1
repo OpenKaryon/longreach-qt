@@ -5,6 +5,16 @@ function Invoke-AndroidPackagingTool([string]$Program,[string[]]$Arguments) {
     if ($LASTEXITCODE) { throw "$Program exited with code $LASTEXITCODE" }
 }
 
+function Invoke-AndroidPackagingD8([string]$Program,[string[]]$Arguments,[string]$WorkDirectory) {
+    # D8 reads one complete argument per UTF-8 line, including paths with spaces.
+    # Keep class/jar inventories out of cmd.exe's 8191-character batch limit.
+    $argumentFile=Join-Path $WorkDirectory ('d8-'+[guid]::NewGuid().ToString('N')+'.args')
+    try {
+        [IO.File]::WriteAllLines($argumentFile,$Arguments,[Text.UTF8Encoding]::new($false))
+        Invoke-AndroidPackagingTool $Program @("@$argumentFile")
+    } finally { [IO.File]::Delete($argumentFile) }
+}
+
 function Get-AndroidPackagingJava([string]$Javac) {
     if (!$Javac) {
         $command=Get-Command javac.exe,javac -ErrorAction SilentlyContinue | Select-Object -First 1

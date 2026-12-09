@@ -70,7 +70,7 @@ try {
     Invoke-DonutCommand $javaTools.javac (@('--release', '8', '-classpath', $AndroidJar, '-d', "$work/classes") + $sources)
     $classes = @(Get-ChildItem -LiteralPath "$work/classes" -Filter '*.class' -File -Recurse |
         Select-Object -ExpandProperty FullName)
-    Invoke-DonutCommand "$tools/d8.bat" (@('--min-api', $minimum, '--lib', $AndroidJar, '--output', $work) + $classes)
+    Invoke-AndroidPackagingD8 "$tools/d8.bat" (@('--min-api', $minimum, '--lib', $AndroidJar, '--output', $work) + $classes) $work
     Invoke-DonutCommand "$tools/aapt.exe" @('package', '-M', "$work/AndroidManifest.xml", '-I', $AndroidJar, '-F', "$work/unsigned.apk")
 
     Push-Location -LiteralPath $work

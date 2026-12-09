@@ -157,7 +157,7 @@ try {
     $classpath = (@($androidJar) + $jars) -join ';'
     Invoke-AndroidTool $javaTools.javac (@('--release', '8', '-classpath', $classpath, '-d', "$work/classes") + $javaSources)
     $classes = @(Get-ChildItem "$work/classes" -Recurse -Filter '*.class' -File | Select-Object -ExpandProperty FullName)
-    Invoke-AndroidTool "$tools/d8.bat" (@('--min-api', '21', '--lib', $androidJar, '--output', $work) + $jars + $classes)
+    Invoke-AndroidPackagingD8 "$tools/d8.bat" (@('--min-api', '21', '--lib', $androidJar, '--output', $work) + $jars + $classes) $work
     $aaptArguments = @('package', '-M', "$work/AndroidManifest.xml", '-I', $androidJar,
         '-S', "$work/res", '-F', "$work/unsigned.apk")
     if (Test-Path -LiteralPath "$work/assets") { $aaptArguments += @('-A', "$work/assets") }

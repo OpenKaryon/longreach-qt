@@ -78,17 +78,17 @@ def files(directory):
 def policy(record, qt, abi):
     selected = target(qt, abi)
     names = record.get('files', {})
-    strict_log = record.get('schema_version') == 2 and qt == 6 and record.get('native_log_policy') == 'required-v1'
+    strict_log = record.get('schema_version') == 2 and qt in (5, 6) and record.get('native_log_policy') == 'required-v1'
     if ((record.get('schema_version') != 1 and not strict_log) or any(record.get(key) != value for key, value in selected.items()) or
             not isinstance(names, dict) or not re.fullmatch(r'[0-9a-f]{64}', record.get('producer_source_sha256', ''))):
         raise ValueError('Missing or mismatched SDK producer inventory')
     if record.get('schema_version') == 1 and 'native_log_policy' in record:
         raise ValueError('Legacy SDK inventory cannot claim a new native-log policy')
     audit = {name for name in names if name.startswith('sdk-java-audit/')}
-    # Original inventories may lack the log; schema2 Qt6 producers require it.
-    native_logs = {'qt-sdk-build.log'} if strict_log else ({'qt-sdk-build.log'} & set(names) if qt == 6 else set())
+    # Original inventories may lack the log; schema2 Qt5/Qt6 producers require it.
+    native_logs = {'qt-sdk-build.log'} if strict_log else ({'qt-sdk-build.log'} & set(names) if qt in (5, 6) else set())
     if strict_log and names.get('qt-sdk-build.log') in (None, hashlib.sha256(b'').hexdigest()):
-        raise ValueError('New Qt6 SDK producer requires a nonempty native build log')
+        raise ValueError(f'New Qt{qt} SDK producer requires a nonempty native build log')
     if (set(names) != required(qt, abi) | audit | native_logs or
             (qt == 6 and (len(audit) != 10 or any(not name.endswith('.jar') or len(PurePosixPath(name).parts) != 2 for name in audit))) or
             (qt != 6 and audit)):
@@ -102,9 +102,9 @@ def policy(record, qt, abi):
 
 def seal(directory, qt, abi, *, legacy=False):
     (directory / INVENTORY).unlink(missing_ok=True)
-    record = {'schema_version': 2 if qt == 6 and not legacy else 1,
+    record = {'schema_version': 2 if qt in (5, 6) and not legacy else 1,
               **target(qt, abi), 'producer_source_sha256': digest(Path(__file__)), 'files': files(directory)}
-    if qt == 6 and not legacy:
+    if qt in (5, 6) and not legacy:
         record['native_log_policy'] = 'required-v1'
     policy(record, qt, abi)
     write(directory / INVENTORY, record)

@@ -90,23 +90,32 @@ COPY patches/qt5/android /repo/patches/qt5/android
 COPY patches/qt5/windows-xp-llvm/02-qtscript-host-call-flag.patch /repo/patches/qt5/windows-xp-llvm/
 COPY patches/qt5/linux-arm64-llvm/01-qml-arm64-register-enum.patch /repo/patches/qt5/linux-arm64-llvm/
 COPY patches/qt5/linux-lucid-llvm/01-qml-x86-register-enum.patch /repo/patches/qt5/linux-lucid-llvm/
-COPY scripts/build/qt5-android/build-qt.sh scripts/build/qt5-android/apply-qt-patches.py /repo/scripts/build/qt5-android/
+COPY scripts/build/qt5-android/build-qt.sh scripts/build/qt5-android/apply-qt-patches.py \
+     scripts/build/qt5-android/record-sdk-attempt.sh /repo/scripts/build/qt5-android/
 COPY scripts/build/qt5-android/mkspec /repo/scripts/build/qt5-android/mkspec
 RUN --network=none \
+    --mount=type=secret,id=longreach-sdk-log-id \
+    --mount=type=cache,id=longreach-qt5-sdk-${ANDROID_ABI},target=/longreach-sdk-log,sharing=locked \
     --mount=type=secret,id=longreach-jobs \
     --mount=type=bind,source=downloads/qt-everywhere-opensource-src-5.15.19.tar.xz,target=/repo/downloads/qt-everywhere-opensource-src-5.15.19.tar.xz \
     --mount=type=bind,source=downloads/android-gingerbread/android-35.jar,target=/work/android-sdk/platforms/android-35/android.jar \
     export PARALLEL_JOBS="$(cat /run/secrets/longreach-jobs 2>/dev/null || echo 2)" && \
     echo '4566663c3876e022b4fa4ced8c8697c4ab1688267f090114fd92d027b32e619b  /work/android-sdk/platforms/android-35/android.jar' | sha256sum -c - \
-    && bash /repo/scripts/build/qt5-android/build-qt.sh base
+    && log_attempt="$(cat /run/secrets/longreach-sdk-log-id 2>/dev/null || echo manual)" && \
+    bash /repo/scripts/build/qt5-android/record-sdk-attempt.sh "/longreach-sdk-log/$log_attempt" base /out \
+        bash /repo/scripts/build/qt5-android/build-qt.sh base
 
 FROM qtbase AS qt-build
 RUN --network=none \
+    --mount=type=secret,id=longreach-sdk-log-id \
+    --mount=type=cache,id=longreach-qt5-sdk-${ANDROID_ABI},target=/longreach-sdk-log,sharing=locked \
     --mount=type=secret,id=longreach-jobs \
     --mount=type=bind,source=downloads/qt-everywhere-opensource-src-5.15.19.tar.xz,target=/repo/downloads/qt-everywhere-opensource-src-5.15.19.tar.xz \
     --mount=type=bind,source=downloads/android-gingerbread/android-35.jar,target=/work/android-sdk/platforms/android-35/android.jar \
     export PARALLEL_JOBS="$(cat /run/secrets/longreach-jobs 2>/dev/null || echo 2)" && \
-    bash /repo/scripts/build/qt5-android/build-qt.sh all
+    log_attempt="$(cat /run/secrets/longreach-sdk-log-id 2>/dev/null || echo manual)" && \
+    bash /repo/scripts/build/qt5-android/record-sdk-attempt.sh "/longreach-sdk-log/$log_attempt" modules /out \
+        bash /repo/scripts/build/qt5-android/build-qt.sh all
 
 FROM qt-build AS validated
 COPY scripts/tests/android/qt5-android-condition-clock.py \
@@ -121,8 +130,23 @@ COPY scripts/build/qt6-android/validate-api21-elf.py \
      scripts/build/qt6-android/input-provenance.py /repo/scripts/build/qt6-android/
 COPY scripts/fetch/locks/qt6-android-api21-inputs.json /repo/scripts/fetch/locks/
 RUN --network=none \
+    --mount=type=secret,id=longreach-sdk-log-id \
+    --mount=type=cache,id=longreach-qt5-sdk-${ANDROID_ABI},target=/longreach-sdk-log,sharing=locked \
     --mount=type=bind,source=downloads/android-lollipop/android-ndk-r27-linux.zip,target=/inputs/android-ndk-r27-linux.zip \
-    bash /repo/scripts/build/qt5-android/finish-sdk.sh
+    log_attempt="$(cat /run/secrets/longreach-sdk-log-id 2>/dev/null || echo manual)" && \
+    bash /repo/scripts/build/qt5-android/record-sdk-attempt.sh "/longreach-sdk-log/$log_attempt" validation /out \
+        bash /repo/scripts/build/qt5-android/finish-sdk.sh
+
+# Export the selected attempt's cache without depending on native build stages.
+FROM tools AS sdk-log-reader
+ARG ANDROID_ABI
+ARG QT_BUILD_LOG_ID=manual
+RUN --network=none \
+    --mount=type=cache,id=longreach-qt5-sdk-${ANDROID_ABI},target=/longreach-sdk-log,sharing=locked \
+    mkdir -p /sdk-failure-reports && cp -a /longreach-sdk-log/${QT_BUILD_LOG_ID}/. /sdk-failure-reports/
+
+FROM scratch AS sdk-failure-reports
+COPY --from=sdk-log-reader /sdk-failure-reports/ /
 
 FROM tools AS sdk-base
 ARG ANDROID_ABI

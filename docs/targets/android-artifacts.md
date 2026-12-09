@@ -74,6 +74,26 @@ Current runtime recipes place LLVM's generic atomic provider once in
 Export metadata does not qualify cross-DSO contention or static client links.
 Historical SDKs lacking current reports are not backfilled automatically.
 
+## Qt5 SDK native build logs
+
+New Qt5 SDK producers preserve complete Qt configure, QtBase build/install
+and remaining-module build/install output in `qt-sdk-build.log`, independently
+of BuildKit console clipping. Validation output and each phase exit code are
+recorded separately. Logs from reused native layers are retained and labelled;
+a report-only update does not claim that cached Qt code was rebuilt.
+
+The public SDK entry point creates an attempt ID as a BuildKit secret. The
+ABI-specific cache retains phase logs after a failed RUN. On failure it exports
+`sdk-failures/<attempt>/logs/` through the independent `sdk-failure-reports`
+target, without replaying native compilation or propagating `--no-cache`.
+The original build error remains authoritative if log export also fails.
+A failure before the Qt stages may have no native log to export.
+
+Successful SDK images seal the nonempty combined log in schema2 producer
+reports; examples mode exports it with the other SDK reports. Original schema1
+SDKs remain readable. Missing historical compiler output cannot be reconstructed
+or retroactively added to an old sealed SDK.
+
 ## Qualification gates
 
 [`android-baselines.json`](../../scripts/run/android/android-baselines.json)

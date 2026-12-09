@@ -5,6 +5,8 @@ source /repo/scripts/build/qt5-android/target-config.sh
 report=/out/qt5-sdk
 rm -rf -- "$report"
 mkdir -p "$report"
+test -s /out/qt-sdk-build.log
+cp /out/qt-sdk-build.log "$report/qt-sdk-build.log"
 cp "$sdk_prefix/qt-config.summary" "$report/qt-sdk-config.summary"
 cp /work/qt5-sdk-src/.longreach-patches.json "$report/qt-patch-state.json"
 find "$sdk_prefix/lib" -maxdepth 1 -type f -name 'libQt5*.so' -printf '%f\n' | sort > "$report/sdk-modules.txt"

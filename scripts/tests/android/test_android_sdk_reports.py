@@ -39,6 +39,32 @@ class Reports(unittest.TestCase):
                     if qt == 6:
                         self.assertEqual(len([name for name in result if name.startswith('sdk-java-audit/')]), 10)
 
+    def test_new_qt5_logs_are_sealed_exported_and_old_inventories_stay_readable(self):
+        for abi in ('armeabi-v7a', 'x86', 'arm64-v8a', 'x86_64'):
+            with self.subTest(abi=abi), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                source = fixtures.producer(root / 'source', 5, abi)
+                self.assertEqual(reports.verify_producer(source, 5, abi)['schema_version'], 1)
+                log = b'configure/base/install\nmodules/install\n'
+                (source / 'qt-sdk-build.log').write_bytes(log)
+                record = reports.seal(source, 5, abi)
+                self.assertEqual(record['schema_version'], 2)
+                self.assertEqual(record['native_log_policy'], 'required-v1')
+                output = root / 'output'
+                output.mkdir()
+                reports.export(source, output, 5, abi, fixtures.SDK)
+                self.assertEqual((output / 'qt-sdk-build.log').read_bytes(), log)
+                self.assertEqual(reports.verify_export(output, 5, abi, fixtures.SDK)['qt-sdk-build.log'], reports.digest(source / 'qt-sdk-build.log'))
+
+    def test_new_qt5_inventory_requires_a_nonempty_native_log(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = fixtures.producer(Path(directory), 5, 'x86')
+            for content in (None, b''):
+                if content is not None:
+                    (source / 'qt-sdk-build.log').write_bytes(content)
+                with self.assertRaisesRegex(ValueError, 'requires a nonempty native build log'):
+                    reports.seal(source, 5, 'x86')
+
     def test_optional_qt6_full_build_log_is_sealed_exported_and_rechecked(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

@@ -121,7 +121,7 @@ function Expect-Failure([hashtable]$Options,[string]$Message) {
 try {
     New-Item -ItemType Directory $fixture | Out-Null
     $env:LONGREACH_MODE_TEST_LOG="$fixture/calls.log"
-    foreach ($relative in @('scripts/run/android/android-adb-endpoint.ps1','scripts/run/android/android-emulator-state.ps1','scripts/build/android-api21/build-options.ps1','scripts/build/android-api21/artifact-lock.ps1','scripts/build/android-api21/host-tools.py','scripts/build/android-api21/sdk-reports.py','scripts/build/android-api21/sdk-reports.ps1','scripts/build/android-api21/packaging-host.ps1','scripts/build/qt5-android.ps1','scripts/build/qt5-android/package-suite.ps1','tests/expected-apps.txt')) {
+    foreach ($relative in @('scripts/run/android/android-adb-endpoint.ps1','scripts/run/android/android-emulator-state.ps1','scripts/build/android-api21/build-options.ps1','scripts/build/android-api21/artifact-lock.ps1','scripts/build/android-api21/host-tools.py','scripts/build/android-api21/sdk-reports.py','scripts/build/android-api21/sdk-reports.ps1','scripts/build/android-api21/packaging-host.ps1','scripts/build/qt5-android.ps1','scripts/build/qt5-android/package-suite.ps1','scripts/build/qt5-android/record-sdk-attempt.sh','docker/qt5/android/Dockerfile','tests/expected-apps.txt')) {
         $destination=Join-Path $fixture $relative
         New-Item -ItemType Directory -Force (Split-Path $destination) | Out-Null
         Copy-Item -LiteralPath (Join-Path $RepoRoot $relative) -Destination $destination

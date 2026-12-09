@@ -1,0 +1,74 @@
+# SPDX-License-Identifier: LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
+# Copyright (C) 2026 OpenKaryon
+# Use the original BSD mount data when iOS4 CoreFoundation omits volume properties.
+--- a/qtbase/src/corelib/io/qstorageinfo_mac.cpp
++++ b/qtbase/src/corelib/io/qstorageinfo_mac.cpp
+@@ -59,7 +59,23 @@
+     if (rootPath.isEmpty())
+         return;
+ 
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MIN_REQUIRED < 50000
++    // The original iOS4 CoreFoundation can omit kCFURLVolumeURLKey.
++    // Keep the canonical input for the BSD mount lookup in that case.
++    const QString canonicalPath = rootPath;
++#endif
+     retrieveUrlProperties(true);
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MIN_REQUIRED < 50000
++    if (rootPath.isEmpty()) {
++        QT_STATFSBUF statfs_buf;
++        if (QT_STATFS(QFile::encodeName(canonicalPath).constData(), &statfs_buf) == 0
++                && statfs_buf.f_mntonname[0]) {
++            rootPath = QFile::decodeName(statfs_buf.f_mntonname);
++            valid = true;
++            ready = true;
++        }
++    }
++#endif
+ }
+ 
+ void QStorageInfoPrivate::doStat()
+@@ -78,11 +94,20 @@
+ {
+     QT_STATFSBUF statfs_buf;
+     int result = QT_STATFS(QFile::encodeName(rootPath).constData(), &statfs_buf);
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MIN_REQUIRED < 50000
++    // A failed refresh must not retain an earlier BSD capacity observation.
++    bytesTotal = bytesFree = bytesAvailable = -1;
++#endif
+     if (result == 0) {
+         device = QByteArray(statfs_buf.f_mntfromname);
+         readOnly = (statfs_buf.f_flags & MNT_RDONLY) != 0;
+         fileSystemType = QByteArray(statfs_buf.f_fstypename);
+         blockSize = statfs_buf.f_bsize;
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MIN_REQUIRED < 50000
++        bytesTotal = qint64(statfs_buf.f_blocks) * statfs_buf.f_bsize;
++        bytesFree = qint64(statfs_buf.f_bfree) * statfs_buf.f_bsize;
++        bytesAvailable = qint64(statfs_buf.f_bavail) * statfs_buf.f_bsize;
++#endif
+     }
+ }
+ 
+@@ -146,9 +171,23 @@
+         return;
+     }
+ 
++#if defined(Q_OS_IOS) && __IPHONE_OS_VERSION_MIN_REQUIRED < 50000
++    // Preserve the actual statfs capacities when CF omits a property.
++    const qint64 total = CFDictionaryGetInt64(map, kCFURLVolumeTotalCapacityKey);
++    const qint64 available = CFDictionaryGetInt64(map, kCFURLVolumeAvailableCapacityKey);
++    if (total >= 0)
++        bytesTotal = total;
++    if (available >= 0) {
++        bytesAvailable = available;
++        // Keep the original CF-only estimate when BSD did not provide free space.
++        if (bytesFree < 0)
++            bytesFree = available;
++    }
++#else
+     bytesTotal = CFDictionaryGetInt64(map, kCFURLVolumeTotalCapacityKey);
+     bytesAvailable = CFDictionaryGetInt64(map, kCFURLVolumeAvailableCapacityKey);
+     bytesFree = bytesAvailable;
++#endif
+ }
+ 
+ void QStorageInfoPrivate::retrieveLabel()

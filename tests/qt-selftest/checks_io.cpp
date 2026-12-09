@@ -151,7 +151,15 @@ void checkIo(SmokeReporter &r)
         // Android's root is a zero-sized ramdisk; inspect the writable temp
         // volume used by the file checks on every platform instead.
         QStorageInfo si(QDir::tempPath());
-        if (!si.isValid()) { r.skip(d,"no temporary volume info"); return false; }
+        if (!si.isValid()) {
+#ifdef Q_OS_IOS
+            d = QStringLiteral("temporary volume unavailable: path=%1 ready=%2")
+                    .arg(QDir::tempPath()).arg(si.isReady());
+#else
+            r.skip(d, "no temporary volume info");
+#endif
+            return false;
+        }
         d = QStringLiteral("root=%1 type=%2 total=%3 block-size=%4")
                 .arg(si.rootPath(), QString::fromLatin1(si.fileSystemType()))
                 .arg(si.bytesTotal()).arg(si.blockSize());

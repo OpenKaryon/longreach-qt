@@ -166,3 +166,28 @@ The [current-client Simulator17.2 regression](results/ios-modern-20261208.md)
 now passes Qt5 API 493/0/116 and Qt6 API 486/0/99, each QML 50/0/0 and GL 4/0/0.
 Both retained SDK identities, new source/binary/native records and 16 reviewed
 ordinary captures are bound explicitly; raw images/logs stay local.
+
+## Legacy Qt5 volume properties
+
+The iOS4 core series falls back to original BSD `statfs` mount data when
+CoreFoundation omits the volume URL/capacity properties. It preserves the
+canonical input until the mount lookup succeeds, uses the real mountpoint
+and capacities, and retains valid CF capacity values. A failed BSD refresh
+clears stale capacities; when only CF supplies available space, the original
+CF-only free-space estimate is preserved. The guarded branch is
+limited to iOS deployment targets below5.0; newer iOS/macOS code is unchanged.
+
+Standalone source controls using original iOS4.0 and4.3 frameworks reproduce
+the retained SDK4.0 QtCore's invalid storage object. A real mount query succeeds
+for the same existing default temporary path; replacing only the storage object
+makes QStorageInfo valid with the same mountpoint and total size on both runtimes.
+The receipt SHA256 is
+`a499e89ee2203e00005296430840f2f218e175942c50d4ec053e8f20bdd3c793`.
+Raw control logs remain local; this is source attribution, not a fresh SDK,
+interactive Simulator or eight-application qualification.
+
+The common iOS check now fails an invalid temporary-volume result. Fresh Qt5
+legacy payloads independently require `io/storageinfo` PASS and API 508/0/102;
+the original saved baseline stays unchanged. Complete new SDK4.0/4.3 builds,
+the same eight applications and native regressions remain required before
+publishing new profile qualifications.

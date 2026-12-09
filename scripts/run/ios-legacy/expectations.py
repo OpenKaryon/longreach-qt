@@ -26,12 +26,26 @@ def profile(generation, sdk_version):
         raise ValueError('Audio baseline disagrees with the original native route witness')
     for direction in ['input', 'output']:
         audio['multimedia/audio%s-construct' % direction] = 'PASS' if routes[direction] else 'SKIP'
+    changes = []
+    if generation == 'qt5':
+        # Source-level native controls isolate the iOS4 CF property failure.
+        # A fresh SDK/app run must now pass this case; keep the saved baseline.
+        if audio['io/storageinfo'] != 'SKIP':
+            raise ValueError('Historical Qt5 storage baseline changed')
+        audio['io/storageinfo'] = 'PASS'
+        changes.append({
+            'app': 'qt-selftest', 'check': 'io/storageinfo',
+            'from': 'SKIP', 'to': 'PASS',
+            'basis': 'Original iOS4.0/4.3 CF/statfs negative and positive standalone source controls; fresh SDK and eight-app qualification remains required',
+            'source_control_result_sha256': 'a499e89ee2203e00005296430840f2f218e175942c50d4ec053e8f20bdd3c793',
+        })
     provenance = {
         'baseline_file_sha256': hashlib.sha256(DATA.read_bytes()).hexdigest(),
         'historical_snapshot_sha256': data['snapshot_sha256'],
         'native_witnesses': data['profiles'][generation]['native_witnesses'],
         'native_route_observations': routes,
-        'inventory_change': 'I-5 splits the aggregate check: require PASS for every originally available direction, SKIP only for each absent direction; all other named outcomes unchanged',
+        'inventory_change': 'I-5 splits the aggregate audio check; additional named changes are declared separately, all remaining original outcomes unchanged',
+        'inventory_changes': changes,
         'scope': 'Independent expected outcomes; new SDK/app/runtime qualification remains required',
     }
     return checks, provenance

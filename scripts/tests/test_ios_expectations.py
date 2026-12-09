@@ -47,10 +47,10 @@ class LegacyNativeExpectationTests(unittest.TestCase):
                         self.assertEqual(app['stdout_sha256'], witness['selftest_stdout_sha256'])
                 self.assertEqual(data['native_route_observations'][generation], witness['native_default_audio_routes'])
 
-    def test_new_inventory_uses_each_recorded_native_route(self):
+    def test_new_inventory_preserves_routes_and_requires_storage(self):
         for generation, version, totals, routes in [
-                ('qt5', '4.0', [507, 0, 103], {'input': True, 'output': True}),
-                ('qt5', '4.3', [507, 0, 103], {'input': True, 'output': True}),
+                ('qt5', '4.0', [508, 0, 102], {'input': True, 'output': True}),
+                ('qt5', '4.3', [508, 0, 102], {'input': True, 'output': True}),
                 ('qt6', '5.0', [500, 0, 86], {'input': False, 'output': True})]:
             with self.subTest(generation=generation, version=version):
                 checks, provenance = expectations.profile(generation, version)
@@ -60,6 +60,11 @@ class LegacyNativeExpectationTests(unittest.TestCase):
                 for direction, present in routes.items():
                     self.assertEqual(checks['qt-selftest']['multimedia/audio%s-construct' % direction], 'PASS' if present else 'SKIP')
                 self.assertEqual(provenance['native_route_observations'], routes)
+                changes = provenance['inventory_changes']
+                self.assertEqual(len(changes), 1 if generation == 'qt5' else 0)
+                if changes:
+                    self.assertEqual({key: changes[0][key] for key in ['app', 'check', 'from', 'to']},
+                                     {'app': 'qt-selftest', 'check': 'io/storageinfo', 'from': 'SKIP', 'to': 'PASS'})
 
     def test_all_other_named_outcomes_remain_the_original_contract(self):
         data = json.loads(expectations.DATA.read_text(encoding='utf-8'))
@@ -69,6 +74,9 @@ class LegacyNativeExpectationTests(unittest.TestCase):
             current, _ = expectations.profile(generation, version)
             current['qt-selftest'].pop('multimedia/audioinput-construct')
             current['qt-selftest'].pop('multimedia/audiooutput-construct')
+            if generation == 'qt5':
+                self.assertEqual(original['qt-selftest'].pop('io/storageinfo'), 'SKIP')
+                self.assertEqual(current['qt-selftest'].pop('io/storageinfo'), 'PASS')
             self.assertEqual(current, original)
 
     def test_unknown_sdk_profiles_have_no_fallback(self):

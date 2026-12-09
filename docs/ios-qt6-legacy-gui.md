@@ -133,3 +133,34 @@ The [clean Qt6/iOS5.0 checkpoint](results/ios-qt6-ios50-clean-20261207.md)
 now binds a fresh complete selected SDK and eight current common apps to
 native API 500/0/86, QML 50/0/0 and GL 4/0/0. Available audio output PASS and
 absent input SKIP are separate; this is not a Qt6 WAV playback qualification.
+
+## ARM preparation and the shared yield header
+
+The legacy GUI series preserves common patch29's directly callable ARM yield
+builtin. Its former reversal selected the undeclared ACLE `__yield` library
+builtin under LLVM21; an Intel Simulator build did not expose that ARM issue.
+The iOS compiler recipe now requests X86, ARM and AArch64 and checks all three
+backends. The target set participates in its compiler cache key; retained
+Intel/AArch64-only toolchains are not relabelled as ARM-capable builds.
+
+With caller-provisioned original Apple SDK and matching Qt/libc++ headers,
+`scripts/tests/ios-qt6-yield.py` extracts the pinned Qt6.8.5 header, applies the
+public common/iOS/core/GUI series in recipe order and compiles C++23 target
+objects. `--expect-pristine-yield-error` enables the ARM control. For example:
+
+```sh
+python3 scripts/tests/ios-qt6-yield.py \
+  --qt-archive /downloads/qt-everywhere-src-6.8.5.tar.xz \
+  --cxx /opt/llvm-21/bin/clang++ --frameworks /build/qt6-sdk/lib \
+  --sdk /inputs/iPhoneOS5.0.sdk --libcxx /opt/llvm-runtime-21/include/c++/v1 \
+  --target armv7-apple-ios5.0 --expect-pristine-yield-error --output /out/yield-armv7
+```
+
+The local LLVM21 C++23 composition control rejects the pristine ARMv7/SDK5
+and arm64/SDK17 headers at undeclared `__yield` and accepts the composed
+headers. i386/SDK5 and x86_64/SDK17 Simulator controls compile both variants.
+
+This header/target check does not link Qt or qualify a full ARM SDK, device
+deployment floor, signature or runtime. Apple inputs are supplied locally;
+the ordinary public CI does not contain those SDKs. Full device-library and
+application cross-build/link/package preparation remains a separate gate.

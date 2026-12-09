@@ -3,6 +3,7 @@
 # Copyright (C) 2026 OpenKaryon
 FROM longreach-llvm:21.1.8-compiler AS compiler
 ARG IOS_COMPILER_KEY
+ARG IOS_LLVM_TARGETS="X86;ARM;AArch64"
 ARG PARALLEL_JOBS=3
 RUN --network=none \
     --mount=type=bind,from=archives,source=llvm-project-21.1.8.src.tar.xz,target=/src/llvm.tar.xz \
@@ -21,7 +22,10 @@ RUN --network=none \
         if git apply --check "$patch"; then git apply "$patch"; \
         else git apply --reverse --check "$patch"; fi; \
     done; \
-    PARALLEL_JOBS=$PARALLEL_JOBS bash /src/build-compiler.sh /src/llvm.tar.xz
+    LLVM_TARGETS="$IOS_LLVM_TARGETS" PARALLEL_JOBS=$PARALLEL_JOBS bash /src/build-compiler.sh /src/llvm.tar.xz; \
+    for target in arm aarch64 x86-64; do \
+        /opt/llvm-21/bin/clang --print-targets | grep -E "^[[:space:]]+$target[[:space:]]"; \
+    done
 
 # Only the Linux host tools/cctools come from the existing macOS build image.
 # No Tiger target library is linked into an iOS application.

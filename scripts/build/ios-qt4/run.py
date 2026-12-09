@@ -7,6 +7,7 @@ import argparse, hashlib, importlib.util, json, re, shutil, subprocess, uuid
 
 ROOT = Path(__file__).resolve().parents[3]
 LABEL = 'org.openkaryon.longreach-qt.ios-examples'
+IOS_LLVM_TARGETS = 'X86;ARM;AArch64'
 SOURCES = {
     'qt-everywhere-opensource-src-4.8.7.tar.gz': 'e2882295097e47fe089f8ac741a95fef47e0a73a3f3cdf21b56990638f626ea0',
     'llvm-project-21.1.8.src.tar.xz': '4633a23617fa31a3ea51242586ea7fb1da7140e426bd62fc164261fe036aa142'}
@@ -87,11 +88,12 @@ def main():
                 'patches/llvm/ios-legacy/02-clang-emulated-tls.patch',
                 'patches/llvm/ios-legacy/03-clang-ios32-empty-vtable.patch',
                 'scripts/build/qt6-llvm-probes/build-compiler.sh']]
-            key = hashlib.sha256(base.encode() + b''.join(p.read_bytes() for p in compiler_files)).hexdigest()
+            key = hashlib.sha256(base.encode() + IOS_LLVM_TARGETS.encode() + b''.join(p.read_bytes() for p in compiler_files)).hexdigest()
             destination = (args.output or ROOT / 'artifacts/ios-qt4/toolchain').resolve()
             destination.mkdir(parents=True, exist_ok=True)
             run(['docker', 'build', '--network', 'none', '--build-context', 'archives=' + str(downloads),
-                 '--build-arg', 'IOS_COMPILER_KEY=' + key, '--build-arg', 'PARALLEL_JOBS=' + str(args.jobs),
+                 '--build-arg', 'IOS_COMPILER_KEY=' + key, '--build-arg', 'IOS_LLVM_TARGETS=' + IOS_LLVM_TARGETS,
+                 '--build-arg', 'PARALLEL_JOBS=' + str(args.jobs),
                  '--target', 'toolchain', '-f', str(ROOT / 'docker/qt4/ios/Dockerfile'), '-t', args.image, str(ROOT)],
                 destination / ('build-' + uuid.uuid4().hex + '.log'))
             print('Toolchain ready:', output('docker', 'image', 'inspect', '--format', '{{.Id}}', args.image))

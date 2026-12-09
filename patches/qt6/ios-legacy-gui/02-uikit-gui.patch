@@ -2,29 +2,6 @@
 # Copyright (C) 2026 OpenKaryon
 # Experimental original-SDK5/i386 iOS backports; see docs/ios-qt6-legacy-gui.md.
 
-diff --git a/qtbase/src/corelib/thread/qyieldcpu.h b/qtbase/src/corelib/thread/qyieldcpu.h
---- a/qtbase/src/corelib/thread/qyieldcpu.h
-+++ b/qtbase/src/corelib/thread/qyieldcpu.h
-@@ -32,9 +32,7 @@
-     noexcept
- #endif
- {
--#if __has_builtin(__builtin_arm_yield)
--    __builtin_arm_yield();
--#elif __has_builtin(__yield)
-+#if __has_builtin(__yield)
-     __yield();              // Generic
- #elif defined(_YIELD_PROCESSOR) && defined(Q_CC_MSVC)
-     _YIELD_PROCESSOR();     // Generic; MSVC's <atomic>
-@@ -49,6 +47,8 @@
- #elif defined(Q_PROCESSOR_X86)
-     __asm__("pause");           // hopefully asm() works in this compiler
- 
-+#elif __has_builtin(__builtin_arm_yield)
-+    __builtin_arm_yield();
- #elif defined(Q_PROCESSOR_ARM) && Q_PROCESSOR_ARM >= 7 && defined(Q_CC_GNU)
-     __asm__("yield");           // this works everywhere
- 
 diff --git a/qtbase/src/gui/image/qimage_darwin.mm b/qtbase/src/gui/image/qimage_darwin.mm
 --- a/qtbase/src/gui/image/qimage_darwin.mm
 +++ b/qtbase/src/gui/image/qimage_darwin.mm

@@ -1,0 +1,179 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-09",
+  "qt": "5.15.19",
+  "llvm": "21.1.8",
+  "api": 10,
+  "abi": "x86",
+  "sdk_source_commit": "a39cc396d5aa0eeb2d48802cf46742cb7a373a5e",
+  "client_packaging_runner_source_commit": "00f4cefdeaa40ca7faa183d761bc538c799ba5ca",
+  "sdk_image_id": "sha256:70e8f8b40b2cc76a76a2eb922defdbdf75dd0493af6e1b37f2a63844a3ad8c55",
+  "sdk_rebuild_scope": "Qt target libraries/modules rebuilt; retained LLVM21 compiler layer",
+  "sdk_native_log_scope": "Outer BuildKit log clipped; no complete inner Qt5 native command stream",
+  "examples_manifest_sha256": "31d34a136b9ccba60c789aff59ec74df425691e7762c2757cae7ec7bc07e432e",
+  "apk_manifest_sha256": "e3e3b93adb7bf09a32226826ff537d45ec1efceed896aa85c28e2289d6376167",
+  "apk_sha256": {
+    "apk/extended/qt-selftest.apk": "1e449a86458e6e406543711ca0e6d872c9327690092cf991251b0711441ff70c",
+    "apk/gl-heavy-gallery.apk": "42bdb387104072635918ca9122150be73beb705a452285a76d54267ed8a113b8",
+    "apk/graphics-gallery.apk": "d6c6c0b8d45de8c478eb13781d49d46d193c7536dc88d4aa1e92ab5f1ece4d20",
+    "apk/multimedia-lab.apk": "1b3cbb7b8699aa4996aaac5f7c376b94911ec25061a0956319d1d3c0999d257f",
+    "apk/network-gui.apk": "74e0c370c22485d4b10b2be6e31d2cd0b75b8687b29cfb60074a987fd021cfdf",
+    "apk/painting-lab.apk": "42291bb6fa3caa6c08dc1703494dac04768fdeab281c19d1d3cd4f4bdadb5a8a",
+    "apk/qt-selftest.apk": "f447baf9764298e1eb4d2ede8f6801f0ceca182f1d89956571b3c64382475c96",
+    "apk/quick-qml-gallery.apk": "e9951f50075638023b1a90dd69ab5b8eea00f5d24aae5c4af8684c3d39272c0d",
+    "apk/widgets-gallery.apk": "525c3e833bdbfa7d2d8572f6e870a1149df2b142293b8e8dbcd9409b670e6748"
+  },
+  "emulator_sha256": "0c37bfe93b3f9d9cfb5ffa829624f9b36dae301eee05926ba4a45837bc0b1986",
+  "required_cases": 14,
+  "all_required_passed": true,
+  "cases": [
+    {
+      "name": "atomic-cow",
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0,
+      "stdout_sha256": "65266796eb8b0ff816fe1716518a57f2cb4b07bf401df35ebf38b105cb3d9b8e"
+    },
+    {
+      "name": "qt-selftest",
+      "passed": 213,
+      "failed": 0,
+      "skipped": 63,
+      "stdout_sha256": "0df8554ec38ff0760e59c96a327a10effef33814d634d90902ba7b05e0417031"
+    },
+    {
+      "name": "widgets-gallery",
+      "passed": 91,
+      "failed": 0,
+      "skipped": 5,
+      "stdout_sha256": "03ff217ba9d18f58e4019e1461250ea108e0edddfab6f779d764b6564f6e0066"
+    },
+    {
+      "name": "graphics-gallery",
+      "passed": 32,
+      "failed": 0,
+      "skipped": 0,
+      "stdout_sha256": "bc98e1555f742e3bddf66529478ca72c593831b6cd3565ab329607e123dc00ca"
+    },
+    {
+      "name": "painting-lab",
+      "passed": 17,
+      "failed": 0,
+      "skipped": 0,
+      "stdout_sha256": "a39f8d6563c7c43789f1cac3e8e01b3e7372752cf93f6caac75e8bd1b7966225"
+    },
+    {
+      "name": "multimedia-lab",
+      "passed": 4,
+      "failed": 0,
+      "skipped": 0,
+      "stdout_sha256": "1274408e8b39aba43d3581b237f1fc5817e95b3cb893de46710b28bdac098b1f"
+    },
+    {
+      "name": "gl-heavy-gallery",
+      "passed": 38,
+      "failed": 0,
+      "skipped": 8,
+      "stdout_sha256": "add7a39c44a8cd95ceb54e7ec4c07d8e1a8e26d2c707158cce5a5fba0dcacfc9"
+    },
+    {
+      "name": "quick-qml-gallery",
+      "passed": 24,
+      "failed": 0,
+      "skipped": 14,
+      "stdout_sha256": "4b83edd48e2df86473b7f8918b2e45fb939d233f94bd15e63d04d25845576c09"
+    },
+    {
+      "name": "network-gui",
+      "passed": 7,
+      "failed": 0,
+      "skipped": 0,
+      "stdout_sha256": "c49f9dd188d1e0cbb93aa32ca883311afa4db13c077f855aaf63499030c40611"
+    },
+    {
+      "name": "strict-cxx23",
+      "passed": 25,
+      "failed": 0,
+      "skipped": 0,
+      "stdout_sha256": "c888159222ab77a59ef38c061325c35f737c665d07e14cfbad98bbec0b8aa481"
+    },
+    {
+      "name": "strict-cxx23-extended",
+      "passed": 25,
+      "failed": 0,
+      "skipped": 0,
+      "stdout_sha256": "c888159222ab77a59ef38c061325c35f737c665d07e14cfbad98bbec0b8aa481"
+    },
+    {
+      "name": "qt-selftest-extended",
+      "passed": 110,
+      "failed": 0,
+      "skipped": 4,
+      "stdout_sha256": "73f4bd84b7c647965e0b32a712cc3cd38d478922929fe18b3beff1ed76793987"
+    },
+    {
+      "name": "widgets-gallery-render",
+      "passed": 17,
+      "failed": 0,
+      "skipped": 0,
+      "stdout_sha256": "6a126e16d2bc70441cc4a9dc6f7f56eb6e5de217a3d8c030755cfe3604efd057"
+    },
+    {
+      "name": "quick-qml-gallery-render",
+      "passed": 47,
+      "failed": 0,
+      "skipped": 3,
+      "stdout_sha256": "f05f0f84096254f21ce109bcb2d54fac3c8d9b43016886b0b18e3fcd2e8ed58a"
+    }
+  ],
+  "natural_application_exits_confirmed": true,
+  "owned_host_trees_exited": true,
+  "local_png_evidence": {
+    "decoded": 23,
+    "visually_inspected": [
+      "widgets-gallery/files/widgets-gallery-compact.png",
+      "graphics-gallery/files/graphics-shaped-window.png",
+      "quick-qml-gallery-render/files/quick-gallery-08.png"
+    ],
+    "inventory_sha256": "26490fb98e2fc2de8b3f27d72ae1bf2083f2592c4c0fb606ca1874609e5903e6",
+    "raw_images_in_git": false
+  },
+  "tts": {
+    "counts": [
+      8,
+      0,
+      0
+    ],
+    "native_result": 0,
+    "stdout_sha256": "42171e646db7c3d5a78de54cd2874b8f0660e67119c5d22ad92889f39477cd6c",
+    "natural_application_exit": true,
+    "owned_host_tree_exited": true,
+    "host_forced": true,
+    "host_frontend_exit_code": 1,
+    "observation_scope": {
+      "audible_output_qualified": false,
+      "arbitrarily_late_callbacks_qualified": false,
+      "stop_pause": "Qt-facing state stable for at least 250ms; native audio cancellation unproven",
+      "Speaking": "API10 accepted enqueue; provider start/audio onset unmeasured"
+    }
+  },
+  "preserved_failures": [
+    "Original a39cc39 full suite: QML47/3/0; all13 other case receipts completed",
+    "957effb client generation: packaging failed at Windows D8 batch command length; no guest started",
+    "Qt6 SDK attempt01 failed at pinned Ubuntu dependency fetch before Qt compilation; recovery export failed at the same prerequisite"
+  ],
+  "coverage_limits": [
+    "API10 software QML47/0/3 explicitly omits two ShaderEffect and one particle-pixel operation; all47 other names required",
+    "Stock API10 ES1 guest does not qualify DataVisualization or Qt3D GPU rendering",
+    "Module SSL/cipher/key checks do not qualify public-CA trust or network TLS interoperability",
+    "No real-device, audible output, camera, Bluetooth, NFC, GPS or physical sensor qualification",
+    "No all12-profile Android closure, new API4 guest qualification or capped64-bit/compass/observer/forward retry"
+  ],
+  "qt6_followup": {
+    "status": "blocked-at-dependency-fetch",
+    "failed_sdk_source_commit": "a39cc396d5aa0eeb2d48802cf46742cb7a373a5e",
+    "qt_target_compilation_started": false,
+    "later_readiness_check": "2026-12-09T07:02:48Z: all four pinned InRelease endpoints HTTP500/502",
+    "new_sdk_apk_guest_qualification": false
+  }
+}

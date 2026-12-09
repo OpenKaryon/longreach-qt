@@ -4,6 +4,14 @@ Use the independent `sdk`, `examples`, `package` and `test` modes in each
 target guide. Run native builds and emulator guests sequentially. Saved-APK
 packaging and tests consume an existing generation and never build Qt.
 
+## Validation snapshot 2026-12-09
+
+The [new Qt5/API10/x86 snapshot](../results/android-qt5-api10-x86-20261209.md)
+binds a rebuilt target SDK, eight common applications, all 14 required cases
+and a separate eight-case TTS control. Software QML limits and preserved
+failures are explicit. It is a bounded follow-up, not a replacement for the
+complete Android qualification matrix; fresh Qt6 qualification remains open.
+
 ## Completed generations and ownership
 
 Each phase holds an OS file lease on `.longreach-artifacts.lock` in its output

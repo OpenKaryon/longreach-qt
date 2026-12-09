@@ -728,7 +728,7 @@
     },
     "4/4/armeabi": {
       "selftest": {
-        "min_pass": 102,
+        "min_pass": 103,
         "named_profile": "qt4-selftest",
         "allowed_skip": [
           "xmlpatterns/xquery-eval",

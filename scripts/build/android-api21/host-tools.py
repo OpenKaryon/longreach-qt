@@ -61,7 +61,7 @@ def verify_files(root, expected, kind):
     known = {name.casefold() for name in expected}
     for directory in roots:
         for path in directory.rglob('*'):
-            if (path.is_file() and path.suffix.casefold() in ('.exe', '.dll', '.jar', '.bat', '.cmd')
+            if (path.is_file() and path.suffix.casefold() in ('.exe', '.com', '.dll', '.jar', '.bat', '.cmd')
                     and path.relative_to(root).as_posix().casefold() not in known):
                 raise ValueError('Unexpected executable Windows ' + kind + ' input: ' + path.relative_to(root).as_posix())
 

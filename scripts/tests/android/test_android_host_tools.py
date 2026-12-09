@@ -189,6 +189,9 @@ class WindowsHostProfile(unittest.TestCase):
         for root, relative, action in (
                 (self.java, 'bin/extra.dll', lambda: host.java_toolchain(self.java / 'bin/javac.exe')),
                 (self.android, 'platform-tools/extra.dll', lambda: host.verify_adb(self.android / 'platform-tools/adb.exe')),
+                (self.java, 'bin/extra.COM', lambda: host.java_toolchain(self.java / 'bin/javac.exe')),
+                (self.android, 'platform-tools/extra.com', lambda: host.verify_adb(self.android / 'platform-tools/adb.exe')),
+                (self.android, 'build-tools/36.0.0/extra.com', lambda: host.snapshot(self.android, self.java / 'bin/javac.exe')),
                 (self.android, 'build-tools/36.0.0/extra.dll', lambda: host.snapshot(self.android, self.java / 'bin/javac.exe'))):
             path = root / relative
             path.write_bytes(b'unlisted fixture sibling')

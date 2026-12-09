@@ -49,6 +49,32 @@ def native_sensor_evidence(stdout):
             'native_sensor_coverage': 'native-queues-exercised' if count else 'unavailable'}
 
 
+def audio_coverage(stdout, counts):
+    """Compare split audio construction against the original one-slot floor.
+
+    Count every native result in the returned report. Only the coverage gate
+    removes the additional slot, so a newly split PASS cannot replace an
+    unrelated missing PASS, and two absent routes cannot consume two old slots.
+    """
+    routes = re.findall(r'^OBSERVE: multimedia/default-audio-routes - input=([01]) output=([01])\s*$', stdout, re.M)
+    outcomes = re.findall(r'^(PASS|FAIL|SKIP): multimedia/audio(input|output)-construct(?: - [^\r\n]*)?\r?$', stdout, re.M)
+    combined = re.search(r'^(?:PASS|FAIL|SKIP): multimedia/audioinput-output-construct(?: - |\s*$)', stdout, re.M)
+    has_inventory = re.search(r'^OBSERVE: multimedia/default-audio-routes(?: - |\s*$)', stdout, re.M)
+    if not outcomes and (combined or not has_inventory):
+        return counts  # Historical combined check keeps its original policy.
+    if len(routes) != 1 or combined:
+        raise ValueError('Split audio coverage requires one independent route inventory')
+    expected = [('PASS' if available == '1' else 'SKIP', direction)
+                for direction, available in zip(('input', 'output'), routes[0])]
+    if outcomes != expected:
+        raise ValueError('Split audio outcomes differ from the independent route inventory')
+    actual = re.findall(r'^(PASS|FAIL|SKIP): [^\r\n]+\r?$', stdout, re.M)
+    if tuple(actual.count(status) for status in ('PASS', 'FAIL', 'SKIP')) != counts:
+        raise ValueError('Split audio named outcomes differ from the summary')
+    has_route = '1' in routes[0]
+    return (counts[0] - int(has_route), counts[1], counts[2] - int(not has_route))
+
+
 def require(qt, api, abi, case, stdout):
     case = ALIASES.get(case, case)
     key = f'{qt}/{api}/{abi}'
@@ -57,8 +83,9 @@ def require(qt, api, abi, case, stdout):
     if len(summaries) != 1:
         raise ValueError(f'{key}/{case}: expected one unambiguous summary')
     counts = tuple(map(int, summaries[0]))
-    if counts[0] < baseline['min_pass'] or counts[1] or counts[2] > baseline['max_skip']:
-        raise ValueError(f'{key}/{case}: coverage {counts}, expected at least {baseline["min_pass"]} PASS and at most {baseline["max_skip"]} SKIP')
+    coverage = audio_coverage(stdout, counts) if qt in (5, 6) and case in ('qt-selftest', 'qt-selftest-extended') else counts
+    if coverage[0] < baseline['min_pass'] or coverage[1] or coverage[2] > baseline['max_skip']:
+        raise ValueError(f'{key}/{case}: coverage {coverage} (native {counts}), expected at least {baseline["min_pass"]} PASS and at most {baseline["max_skip"]} SKIP')
     lines = stdout.splitlines()
     if 'allowed_skip' in baseline:
         outcomes = re.findall(r'^(PASS|FAIL|SKIP): (.+?)(?: - .*)?$', '\n'.join(lines), re.M)
@@ -80,7 +107,7 @@ def require(qt, api, abi, case, stdout):
     if baseline.get('require_native_sensor_inventory'):
         sensor = native_sensor_evidence(stdout)
         native_passes = len(NATIVE_SENSOR_CHECKS) if sensor['native_sensor_count'] else 0
-        if counts[0] - native_passes < baseline['min_pass']:
+        if coverage[0] - native_passes < baseline['min_pass']:
             raise ValueError('Native sensor PASS cannot replace the ordinary coverage floor')
     if case in ('strict', 'strict-cxx23', 'strict-cxx23-extended') and counts != (25, 0, 0):
         raise ValueError('C++23 must pass exactly25 without SKIP')

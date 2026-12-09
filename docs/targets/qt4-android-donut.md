@@ -190,6 +190,17 @@ on the recorded guest;64-bit,generic large-object atomics and physical SMP
 memory ordering need their own evidence. Component compile/partial-link and
 recorded report fixtures are not an Android runtime result.
 
+### Finalization qualification boundary
+
+`crt-donut.c` provides the local `__dso_handle` and registers `atexit`
+callbacks through `__cxa_atexit`; its destructor calls `__cxa_finalize`.
+The recorded resident JNI release and owned-tree cleanup checks do not
+directly instrument callback execution or DSO/process finalization. They
+therefore do not qualify that finalization path. A future focused check
+would need explicit registration and execution observations with an agreed
+unload or process-exit contract; the resident JNI contract does not require
+forcing `dlclose` merely to obtain such an observation.
+
 ## Shared compiler inputs
 
 Android host tools build from the digest-pinned Ubuntu 22.04 image and the

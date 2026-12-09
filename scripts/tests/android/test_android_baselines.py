@@ -14,6 +14,84 @@ spec.loader.exec_module(gate)
 
 
 class CoverageTests(unittest.TestCase):
+    def audio_report(self, target, capture=0, playback=0):
+        base = gate.policy(*target, 'qt-selftest')
+        # Start with exactly the historical floor and ceiling, including one
+        # combined audio SKIP (or PASS when both routes exist), then split it.
+        ordinary_pass = base['min_pass'] - int(capture and playback)
+        ordinary_skip = base['max_skip'] - int(not (capture and playback))
+        passed = base['required_pass'][:]
+        passed += [f'fixture/check-{i}' for i in range(ordinary_pass - len(passed))]
+        lines = ['PASS: ' + name for name in passed]
+        lines += [f'SKIP: fixture/skip-{i} - historical capability' for i in range(ordinary_skip)]
+        lines += [f'OBSERVE: multimedia/default-audio-routes - input={capture} output={playback}']
+        for direction, available in (('input', capture), ('output', playback)):
+            lines.append(('PASS' if available else 'SKIP') + ': multimedia/audio' + direction + '-construct')
+        for name in gate.TIMED_SYNC.CHECKS:
+            acquired, elapsed = (0, 200) if name.endswith('-timeout') else (1, 250)
+            lines.append(f'OBSERVE: {name} - attempt=1 ready=1 unavailable=1 armed=1 released_before_call=0 acquired={acquired} elapsed_ms={elapsed} joined=1 verdict=pass')
+        count = (sum(line.startswith('PASS: ') for line in lines), 0,
+                 sum(line.startswith('SKIP: ') for line in lines))
+        lines.append(f'---- fixture: {count[0]} passed, 0 failed, {count[2]} skipped ----')
+        return '\n'.join(lines) + '\n', count
+
+    def test_split_audio_preserves_old_coverage_gate_and_actual_native_totals(self):
+        for target in ((5, 10, 'x86'), (6, 21, 'x86')):
+            for capture, playback in ((0, 0), (0, 1), (1, 0), (1, 1)):
+                text, count = self.audio_report(target, capture, playback)
+                for newline in ('\n', '\r\n'):
+                    with self.subTest(target=target, routes=(capture, playback), newline=newline):
+                        self.assertEqual(gate.require(*target, 'qt-selftest', text.replace('\n', newline)), count)
+
+    def test_extra_audio_pass_cannot_replace_an_ordinary_pass(self):
+        target = (6, 21, 'x86')
+        text, count = self.audio_report(target, 0, 1)
+        text = text.replace('PASS: fixture/check-0\n', '')
+        text = text.replace(f'{count[0]} passed', f'{count[0] - 1} passed')
+        with self.assertRaisesRegex(ValueError, 'coverage'):
+            gate.require(*target, 'qt-selftest', text)
+
+    def test_two_missing_audio_routes_cannot_hide_another_skip(self):
+        target = (5, 10, 'x86')
+        text, count = self.audio_report(target)
+        text = text.replace('---- fixture:', 'SKIP: fixture/additional-loss\n---- fixture:')
+        text = text.replace(f'{count[2]} skipped', f'{count[2] + 1} skipped')
+        with self.assertRaisesRegex(ValueError, 'coverage'):
+            gate.require(*target, 'qt-selftest', text)
+
+    def test_split_audio_requires_consistent_inventory_outcomes_and_summary(self):
+        text, count = self.audio_report((6, 21, 'x86'))
+        mutations = [text.replace('input=0 output=0', 'input=1 output=0'),
+                     text.replace('SKIP: multimedia/audioinput-construct\n', ''),
+                     text + 'OBSERVE: multimedia/default-audio-routes - input=0 output=0\n',
+                     text + 'SKIP: multimedia/audioinput-output-construct\n',
+                     text.replace(f'{count[2]} skipped', f'{count[2] - 1} skipped')]
+        for changed in mutations:
+            with self.subTest(changed=changed[-150:]), self.assertRaisesRegex(ValueError, 'audio'):
+                gate.require(6, 21, 'x86', 'qt-selftest', changed)
+
+    def test_historical_counts_keep_their_original_audio_policy(self):
+        count = (213, 0, 63)
+        self.assertEqual(gate.audio_coverage('SKIP: multimedia/audioinput-output-construct\n', count), count)
+
+    def test_historical_combined_check_can_already_have_a_route_inventory(self):
+        # The parent of the split-audio change already printed this inventory.
+        # Its single combined result must not opt in to split normalization.
+        for target in ((5, 10, 'x86'), (6, 21, 'x86')):
+            for capture, playback in ((0, 0), (0, 1), (1, 0), (1, 1)):
+                text, _ = self.audio_report(target, capture, playback)
+                lines = [line for line in text.splitlines()
+                         if 'multimedia/audioinput-construct' not in line
+                         and 'multimedia/audiooutput-construct' not in line
+                         and not line.startswith('---- ')]
+                lines += [('PASS' if capture and playback else 'SKIP')
+                          + ': multimedia/audioinput-output-construct']
+                base = gate.policy(*target, 'qt-selftest')
+                counts = (base['min_pass'], 0, base['max_skip'])
+                lines += [f'---- fixture: {counts[0]} passed, 0 failed, {counts[2]} skipped ----']
+                with self.subTest(target=target, routes=(capture, playback)):
+                    self.assertEqual(gate.require(*target, 'qt-selftest', '\n'.join(lines) + '\n'), counts)
+
     def sensor_report(self, count):
         baseline = gate.policy(5, 10, 'armeabi-v7a', 'qt-selftest-extended')
         passed = baseline['required_pass'][:]
@@ -155,7 +233,7 @@ class CoverageTests(unittest.TestCase):
                     with self.subTest(case=case, skips=with_skips, newline=newline):
                         self.assertEqual(gate.require(*target, case, text)[1], 0)
         policy = gate.policy(*target, 'selftest')
-        self.assertEqual(policy['min_pass'], 102)
+        self.assertEqual(policy['min_pass'], 103)
         self.assertEqual(policy['max_skip'], 122)
         self.assertIn('xmlpatterns/xquery-eval', policy['allowed_skip'])
         self.assertIn('xmlpatterns/extras', policy['allowed_skip'])
@@ -163,6 +241,16 @@ class CoverageTests(unittest.TestCase):
         self.assertNotIn('xmlpatterns/xquery-eval', policy['required_pass'])
         for case in ('graphics', 'painting', 'strict'):
             self.assertEqual(gate.policy(*target, case)['max_skip'], 0)
+
+    def test_donut_lost_noncritical_pass_cannot_hide_below_recorded_floor(self):
+        target = (4, 4, 'armeabi')
+        text = self.qt4_report(target, 'selftest')
+        # Keep the named critical checks and all permitted skips. Losing even
+        # an unnamed ordinary check must fail, despite truthful totals.
+        changed = text.replace('PASS: fixture/check-0\n', '')
+        changed = changed.replace('103 passed', '102 passed')
+        with self.assertRaisesRegex(ValueError, 'coverage .*102'):
+            gate.require(*target, 'selftest', changed)
 
     def test_donut_same_counters_cannot_hide_replaced_skip_or_required_pass(self):
         target = (4, 4, 'armeabi')

@@ -49,33 +49,33 @@ separate common WAV playback check now passes **12/0/0** on Simulator4.0,
 including duration, EndOfMedia, cancellation/replacement and error recovery. Device
 ARM/signing, physical hardware and full lifecycle coverage remain open.
 
-The historical legacy iOS API matrices are Qt4 **359/0/135** on both 3.2 and 4.3, Qt5 **506/0/103** on 4.0 and 4.3, and
-Qt6 **499/0/86** (PASS/FAIL/SKIP). Qt5/Qt6 separately passed QML **50/0/0**
-and GL **4/0/0** on their old runtimes. Fresh iOS17.2 regression repeated
-Qt5 **492/0/116** and Qt6 **485/0/99**, with separate QML **50/0/0** and
-GL **4/0/0** each. All named statuses matched their recorded baselines.
-The five earlier profiles passed fresh complete selected SDK builds and eight
-installed clients each, followed by native API checks and negative identity
-controls. Legacy original Apple framework/SpringBoard identities were checked;
-39 ordinary GUI scenes were reviewed separately. Named SKIPs and the linked
-reports' limits remain part of each result. The new Qt4/3.2 run and its 4.3
-regression add 18 captured GUI images; Qt5/4.0 adds 23. These images were
-reviewed locally outside Git.
-Device/ARM/signing, untested floors, hardware and full lifecycle coverage remain open.
+Qualification belongs to a named source/SDK/client/runtime producer. The
+profile table records retained boundaries; each linked result states its
+coverage and source binding. The latest iOS checkpoints are:
 
-Review requalification now covers separate fresh complete Qt5 SDK4.0 and SDK4.3
-builds, each with eight new common clients: **API 507/0/103, QML 50/0/0, GL 4/0/0
-and WAV12/0/0**. The extra API check comes from independent audio directions.
-See the [SDK4.0](docs/results/ios-qt5-ios40-clean-20261207.md) and
-[SDK4.3](docs/results/ios-qt5-ios43-clean-20261207.md) producer/runtime bindings.
-The separate fresh Qt6/SDK5.0 review producer now passes **API 500/0/86,
-QML 50/0/0 and GL 4/0/0**, including the available-output check with absent input
-reported separately. See the [Qt6 producer/runtime record](docs/results/ios-qt6-ios50-clean-20261207.md).
-Fresh common clients on retained modern SDKs now also pass Simulator17.2:
-**Qt5 API 493/0/116, Qt6 API 486/0/99; each QML 50/0/0 and GL 4/0/0**.
-See the [new source/runtime bindings](docs/results/ios-modern-20261208.md)
-and the 16 reviewed ordinary-window captures recorded there. Historical producers
-remain separate; Android new-source qualification remains open.
+| Profile | Eight-app API PASS/FAIL/SKIP | Separately qualified modes |
+| --- | --- | --- |
+| Qt4 / 3.2 and 4.3 | 365/0/134 each | [TLS 3.2](docs/results/ios-qt4-tls32-20261210.md), [TLS 4.3](docs/results/ios-qt4-tls43-20261210.md); API and captured GUI scenes |
+| Qt5 / 4.0 and 4.3 | 508/0/102 each | [QML 50/0/0, GL 4/0/0, WAV12/0/0 and volume information](docs/results/ios-qt5-storageinfo-20261210.md) |
+| Qt6 / 5.0 | 500/0/86 | [QML 50/0/0 and GL 4/0/0](docs/results/ios-qt6-ios50-clean-20261207.md); playback open |
+| Qt5 / 17.2 | 508/0/101 | [Fresh libc++21 SDK and all eight clients, API-only](docs/results/ios-modern-libcxx21-20261210.md) |
+| Qt6 / 17.2 | 500/0/85 | [Fresh libc++21 SDK and all eight clients, API-only](docs/results/ios-modern-libcxx21-20261210.md) |
+
+The modern runtime checkpoint passes all 25 shared C++ checks. It independently
+binds complete isolated reports, exact named outcomes and installed executable
+hashes. QML, OpenGL, playback, ordinary UI and lifecycle retain their separate
+producers. The later Qt5 gray-particle result remains a QML failure
+(49/1/0, one cyan pixel); its cause is open. The separate Qt6 QML 50/0/0 and
+GL 4/0/0 checkpoint is retained. The [local IPC](docs/results/ios-modern-local-ipc-20261210.md)
+and [isolated report](docs/results/ios-isolated-reports-20261210.md) records
+explain their exact changes and preserve earlier failures.
+
+Modern Simulator playback, Qt4 audio output, interactive CJK/IME/touch/rotation,
+background/resume and complete lifecycle coverage remain open. Captured GUI
+scenes and pixel probes establish their stated scopes. Device ABI preparation,
+signing/install, physical hardware and audible output remain separate; no
+physical-device qualification is claimed. Historical producer reports and raw
+local artifacts are retained.
 
 [Modern iOS recipes](docs/ios-examples.md), [Qt4 legacy recipes](docs/ios-qt4.md)
 and [legacy Qt5/Qt6 recipes](docs/ios-legacy-build.md) keep SDK and installed-client
@@ -92,7 +92,12 @@ binds all twelve recorded profiles to their SDK/client/runner identities and
 named checks. API4 retains limited resident diagnostics and open screenshot
 coverage. Separate audio/provider, TTS, forward-lifecycle and physical-device
 limits remain open; the 64-bit TTS failures are preserved. Strict C++23 has its
-separate 25/25 requirement. New iOS builds do not refresh Android runtime evidence.
+separate 25/25 requirement. The newer [Qt6/API21/x86 checkpoint](docs/results/android-qt6-api21-x86-20261210.md)
+has a fresh target SDK, eight clients, all eleven native cases passing, API 543/0/53,
+QML 50/0/0 and a separate boundary-v2 TTS diagnostic. Its qualification and
+audible-output limits stay explicit. Other Android profiles retain their own
+producer bindings and recorded coverage limits; new iOS builds do not
+refresh Android runtime evidence.
 
 ## Quick start
 

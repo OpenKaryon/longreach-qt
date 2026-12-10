@@ -36,7 +36,10 @@ if [ "${IOS_APPLY_LEGACY_BACKPORTS:-0}" = 1 ]; then
         done
     done
 fi
+bash /repo/scripts/build/ios-qtcore/build-runtime.sh 16.0
 bash /repo/scripts/build/ios-qtcore/write-drivers.sh 16.0
+bash /repo/scripts/build/ios-examples/build-availability.sh > /build/ios-availability-build.log 2>&1 \
+    || { tail -n 60 /build/ios-availability-build.log; exit 1; }
 cat > /build/ios16.cmake <<EOF
 set(CMAKE_SYSTEM_NAME iOS)
 set(CMAKE_SYSTEM_PROCESSOR x86_64)

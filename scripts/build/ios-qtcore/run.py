@@ -23,6 +23,8 @@ SOURCES = {
             "c0537548bb3871cbb3cac85fb55813430d45ac4d5d4daa64bdf41f3c2ae65ff9"),
 }
 LABEL = "org.openkaryon.longreach-qt.ios-core"
+LLVM_SOURCE = ("llvm-project-21.1.8.src.tar.xz",
+               "4633a23617fa31a3ea51242586ea7fb1da7140e426bd62fc164261fe036aa142")
 
 
 def sha256(path: Path) -> str:
@@ -77,6 +79,7 @@ def main() -> int:
             raise SystemExit("Another iOS QtCore build is running; leave it undisturbed")
         source_name, source_sha = SOURCES[args.generation]
         check_file(downloads / source_name, source_sha)
+        check_file(downloads / LLVM_SOURCE[0], LLVM_SOURCE[1])
         check_file(sdk, sdk_sha)
         image = args.image or f"{args.generation}-macos-amd64-llvm21:latest"
         image_id = output("docker", "image", "inspect", "--format", "{{.Id}}", image)
@@ -85,9 +88,11 @@ def main() -> int:
         if args.generation == "qt6":
             files += sorted((ROOT / "patches/qt6/ios").glob("*.patch"))
         files += [ROOT / "scripts/tests/ios-qtcore/core-probe.cpp"]
+        files += [ROOT / "scripts/build/ios-examples/build-availability.sh"]
         inputs = {str(path.relative_to(ROOT)).replace("\\", "/"): sha256(path)
                   for path in files if path.is_file()}
         manifest = dict(generation=args.generation, image_id=image_id,
+                        llvm_source_sha256=LLVM_SOURCE[1],
                         sdk_sha256=sdk_sha, sdk_version="17.2", source_sha256=source_sha,
                         architecture="x86_64", files=inputs)
         fingerprint = hashlib.sha256(json.dumps(manifest, sort_keys=True).encode()).hexdigest()

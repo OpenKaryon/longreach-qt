@@ -5,6 +5,7 @@ set -euo pipefail
 generation=${1:?generation required}
 mkdir -p /build/artifacts/logs
 cp /build/"$generation"-*.log /build/artifacts/logs/
+cp /build/runtime-configure.log /build/runtime-build.log /build/ios-availability-build.log /build/artifacts/logs/
 /opt/llvm-21/bin/clang --version > /build/artifacts/compiler.txt
 sha256sum /opt/llvm-21/bin/clang /opt/llvm-21/bin/ld64.lld > /build/artifacts/compiler.sha256
 if [ "$generation" = qt5 ]; then

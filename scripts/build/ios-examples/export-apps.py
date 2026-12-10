@@ -72,6 +72,15 @@ if Path("/build/runtime/availability-macho.txt").is_file():
 # Qt5 keeps license files at repository roots; Qt6 uses LICENSES directories.
 licenses = destination / "licenses"
 licenses.mkdir()
+if Path("/build/runtime/lib/libc++.a").is_file():
+    runtime_licenses = licenses / "llvm-runtime"
+    runtime_licenses.mkdir()
+    for component in ("libcxx", "libcxxabi"):
+        shutil.copyfile(Path("/build/runtime/share/licenses") / (component + "-LICENSE.txt"),
+                        runtime_licenses / (component + "-LICENSE.txt"))
+    # libc/shared supplies floating-point charconv utilities in LLVM21.
+    shutil.copyfile("/build/llvm-runtime-source/libc/LICENSE.TXT",
+                    runtime_licenses / "libc-LICENSE.txt")
 module_roots = [("qtbase", Path("/build") / (generation + "-src"))]
 module_roots += [(path.name, path) for path in sorted((Path("/build") / (generation + "-modules")).iterdir()) if path.is_dir()]
 for module, root in module_roots:

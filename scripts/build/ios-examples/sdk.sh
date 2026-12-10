@@ -36,7 +36,6 @@ core=/repo/scripts/build/ios-qtcore
 bash "$core/prepare.sh" "$generation"
 python3 /repo/scripts/build/ios-examples/sdk-manifest.py init "$generation"
 IOS_BUILD_PROFILE=examples bash "$core/configure-$generation.sh"
-run_logged /build/ios-availability-build.log bash /repo/scripts/build/ios-examples/build-availability.sh
 if [ "$generation" = qt6 ]; then
     run_logged /build/qt6-base-build.log cmake --build /build/qt6-build --parallel "$jobs"
     run_logged /build/qt6-base-install.log cmake --install /build/qt6-build

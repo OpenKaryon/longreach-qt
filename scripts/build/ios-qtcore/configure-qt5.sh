@@ -6,7 +6,10 @@ root=/build
 sdk=$root/sdk/iPhoneSimulator.sdk
 src=$root/qt5-src
 mkdir -p "$root/bin" "$src/mkspecs/longreach-ios-simulator-clang/features" "$root/qt5-build"
+bash /repo/scripts/build/ios-qtcore/build-runtime.sh 12.0
 bash /repo/scripts/build/ios-qtcore/write-drivers.sh 12.0
+bash /repo/scripts/build/ios-examples/build-availability.sh > /build/ios-availability-build.log 2>&1 \
+    || { tail -n 60 /build/ios-availability-build.log; exit 1; }
 cat > "$src/mkspecs/longreach-ios-simulator-clang/features/default_pre.prf" <<EOF
 include($src/mkspecs/features/default_pre.prf)
 EOF

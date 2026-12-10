@@ -90,6 +90,18 @@ def main():
     for patch in sorted((ROOT / 'patches/qt4/all').glob('*.patch')):
         run('patch-' + patch.stem, ['git', 'apply', str(patch)], qt)
         record['patches'][patch.relative_to(ROOT).as_posix()] = sha(patch)
+    socket_source = qt / 'src/network/ssl/qsslsocket.cpp'
+    content = socket_source.read_text()
+    begin = content.index('void QSslSocket::setCiphers(const QString &ciphers)')
+    end = content.index('\n}\n', begin) + 3
+    selector = content[begin:end]
+    if 'setCiphers(selected);' not in selector or 'const QList<QSslCipher> supported = supportedCiphers();' not in selector:
+        raise RuntimeError('The actual CI build source lost the required cipher-name selector')
+    record['qsslsocket_source_sha256'] = sha(socket_source)
+    record['cipher_name_selector_source'] = selector
+    save()
+    print('Actual patched Qt4 cipher selector SHA256', sha(socket_source), flush=True)
+    print(selector, flush=True)
     run('openssl-configure', ['perl', 'Configure', 'linux-x86_64', 'no-shared', 'no-dso',
         'no-tests', 'no-module', 'no-asm', '--prefix=' + str(tls), '--libdir=lib'], openssl)
     run('openssl-build', ['make', '-j2', 'build_libs'], openssl)

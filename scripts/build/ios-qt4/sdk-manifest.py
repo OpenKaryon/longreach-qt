@@ -6,6 +6,7 @@ from pathlib import Path
 import argparse
 import hashlib
 import json
+import subprocess
 
 
 def sha(path):
@@ -36,8 +37,22 @@ def collect(root=Path('/build'), inputs_path=Path('/inputs/build-inputs.json'),
     for name in ['OpenSSL.txt','compiler-rt.txt']:
         assert (root/'tls/share/licenses/legacy-tls'/name).is_file()
     assert len([p for p in paths if p.name.startswith('libQt') and p.suffix=='.a'])==14
+    features={'TLS':'static OpenSSL3.5.7; native positive exchange not yet qualified'}
+    if 'patches/qt4/ios/18-audioqueue-output.patch' in inputs.get('files', {}):
+        multimedia=root/'qt4-complete/lib/libQtMultimedia.a'
+        prl=(root/'qt4-complete/lib/libQtMultimedia.prl').read_text().split()
+        for framework in ['AVFoundation', 'AudioToolbox']:
+            assert any(prl[i:i+2]==['-framework',framework] for i in range(len(prl)-1)), 'Missing output framework: '+framework
+        nm=compiler.with_name('llvm-nm')
+        defined=subprocess.check_output([str(nm),'--demangle','--defined-only',str(multimedia)],text=True)
+        undefined=subprocess.check_output([str(nm),'--demangle','--undefined-only',str(multimedia)],text=True)
+        assert 'QAudioOutputPrivate::start(QIODevice*)' in defined, 'AudioQueue engine missing'
+        for symbol in ['AudioQueueNewOutput','AudioQueueStart','AudioQueueEnqueueBuffer','AudioQueueStop','AudioQueueDispose']:
+            assert symbol in undefined, 'Missing AudioQueue dependency: '+symbol
+        assert 'QAudioInputPrivate::' not in undefined, 'iOS factory selected desktop input'
+        features['AudioOutput']='iOS AudioQueue output-only; native streaming qualification is separate'
     return {'inputs':inputs,'compiler_sha256':sha(compiler),
-            'features':{'TLS':'static OpenSSL3.5.7; native positive exchange not yet qualified'},
+            'features':features,
             'files':{x.relative_to(root).as_posix():sha(x) for x in sorted(paths) if x.is_file()}}
 
 

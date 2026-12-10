@@ -92,13 +92,15 @@ class LegacyNativeExpectationTests(unittest.TestCase):
         data = json.loads(expectations.DATA.read_text(encoding='utf-8'))
         for version in ['3.2', '4.3']:
             checks, provenance = expectations.profile('qt4', version)
-            self.assertEqual([sum(expectations.counts(app)[i] for app in checks.values()) for i in range(3)], [368,0,131])
+            self.assertEqual([sum(expectations.counts(app)[i] for app in checks.values()) for i in range(3)], [370,0,129])
             self.assertEqual(checks['qt-selftest']['network/ssl-value-types'], 'PASS')
             original = data['baselines']['qt4']
             self.assertEqual([sum(expectations.counts(app)[i] for app in original.values()) for i in range(3)], [359,0,135])
             self.assertIsNone(provenance['native_route_observations'])
-            self.assertEqual(len(provenance['inventory_changes']),11)
+            self.assertEqual(len(provenance['inventory_changes']),13)
             self.assertEqual(checks['qt-selftest']['image/ico'], 'PASS')
+            for name in ['multimedia4/audio-device-info', 'multimedia4/audio-output-construct']:
+                self.assertEqual(checks['multimedia-lab'][name], 'PASS')
             for change in provenance['inventory_changes']:
                 self.assertEqual(checks[change['app']].pop(change['check']),change['to'])
                 if change['from'] is not None:
@@ -184,6 +186,37 @@ class LegacyNativeExpectationTests(unittest.TestCase):
             manifest = {'payload_id': 'selected', 'native_expectation_provenance': provenance,
                         'apps': [{'name': name, 'bundle_id': 'selected.' + name}]}
             self.assertEqual(set(expectations.focused_payloads(manifest, generation)), wanted)
+
+
+    def test_audio_output_payload_reuses_multimedia_and_preserves_base(self):
+        for generation, version in [('qt4', '3.2'), ('qt4', '4.3'), ('qt5', '4.0'), ('qt6', '5.0')]:
+            _, provenance = expectations.profile(generation, version)
+            manifest = {'payload_id': 'new-source', 'files': {'bundle': 'unchanged'},
+                        'native_expectation_provenance': provenance,
+                        'apps': [{'name': 'multimedia-lab', 'bundle_id': 'same.multimedia',
+                                  'arguments': ['-platform', 'ios', '--selftest', '--longreach-return-grace-ms=1000']},
+                                 {'name': 'qt-selftest', 'bundle_id': 'same.core'}]}
+            original = json.loads(json.dumps(manifest))
+            focused = expectations.audio_output_payloads(manifest)
+            self.assertEqual(manifest, original)
+            self.assertEqual(set(focused), {'audio-output.json'})
+            payload = focused['audio-output.json']
+            self.assertEqual(payload['files'], manifest['files'])
+            self.assertEqual(payload['payload_id'], 'new-source')
+            self.assertEqual(len(payload['apps']), 1)
+            app = payload['apps'][0]
+            self.assertEqual(app['bundle_id'], 'same.multimedia')
+            self.assertEqual(app['arguments'], ['-platform', 'ios', '--selftest-audio-output', '--longreach-return-grace-ms=1000'])
+            self.assertEqual(app['expected_counts'], [8, 0, 0])
+            self.assertEqual(len(app['expected_checks']), 8)
+            self.assertEqual(set(app['expected_checks'].values()), {'PASS'})
+            self.assertEqual(app['required_artifacts'], [])
+            self.assertFalse(payload['native_expectation_provenance']['audio_output_requirement']['audible_or_hardware_qualification'])
+
+    def test_audio_output_payload_keeps_other_selected_apps_unchanged(self):
+        manifest = {'apps': [{'name': 'qt-selftest', 'bundle_id': 'core.only'}]}
+        self.assertEqual(expectations.audio_output_payloads(manifest), {})
+        self.assertEqual(manifest, {'apps': [{'name': 'qt-selftest', 'bundle_id': 'core.only'}]})
 
 
 if __name__ == '__main__':

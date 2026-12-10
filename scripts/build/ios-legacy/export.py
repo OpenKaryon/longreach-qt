@@ -100,6 +100,8 @@ manifest['simulator_profile'].update(runtime_build=runtime['ProductBuildVersion'
     runtime_framework_sha256=frameworks,
     runtime_service_sha256={'SpringBoard': sha(sdk / 'System/Library/CoreServices/SpringBoard.app/SpringBoard')})
 (out / 'payload.json').write_text(json.dumps(manifest, indent=2) + '\n')
+for filename, focused in expectations.audio_output_payloads(manifest).items():
+    (out / filename).write_text(json.dumps(focused, indent=2) + '\n')
 for filename, focused in expectations.focused_payloads(manifest, generation).items():
     (out / filename).write_text(json.dumps(focused, indent=2) + '\n')
 print('Exported common apps:', len(apps), '; named expectations are independently pinned, with the explicit I-5 inventory change.')

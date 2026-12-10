@@ -62,4 +62,6 @@ manifest['simulator_profile']={
     'runtime_framework_sha256':{name:hashlib.sha256((sdk/('System/Library/Frameworks/'+name+'.framework/'+name)).read_bytes()).hexdigest()
                               for name in ['Foundation','CoreFoundation','UIKit','OpenGLES']}}
 (out/'payload.json').write_text(json.dumps(manifest,indent=2)+'\n')
+for filename, focused in expectations.audio_output_payloads(manifest).items():
+    (out / filename).write_text(json.dumps(focused, indent=2) + '\n')
 print('Exported',len(apps),'common applications and native collector')

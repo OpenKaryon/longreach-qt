@@ -1,0 +1,254 @@
+{
+  "scope": "Qt4 output-only AudioQueue backend, clean SDK/all8 API and silent native8 checks; same shared app source for Qt4/Qt5/Qt6",
+  "patch_sha256": "3434c8862a1d3caa1001af084f41e3d6c6af8491dcaddca700e9656b51d2c96e",
+  "prior_published_API": [
+    368,
+    0,
+    131
+  ],
+  "profiles": {
+    "Qt4/iOS3.2": {
+      "API": [
+        370,
+        0,
+        129
+      ],
+      "audio_output": [
+        8,
+        0,
+        0
+      ],
+      "native_runtime_build": "7W367a",
+      "SDK_fingerprint": "a0045f757a6fefc49bc63e9a2eea6a3324902a581cc8f09341fd07420ceb737e",
+      "SDK_manifest_sha256": "6cf0360b8ee8ec13bb0802dc4eb9ca74c0c250356c5bdddc5826c0ef7e484c72",
+      "compiler_sha256": "ca68c261111925062126fb41e425c466fba2330eec015074b644d6a2d81f12cf",
+      "SDK_RAM_archive_sha256": "7713765ec992a41b3b08f81526cf54fe5caa9aa1b2e2b237ccfc32f0e0445a13",
+      "actual_backend_source_binding_sha256": "e9b7199529f8deb4b524541142e8c5528a3c1cdbeca8db7379a577ee6108aa79",
+      "source_base": "ab77662d4c1c830dc84100459d27f154827f1d7f",
+      "declared_SDK_sources": 93,
+      "declared_client_sources": 216,
+      "source_witnesses": 309,
+      "index_source_witnesses_sha256": "35f416295f662234c2175ea8f4ebc77a13cffe1a3fcfcc5e20d9d54a8fed1a7c",
+      "native_verification_sha256": "501169f8f77e8aeb533b4ffa55976bf5a578d354e283df53a8e8b1d95bbd906c",
+      "native_batch_sha256": "9050525a4ff483cd5c418a92eb01c429662ca6d57c6bd644d0dc320934ee8cb7",
+      "native_archive_sha256": "faaec365e0742eed1bd267cc63ed9fe27fb39608adebbe28e6be359db7410732",
+      "installed_identity_proof_sha256": "9385c5fef0d51eab91d632bac9db586337f30b5c875648fc17f0f0684dd5bece",
+      "original_audio_frameworks": {
+        "AudioToolbox": "0cc0bc71e98e14b813c6912766d88652c697bd4ad4004eeeee92a6ae7f49e227",
+        "AVFoundation": "7f437f8688d7638dd9e9eb9b3aa76aa152a50f1adc8372d07ce9ba4b5bef1688"
+      },
+      "original_primary_frameworks": {
+        "Foundation": "68e4cd701c30ecef3859a216f5df011e1ff454061813f3839ba46ac155490ead",
+        "CoreFoundation": "ad31a51d6c83fdc4b25590c6948015f69f6b3b866554d25305c62e00563d926b",
+        "UIKit": "55a43c680dada9eb3e45dc644d0180d880aea20c29b24b84e0c1b6f637a4a3b5",
+        "OpenGLES": "d93e34804ea12f5cf020e8a23e757582bea28aa4f064ee1d0c88ec56785562d1"
+      },
+      "original_SpringBoard_sha256": "9b6fe0b51987a9ddca593cbbea9e3145413409977d4c6ec77f3f1c1c83ce8663",
+      "exact_API_changes": [
+        {
+          "app": "multimedia-lab",
+          "name": "multimedia4/audio-device-info",
+          "before": "SKIP",
+          "after": "PASS"
+        },
+        {
+          "app": "multimedia-lab",
+          "name": "multimedia4/audio-output-construct",
+          "before": "SKIP",
+          "after": "PASS"
+        }
+      ],
+      "audio_checks": {
+        "audio-output/default-route": "PASS",
+        "audio-output/pull-progress": "PASS",
+        "audio-output/push-progress": "PASS",
+        "audio-output/suspend-resume": "PASS",
+        "audio-output/stop": "PASS",
+        "audio-output/reset": "PASS",
+        "audio-output/inflight-destruction": "PASS",
+        "audio-output/open-error-state-change": "PASS"
+      },
+      "observations": {
+        "pullUs": 1000000,
+        "pushUs": 1000000,
+        "written": 176400,
+        "pausedBefore": 111111,
+        "pausedAfter": 111111,
+        "stopBefore": 111111,
+        "stopAtStop": 111111,
+        "stopAfter": 111111,
+        "resetBefore": 111111,
+        "resetAtReset": 0,
+        "resetAfter": 0,
+        "stop": 1,
+        "reset": 1,
+        "destroyed": 1,
+        "open_error_state_change": {
+          "rate": 1000000,
+          "channels": 2,
+          "unsupported": 1,
+          "nullWriter": 1,
+          "stopped": 1,
+          "openError": 1,
+          "connected": 1,
+          "notified": 1
+        }
+      },
+      "all9_main_returns": 0,
+      "all9_natural_PID_disappearance": true,
+      "OS_application_exit_code": null,
+      "decoded_API_PNGs": 9,
+      "full_SDK_phase_logs": 22,
+      "full_SDK_log_receipt_sha256": "0e144003dd2ef5a650f4fc0655b4bb3ad05f108137fc18fca32d49e9b933b417"
+    },
+    "Qt4/iOS4.3": {
+      "API": [
+        370,
+        0,
+        129
+      ],
+      "audio_output": [
+        8,
+        0,
+        0
+      ],
+      "native_runtime_build": "8F192",
+      "SDK_fingerprint": "901b354a364a0106e43776975e082c2751a73dcd3d44b580b56a0cb13a956cdb",
+      "SDK_manifest_sha256": "034e011099954be12f2053aefe3d659d0de5a29bfef2077a0133e0d984b0ea6a",
+      "compiler_sha256": "ca68c261111925062126fb41e425c466fba2330eec015074b644d6a2d81f12cf",
+      "SDK_RAM_archive_sha256": "8113cff77c1c4c2ccd108a1d36c4ebf95c97d0be450d90bcb58047692b4ca11f",
+      "actual_backend_source_binding_sha256": "39f018b77c2deac4802524b05c6e0081863ac1d329129d31d37584fe622895ae",
+      "source_base": "ab77662d4c1c830dc84100459d27f154827f1d7f",
+      "declared_SDK_sources": 93,
+      "declared_client_sources": 216,
+      "source_witnesses": 309,
+      "index_source_witnesses_sha256": "758180cc1488429febbdc37eed3a9424fd72d56603833187fc76ed2b262fc5ab",
+      "native_verification_sha256": "515074b4e7ed9f5bfe41a4b69b1dd2bc736a6cbb4d3275463ca37c99ff916e21",
+      "native_batch_sha256": "f23ab4fd2bbf8e5e27e776c56e30c7f1e490ce1125f3332fe3e27ffc938db143",
+      "native_archive_sha256": "6eccab176c88afe14a73a5f87b0489736072223a41956f622eeb7095a66e10e6",
+      "installed_identity_proof_sha256": "f8d46b9cf5f5d986d524a9a67b482955ce56ef7026167202ed94aa7f0a10fd49",
+      "original_audio_frameworks": {
+        "AudioToolbox": "bd21b283573b1f860774ba0a993dd54f71c4a61ec33946c8a6077db92a54a292",
+        "AVFoundation": "b58da892802c95172081ad071124bb6ec453834b0354307b7178cc1c37fad869"
+      },
+      "original_primary_frameworks": {
+        "Foundation": "b098f336c2f2c9dc5da1d6629fb2a8c852032f75431ab555cc2da449099905e4",
+        "CoreFoundation": "1518e2da878e5c581f3020df456ad4a17bdbd64c636f44a355cfe45c600ec702",
+        "UIKit": "cdb5970db438915cf876d2bf5bc4c871717725ed92a836a6b43084b98c9fd416",
+        "OpenGLES": "0c2f6124cb471460766ffd6bf35105e66d21fea9f6ddd73cc946ac0f27565464"
+      },
+      "original_SpringBoard_sha256": "03d378db7e1663b785e8470e6e3d776ac41a20af70fcf4c38793dadd3b6b831f",
+      "exact_API_changes": [
+        {
+          "app": "multimedia-lab",
+          "name": "multimedia4/audio-device-info",
+          "before": "SKIP",
+          "after": "PASS"
+        },
+        {
+          "app": "multimedia-lab",
+          "name": "multimedia4/audio-output-construct",
+          "before": "SKIP",
+          "after": "PASS"
+        }
+      ],
+      "audio_checks": {
+        "audio-output/default-route": "PASS",
+        "audio-output/pull-progress": "PASS",
+        "audio-output/push-progress": "PASS",
+        "audio-output/suspend-resume": "PASS",
+        "audio-output/stop": "PASS",
+        "audio-output/reset": "PASS",
+        "audio-output/inflight-destruction": "PASS",
+        "audio-output/open-error-state-change": "PASS"
+      },
+      "observations": {
+        "pullUs": 1000000,
+        "pushUs": 1000000,
+        "written": 176400,
+        "pausedBefore": 111111,
+        "pausedAfter": 111111,
+        "stopBefore": 111111,
+        "stopAtStop": 111111,
+        "stopAfter": 111111,
+        "resetBefore": 111111,
+        "resetAtReset": 0,
+        "resetAfter": 0,
+        "stop": 1,
+        "reset": 1,
+        "destroyed": 1,
+        "open_error_state_change": {
+          "rate": 1000000,
+          "channels": 2,
+          "unsupported": 1,
+          "nullWriter": 1,
+          "stopped": 1,
+          "openError": 1,
+          "connected": 1,
+          "notified": 1
+        }
+      },
+      "all9_main_returns": 0,
+      "all9_natural_PID_disappearance": true,
+      "OS_application_exit_code": null,
+      "decoded_API_PNGs": 9,
+      "full_SDK_phase_logs": 18,
+      "full_SDK_log_receipt_sha256": "45af79b85194dbdce75586efb67e9040a6cf42d33b845056b254d10ebe3cc089"
+    }
+  },
+  "common_compile_only": {
+    "qt5": {
+      "scope": "Same common multimedia-lab/new8-case mode compile/link only; no native run",
+      "SDK_fingerprint": "89a482411898c66d20f3fe4f2a918f85701fed585945e8097789c7912b952964",
+      "retained_SDK_manifest_sha256": "b9ff63b8ad8226b6b700658dd33fcee3f969cbbc18c12c8836c0bd4f34baeb87",
+      "executable_sha256": "957b7bf628260dcb315dd6093822fe478ec63bf566e0e7eee679b122aaa95f30",
+      "audio_mode_object_sha256": "a989f2e7a075a3f1a576820c40f91a47598b554ca7a20cbb373d7d8082731c9d",
+      "receipt_sha256": "29d39c036c3f0d534234414b48e2cd24eca5cc762b5a3b811b9ef3c6e52d3f4c",
+      "native_execution": "NOT_RUN"
+    },
+    "qt6": {
+      "scope": "Same common multimedia-lab/new8-case mode compile/link only; no native run",
+      "SDK_fingerprint": "1183d14506cc1a4a0fdfcda147e7b20c90c7b42d07096549d4762cf922e9145c",
+      "retained_SDK_manifest_sha256": "7095a07e209f2d14b6095a1c399f8f3d62394b5426a7795c1b4366eb733fc52c",
+      "executable_sha256": "0a54fff3922289348ca484eb7e2b9b55c1d4db56a5ec2d5fcd20ec78817ecc02",
+      "audio_mode_object_sha256": "1c3a55fbc0abd19a6488bf9c2e891d4b4f46cd8cf6059e950f1e3ce4a9dc53fa",
+      "receipt_sha256": "35b8995db8b6b013030d1afab78987a908b199985a115721217d08ae2fef2283",
+      "native_execution": "NOT_RUN"
+    }
+  },
+  "positive_functional_tests": {
+    "count": 9,
+    "exit": 0,
+    "receipt_sha256": "6da7d1cecf76ab407c70fb024530d3b31af086ae4d5407d73235d14810e18784",
+    "command": [
+      "python",
+      "-m",
+      "unittest",
+      "scripts.tests.test_ios_expectations.LegacyNativeExpectationTests.test_baselines_match_exact_original_native_witnesses",
+      "scripts.tests.test_ios_expectations.LegacyNativeExpectationTests.test_new_inventory_preserves_routes_and_requires_storage_and_core_xml",
+      "scripts.tests.test_ios_expectations.LegacyNativeExpectationTests.test_all_other_named_outcomes_remain_the_original_contract",
+      "scripts.tests.test_ios_expectations.LegacyNativeExpectationTests.test_qt4_tls_contract_keeps_original_witnesses_and_declares_every_delta",
+      "scripts.tests.test_ios_expectations.LegacyNativeExpectationTests.test_qt4_manifest_records_real_tls_headers_archives_prl_and_licenses",
+      "scripts.tests.test_ios_expectations.LegacyNativeExpectationTests.test_focused_contracts_reuse_new_bundles_and_preserve_the_base_payload",
+      "scripts.tests.test_ios_expectations.LegacyNativeExpectationTests.test_selected_app_builds_emit_only_matching_focused_payloads",
+      "scripts.tests.test_ios_expectations.LegacyNativeExpectationTests.test_audio_output_payload_reuses_multimedia_and_preserves_base",
+      "scripts.tests.test_ios_expectations.LegacyNativeExpectationTests.test_audio_output_payload_keeps_other_selected_apps_unchanged"
+    ]
+  },
+  "preserved_before_fix": {
+    "profile": "Qt4/iOS3.2",
+    "audio_output": [
+      7,
+      1,
+      0
+    ],
+    "main_return": 1,
+    "only_failed_case": "audio-output/open-error-state-change",
+    "observations": [
+      "rate=1000000 channels=2 unsupported=1 nullWriter=1 stopped=1 openError=1 connected=1 notified=0"
+    ],
+    "proof_sha256": "b41342de991beca5a63f2421c7d22b57bcebc6a3f0f79025c3b63ce2780186dd",
+    "native_archive_sha256": "27abb1d68376be54674ecf091808d41c27618d96599b1c54fb3e408f5fa87ceb"
+  },
+  "limits": "Selected i386 original Simulators;44.1kHz stereo16bit zero PCM plus unsupported1MHz format. No audible/input/device/signing/OS-exit/universal lifecycle/race qualification. Other profile producers and earlier failures retained. Security/rejection suites are CI-only; raw logs/screenshots/SDK states/manifests remain local."
+}

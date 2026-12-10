@@ -80,6 +80,15 @@ def profile(generation, sdk_version):
             'from': 'SKIP', 'to': 'PASS',
             'basis': 'Existing qico archive imported and linked into common clients; fresh native round-trip qualification remains required',
         })
+    if generation == 'qt4':
+        for name in ['multimedia4/audio-device-info', 'multimedia4/audio-output-construct']:
+            if checks['multimedia-lab'][name] != 'SKIP':
+                raise ValueError('Historical Qt4 output baseline changed: ' + name)
+            checks['multimedia-lab'][name] = 'PASS'
+            changes.append({
+                'app': 'multimedia-lab', 'check': name, 'from': 'SKIP', 'to': 'PASS',
+                'basis': 'Built-in AudioQueue output requires original public device/construct checks; fresh production SDK/all8/runtime qualification remains required',
+            })
     provenance = {
         'baseline_file_sha256': hashlib.sha256(DATA.read_bytes()).hexdigest(),
         'historical_snapshot_sha256': data['snapshot_sha256'],
@@ -118,3 +127,31 @@ def focused_payloads(manifest, generation):
         filename = 'playback.json' if kind == 'playback' else 'gallery-' + kind + '.json'
         result[filename] = focused
     return result
+
+
+def audio_output_payloads(manifest):
+    """New streaming requirements, separate from historical native baselines."""
+    selected = [a for a in manifest['apps'] if a['name'] == 'multimedia-lab']
+    if not selected:
+        return {}
+    if len(selected) != 1 or selected[0]['arguments'].count('--selftest') != 1:
+        raise ValueError('Expected one ordinary multimedia selftest payload')
+    focused = copy.deepcopy(manifest)
+    app = copy.deepcopy(selected[0])
+    app['arguments'] = ['--selftest-audio-output' if arg == '--selftest' else arg
+                        for arg in app['arguments']]
+    app['summary_format'] = 'smoke'
+    app['required_artifacts'] = []
+    app['expected_checks'] = {name: 'PASS' for name in [
+        'audio-output/default-route', 'audio-output/pull-progress',
+        'audio-output/push-progress', 'audio-output/suspend-resume',
+        'audio-output/stop', 'audio-output/reset', 'audio-output/inflight-destruction',
+        'audio-output/open-error-state-change']}
+    app['expected_counts'] = counts(app['expected_checks'])
+    focused['apps'] = [app]
+    focused['scope'] = 'Same common multimedia app; new silent streaming requirements, not a native qualification'
+    focused.setdefault('native_expectation_provenance', {})['audio_output_requirement'] = {
+        'scope': 'New public output streaming/stop/reset/destruction checks; source/SDK/client/runtime verification required',
+        'audible_or_hardware_qualification': False,
+    }
+    return {'audio-output.json': focused}

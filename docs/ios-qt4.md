@@ -2,6 +2,38 @@
 <!-- Copyright (C) 2026 OpenKaryon -->
 # Experimental Qt4 on the legacy iOS Simulator
 
+## AudioQueue output follow-up
+
+Clean Qt4 SDKs and all eight common clients pass API **370/0/129** on
+original iOS 3.2/7W367a and 4.3/8F192. The same `multimedia-lab` also passes
+the separate silent output mode **8/0/0** on both. See the
+[AudioQueue result](results/ios-qt4-audioqueue-20261210.md) for source, SDK,
+installed executable and original runtime bindings. Earlier results below
+retain their original binaries and counts.
+
+The built-in output backend links AVFoundation and AudioToolbox. It supports
+pull/push PCM, pause/resume, stop/reset and synchronous queue disposal before
+releasing callback storage. A failed start notifies `stateChanged` even if
+already stopped. Audio input remains unavailable. Native streaming currently
+qualifies one second of silent 44.1 kHz stereo 16-bit PCM, active stop/reset,
+in-flight destruction and unsupported-format error notification. Advertised
+additional formats, audible output, device hardware and full lifecycle remain
+separate qualification work.
+
+The ordinary `payload.json` still selects the eight common selftests. Each
+new export also writes `audio-output.json`, selecting the same multimedia
+bundle with `--selftest-audio-output`. Run the additional mode from the
+exported directory with the existing collector:
+
+```sh
+python guest-run.py audio-output.json
+```
+
+Keep its reports separate from the ordinary API batch. The output mode has
+eight named checks and records actual progress and error observations; it
+does not play a tone or exercise microphone input. Current Qt5/Qt6 builds
+compile and link the same common mode, without new native qualification.
+
 ## Static TLS recipe follow-up
 
 Fresh SDK `d150cc05` and the same eight common clients, source `d320b89`,

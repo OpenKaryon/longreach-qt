@@ -305,6 +305,10 @@ int main(int argc, char **argv)
     SmokeCrashInfo::install();
 #endif
     QApplication app(argc, argv);
+    if (app.arguments().contains(QStringLiteral("--selftest-audio-output"))) {
+        extern int runAudioOutputChecks(QApplication &);
+        return runAudioOutputChecks(app);
+    }
     if (app.arguments().contains(QStringLiteral("--tts-behavior"))) {
 #if defined(Q_OS_ANDROID) && QT_VERSION_MAJOR >= 5
         if (app.arguments().size() == 2)

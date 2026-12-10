@@ -1,0 +1,421 @@
+# SPDX-License-Identifier: LGPL-2.1-only OR GPL-3.0-only
+# Copyright (C) 2026 OpenKaryon
+# Output-only iOS AudioQueue backend; preserve unavailable input and other platforms.
+--- /dev/null
++++ b/src/multimedia/audio/qaudio_ios_p.h
+@@ -0,0 +1,89 @@
++// SPDX-License-Identifier: LGPL-2.1-only OR GPL-3.0-only
++// Copyright (C) 2026 OpenKaryon
++#ifndef QAUDIO_IOS_P_H
++#define QAUDIO_IOS_P_H
++#include <QtMultimedia/qaudioengine.h>
++#include <QtCore/qbytearray.h>
++#include <QtCore/qelapsedtimer.h>
++#include <QtCore/qpointer.h>
++#include <QtCore/qtimer.h>
++QT_BEGIN_NAMESPACE
++struct QAudioIOSContext;
++class QAudioIOSPush;
++class QAudioDeviceInfoInternal : public QAbstractAudioDeviceInfo
++{
++public:
++    QAudioDeviceInfoInternal(const QByteArray &handle, QAudio::Mode mode);
++    QAudioFormat preferredFormat() const;
++    bool isFormatSupported(const QAudioFormat &format) const;
++    QAudioFormat nearestFormat(const QAudioFormat &format) const;
++    QString deviceName() const;
++    QStringList codecList();
++    QList<int> frequencyList();
++    QList<int> channelsList();
++    QList<int> sampleSizeList();
++    QList<QAudioFormat::Endian> byteOrderList();
++    QList<QAudioFormat::SampleType> sampleTypeList();
++    static QByteArray defaultInputDevice();
++    static QByteArray defaultOutputDevice();
++    static QList<QByteArray> availableDevices(QAudio::Mode mode);
++private:
++    bool m_output;
++};
++class QAudioOutputPrivate : public QAbstractAudioOutput
++{
++    Q_OBJECT
++public:
++    QAudioOutputPrivate(const QByteArray &device, const QAudioFormat &format);
++    ~QAudioOutputPrivate();
++    QIODevice *start(QIODevice *device);
++    void stop();
++    void reset();
++    void suspend();
++    void resume();
++    int bytesFree() const;
++    int periodSize() const;
++    void setBufferSize(int bytes);
++    int bufferSize() const;
++    void setNotifyInterval(int ms);
++    int notifyInterval() const;
++    qint64 processedUSecs() const;
++    qint64 elapsedUSecs() const;
++    QAudio::Error error() const;
++    QAudio::State state() const;
++    QAudioFormat format() const;
++private slots:
++    void pump();
++private:
++    friend class QAudioIOSPush;
++    qint64 write(const char *data, qint64 bytes);
++    bool openQueue();
++    void closeQueue(bool notify, bool resetCounters);
++    void setState(QAudio::State state);
++    void fail(QAudio::Error error);
++    int frameBytes() const;
++    QByteArray m_device;
++    QAudioFormat m_format;
++    QAudioIOSContext *m_context;
++    QPointer<QIODevice> m_source;
++    QPointer<QIODevice> m_push;
++    QByteArray m_pending;
++    QTimer m_timer;
++    QElapsedTimer m_elapsed;
++    QElapsedTimer m_notifyClock;
++    int m_requested;
++    int m_period;
++    int m_total;
++    int m_notifyInterval;
++    qint64 m_completed;
++    quint64 m_epoch;
++    QAudio::State m_state;
++    QAudio::Error m_error;
++    bool m_pull;
++    bool m_started;
++    bool m_suspended;
++    bool m_session;
++    Q_DISABLE_COPY(QAudioOutputPrivate)
++};
++QT_END_NAMESPACE
++#endif
+--- /dev/null
++++ b/src/multimedia/audio/qaudio_ios.mm
+@@ -0,0 +1,235 @@
++// SPDX-License-Identifier: LGPL-2.1-only OR GPL-3.0-only
++// Copyright (C) 2026 OpenKaryon
++#include "qaudio_ios_p.h"
++#include <QtCore/qmutex.h>
++#include <QtCore/qthread.h>
++#include <QtCore/qdebug.h>
++#import <Foundation/Foundation.h>
++#import <AVFoundation/AVAudioSession.h>
++#import <AudioToolbox/AudioToolbox.h>
++#include <string.h>
++QT_BEGIN_NAMESPACE
++
++struct QAudioIOSContext {
++    QMutex mutex;
++    AudioQueueRef queue;
++    AudioQueueBufferRef buffers[3];
++    int lengths[3];
++    bool busy[3];
++    bool closing;
++    qint64 queued;
++    qint64 completed;
++    QAudioIOSContext() : queue(0), closing(false), queued(0), completed(0) {
++        memset(buffers,0,sizeof(buffers)); memset(lengths,0,sizeof(lengths)); memset(busy,0,sizeof(busy));
++    }
++};
++// No callback references a QObject, QIODevice or an output-engine instance.
++static void audioReturned(void *opaque, AudioQueueRef, AudioQueueBufferRef buffer) {
++    QAudioIOSContext *c=static_cast<QAudioIOSContext *>(opaque);
++    QMutexLocker lock(&c->mutex);
++    if(c->closing) return;
++    for(int i=0;i<3;++i) if(c->buffers[i]==buffer && c->busy[i]) {
++        c->busy[i]=false; c->queued-=c->lengths[i]; c->completed+=c->lengths[i]; c->lengths[i]=0; break;
++    }
++}
++static QMutex sessionMutex;
++static int sessionUsers=0;
++static QList<QAudioIOSContext *> retiredQueues;
++// A failed OS disposal cannot justify freeing callback userdata. Keep such a
++// stopped context independent of the engine, and retry disposal on the next
++// session acquisition. Never hold its callback mutex across an AudioQueue call.
++static void reapRetiredQueues() {
++    for(int i=retiredQueues.size()-1;i>=0;--i) {
++        QAudioIOSContext *c=retiredQueues.at(i);
++        if(AudioQueueDispose(c->queue,true)==noErr) { retiredQueues.removeAt(i); delete c; }
++    }
++}
++static bool acquireSession() {
++    QMutexLocker lock(&sessionMutex); reapRetiredQueues();
++    if(sessionUsers) { ++sessionUsers; return true; }
++    NSAutoreleasePool *pool=[[NSAutoreleasePool alloc] init];
++    AVAudioSession *s=[AVAudioSession sharedInstance]; NSError *error=nil;
++    const bool ok=[s setCategory:AVAudioSessionCategoryPlayback error:&error] && [s setActive:YES error:&error];
++    if(!ok) qWarning("iOS audio session activation failed: %s",error?[[error description] UTF8String]:"unknown");
++    [pool drain]; if(ok) ++sessionUsers; return ok;
++}
++static bool releaseSession() {
++    QMutexLocker lock(&sessionMutex); Q_ASSERT(sessionUsers>0);
++    if(--sessionUsers) return true;
++    NSAutoreleasePool *pool=[[NSAutoreleasePool alloc] init]; NSError *error=nil;
++    const bool ok=[[AVAudioSession sharedInstance] setActive:NO error:&error];
++    if(!ok) qWarning("iOS audio session deactivation failed: %s",error?[[error description] UTF8String]:"unknown");
++    [pool drain]; return ok;
++}
++static bool outputAvailable() {
++    NSAutoreleasePool *pool=[[NSAutoreleasePool alloc] init];
++    bool available=[[AVAudioSession sharedInstance] currentHardwareOutputNumberOfChannels]>0;
++    [pool drain]; return available;
++}
++static bool supported(const QAudioFormat &f) {
++    const int rates[]={8000,11025,16000,22050,32000,44100,48000}; bool rate=false;
++    for(unsigned i=0;i<sizeof(rates)/sizeof(rates[0]);++i) if(f.sampleRate()==rates[i]) rate=true;
++    return f.isValid() && f.codec()==QLatin1String("audio/pcm") && rate
++        && (f.channelCount()==1 || f.channelCount()==2) && f.byteOrder()==QAudioFormat::LittleEndian
++        && ((f.sampleSize()==16 && f.sampleType()==QAudioFormat::SignedInt)
++            || (f.sampleSize()==8 && f.sampleType()==QAudioFormat::UnSignedInt));
++}
++static QAudioFormat preferred() {
++    QAudioFormat f; f.setSampleRate(44100); f.setChannelCount(2); f.setSampleSize(16);
++    f.setByteOrder(QAudioFormat::LittleEndian); f.setSampleType(QAudioFormat::SignedInt); f.setCodec(QLatin1String("audio/pcm")); return f;
++}
++QAudioDeviceInfoInternal::QAudioDeviceInfoInternal(const QByteArray &handle,QAudio::Mode mode)
++    : m_output(mode==QAudio::AudioOutput && handle==QByteArray("ios-default-output")) {}
++QAudioFormat QAudioDeviceInfoInternal::preferredFormat() const { return m_output?preferred():QAudioFormat(); }
++bool QAudioDeviceInfoInternal::isFormatSupported(const QAudioFormat &f) const { return m_output && outputAvailable() && supported(f); }
++QAudioFormat QAudioDeviceInfoInternal::nearestFormat(const QAudioFormat &f) const { return isFormatSupported(f)?f:preferredFormat(); }
++QString QAudioDeviceInfoInternal::deviceName() const { return m_output?QLatin1String("iOS AudioQueue output"):QString(); }
++QStringList QAudioDeviceInfoInternal::codecList() { return QStringList()<<QLatin1String("audio/pcm"); }
++QList<int> QAudioDeviceInfoInternal::frequencyList() { return QList<int>()<<8000<<11025<<16000<<22050<<32000<<44100<<48000; }
++QList<int> QAudioDeviceInfoInternal::channelsList() { return QList<int>()<<1<<2; }
++QList<int> QAudioDeviceInfoInternal::sampleSizeList() { return QList<int>()<<8<<16; }
++QList<QAudioFormat::Endian> QAudioDeviceInfoInternal::byteOrderList() { return QList<QAudioFormat::Endian>()<<QAudioFormat::LittleEndian; }
++QList<QAudioFormat::SampleType> QAudioDeviceInfoInternal::sampleTypeList() { return QList<QAudioFormat::SampleType>()<<QAudioFormat::UnSignedInt<<QAudioFormat::SignedInt; }
++QByteArray QAudioDeviceInfoInternal::defaultInputDevice() { return QByteArray(); }
++QByteArray QAudioDeviceInfoInternal::defaultOutputDevice() { return outputAvailable()?QByteArray("ios-default-output"):QByteArray(); }
++QList<QByteArray> QAudioDeviceInfoInternal::availableDevices(QAudio::Mode mode) {
++    QList<QByteArray> result; if(mode==QAudio::AudioOutput && outputAvailable()) result<<QByteArray("ios-default-output"); return result;
++}
++class QAudioIOSPush : public QIODevice {
++public:
++    explicit QAudioIOSPush(QAudioOutputPrivate *owner) : QIODevice(owner),m_owner(owner) { open(QIODevice::WriteOnly|QIODevice::Unbuffered); }
++    bool isSequential() const { return true; }
++protected:
++    qint64 readData(char *,qint64) { return -1; }
++    qint64 writeData(const char *p,qint64 n) { return m_owner?m_owner->write(p,n):-1; }
++private:
++    QPointer<QAudioOutputPrivate> m_owner;
++};
++QAudioOutputPrivate::QAudioOutputPrivate(const QByteArray &device,const QAudioFormat &f)
++    : m_device(device),m_format(f.isValid()?f:preferred()),m_context(0),m_requested(52920),m_period(0),m_total(0),m_notifyInterval(1000),m_completed(0),m_epoch(0),
++      m_state(QAudio::StoppedState),m_error(QAudio::NoError),m_pull(false),m_started(false),m_suspended(false),m_session(false) {
++    m_timer.setParent(this); connect(&m_timer,SIGNAL(timeout()),this,SLOT(pump())); m_timer.setInterval(10);
++}
++QAudioOutputPrivate::~QAudioOutputPrivate() { closeQueue(false,false); }
++int QAudioOutputPrivate::frameBytes() const { return m_format.channelCount()*(m_format.sampleSize()/8); }
++void QAudioOutputPrivate::setState(QAudio::State s) { if(m_state!=s) { m_state=s; emit stateChanged(s); } }
++void QAudioOutputPrivate::fail(QAudio::Error e) { QPointer<QAudioOutputPrivate> guard(this); QAudio::State old=m_state; const quint64 epoch=m_epoch+1; closeQueue(false,false); if(!guard || m_epoch!=epoch) return; m_error=e; m_state=old; setState(QAudio::StoppedState); }
++bool QAudioOutputPrivate::openQueue() {
++    if(m_device!=QByteArray("ios-default-output") || !supported(m_format) || !acquireSession()) { m_error=QAudio::OpenError; return false; }
++    m_session=true; m_context=new QAudioIOSContext;
++    AudioStreamBasicDescription f; memset(&f,0,sizeof(f)); f.mSampleRate=m_format.sampleRate(); f.mFormatID=kAudioFormatLinearPCM;
++    f.mFormatFlags=kLinearPCMFormatFlagIsPacked|(m_format.sampleType()==QAudioFormat::SignedInt?kLinearPCMFormatFlagIsSignedInteger:0);
++    f.mBytesPerPacket=f.mBytesPerFrame=frameBytes(); f.mFramesPerPacket=1; f.mChannelsPerFrame=m_format.channelCount(); f.mBitsPerChannel=m_format.sampleSize();
++    OSStatus status=AudioQueueNewOutput(&f,audioReturned,m_context,NULL,NULL,0,&m_context->queue);
++    if(status) { closeQueue(false,true); m_error=QAudio::OpenError; return false; }
++    m_period=qMax(frameBytes()*64,(m_requested/3/frameBytes())*frameBytes()); m_total=m_period*3;
++    for(int i=0;i<3;++i) if(AudioQueueAllocateBuffer(m_context->queue,m_period,&m_context->buffers[i])!=noErr) {
++        closeQueue(false,true); m_error=QAudio::OpenError; return false;
++    }
++    m_completed=0; m_error=QAudio::NoError; m_elapsed.start(); m_notifyClock.start(); return true;
++}
++QIODevice *QAudioOutputPrivate::start(QIODevice *device) {
++    Q_ASSERT(QThread::currentThread()==thread()); QPointer<QAudioOutputPrivate> guard(this); const quint64 epoch=m_epoch+1; closeQueue(false,true); if(!guard || m_epoch!=epoch) return 0;
++    m_pull=device!=0; m_source=device;
++    // Failed starts notify even when the previous state was already stopped.
++    if(device && (!device->isOpen() || !device->isReadable() || device->thread()!=thread())) { m_error=QAudio::OpenError; emit stateChanged(QAudio::StoppedState); return 0; }
++    if(!openQueue()) { emit stateChanged(QAudio::StoppedState); return 0; }
++    if(!m_pull) m_push=new QAudioIOSPush(this);
++    m_timer.start(); setState(QAudio::IdleState);
++    if(!guard || m_epoch!=epoch) return 0;
++    if(m_pull) pump();
++    return guard?m_push.data():0;
++}
++void QAudioOutputPrivate::closeQueue(bool notify,bool resetCounters) {
++    const quint64 epoch=++m_epoch; m_timer.stop();
++    QPointer<QAudioOutputPrivate> guard(this);
++    QIODevice *push=m_push.data(); m_push=0; m_source=0; m_pending.clear();
++    QAudioIOSContext *c=m_context; m_context=0;
++    if(c) {
++        { QMutexLocker lock(&c->mutex); c->closing=true; m_completed=c->completed; }
++        if(c->queue) {
++            OSStatus stopped=AudioQueueStop(c->queue,true);
++            OSStatus disposed=AudioQueueDispose(c->queue,true);
++            if(stopped!=noErr || disposed!=noErr) m_error=QAudio::IOError;
++            if(disposed!=noErr) { QMutexLocker lock(&sessionMutex); retiredQueues<<c; c=0; }
++        }
++        delete c;
++    }
++    if(m_session) { m_session=false; if(!releaseSession()) m_error=QAudio::IOError; }
++    m_started=false; m_suspended=false;
++    if(resetCounters) m_completed=0;
++    if(!notify) m_state=QAudio::StoppedState;
++    delete push;
++    if(guard && m_epoch==epoch && notify) setState(QAudio::StoppedState);
++}
++void QAudioOutputPrivate::stop() { m_error=QAudio::NoError; closeQueue(true,false); }
++void QAudioOutputPrivate::reset() { m_error=QAudio::NoError; closeQueue(true,true); }
++void QAudioOutputPrivate::suspend() {
++    if(!m_context || m_suspended) return;
++    if(AudioQueuePause(m_context->queue)!=noErr) { fail(QAudio::IOError); return; }
++    m_suspended=true; m_error=QAudio::NoError; setState(QAudio::SuspendedState);
++}
++void QAudioOutputPrivate::resume() {
++    if(!m_context || !m_suspended) return;
++    m_suspended=false; m_error=QAudio::NoError;
++    if(m_started && AudioQueueStart(m_context->queue,NULL)!=noErr) { fail(QAudio::IOError); return; }
++    pump();
++}
++qint64 QAudioOutputPrivate::write(const char *data,qint64 n) {
++    Q_ASSERT(QThread::currentThread()==thread());
++    if(!m_context || m_pull || n<0) return -1;
++    int accepted=int(qMin(n,qint64(bytesFree()))); if(accepted>0) m_pending.append(data,accepted); return accepted;
++}
++int QAudioOutputPrivate::bytesFree() const {
++    if(!m_context) return 0; QMutexLocker lock(&m_context->mutex);
++    return qMax(0,m_total-int(m_context->queued)-m_pending.size());
++}
++int QAudioOutputPrivate::periodSize() const { return m_period; }
++int QAudioOutputPrivate::bufferSize() const { return m_context?m_total:m_requested; }
++void QAudioOutputPrivate::setBufferSize(int n) { if(!m_context && n>0) m_requested=qBound(192,n,16*1024*1024); }
++void QAudioOutputPrivate::setNotifyInterval(int n) { m_notifyInterval=qMax(0,n); m_notifyClock.start(); }
++int QAudioOutputPrivate::notifyInterval() const { return m_notifyInterval; }
++qint64 QAudioOutputPrivate::processedUSecs() const {
++    qint64 n=m_completed; if(m_context) { QMutexLocker lock(&m_context->mutex); n=m_context->completed; }
++    return frameBytes()>0 && m_format.sampleRate()>0?n*1000000/(qint64(frameBytes())*m_format.sampleRate()):0;
++}
++qint64 QAudioOutputPrivate::elapsedUSecs() const { return m_state==QAudio::StoppedState || !m_elapsed.isValid()?0:m_elapsed.elapsed()*1000; }
++QAudio::Error QAudioOutputPrivate::error() const { return m_error; }
++QAudio::State QAudioOutputPrivate::state() const { return m_state; }
++QAudioFormat QAudioOutputPrivate::format() const { return m_format; }
++void QAudioOutputPrivate::pump() {
++    if(!m_context || m_suspended) return;
++    QPointer<QAudioOutputPrivate> guard(this); const quint64 epoch=m_epoch;
++    if(m_pull && !m_source) { fail(QAudio::IOError); return; }
++    for(int i=0;i<3;++i) {
++        QAudioIOSContext *c=m_context; bool busy;
++        { QMutexLocker lock(&c->mutex); busy=c->busy[i]; }
++        if(busy) continue;
++        if(m_pull) {
++            int wanted=qMin(m_period-m_pending.size(),bytesFree());
++            if(wanted>0) {
++                QByteArray data(wanted,'\0'); qint64 count=m_source->read(data.data(),wanted);
++                if(!guard || m_epoch!=epoch) return;
++                if(count<0) { fail(QAudio::IOError); return; }
++                data.resize(int(count)); m_pending+=data;
++            }
++        }
++        int count=qMin(m_period,(m_pending.size()/frameBytes())*frameBytes());
++        if(!count) break;
++        AudioQueueBufferRef buffer=c->buffers[i]; memcpy(buffer->mAudioData,m_pending.constData(),count); buffer->mAudioDataByteSize=count;
++        { QMutexLocker lock(&c->mutex); c->busy[i]=true; c->lengths[i]=count; c->queued+=count; }
++        if(AudioQueueEnqueueBuffer(c->queue,buffer,0,NULL)!=noErr) { fail(QAudio::IOError); return; }
++        m_pending.remove(0,count);
++    }
++    qint64 queued;
++    { QMutexLocker lock(&m_context->mutex); queued=m_context->queued; }
++    if(queued && !m_started) {
++        if(AudioQueueStart(m_context->queue,NULL)!=noErr) { fail(QAudio::IOError); return; }
++        m_started=true;
++    }
++    m_error=queued?QAudio::NoError:(m_started?QAudio::UnderrunError:QAudio::NoError);
++    setState(queued?QAudio::ActiveState:QAudio::IdleState);
++    if(!guard || m_epoch!=epoch) return;
++    if(m_notifyInterval && m_state==QAudio::ActiveState && m_notifyClock.elapsed()>=m_notifyInterval) { m_notifyClock.restart(); emit notify(); }
++}
++QT_END_NAMESPACE
+--- a/src/multimedia/audio/qaudiodevicefactory.cpp
++++ b/src/multimedia/audio/qaudiodevicefactory.cpp
+@@ -50,6 +50,8 @@
+ #include "qaudiodeviceinfo_win32_p.h"
+ #include "qaudiooutput_win32_p.h"
+ #include "qaudioinput_win32_p.h"
++#elif defined(Q_OS_IOS)
++#include "qaudio_ios_p.h"
+ #elif defined(Q_OS_MAC)
+ #include "qaudiodeviceinfo_mac_p.h"
+ #include "qaudiooutput_mac_p.h"
+@@ -134,7 +136,7 @@
+ {
+     QList<QAudioDeviceInfo> devices;
+ #ifndef QT_NO_AUDIO_BACKEND
+-#if (defined(Q_OS_WIN) || defined(Q_OS_MAC) || defined(HAS_ALSA) || defined(Q_OS_SYMBIAN))
++#if (defined(Q_OS_IOS) || defined(Q_OS_WIN) || defined(Q_OS_MAC) || defined(HAS_ALSA) || defined(Q_OS_SYMBIAN))
+     foreach (const QByteArray &handle, QAudioDeviceInfoInternal::availableDevices(mode))
+         devices << QAudioDeviceInfo(QLatin1String("builtin"), handle, mode);
+ #endif
+@@ -168,7 +170,7 @@
+ #endif
+ 
+ #ifndef QT_NO_AUDIO_BACKEND
+-#if (defined(Q_OS_WIN) || defined(Q_OS_MAC) || defined(HAS_ALSA) || defined(Q_OS_SYMBIAN))
++#if !defined(Q_OS_IOS) && (defined(Q_OS_WIN) || defined(Q_OS_MAC) || defined(HAS_ALSA) || defined(Q_OS_SYMBIAN))
+     return QAudioDeviceInfo(QLatin1String("builtin"), QAudioDeviceInfoInternal::defaultInputDevice(), QAudio::AudioInput);
+ #endif
+ #endif
+@@ -188,7 +190,11 @@
+ #endif
+ 
+ #ifndef QT_NO_AUDIO_BACKEND
+-#if (defined(Q_OS_WIN) || defined(Q_OS_MAC) || defined(HAS_ALSA) || defined(Q_OS_SYMBIAN))
++#if defined(Q_OS_IOS)
++    const QByteArray handle=QAudioDeviceInfoInternal::defaultOutputDevice();
++    if (!handle.isEmpty())
++        return QAudioDeviceInfo(QLatin1String("builtin"), handle, QAudio::AudioOutput);
++#elif (defined(Q_OS_WIN) || defined(Q_OS_MAC) || defined(HAS_ALSA) || defined(Q_OS_SYMBIAN))
+     return QAudioDeviceInfo(QLatin1String("builtin"), QAudioDeviceInfoInternal::defaultOutputDevice(), QAudio::AudioOutput);
+ #endif
+ #endif
+@@ -200,7 +206,7 @@
+     QAbstractAudioDeviceInfo *rc = 0;
+ 
+ #ifndef QT_NO_AUDIO_BACKEND
+-#if (defined(Q_OS_WIN) || defined(Q_OS_MAC) || defined(HAS_ALSA) || defined(Q_OS_SYMBIAN))
++#if (defined(Q_OS_IOS) || defined(Q_OS_WIN) || defined(Q_OS_MAC) || defined(HAS_ALSA) || defined(Q_OS_SYMBIAN))
+     if (realm == QLatin1String("builtin"))
+         return new QAudioDeviceInfoInternal(handle, mode);
+ #endif
+@@ -230,7 +236,7 @@
+     if (deviceInfo.isNull())
+         return new QNullInputDevice();
+ #ifndef QT_NO_AUDIO_BACKEND
+-#if (defined(Q_OS_WIN) || defined(Q_OS_MAC) || defined(HAS_ALSA) || defined(Q_OS_SYMBIAN))
++#if !defined(Q_OS_IOS) && (defined(Q_OS_WIN) || defined(Q_OS_MAC) || defined(HAS_ALSA) || defined(Q_OS_SYMBIAN))
+     if (deviceInfo.realm() == QLatin1String("builtin"))
+         return new QAudioInputPrivate(deviceInfo.handle(), format);
+ #endif
+@@ -250,7 +256,7 @@
+     if (deviceInfo.isNull())
+         return new QNullOutputDevice();
+ #ifndef QT_NO_AUDIO_BACKEND
+-#if (defined(Q_OS_WIN) || defined(Q_OS_MAC) || defined(HAS_ALSA) || defined(Q_OS_SYMBIAN))
++#if (defined(Q_OS_IOS) || defined(Q_OS_WIN) || defined(Q_OS_MAC) || defined(HAS_ALSA) || defined(Q_OS_SYMBIAN))
+     if (deviceInfo.realm() == QLatin1String("builtin"))
+         return new QAudioOutputPrivate(deviceInfo.handle(), format);
+ #endif
+--- a/src/multimedia/audio/audio.pri
++++ b/src/multimedia/audio/audio.pri
+@@ -17,9 +17,14 @@
+            $$PWD/qaudioengine.cpp \
+            $$PWD/qaudiodevicefactory.cpp
+ 
+-contains(QT_CONFIG, audio-backend):!ios {
++contains(QT_CONFIG, audio-backend) {
+ 
+-mac {
++ios {
++    DEFINES += Q_OS_IOS
++    HEADERS += $$PWD/qaudio_ios_p.h
++    OBJECTIVE_SOURCES += $$PWD/qaudio_ios.mm
++    LIBS += -framework AVFoundation -framework AudioToolbox
++} else:mac {
+     HEADERS +=  $$PWD/qaudioinput_mac_p.h \
+                 $$PWD/qaudiooutput_mac_p.h \
+                 $$PWD/qaudiodeviceinfo_mac_p.h \

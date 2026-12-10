@@ -54,6 +54,15 @@ class Api4Sdk(unittest.TestCase):
         report.parent.mkdir()
         report.write_text('QT_VERSION:4.8.7\nQT_INSTALL_PREFIX:' + sdk.SDK + '\nQT_INSTALL_HEADERS:' +
                           sdk.SDK + '/include\nQT_INSTALL_LIBS:' + sdk.SDK + '/lib\n')
+        # Data-only complete compiler-log records; actual failure-cache behavior
+        # has its separate functional fixture, not a native qualification.
+        log_helper = sdk.load('api4-logs')
+        log_root = self.prefix / 'longreach-reports/build-logs'
+        for phase in (*log_helper.NATIVE_PHASES, 'install'):
+            log_helper.begin(log_root, phase, ['data-only compiler fixture', phase])
+            (log_root / (phase + '.log')).write_text('recorded compiler output/' + phase + '\n')
+            log_helper.finish(log_root, phase, 0, 0)
+
         for name in sdk.LIBRARIES:
             archive(self.runtime / 'lib' / name)
         for name in sdk.OBJECTS:
@@ -210,7 +219,7 @@ class Api4Sdk(unittest.TestCase):
     def test_installed_verifier_closure_is_read_only(self):
         installed = self.prefix / 'libexec/api4-sdk'
         installed.mkdir(parents=True)
-        for name in ('api4-sdk.py', 'sdk-provenance.py', 'prepare-source.py', 'export-mkspecs.py'):
+        for name in ('api4-sdk.py', 'api4-logs.py', 'sdk-provenance.py', 'prepare-source.py', 'export-mkspecs.py'):
             shutil.copyfile(ROOT / 'scripts/build/qt4-android' / name, installed / name)
         # Keep the real verifier logic; only the source pin is adapted to the
         # data-only archive fixture, as in the in-process producer contracts.

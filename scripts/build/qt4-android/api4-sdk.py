@@ -138,6 +138,8 @@ def verify(prefix, runtime):
     compiler = Path(record.get('compiler_path', ''))
     if not compiler.is_absolute() or not compiler.is_file() or digest(compiler) != record.get('compiler_sha256'):
         raise ValueError('Installed API4 SDK compiler identity differs')
+    if record.get('build_logs') != load('api4-logs').collect(prefix / 'longreach-reports/build-logs'):
+        raise ValueError('Installed API4 full compiler logs differ')
     if record.get('payload') != payload(prefix, runtime):
         raise ValueError('Installed API4 SDK headers/tools/libraries/runtime bytes changed')
     return record
@@ -155,7 +157,7 @@ def seal(prefix, runtime, repo, source, archive, compiler=None):
     object_header(compiler, 64, 62, (2, 3))
     prepared = provenance.source_helper.verify_prepared(repo, archive, source, 'quick', 4)
     files = [repo / 'scripts/build/qt4-android' / name for name in
-             ('api4-sdk.py', 'install-api4-sdk.sh', 'api4-clang-wrapper.sh', 'build-native.sh',
+             ('api4-sdk.py', 'api4-logs.py', 'api4-build-logs.sh', 'install-api4-sdk.sh', 'api4-clang-wrapper.sh', 'build-native.sh',
               'build-qtcore.sh', 'target-config.sh', 'prepare-source.py', 'patch-qtcore.py',
               'export-mkspecs.py', 'armv5-compat.c', 'crt-donut.c', 'tmpfile-donut.c')]
     files.append(repo / 'docker/qt4/android/Dockerfile')
@@ -169,6 +171,7 @@ def seal(prefix, runtime, repo, source, archive, compiler=None):
               'compiler_path': str(compiler), 'compiler_sha256': digest(compiler),
               'prepared_source_recipe': prepared['recipe'],
               'recipe_inputs': {p.relative_to(repo).as_posix(): digest(p) for p in files},
+              'build_logs': load('api4-logs').collect(prefix / 'longreach-reports/build-logs'),
               'payload': payload(prefix, runtime), 'guest_qualification': False}
     target = prefix / REPORT
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -222,7 +225,7 @@ def check_generation(root, snapshot, image):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('action', choices=('seal', 'verify', 'capture-source', 'compare-source', 'normalize-metadata', 'check-source-binding', 'check-generation'))
+    p.add_argument('action', choices=('seal', 'verify', 'capture-source', 'compare-source', 'normalize-metadata', 'check-source-binding', 'check-generation', 'verify-build-logs'))
     p.add_argument('--prefix', type=Path, default=Path(SDK))
     p.add_argument('--runtime', type=Path, default=Path(RUNTIME))
     p.add_argument('--repo', type=Path, default=Path('/repo'))
@@ -234,6 +237,14 @@ def main():
     p.add_argument('--root', type=Path)
     p.add_argument('--sdk-image-id')
     a = p.parse_args()
+    if a.action == 'verify-build-logs':
+        if not a.root or not a.manifest:
+            p.error('build log verification requires --root and --manifest')
+        report = json.loads(a.manifest.read_text(encoding='utf-8-sig'))
+        if report.get('build_logs') != load('api4-logs').collect(a.root):
+            raise ValueError('Exported API4 compiler logs differ from SDK report')
+        print('API4 full native compiler logs: PASS (not guest qualification)')
+        return
     if a.action == 'check-generation':
         if not a.root or not a.snapshot or not a.sdk_image_id:
             p.error('generation reuse requires --root, --snapshot and --sdk-image-id')

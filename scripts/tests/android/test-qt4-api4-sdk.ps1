@@ -45,6 +45,9 @@ function docker {
         'cp' {
             if ($Arguments[1] -like '*/api4-sdk.json') {
                 @{api=4;abi='armeabi';qt='4.8.7';runtime_linkage='static'} | ConvertTo-Json | Set-Content $Arguments[2]
+            } elseif ($Arguments[1] -like '*/build-logs') {
+                New-Item -ItemType Directory -Path $Arguments[2] | Out-Null
+                'recorded native compiler output' | Set-Content (Join-Path $Arguments[2] 'native.log')
             } else { 'recorded qmake query' | Set-Content $Arguments[2] }
         }
     }
@@ -80,6 +83,7 @@ try {
     Assert-Api4Sdk (!(Test-Path "$($state.Root)/api4-sdk-in-progress.json")) 'Successful SDK retained a pending marker'
     $generation=Get-Content "$($state.Root)/sdk-generation.json" -Raw | ConvertFrom-Json
     Assert-Api4Sdk ($generation.sdk_image_id -eq ('sha256:'+('a'*64)) -and $generation.guest_qualification -eq $false) 'SDK identity or qualification scope changed'
+    Assert-Api4Sdk (@($state.Calls | Where-Object { $_[0] -eq 'python' -and $_[2] -eq 'verify-build-logs' }).Count -eq 1) 'Fresh SDK skipped exported full compiler log verification'
     $original=[IO.File]::ReadAllBytes("$($state.Root)/sdk-generation.json")
     $snapshotHash=(Get-FileHash "$($state.Root)/sdk-source-inputs.json").Hash
     $calls=$state.Calls.Count

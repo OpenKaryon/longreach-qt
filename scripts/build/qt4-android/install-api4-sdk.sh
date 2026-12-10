@@ -2,6 +2,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 OpenKaryon
 set -euo pipefail
+
+if [[ -n "${LONGREACH_QT4_LOG_DIR:-}" ]]; then
+    source /repo/scripts/build/qt4-android/api4-build-logs.sh
+    set -x
+else
+    api4_phase() { "$@"; }
+fi
 tree=/work/qt4-donut-quick
 installed=/work/qtquick-donut-sdk
 prefix=/opt/qt4-android-armeabi-llvm
@@ -42,7 +49,7 @@ done
 printf '[Paths]\nPrefix=%s\n' "$prefix" >"$prefix/bin/qt.conf"
 python3 /repo/scripts/build/qt4-android/export-mkspecs.py export --source "$tree" --prefix "$prefix" --runtime "$runtime"
 mkdir -p "$prefix/libexec/api4-sdk"
-for name in api4-sdk.py sdk-provenance.py export-mkspecs.py prepare-source.py; do
+for name in api4-sdk.py api4-logs.py sdk-provenance.py export-mkspecs.py prepare-source.py; do
     cp "/repo/scripts/build/qt4-android/$name" "$prefix/libexec/api4-sdk/"
 done
 python3 /repo/scripts/build/qt4-android/api4-sdk.py normalize-metadata --prefix "$prefix" --runtime "$runtime"
@@ -51,4 +58,4 @@ cp "$tree"/LICENSE* "$tree/LGPL_EXCEPTION.txt" "$prefix/licenses/"
 for component in libcxx libcxxabi libunwind compiler-rt; do
     cp "/work/llvm-project-21.1.8.src/$component/LICENSE.TXT" "$prefix/licenses/LLVM-$component-LICENSE.TXT"
 done
-python3 /repo/scripts/build/qt4-android/api4-sdk.py seal --prefix "$prefix" --runtime "$runtime"
+# The caller records the completed install transcript before sealing the SDK.

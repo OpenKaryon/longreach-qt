@@ -3,6 +3,13 @@
 
 set -euo pipefail
 
+if [[ -n "${LONGREACH_QT4_LOG_DIR:-}" ]]; then
+    source /repo/scripts/build/qt4-android/api4-build-logs.sh
+    set -x
+else
+    api4_phase() { "$@"; }
+fi
+
 source /repo/scripts/build/qt4-android/target-config.sh
 profile=${1:-core}
 module_features=(-no-multimedia -no-scripttools -no-xmlpatterns)
@@ -131,7 +138,7 @@ if [[ "$(cat .longreach-configuration 2>/dev/null || true)" != "$configuration" 
     reconfigure=true
 fi
 if $reconfigure; then
-    ./configure "${configure_args[@]}"
+    api4_phase "$profile-configure" ./configure "${configure_args[@]}"
     printf '%s\n' "$configuration" > .longreach-configuration
     touch .donut-configured
 fi
@@ -144,7 +151,7 @@ if [[ "$profile" == quick && "$(cat .donut-host-clang 2>/dev/null || true)" != "
             make -C "src/tools/$tool" clean
         fi
     done
-    make -C src -j"${PARALLEL_JOBS:-2}" sub-moc sub-rcc sub-uic
+    api4_phase "$profile-host-tools" make -C src -j"${PARALLEL_JOBS:-2}" sub-moc sub-rcc sub-uic
     if [[ -d src/gui/.uic ]]; then
         find src/gui/.uic -name 'ui_*.h' -delete
     fi
@@ -161,7 +168,7 @@ if [[ "$api" != 4 && "$(cat .longreach-object-configuration 2>/dev/null || true)
     printf '%s\n' "$configuration" > .longreach-object-configuration
 fi
 
-make -C src -k -j"${PARALLEL_JOBS:-2}" "${modules[@]}"
+api4_phase "$profile-modules" make -C src -k -j"${PARALLEL_JOBS:-2}" "${modules[@]}"
 if [[ "$profile" == core ]]; then
     test -s lib/libQtCore.a
     test -s bin/qmake
@@ -175,6 +182,6 @@ else
         done
         printf '%s\n' "$configuration" > .longreach-plugin-configuration
     fi
-    make -C src/plugins/platforms/minimal -j"${PARALLEL_JOBS:-2}"
+    api4_phase "$profile-minimal" make -C src/plugins/platforms/minimal -j"${PARALLEL_JOBS:-2}"
 fi
 bin/qmake -v

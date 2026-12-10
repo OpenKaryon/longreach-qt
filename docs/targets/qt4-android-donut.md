@@ -136,6 +136,28 @@ partial publication blocks consumers until a complete SDK is published. The
 current `sdk-generation.json` records its generation directory. These host
 routing/identity regressions do not qualify a new Donut guest run.
 
+Fresh producers retain complete native SDK and installation transcripts in
+`longreach-reports/build-logs/` inside the SDK and
+`sdk-attempts/<id>/sdk-build-logs/` on the host. Each named phase records its
+command, original exit status, capture status, byte count and SHA-256; the SDK
+manifest binds those files. Cached native phases retain their original attempt
+identity. Compiler bootstrap remains a separate producer.
+
+The build writes transcripts to a BuildKit cache mount before displaying them,
+so BuildKit's console clipping does not truncate the saved files. After a
+failed Docker build, an independent cache-reader target exports available logs
+to that attempt's `sdk-failure-logs/` without rerunning compiler/native stages.
+It also preserves the original error and records any log-export failure.
+Keep the selected builder and its cache until recovery finishes. Incomplete
+logs are diagnostics, not a successful SDK receipt.
+
+The logging controls use an ordinary failed command with more than4MB output;
+its complete stdout/stderr and original exit17 were recovered from a real
+failed BuildKit layer, with exactly one producer invocation. This validates
+logging only. A complete new API4 SDK build with these recipes is still pending;
+the earlier producer's clipped console cannot be reconstructed. No new guest
+or visual qualification follows.
+
 The installed prefix `/opt/qt4-android-armeabi-llvm` supplies headers, host
 qmake/moc/rcc/uic, eight selected static Qt modules, raster/QML plugins and
 independent mkspecs. `/opt/longreach-android-api4` supplies the sysroot, C/C++

@@ -154,6 +154,8 @@ FROM tools AS api4-built
 ENV ANDROID_ABI=armeabi ANDROID_API=4
 WORKDIR /work
 COPY scripts/build/qt4-android/build-native.sh \
+     scripts/build/qt4-android/api4-logs.py \
+     scripts/build/qt4-android/api4-build-logs.sh \
      scripts/build/qt4-android/build-qtcore.sh \
      scripts/build/qt4-android/target-config.sh \
      scripts/build/qt4-android/prepare-source.py \
@@ -175,12 +177,19 @@ COPY tests/graphics-gallery /repo/tests/graphics-gallery
 COPY tests/network-gui /repo/tests/network-gui
 COPY tests/painting-lab /repo/tests/painting-lab
 RUN --network=none \
+    --mount=type=secret,id=longreach-sdk-log-id \
+    --mount=type=cache,id=longreach-qt4-api4-sdk-logs,target=/longreach-sdk-log,sharing=locked \
     --mount=type=secret,id=longreach-jobs \
     --mount=type=bind,source=downloads/llvm-project-21.1.8.src.tar.xz,target=/inputs/llvm-project-21.1.8.src.tar.xz \
     --mount=type=bind,source=downloads/qt-everywhere-opensource-src-4.8.7.tar.gz,target=/inputs/qt-everywhere-opensource-src-4.8.7.tar.gz \
     --mount=type=bind,from=android-api4-inputs,source=aosp-ndk-r7-api4-arm.tar.gz,target=/inputs/aosp-ndk-r7-api4-arm.tar.gz \
     export PARALLEL_JOBS="$(cat /run/secrets/longreach-jobs 2>/dev/null || echo 2)" && \
-    mkdir -p /out && bash /repo/scripts/build/qt4-android/build-native.sh
+    log_attempt="$(cat /run/secrets/longreach-sdk-log-id 2>/dev/null || python3 -c 'import uuid; print(uuid.uuid4().hex)')" && \
+    test "${#log_attempt}" = 32 && \
++    case "$log_attempt" in *[!0-9a-f]*) exit 2 ;; esac && \
++    mkdir -p /out && bash /repo/scripts/build/qt4-android/api4-build-logs.sh \
+        "/longreach-sdk-log/$log_attempt" native /out/api4-sdk-native-logs \
+        bash /repo/scripts/build/qt4-android/build-native.sh
 
 FROM api4-built AS api4-export
 COPY docker/qt4/android/Dockerfile /repo/docker/qt4/android/Dockerfile
@@ -193,8 +202,16 @@ COPY scripts/build/qt4-android/api4-sdk.py \
      scripts/build/qt4-android/crt-donut.c \
      scripts/build/qt4-android/tmpfile-donut.c /repo/scripts/build/qt4-android/
 RUN --network=none \
+    --mount=type=secret,id=longreach-sdk-log-id \
+    --mount=type=cache,id=longreach-qt4-api4-sdk-logs,target=/longreach-sdk-log,sharing=locked \
     --mount=type=bind,source=downloads/qt-everywhere-opensource-src-4.8.7.tar.gz,target=/inputs/qt-everywhere-opensource-src-4.8.7.tar.gz \
-    bash /repo/scripts/build/qt4-android/install-api4-sdk.sh
+    log_attempt="$(cat /run/secrets/longreach-sdk-log-id 2>/dev/null || python3 -c 'import uuid; print(uuid.uuid4().hex)')" && \
+    test "${#log_attempt}" = 32 && \
++    case "$log_attempt" in *[!0-9a-f]*) exit 2 ;; esac && \
++    bash /repo/scripts/build/qt4-android/api4-build-logs.sh \
+        "/longreach-sdk-log/$log_attempt" install /opt/qt4-android-armeabi-llvm/longreach-reports/build-logs \
+        bash /repo/scripts/build/qt4-android/install-api4-sdk.sh && \
+    python3 /repo/scripts/build/qt4-android/api4-sdk.py seal
 
 FROM tools AS api4-sdk
 ENV ANDROID_ABI=armeabi ANDROID_API=4 \
@@ -211,6 +228,18 @@ WORKDIR /work
 RUN --network=none test ! -e /work/qt4-donut-quick && \
     python3 /opt/qt4-android-armeabi-llvm/libexec/api4-sdk/api4-sdk.py verify
 
+
+# Read only the selected attempt's cache. No compiler/native predecessor.
+FROM ghcr.io/openkaryonlab/ubuntu:22.04@sha256:5ec03bb3441e8b0bf3b4f9cd4629a1ae763010dc3035bb8da3ae6cf026486401 AS api4-sdk-log-reader
+ARG QT_BUILD_LOG_ID
+RUN --network=none \
+    --mount=type=cache,id=longreach-qt4-api4-sdk-logs,target=/longreach-sdk-log,sharing=locked \
+    test "${#QT_BUILD_LOG_ID}" = 32 && \
+    case "$QT_BUILD_LOG_ID" in *[!0-9a-f]*) exit 2 ;; esac && \
+    mkdir -p /sdk-failure-reports && cp -a "/longreach-sdk-log/$QT_BUILD_LOG_ID/." /sdk-failure-reports/
+
+FROM scratch AS api4-sdk-failure-reports
+COPY --from=api4-sdk-log-reader /sdk-failure-reports/ /
 
 # Historical API4 and Qt5/6 bootstrap callers build only these host tools.
 FROM tools AS default

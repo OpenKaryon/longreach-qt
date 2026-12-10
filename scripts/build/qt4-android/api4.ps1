@@ -24,8 +24,10 @@ if ($Mode -eq 'sdk') {
     Assert-AndroidNoEmulatorRunning -Message 'Stop the Android emulator before compiling the API4 SDK'
     $root=(New-Item -ItemType Directory -Force -Path $OutputDirectory).FullName
     . "$PSScriptRoot/api4-sdk-generation.ps1"
+    . "$PSScriptRoot/api4-sdk-logs.ps1"
     $lease=Enter-AndroidArtifactLock $root
     $jobsFile=$null
+    $logIdFile=$null
     $pending=$null
     try {
         $attempt=(New-Item -ItemType Directory -Path (Join-Path $root ('sdk-attempts/'+[guid]::NewGuid().ToString('N')))).FullName
@@ -40,8 +42,18 @@ if ($Mode -eq 'sdk') {
             return
         }
         $jobsFile=New-AndroidBuildJobsFile $ParallelJobs
-        Invoke-DonutCommand docker (@('build') + $flags + @('--platform','linux/amd64','--progress','plain','--target','api4-sdk',
-            '--build-context',"android-api4-inputs=$inputs",'--secret',"id=longreach-jobs,src=$jobsFile",'--file',"$repo/docker/qt4/android/Dockerfile",'--tag',$SdkImage,$repo))
+        $logAttempt=Split-Path -Leaf $attempt
+        $logIdFile=[IO.Path]::GetTempFileName()
+        [IO.File]::WriteAllText($logIdFile,$logAttempt,[Text.Encoding]::ASCII)
+        try {
+            Invoke-DonutCommand docker (@('build') + $flags + @('--platform','linux/amd64','--progress','plain','--target','api4-sdk',
+                '--build-context',"android-api4-inputs=$inputs",'--secret',"id=longreach-jobs,src=$jobsFile",
+                '--secret',"id=longreach-sdk-log-id,src=$logIdFile",'--file',"$repo/docker/qt4/android/Dockerfile",'--tag',$SdkImage,$repo))
+        } catch {
+            $sdkBuildError=$_
+            Save-Api4SdkFailureLogs -Attempt $attempt -AttemptId $logAttempt -BuildFlags $flags -Repo $repo -BuildError $sdkBuildError
+            throw $sdkBuildError
+        }
         Invoke-DonutCommand python @("$PSScriptRoot/api4-sdk.py",'compare-source','--repo',$repo,'--input-directory',$inputs,'--snapshot',"$attempt/sdk-source-inputs.json")
         $image=(Invoke-DonutCommand docker @('image','inspect','--format','{{json .}}',$SdkImage)) | ConvertFrom-Json
         Assert-Api4SdkImage $image
@@ -50,12 +62,14 @@ if ($Mode -eq 'sdk') {
         try {
             Invoke-DonutCommand docker @('cp',"${container}:/opt/qt4-android-armeabi-llvm/longreach-reports/api4-sdk.json","$attempt/sdk-manifest.json")
             Invoke-DonutCommand docker @('cp',"${container}:/opt/qt4-android-armeabi-llvm/longreach-reports/qmake-query.txt","$attempt/sdk-qmake-query.txt")
+            Invoke-DonutCommand docker @('cp',"${container}:/opt/qt4-android-armeabi-llvm/longreach-reports/build-logs","$attempt/sdk-build-logs")
         } finally { Invoke-DonutCommand docker @('rm',$container) | Out-Null }
         $report=Get-Content -LiteralPath "$attempt/sdk-manifest.json" -Raw | ConvertFrom-Json
         if ($report.api -ne 4 -or $report.abi -ne 'armeabi' -or $report.qt -ne '4.8.7' -or $report.runtime_linkage -ne 'static') {
             throw 'Exported SDK report is not the API4 static SDK'
         }
         Invoke-DonutCommand python @("$PSScriptRoot/api4-sdk.py",'check-source-binding','--manifest',"$attempt/sdk-manifest.json",'--snapshot',"$attempt/sdk-source-inputs.json")
+        Invoke-DonutCommand python @("$PSScriptRoot/api4-sdk.py",'verify-build-logs','--root',"$attempt/sdk-build-logs",'--manifest',"$attempt/sdk-manifest.json")
         $result=[ordered]@{schema_version=1;sdk_image=$SdkImage;sdk_image_id=$image.Id;
             sdk_generation_directory=[IO.Path]::GetRelativePath($root,$attempt).Replace('\','/');
             sdk_manifest_sha256=(Get-FileHash "$attempt/sdk-manifest.json" -Algorithm SHA256).Hash.ToLowerInvariant();
@@ -74,6 +88,7 @@ if ($Mode -eq 'sdk') {
         throw
     } finally {
         if ($jobsFile) { [IO.File]::Delete($jobsFile) }
+        if ($logIdFile) { [IO.File]::Delete($logIdFile) }
         if ($lease) { $lease.Dispose() }
     }
     return

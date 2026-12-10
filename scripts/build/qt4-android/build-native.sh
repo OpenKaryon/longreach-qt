@@ -3,6 +3,13 @@
 
 set -euo pipefail
 
+if [[ -n "${LONGREACH_QT4_LOG_DIR:-}" ]]; then
+    source /repo/scripts/build/qt4-android/api4-build-logs.sh
+    set -x
+else
+    api4_phase() { "$@"; }
+fi
+
 scripts=/repo/scripts/build/qt4-android
 patches=/repo/patches/android/donut
 tests=/repo/tests/android-donut
@@ -36,7 +43,7 @@ cmake_options=(
     '-DCMAKE_SHARED_LINKER_FLAGS=-fuse-ld=lld -Wl,--hash-style=sysv'
     "-DLLVM_DEFAULT_TARGET_TRIPLE=$target" -DLLVM_ENABLE_PER_TARGET_RUNTIME_DIR=OFF -DLLVM_INCLUDE_TESTS=OFF
 )
-cmake -S "$llvm/runtimes" -B "$runtime" "${cmake_options[@]}" "-DCMAKE_C_FLAGS=$flags" \
+api4_phase runtime-configure cmake -S "$llvm/runtimes" -B "$runtime" "${cmake_options[@]}" "-DCMAKE_C_FLAGS=$flags" \
     '-DLLVM_ENABLE_RUNTIMES=libunwind;libcxxabi;libcxx' \
     -DLIBUNWIND_ENABLE_SHARED=OFF -DLIBUNWIND_ENABLE_STATIC=ON -DLIBUNWIND_INCLUDE_TESTS=OFF \
     -DLIBCXXABI_ENABLE_SHARED=OFF -DLIBCXXABI_ENABLE_STATIC=ON -DLIBCXXABI_USE_LLVM_UNWINDER=ON \
@@ -44,8 +51,8 @@ cmake -S "$llvm/runtimes" -B "$runtime" "${cmake_options[@]}" "-DCMAKE_C_FLAGS=$
     -DLIBCXX_ENABLE_SHARED=OFF -DLIBCXX_ENABLE_STATIC=ON -DLIBCXX_ENABLE_WIDE_CHARACTERS=OFF \
     -DLIBCXX_CXX_ABI=libcxxabi -DLIBCXX_ENABLE_STATIC_ABI_LIBRARY=ON \
     -DLIBCXX_INCLUDE_TESTS=OFF -DLIBCXX_INCLUDE_BENCHMARKS=OFF -DLIBCXX_INSTALL_MODULES=OFF
-cmake --build "$runtime" --parallel 2
-cmake -S "$llvm/runtimes" -B /work/builtins-build "${cmake_options[@]}" \
+api4_phase runtime-build cmake --build "$runtime" --parallel 2
+api4_phase builtins-configure cmake -S "$llvm/runtimes" -B /work/builtins-build "${cmake_options[@]}" \
     "-DCMAKE_C_FLAGS=$flags -D__ANDROID_API_FUTURE__=10000" \
     -DLLVM_ENABLE_RUNTIMES=compiler-rt -DCOMPILER_RT_DEFAULT_TARGET_ONLY=ON \
     -DCOMPILER_RT_LIBATOMIC_USE_PTHREAD=ON -DCOMPILER_RT_INCLUDE_TESTS=OFF \
@@ -53,7 +60,7 @@ cmake -S "$llvm/runtimes" -B /work/builtins-build "${cmake_options[@]}" \
     -DCOMPILER_RT_BUILD_LIBFUZZER=OFF -DCOMPILER_RT_BUILD_PROFILE=OFF \
     -DCOMPILER_RT_BUILD_CTX_PROFILE=OFF -DCOMPILER_RT_BUILD_ORC=OFF \
     -DCOMPILER_RT_BUILD_MEMPROF=OFF -DCOMPILER_RT_BUILD_GWP_ASAN=OFF -DCOMPILER_RT_BUILD_CRT=OFF
-cmake --build /work/builtins-build --parallel 2
+api4_phase builtins-build cmake --build /work/builtins-build --parallel 2
 
 mkdir /work/apks
 cd /work/apks
@@ -88,9 +95,9 @@ cxx=/work/donut-bin/donut-cxx
 bash "$scripts/build-qtcore.sh" quick
 quick=/work/qt4-donut-quick
 for module in folderlistmodel gestures particles; do
-    make -C "$quick/src/imports/$module" -j2
+    api4_phase "import-$module" make -C "$quick/src/imports/$module" -j2
 done
-make -C "$quick/src/plugins/imageformats/svg" -j2
+api4_phase svg-plugin make -C "$quick/src/plugins/imageformats/svg" -j2
 "$quick/bin/rcc" -name qml_qt4 /repo/tests/quick-qml-gallery/qml_qt4.qrc -o qml-resources.cpp
 includes=(-I"$quick/include" -I"$quick/include/QtCore" -I"$quick/include/QtGui" -I"$quick/include/QtDeclarative")
 widget_gallery=/repo/tests/widgets-gallery

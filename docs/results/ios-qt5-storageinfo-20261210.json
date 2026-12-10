@@ -1,0 +1,343 @@
+{
+  "schema_version": 1,
+  "record_id": "ios-qt5-storageinfo-20261210",
+  "verification_UTC": "2026-12-10T00:21:29.076905+00:00",
+  "scope": "Two complete fresh Qt5 SDKs, same eight common clients, genuine iOS4.0/4.3 Simulator API/QML/GL/WAV regressions",
+  "source_commit": "41c51c035fc368e7d26d56794e9b51d3b08f2e6e",
+  "source_CI": {
+    "run_id": 48409828126,
+    "conclusion": "success"
+  },
+  "inventory_change": {
+    "io/storageinfo": {
+      "historical": "SKIP",
+      "new": "PASS"
+    },
+    "historical_native_expectations_unchanged": true
+  },
+  "profiles": [
+    {
+      "runtime": "4.0",
+      "runtime_build": "8A293",
+      "Qt": "5.15.19",
+      "architecture": "i386",
+      "source_commit": "41c51c035fc368e7d26d56794e9b51d3b08f2e6e",
+      "SDK": {
+        "fingerprint": "dcc6c29a049130af5db1acba5fd74a7a0567ff43b7cf6a985fe82ffbcafd451c",
+        "original_sdk_archive_sha256": "7f09f7843d008f0f8c68be3dc538473c1aa0ae2e2dde02fb413b397d4657d907",
+        "compiler_image_id": "sha256:621b8c364d7cdf82b18a63c65996d6ae325c1f9074eebba68a9e83939b1a5329",
+        "compiler_binary_sha256": "ca68c261111925062126fb41e425c466fba2330eec015074b644d6a2d81f12cf",
+        "QtCore_archive_sha256": "20ccdac8003840fa0c99e91d5b0c83aed18022010989194c75bf4eba4a38cf17",
+        "manifest_sha256": "f70e81859bb1a2f0a947e1a7e64c59bc9f755525164041ae2b9dc32277300fc5",
+        "installed_provider_files": 39909,
+        "full_phase_logs": 77,
+        "sdk_and_clients_build_exit": 0
+      },
+      "source_witnesses": {
+        "unique_files": 306,
+        "sdk_files": 68,
+        "client_files": 217,
+        "common_snapshot_files": 242,
+        "sha256": "9c9717505259dc2022349e5ece7a4a5a03441f3e57fcc4a25535e8f3a3499557",
+        "byte_scope": "Exact Git or explicit LF/CRLF reconstruction, including378 mixed CRLF lines in AVFoundation01"
+      },
+      "API_counts": [
+        508,
+        0,
+        102
+      ],
+      "focused_counts": {
+        "gallery-qml.json": [
+          50,
+          0,
+          0
+        ],
+        "gallery-gl.json": [
+          4,
+          0,
+          0
+        ],
+        "playback.json": [
+          12,
+          0,
+          0
+        ]
+      },
+      "io_storageinfo": "PASS",
+      "applications": [
+        {
+          "name": "qt-selftest",
+          "executable_sha256": "17963a569519d5a61a82db72738b01a71e66a11e1c4be8d9073939078c4c74d1",
+          "API_counts": [
+            290,
+            0,
+            72
+          ],
+          "stdout_sha256": "12d62d6962a6a04317a6e0e46184448abde31578abe03e4e366411bb2d041ff2"
+        },
+        {
+          "name": "widgets-gallery",
+          "executable_sha256": "b1592789cad08f8f52bdd27d982bfd108120f294c13984cd85bc9a42f6bfd652",
+          "API_counts": [
+            87,
+            0,
+            9
+          ],
+          "stdout_sha256": "4a810561985e57f27d2e7ecbd66aca4eca8cdb78523031cdd736d1924b310962"
+        },
+        {
+          "name": "graphics-gallery",
+          "executable_sha256": "ac80e8f189b1a0e90685b7943895a18c3adc829b7404156705f8afb88c3b04a1",
+          "API_counts": [
+            32,
+            0,
+            0
+          ],
+          "stdout_sha256": "1a70e89949210cc5e1567fa0abb159a10707d70c9f2f78dc93c925daea84a310"
+        },
+        {
+          "name": "painting-lab",
+          "executable_sha256": "b3703cc6b08ca6ff6bd349835797cf87c695b3585b3ee13c735617526abc8e54",
+          "API_counts": [
+            12,
+            0,
+            4
+          ],
+          "stdout_sha256": "060b23d6a8d449f38af23150528021f9485b9b583f0c12c2f5c770d282f8bf0e"
+        },
+        {
+          "name": "multimedia-lab",
+          "executable_sha256": "c86faee4a4e28fa1eaea6e43933b818f7b414721b8ad47eb6abca2d1643a61eb",
+          "API_counts": [
+            3,
+            0,
+            1
+          ],
+          "stdout_sha256": "aa0cdc9adfddb58639f63b1a2101ef2f94c5fc90762d5440681e70b0a2bfbbc7"
+        },
+        {
+          "name": "gl-heavy-gallery",
+          "executable_sha256": "9c1f2d71feb018564c5688f9e3c1a623ff6401987663ca76cde54e7ac70c5451",
+          "API_counts": [
+            53,
+            0,
+            6
+          ],
+          "stdout_sha256": "fc82584ab04459e529d05fce60b6f00dff71fdea77561f1b6cf43093c1905656"
+        },
+        {
+          "name": "quick-qml-gallery",
+          "executable_sha256": "8fddc912de1be94cd8046fd40067856a4660de330e9323e2e2d66e2fb6fc3fb2",
+          "API_counts": [
+            24,
+            0,
+            10
+          ],
+          "stdout_sha256": "0d81a9732d222b09a32060be54a9ac9d2c9408ff2b603e160dc8a11b56c3a814"
+        },
+        {
+          "name": "network-gui",
+          "executable_sha256": "9a3ffc902267c9bf1e13058b0debe74568aab046b87bce12d88dabfae7279396",
+          "API_counts": [
+            7,
+            0,
+            0
+          ],
+          "stdout_sha256": "4e4b31988e0e851d31dfd3dd8dcdab98c07285b8e71cfb3d05b33300a111ff48"
+        }
+      ],
+      "native": {
+        "archive_sha256": "4ac448969cbc63f30c138a86171dcf73b8bc31285ac33156bf279d16fd2a605e",
+        "batch_sha256": "2ddff776c2bce064184ecd6e1c0f0439d306e548a6c169f0545338b6c0ef921a",
+        "saved_byte_verifier_sha256": "275681b0be0e29180aa9cab7890c7314447392e072e152c9dd67d0d656f8e0e6",
+        "request_sha256": "12b7263d0bd0902dd4c5859c4094a88e3465545b66b12e688c9eb6849b500dfe",
+        "cases": 11,
+        "independent_named_checks": true,
+        "original_frameworks_and_springboard_verified": true,
+        "main_return_zero_and_pid_matches": true,
+        "natural_pid_exit": true,
+        "application_OS_exit_code_available": false,
+        "frameworks_sha256": {
+          "Foundation": "17d0d431e123a79270e926c4c5d65fb3f1df478750984a204c90a21fd56bacd9",
+          "CoreFoundation": "1f25ecb4c90a0c31c7c1a5c35884fee82ad25f5e0cf8975e2f77dca23127e179",
+          "UIKit": "2fd9eb6c39470e408a26445f591e208110df12640db733b0830a0989e5addf7f",
+          "OpenGLES": "cd04f9b34dc99d6c06fd60dccda679137443f80f78e99ff2908238e224df0de6"
+        },
+        "springboard_sha256": "1494aa6aaf9173988c8f2c9f7e4dcdef68282d47db83a00b86b31708187d0fe1"
+      },
+      "images": {
+        "decoded_and_hash_verified": 23,
+        "visually_reviewed": 5,
+        "visual_review_sha256": "fc711d1251eb490c2441dcf29718ecc3efaf43c88b59a39154d90ce8f091064f"
+      }
+    },
+    {
+      "runtime": "4.3",
+      "runtime_build": "8F192",
+      "Qt": "5.15.19",
+      "architecture": "i386",
+      "source_commit": "41c51c035fc368e7d26d56794e9b51d3b08f2e6e",
+      "SDK": {
+        "fingerprint": "80a139d40e7bbe7650d3b92d5318ea71979eb2d5a9943f3f2c978ded8a7f7378",
+        "original_sdk_archive_sha256": "d1ef27d945f5a24c6482342c2b5683e6aa63b3b8cc926f2d6614a17ffb1319c4",
+        "compiler_image_id": "sha256:621b8c364d7cdf82b18a63c65996d6ae325c1f9074eebba68a9e83939b1a5329",
+        "compiler_binary_sha256": "ca68c261111925062126fb41e425c466fba2330eec015074b644d6a2d81f12cf",
+        "QtCore_archive_sha256": "cb8a4a07b6aeff68357643b468c2b75b7b01106731b01e2f649be5c509d85b7d",
+        "manifest_sha256": "1a513a7369471dddb4311db531f50856ada2e0c079641800608022816f8796ab",
+        "installed_provider_files": 43557,
+        "full_phase_logs": 77,
+        "sdk_and_clients_build_exit": 0
+      },
+      "source_witnesses": {
+        "unique_files": 306,
+        "sdk_files": 68,
+        "client_files": 217,
+        "common_snapshot_files": 242,
+        "sha256": "9c9717505259dc2022349e5ece7a4a5a03441f3e57fcc4a25535e8f3a3499557",
+        "byte_scope": "Exact Git or explicit LF/CRLF reconstruction, including378 mixed CRLF lines in AVFoundation01"
+      },
+      "API_counts": [
+        508,
+        0,
+        102
+      ],
+      "focused_counts": {
+        "gallery-qml.json": [
+          50,
+          0,
+          0
+        ],
+        "gallery-gl.json": [
+          4,
+          0,
+          0
+        ],
+        "playback.json": [
+          12,
+          0,
+          0
+        ]
+      },
+      "io_storageinfo": "PASS",
+      "applications": [
+        {
+          "name": "qt-selftest",
+          "executable_sha256": "3dbbe0b864d1519f6beaf63c533c92545eafa410f2b1699987ebfedc9b418089",
+          "API_counts": [
+            290,
+            0,
+            72
+          ],
+          "stdout_sha256": "4e8f0d18af89e084b325fd66255529bcb07fd11c5de3e2261492ed834fdf7fa3"
+        },
+        {
+          "name": "widgets-gallery",
+          "executable_sha256": "c59977944d1e7fcb9b2404c2072c64ee5716c863d4d158297bb3eadc95cc632a",
+          "API_counts": [
+            87,
+            0,
+            9
+          ],
+          "stdout_sha256": "e04ccc316ea135ae27527d4db8c4a2594437d2f4d7dcdb301312d58d06158021"
+        },
+        {
+          "name": "graphics-gallery",
+          "executable_sha256": "b822139f561e6d1054f793bbb8e81571c9b6c1ba74870c2b88c33fdd0be86ba9",
+          "API_counts": [
+            32,
+            0,
+            0
+          ],
+          "stdout_sha256": "c9132da7d8cf61a5b819205d413c9ff7a074560c039bfc8521a9430c98b868b5"
+        },
+        {
+          "name": "painting-lab",
+          "executable_sha256": "daae00e5cf6fb7f5ccd798383bb07233ddd89d3c25eb29d39c29a1065660a6a0",
+          "API_counts": [
+            12,
+            0,
+            4
+          ],
+          "stdout_sha256": "7775619f8c94ef92886307dc677ef12cf50acf844dd0fd22e387cce2b333a84c"
+        },
+        {
+          "name": "multimedia-lab",
+          "executable_sha256": "b5c0119ac271f9e623cb081111198744a9c163cc937b5bde1f48b2b0e1fb9f25",
+          "API_counts": [
+            3,
+            0,
+            1
+          ],
+          "stdout_sha256": "b119d859c3265e2fbe948ec2bb6327fcbc5e098ad50b841315c9ae4e3aeec801"
+        },
+        {
+          "name": "gl-heavy-gallery",
+          "executable_sha256": "367290f7ef599810b3fc2c21f2ade55f506fd1cbc57441f451ba1e57f948dd0b",
+          "API_counts": [
+            53,
+            0,
+            6
+          ],
+          "stdout_sha256": "92eac2fca34a1340283394f2a34407b92205a618ee113c32a8c9892b594f04d5"
+        },
+        {
+          "name": "quick-qml-gallery",
+          "executable_sha256": "4b3362b1d856cbf1e2719d7b1ecce6f99bc432052df87f0058a35a3625f6787b",
+          "API_counts": [
+            24,
+            0,
+            10
+          ],
+          "stdout_sha256": "85b631072cf52329e0a3999f8bf35b100a6f22a0f3879934b594b815a79845f9"
+        },
+        {
+          "name": "network-gui",
+          "executable_sha256": "6443407c683dd1dd056bd7d7fc49e3293fa885452c6dcbe71758b794d2d7b3fd",
+          "API_counts": [
+            7,
+            0,
+            0
+          ],
+          "stdout_sha256": "3f37725064b0d618fd27b2b4b20af8ced64678ff386c82bd71d37f7485c3a9d3"
+        }
+      ],
+      "native": {
+        "archive_sha256": "dabb244f10745a1c5df13379b5074e812f812d31e1d008a5b8adcd09072b766a",
+        "batch_sha256": "24c9b41178e86e0559315da012aba505e974730f1fa40496c91c6bf95a91fb7d",
+        "saved_byte_verifier_sha256": "1c4aea94f4d747787f50540e80e702d0fe1968af5ac7d1961172de82122dc867",
+        "request_sha256": "52d2f49b02fb91b811fe25c41e06b25057b2923f6adca7a88ceabd6f7db35b76",
+        "cases": 11,
+        "independent_named_checks": true,
+        "original_frameworks_and_springboard_verified": true,
+        "main_return_zero_and_pid_matches": true,
+        "natural_pid_exit": true,
+        "application_OS_exit_code_available": false,
+        "frameworks_sha256": {
+          "Foundation": "b098f336c2f2c9dc5da1d6629fb2a8c852032f75431ab555cc2da449099905e4",
+          "CoreFoundation": "1518e2da878e5c581f3020df456ad4a17bdbd64c636f44a355cfe45c600ec702",
+          "UIKit": "cdb5970db438915cf876d2bf5bc4c871717725ed92a836a6b43084b98c9fd416",
+          "OpenGLES": "0c2f6124cb471460766ffd6bf35105e66d21fea9f6ddd73cc946ac0f27565464"
+        },
+        "springboard_sha256": "03d378db7e1663b785e8470e6e3d776ac41a20af70fcf4c38793dadd3b6b831f"
+      },
+      "images": {
+        "decoded_and_hash_verified": 23,
+        "visually_reviewed": 5,
+        "visual_review_sha256": "8f8582645a754d5a565ecfafbb24986f6890d4f047109cb00d23e1ab05c55485"
+      }
+    }
+  ],
+  "preserved_failure": {
+    "profile": "iOS4.0 attempt01",
+    "phase": "SpringBoard/AppSupport/AddressBook before Qt main",
+    "archive_sha256": "d1b438fa14e3932b78db618ea564393ece201eb3e3358ebda57bacadbcbfe291",
+    "recovery": "Entire previous Simulator userdata preserved and verified unchanged; a fresh data fixture allowed unchanged binaries to pass. Exact SQLite cause unresolved."
+  },
+  "limits": [
+    "No device ABI/signing/install or physical/audible/GPU-hardware qualification",
+    "No legacy application OS exit-code claim; main-return/PID/natural exit scope is explicit",
+    "Dense Widgets tab/table captions can truncate; full interactive CJK/IME/touch/rotation/background/lifecycle coverage remains open",
+    "No modern iOS, Android or new Qt6 qualification; prior producer IDs/results remain historical",
+    "Raw logs, SDKs, manifests, sources and PNGs remain local, outside Git"
+  ]
+}

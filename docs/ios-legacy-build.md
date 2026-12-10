@@ -186,8 +186,11 @@ The receipt SHA256 is
 Raw control logs remain local; this is source attribution, not a fresh SDK,
 interactive Simulator or eight-application qualification.
 
-The common iOS check now fails an invalid temporary-volume result. Fresh Qt5
+The common iOS check now fails an invalid temporary-volume result. New Qt5
 legacy payloads independently require `io/storageinfo` PASS and API 508/0/102;
-the original saved baseline stays unchanged. Complete new SDK4.0/4.3 builds,
-the same eight applications and native regressions remain required before
-publishing new profile qualifications.
+the original saved baseline stays unchanged. The [fresh two-profile regression](results/ios-qt5-storageinfo-20261210.md)
+now qualifies complete new SDK4.0 and4.3 builds with the same eight applications:
+each passes API 508/0/102, QML 50/0/0, GL 4/0/0 and WAV12/0/0 on its original
+Simulator runtime. The compact record binds SDK/compiler/source/app/native
+identities, full phase logs and image review. Physical-device, audible,
+application OS exit-code and full interactive UI/lifecycle coverage remain open.

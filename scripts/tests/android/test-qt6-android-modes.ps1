@@ -58,6 +58,20 @@ function docker {
     if ($Arguments[0] -eq 'image' -and $Arguments[1] -eq 'inspect') {
         if ($Arguments[-1] -eq 'missing-host-fixture') { $global:LASTEXITCODE=1; return }
         if ($global:Qt6ModeTestMissingImage) { $global:LASTEXITCODE = 1; return }
+        $reference=$Arguments[-1]
+        if ($reference -eq 'longreach-qt4-android-donut:llvm21' -or
+                $reference -eq 'ready-host-deps-fixture' -or
+                $reference.StartsWith('longreach-qt6-host-dependencies-input:sha256-')) {
+            $compiler=$reference -eq 'longreach-qt4-android-donut:llvm21'
+            $id='sha256:' + $(if ($compiler) {'c' * 64} else {'b' * 64})
+            if ($Arguments -notcontains '{{json .}}') { return $id }
+            $layers=@(('sha256:'+('d'*64)),('sha256:'+('e'*64)))
+            if (!$compiler) { $layers+=@('sha256:'+('f'*64)) }
+            return (@{Id=$id;Os='linux';Architecture='amd64';RootFS=@{Layers=$layers};Config=@{Labels=@{
+                'org.openkaryon.longreach-qt.role'='android-llvm-tools'
+                'org.openkaryon.longreach-qt.llvm'='21.1.8'
+            }}} | ConvertTo-Json -Depth 6 -Compress)
+        }
         if ($Arguments -contains '{{json .}}') {
             $platform = if ($global:Qt6ModeTestWrongImage) { 'linux-amd64' } else { "android-lollipop-$global:Qt6ModeTestAbi" }
             return (@{Id=$global:Qt6ModeTestImageId; Os='linux'; Architecture='amd64'; Config=@{Labels=@{
@@ -123,7 +137,7 @@ function Expect-ModeFailure([hashtable]$Parameters, [string]$Pattern) {
 try {
     New-Item -ItemType Directory -Path $fixture | Out-Null
     $env:LONGREACH_MODE_TEST_LOG = Join-Path $fixture 'calls.log'
-    foreach ($relative in @('scripts/run/android/android-adb-endpoint.ps1','scripts/run/android/android-emulator-state.ps1','scripts/build/android-api21/build-options.ps1','scripts/build/android-api21/artifact-lock.ps1','scripts/build/android-api21/host-tools.py','scripts/build/android-api21/sdk-reports.py','scripts/build/android-api21/sdk-reports.ps1','scripts/build/android-api21/packaging-host.ps1','scripts/build/qt6-android.ps1','scripts/build/qt6-android/package-suite.ps1',
+    foreach ($relative in @('scripts/run/android/android-adb-endpoint.ps1','scripts/run/android/android-emulator-state.ps1','scripts/build/android-api21/build-options.ps1','scripts/build/android-api21/artifact-lock.ps1','scripts/build/android-api21/host-tools.py','scripts/build/android-api21/sdk-reports.py','scripts/build/android-api21/sdk-reports.ps1','scripts/build/android-api21/packaging-host.ps1','scripts/build/qt6-android.ps1','scripts/build/qt6-android/host-dependencies.ps1','scripts/build/qt6-android/package-suite.ps1',
             'scripts/build/qt6-android/record-sdk-attempt.sh','docker/qt6/android/Dockerfile',
             'scripts/fetch/qt6-android.ps1','tests/expected-apps.txt')) {
         $destination = Join-Path $fixture $relative
@@ -209,17 +223,31 @@ $global:Qt6PackagingPhases.Add('package')
     Expect-ModeFailure @{Mode='package';SdkOnly=$true;OutputDirectory=$output} 'cannot be combined'
     Assert-Mode ((Get-ModeCalls).Count -eq 0) 'Conflicting modes started work'
 
+    Reset-ModeCalls
+    Invoke-Mode @{Mode='sdk';OutputDirectory=$output;AndroidSdk='';HostDependenciesImage='ready-host-deps-fixture';NoCache=$true}
+    $cachedCalls=@(Get-ModeCalls)
+    $cachedBuilds=@($cachedCalls | Where-Object { $_ -like 'docker|build|*' })
+    Assert-Mode ($cachedBuilds.Count -eq 1 -and $cachedBuilds[0] -like '*|--target|sdk|*') 'Cached host inputs unexpectedly rebuilt the compiler'
+    Assert-Mode ($cachedBuilds[0].Contains('HOST_DEPENDENCIES_IMAGE_ID=sha256:'+('b'*64)) -and
+        $cachedBuilds[0].Contains('HOST_DEPENDENCIES_IMAGE=longreach-qt6-host-dependencies-input:sha256-'+('b'*64)) -and
+        $cachedBuilds[0] -like '*|--no-cache|*') 'Cached host identity or fresh target build flag was dropped'
+    $hostReceipt=@(Get-ChildItem -LiteralPath $output -Filter 'host-dependencies-*.json')
+    Assert-Mode ($hostReceipt.Count -eq 1 -and
+        (Get-Content $hostReceipt[0].FullName -Raw | ConvertFrom-Json).ImageId -ceq ('sha256:'+('b'*64))) 'Actual selected host image was not recorded'
+
     # SDK failure export is separate from native compilation and keeps the
     # original exit even if recovery fails. These are recording Docker calls.
     foreach ($exportFails in @($false,$true)) {
         Reset-ModeCalls
         $before=[IO.File]::ReadAllBytes("$output/sdk-image-id.txt")
         $global:Qt6ModeBuildFails=$true; $global:Qt6ModeExportFails=$exportFails
-        Expect-ModeFailure @{Mode='sdk';OutputDirectory=$output;NoCache=$true;DockerBuildFlagsJson='["--builder","fixture-builder"]'} 'docker exited with code 17'
+        Expect-ModeFailure @{Mode='sdk';OutputDirectory=$output;HostDependenciesImage='ready-host-deps-fixture';NoCache=$true;DockerBuildFlagsJson='["--builder","fixture-builder"]'} 'docker exited with code 17'
         $calls=@(Get-ModeCalls)
         $recovery=@($calls | Where-Object { $_ -like '*|--target|sdk-failure-reports|*' })
         Assert-Mode ($recovery.Count -eq 1 -and $recovery[0] -notlike '*|--no-cache|*' -and
             $recovery[0] -like '*|--builder|fixture-builder|*' -and $recovery[0] -notlike '*|--tag|*') 'Log recovery replayed native flags or lost its builder'
+        Assert-Mode ($recovery[0].Contains('HOST_DEPENDENCIES_IMAGE_ID=sha256:'+('b'*64)) -and
+            $recovery[0].Contains('HOST_DEPENDENCIES_IMAGE=longreach-qt6-host-dependencies-input:sha256-'+('b'*64))) 'Failure export lost its exact cached host provider'
         $attempts=@(Get-ChildItem "$output/sdk-failures" -Directory)
         Assert-Mode ($attempts.Count -eq $(if ($exportFails) {2} else {1})) 'Failed SDK attempt overwrote earlier diagnostics'
         $attempt=@($attempts | Where-Object { (Test-Path "$($_.FullName)/log-export-error.txt") -eq $exportFails })[0]

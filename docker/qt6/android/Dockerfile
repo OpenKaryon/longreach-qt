@@ -2,16 +2,30 @@
 # Qt 6.8.5 / Android API21 ARMv7, ARM64, x86 or x86_64; upstream LLVM 21.1.8, never the NDK compiler.
 ARG LLVM_TOOLS_IMAGE=longreach-qt4-android-donut:llvm21
 ARG QT_HOST_IMAGE=qt6-linux-amd64-llvm21:latest
+ARG HOST_DEPENDENCIES_IMAGE=host-dependencies
 FROM ${QT_HOST_IMAGE} AS qt-host
-FROM ${LLVM_TOOLS_IMAGE} AS tools
-COPY scripts/build/android-api21/generic-atomics.sh /repo/scripts/build/android-api21/
+FROM ${LLVM_TOOLS_IMAGE} AS compiler-base
+COPY scripts/build/qt6-android/host-dependencies.py /repo/scripts/build/qt6-android/
+RUN --network=none python3 /repo/scripts/build/qt6-android/host-dependencies.py baseline \
+    --output /opt/longreach-host-base.json
+
+# Build this target once while the pinned archive is available, or select an
+# existing host-only image explicitly. No old Android target SDK is imported.
+FROM compiler-base AS host-dependencies
 RUN apt-get update && apt-get install -y --no-install-recommends \
     git openjdk-17-jdk-headless pkg-config libgl1 libegl1 libxkbcommon-x11-0 \
     libxcb-icccm4 libxcb-util1 libxcb-image0 libxcb-keysyms1 libxcb-randr0 \
     libxcb-render-util0 libxcb-shm0 libxcb-sync1 libxcb-xfixes0 libxcb-render0 \
     libxcb-shape0 libxcb-xkb1 libxcb-glx0 libx11-xcb1 \
     && rm -rf /var/lib/apt/lists/*
-RUN clang-21 --version | grep -E 'clang version 21\.1\.8([[:space:]]|$)'
+FROM ${HOST_DEPENDENCIES_IMAGE} AS tools
+ARG HOST_DEPENDENCIES_IMAGE_ID
+COPY scripts/build/android-api21/generic-atomics.sh /repo/scripts/build/android-api21/
+COPY scripts/build/qt6-android/host-dependencies.py /repo/scripts/build/qt6-android/
+COPY --from=compiler-base /opt/longreach-host-base.json /opt/longreach-host-base.json
+RUN --network=none python3 /repo/scripts/build/qt6-android/host-dependencies.py record \
+    --baseline /opt/longreach-host-base.json --external-image-id "${HOST_DEPENDENCIES_IMAGE_ID}" \
+    --output /opt/longreach-host-dependencies.json
 COPY --from=qt-host /opt/qt6-linux-amd64-llvm /opt/qt6-linux-amd64-llvm
 RUN ln -s /opt/qt6-linux-amd64-llvm /opt/qt6-host-llvm21 \
     && /opt/qt6-host-llvm21/libexec/moc --version | grep -E '^moc 6\.8\.5$' \

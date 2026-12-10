@@ -84,6 +84,30 @@ as `scripts/run/qt6-android-suite.ps1`.
 For `sdk`, `-HostImage` selects an already built Qt 6.8.5 host image; its default
 is `qt6-linux-amd64-llvm21:latest`. The legacy `-SdkOnly` switch remains an
 alias for `-Mode sdk` and cannot be combined with another explicit mode.
+
+An optional `-HostDependenciesImage` reuses a host-only package layer from the
+same LLVM tools image. This avoids contacting the pinned APT snapshot again;
+it does not import an old Android runtime, OpenSSL, Qt SDK or host Qt SDK.
+For example, prepare the dependency image while its pinned archive is available:
+
+```powershell
+docker build --platform linux/amd64 --target host-dependencies `
+    -f docker/qt6/android/Dockerfile -t qt6-android-host-deps:llvm21 .
+./scripts/build/qt6-android.ps1 -Mode sdk -Abi x86 `
+    -HostDependenciesImage qt6-android-host-deps:llvm21 -NoCache
+```
+
+This mode requires the existing matching `longreach-qt4-android-donut:llvm21`
+compiler image and the separate ready Qt host image. It records the actual
+provider ID under `host-dependencies-<attempt>.json`, preserves a local input tag
+bound to that ID, and checks compiler ancestry, compiler/resource bytes, APT
+configuration and all 20 installed packages. A cached provider must retain the
+compiler's pinned snapshot. `-NoCache` still rebuilds the Android runtime,
+OpenSSL and Qt, without rebuilding that already matched compiler. Failure-log
+export uses the same provider. New `platform-input-provenance.json` records its
+identity, package versions, compiler/APT inputs and actual moc/qsb hashes.
+Selecting a dependency image does not qualify a target SDK or any emulator run.
+
 The old implicit SDK → examples → APK chain is replaced by the explicit
 commands above. The build-input hashes are unchanged in
 `scripts/fetch/locks/qt6-android-api21-inputs.json`.

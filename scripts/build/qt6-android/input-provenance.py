@@ -57,6 +57,11 @@ manifest['generic_atomic_provider'] = {
     'static_builtin_policy': 'exclude-generic-atomic-provider',
     'runtime_behavior_verified': False,
 }
+manifest['host_dependencies'] = json.loads(Path('/opt/longreach-host-dependencies.json').read_text())
+manifest['host_dependencies_recipe_sha256'] = sha256(Path('/repo/scripts/build/qt6-android/host-dependencies.py'))
+manifest['qt_host_tools_sha256'] = {name: sha256(Path('/opt/qt6-host-llvm21') / relative)
+                                  for name, relative in [('moc', 'libexec/moc'), ('qsb', 'bin/qsb')]}
+
 destination = Path('/out/platform-input-provenance.json')
 destination.write_text(json.dumps(manifest, indent=2, sort_keys=True) + '\n')
 print(f'Recorded {len(inputs)} platform/CPU-feature inputs and {len(headers)} effective headers')

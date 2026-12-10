@@ -7,6 +7,7 @@ param(
     [string]$OutputDirectory,
     [string]$SdkImage,
     [string]$HostImage = 'qt6-linux-amd64-llvm21:latest',
+    [string]$HostDependenciesImage,
     [switch]$SdkOnly,
     [string]$RunName = 'sdk-suite',
     [ValidateSet('on','mesa')][string]$Gpu = 'on',
@@ -47,30 +48,48 @@ switch ($Mode) {
         $jobsFile=New-AndroidBuildJobsFile $ParallelJobs
         # Fail before downloads or provisioning when the required ready host SDK is absent.
         Invoke-Qt6AndroidTool docker @('image','inspect',$HostImage) | Out-Null
+        $tools = 'longreach-qt4-android-donut:llvm21'
+        $hostDependencies=$null
+        $dependencyBuildArgs=@()
+        if ($HostDependenciesImage) {
+            . "$repo/scripts/build/qt6-android/host-dependencies.ps1"
+            $hostDependencies=Resolve-Qt6AndroidHostDependencies -Reference $HostDependenciesImage -CompilerImage $tools
+            $dependencyBuildArgs=@('--build-arg',"HOST_DEPENDENCIES_IMAGE=$($hostDependencies.BuildReference)",
+                '--build-arg',"HOST_DEPENDENCIES_IMAGE_ID=$($hostDependencies.ImageId)")
+        }
         # This is the only mode allowed to fetch build inputs or build images.
         & "$repo/scripts/fetch/qt6-android.ps1" -AndroidSdk $AndroidSdk -Scope sdk -Abi $Abi
-        $tools = 'longreach-qt4-android-donut:llvm21'
-        Invoke-Qt6AndroidTool docker (@('build') + $buildFlags + @('--platform','linux/amd64','--file',
-            "$repo/docker/qt4/android/Dockerfile",'--secret',"id=longreach-jobs,src=$jobsFile",'--tag',$tools,$repo))
+        if (!$hostDependencies) {
+            Invoke-Qt6AndroidTool docker (@('build') + $buildFlags + @('--platform','linux/amd64','--file',
+                "$repo/docker/qt4/android/Dockerfile",'--secret',"id=longreach-jobs,src=$jobsFile",'--tag',$tools,$repo))
+        }
         $logAttempt=[guid]::NewGuid().ToString('N')
         $logIdFile=[IO.Path]::GetTempFileName()
         [IO.File]::WriteAllText($logIdFile,$logAttempt,[Text.Encoding]::ASCII)
+        if ($hostDependencies) {
+            $output=(New-Item -ItemType Directory -Force $OutputDirectory).FullName
+            $hostDependencies | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath "$output/host-dependencies-$logAttempt.json"
+            Assert-Qt6AndroidHostDependencyBindings $hostDependencies
+        }
         try {
-            Invoke-Qt6AndroidTool docker (@('build') + $buildFlags + @('--platform','linux/amd64','--progress','plain',
+            Invoke-Qt6AndroidTool docker (@('build') + $buildFlags + $dependencyBuildArgs + @('--platform','linux/amd64','--progress','plain',
                 '--file',"$repo/docker/qt6/android/Dockerfile",'--secret',"id=longreach-jobs,src=$jobsFile",
                 '--secret',"id=longreach-sdk-log-id,src=$logIdFile",
                 '--build-arg',"QT_HOST_IMAGE=$HostImage",'--build-arg',"ANDROID_ABI=$Abi",
+                '--build-arg',"LLVM_TOOLS_IMAGE=$tools",
                 '--target','sdk','--tag',$SdkImage,$repo))
+            if ($hostDependencies) { Assert-Qt6AndroidHostDependencyBindings $hostDependencies }
         } catch {
             $sdkBuildError=$_
             try {
                 $failure=(New-Item -ItemType Directory -Force (Join-Path $OutputDirectory "sdk-failures/$logAttempt")).FullName
                 $sdkBuildError | Out-String | Set-Content -LiteralPath "$failure/build-error.txt"
                 @{schema_version=1;qt_major=6;abi=$Abi;attempt_id=$logAttempt;host_image=$HostImage;
+                    host_dependencies=$hostDependencies;
                     cache_id="longreach-qt6-sdk-$Abi";cache_subdirectory=$logAttempt;qualification=$false;
                     dockerfile_sha256=(Get-FileHash "$repo/docker/qt6/android/Dockerfile").Hash.ToLowerInvariant();
                     wrapper_sha256=(Get-FileHash "$repo/scripts/build/qt6-android/record-sdk-attempt.sh").Hash.ToLowerInvariant()} |
-                    ConvertTo-Json | Set-Content -LiteralPath "$failure/build-attempt.json"
+                    ConvertTo-Json -Depth 10 | Set-Content -LiteralPath "$failure/build-attempt.json"
                 try {
                     # Only preserve an explicitly selected builder. NoCache and
                     # arbitrary native build flags must not replay compilation.
@@ -80,9 +99,11 @@ switch ($Mode) {
                             $builderFlags+=@($buildFlags[$i],$buildFlags[++$i])
                         } elseif ($buildFlags[$i].StartsWith('--builder=')) { $builderFlags+=$buildFlags[$i] }
                     }
-                    Invoke-Qt6AndroidTool docker (@('build') + $builderFlags + @('--platform','linux/amd64','--progress','plain',
+                    if ($hostDependencies) { Assert-Qt6AndroidHostDependencyBindings $hostDependencies }
+                    Invoke-Qt6AndroidTool docker (@('build') + $builderFlags + $dependencyBuildArgs + @('--platform','linux/amd64','--progress','plain',
                         '--file',"$repo/docker/qt6/android/Dockerfile",'--secret',"id=longreach-jobs,src=$jobsFile",
                         '--build-arg',"QT_HOST_IMAGE=$HostImage",'--build-arg',"ANDROID_ABI=$Abi",
+                        '--build-arg',"LLVM_TOOLS_IMAGE=$tools",
                         '--build-arg',"QT_BUILD_LOG_ID=$logAttempt",'--target','sdk-failure-reports',
                         '--output',"type=local,dest=$failure/logs",$repo))
                     if (!(Test-Path -LiteralPath "$failure/logs/native.log" -PathType Leaf)) {

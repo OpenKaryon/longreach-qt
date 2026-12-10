@@ -85,7 +85,8 @@ RUN --network=none \
 
 # Report-only recipe updates reuse the completed native SDK layer.
 FROM qt-build AS validated
-COPY scripts/build/android-api21/sdk-reports.py /repo/scripts/build/android-api21/
+COPY scripts/build/android-api21/sdk-reports.py \
+     scripts/build/android-api21/attach-host-provenance.py /repo/scripts/build/android-api21/
 COPY scripts/build/qt6-android/finish-sdk.sh \
      scripts/build/qt6-android/validate-api21-elf.py \
      scripts/build/qt6-android/input-provenance.py /repo/scripts/build/qt6-android/

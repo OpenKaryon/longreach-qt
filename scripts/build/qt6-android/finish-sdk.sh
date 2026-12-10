@@ -17,6 +17,10 @@ cp /work/api21/qt-src/.longreach-patches.json "$report/qt-patch-state.json"
 find "$prefix/lib" -maxdepth 1 -type f -name 'libQt6*.so' -printf '%f\n' | sort > "$report/sdk-modules.txt"
 python3 /repo/scripts/build/qt6-android/validate-api21-elf.py "$prefix" --abi "$abi" --report "$report/sdk-api21-elf.json"
 ANDROID_ABI="$abi" python3 /repo/scripts/build/qt6-android/input-provenance.py
+python3 /repo/scripts/build/android-api21/attach-host-provenance.py /out/platform-input-provenance.json \
+    --dependencies /opt/longreach-host-dependencies.json \
+    --dependency-recipe /repo/scripts/build/qt6-android/host-dependencies.py \
+    --qt-host-root /opt/qt6-host-llvm21
 cp /out/platform-input-provenance.json "$report/"
 "$prefix/bin/qmake" -query > "$report/sdk-qmake-query.txt"
 test "$("$prefix/bin/qmake" -query QT_VERSION)" = 6.8.5

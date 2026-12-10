@@ -1,0 +1,96 @@
+{
+  "schema_version": 1,
+  "record_id": "qt4-android-api4-sdk-20261210",
+  "scope": "Fresh Qt4/API4 installed static SDK, ARM compile/link and eight existing compiled JNI profiles. No guest execution.",
+  "source_base": "d1d87d865079453d78d1fae0ad333b53c82fb9da",
+  "candidate_files": {
+    "scripts/build/qt4-android/prepare-source.py": "a1f766caada827867774416b1e45092b68229db53ed261d2dda4e4e0889f1a31",
+    "patches/android/donut/qt-armv5-cxx17-register.patch": "1b969d818093d5a1397a12317e2947b29c92cbaf383c2352bb75992ce99e5390"
+  },
+  "source_binding": "The two candidate files and356 declared SDK/client input blobs match the containing source commit, with recorded lossless EOL restoration. Raw witnesses remain local.",
+  "previous_SDK": "sha256:43b0b06e853252954f1270423811b2d61227dff2dd301822a687f2c2311b5bf4",
+  "previous_SDK_producer": "3b1d72b40b53c7d421e36ea4794c4c9bd72ea6e0",
+  "image": "sha256:f8b934434637787c5ee7e4fe946f26e935e90cd53044192189fd34b9fd834fc4",
+  "local_image_tag": "longreach-qt4-android-donut-armeabi:register-20261210-01",
+  "SDK_manifest_sha256": "6fbbb1d495f01901ae911821299ea7b01eeb7308797fb7d290fd9cce41270afb",
+  "source_snapshot_sha256": "aeba903af6ca4c58cd8e75b53fdcdca719f5278eff14c25c7d0d413b9b3a9120",
+  "source_index_witness_sha256": "83615caf33323e305d9def1283455e4aebd4975c1f46b6f752a50775a1eb9fe3",
+  "declared_source_inputs": 356,
+  "compiler_sha256": "6c31c191790134904d2b562c4fb82114e3d6540f0f860a253a05bd2d412c94c4",
+  "compiler_matches_previous": true,
+  "installed_header_sha256": "09f3c72a8b0a1cbdf641cf150c6473be2ee950b04bffe60b0b113ac917e7770b",
+  "modules": 8,
+  "plugins": 5,
+  "static_archives": 18,
+  "metadata_files": 30,
+  "build_tree_link_metadata": 0,
+  "previous_bad_libtool_files": 8,
+  "GNU14_Cpp23_compile_link": {
+    "gnu++14": {
+      "object_sha256": "2a7ce9d6ab39c38e2362f4ace6c1838a0c8d22a602fc01bfbdc1e6ac5a0dc537",
+      "DSO_sha256": "6beed1c933dda26c1049a0690f9478cfa1bb37de50da05266b96f061097281ec"
+    },
+    "c++23": {
+      "object_sha256": "2a7ce9d6ab39c38e2362f4ace6c1838a0c8d22a602fc01bfbdc1e6ac5a0dc537",
+      "DSO_sha256": "6beed1c933dda26c1049a0690f9478cfa1bb37de50da05266b96f061097281ec"
+    }
+  },
+  "compiled_profiles": {
+    "bootstrap": {
+      "ELF_sha256": "7f140542a5f56fc7f8e9b564f1d375bf0b80451b8872f37d51f4b551d018b3f2",
+      "ELF_report_sha256": "5fee7fdeaa60014ba03fb8d94fe227ed9fb6709447e71f4c46acf91eaf16db5d"
+    },
+    "strict": {
+      "ELF_sha256": "c30db572ebda612c9c8eea88d2dc7ae94cb10e0cacbda4b639dfc2bb8d7eb627",
+      "ELF_report_sha256": "5ccd2c5e464759b87976ebf1405a28209cbbaf55dd56b920d7bcf8941ece7386"
+    },
+    "core": {
+      "ELF_sha256": "6b6308c4dce68fafbca3bb2f7f150bf8eeb4d29cb6e1326703c6fe31214ad843",
+      "ELF_report_sha256": "f6582464eb14a64156c8a5a7d8e7835176f6aa4c675a39001a05396ffcd8f6dd"
+    },
+    "quick": {
+      "ELF_sha256": "2b5f23bac7834cdd2e67652f4ed1f995831d71514c88fcc748e5d51b015c673a",
+      "ELF_report_sha256": "a2f481b67e655f4751c6c4065f95a940282e57ed7484eb3fd9fc1107bd636de7"
+    },
+    "selftest": {
+      "ELF_sha256": "78900be866b20938d1b6379dfa03d826a1c84b7107b285014746165f3962848e",
+      "ELF_report_sha256": "6c4bf597b03eaae48e0219520d60acfb3eef36459997cb2d200273daf37043c0"
+    },
+    "graphics": {
+      "ELF_sha256": "22d3641bca587b0d65ce83f9bbaf90a9c64483507c74858c212ebb347ceac0b5",
+      "ELF_report_sha256": "54f7dcc97d8d87a2192e14d70aae7678a75320f0565b11666099180a3f89681f"
+    },
+    "network": {
+      "ELF_sha256": "3e3ccb15aab1bfc07017ed9b4962815b5f67c69025e968de3ba104363633b610",
+      "ELF_report_sha256": "512b3c1c7d5b49522d2ff749a19a822bac75f3b12145fd1c4354277c462323b0"
+    },
+    "painting": {
+      "ELF_sha256": "17905bebebf9e3d6abd3532a98931cb365a6ed4c4ce514fde30ce1995a22a53b",
+      "ELF_report_sha256": "64165c0e70ca3df2987b8fc2305001857a757090910fc06bc93c097223c5626e"
+    }
+  },
+  "qmake_consumer_proof_sha256": "345499c200130c9ecc230507f80dbe345cea729123a8ce2425253d6b687891c5",
+  "native_manifest_sha256": "897c0bdf7887156943b6db051c10f8fd8b80585f8e66043f0661b08985f01582",
+  "SDK_console_log": {
+    "bytes": 3508526,
+    "sha256": "7d7f28d89ca5aaa589b5fbee711dd324967f4678813deec5b25124d3791f9702",
+    "BuildKit_clipping_markers": 1,
+    "complete_transcript_qualified": false
+  },
+  "client_build_log": {
+    "bytes": 1581,
+    "sha256": "c87958d77af585282b9f6ed488dcbcb81c479506ce005ba36a46c3dcc1a25454"
+  },
+  "native_execution": "NOT_RUN",
+  "guest_qualification": false,
+  "limits": [
+    "The API4 quick profile alone adds the patch; other core/API10/API21 selections are unchanged. Only ten plain register hints are removed, with asm constraints and barriers retained.",
+    "GNU14/C++23 objects and DSOs match within the new SDK. This is compile/link evidence, not ARM atomic runtime or whole-SDK byte identity with the prior producer.",
+    "The prior SDK43b and native185/0/124 qualification remain unchanged. No emulator build/start, visual/transport retry, APK packaging, hardware or audible qualification.",
+    "The SDK console contains one BuildKit clipping marker; a complete SDK compiler transcript is not qualified for this producer. The complete installed-client compiler log is retained separately.",
+    "Host/compiler dependencies were cached; target runtime/Qt recipe executed afresh with unchanged pinned archives. No fresh online APT acquisition is claimed.",
+    "Raw SDKs, manifests, objects, ELF reports, logs and earlier failures remain local. Security and preflight-rejection tests run in CI only."
+  ],
+  "full_metadata_link_scan_sha256": "2a8e14a7abda493c60896492b11ce50aa329bf4c20f789f648294301b141e604",
+  "pkgconfig_files_checked": 8
+}

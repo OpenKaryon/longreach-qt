@@ -35,6 +35,8 @@ def selected_patches(repo, profile, api):
             raise ValueError('Missing Android patch directory: ' + str(directory))
         result += sorted(directory.glob('*.patch'))
         result.append(repo / 'patches/qt4/linux-sarge-llvm/01-xmlpatterns-color-mask.patch')
+    else:
+        result.append(repo / 'patches/android/donut/qt-armv5-cxx17-register.patch')
     return result
 
 

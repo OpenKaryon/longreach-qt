@@ -1,0 +1,70 @@
+# SPDX-License-Identifier: LGPL-2.1-only OR GPL-3.0-only
+# Copyright (C) 2026 OpenKaryon
+#
+# Qt4 ARMv5 atomics use obsolete plain register allocation hints, rejected in
+# C++17 and later. Remove those hints; preserve every asm constraint/barrier.
+# GNU++14 and C++23 controls produce byte-identical ARM object and shared library.
+--- a/src/corelib/arch/qatomic_armv5.h
++++ b/src/corelib/arch/qatomic_armv5.h
+@@ -141,8 +141,8 @@
+ inline bool QBasicAtomicInt::ref()
+ {
+ #ifndef QT_NO_ARM_EABI
+-    register int originalValue;
+-    register int newValue;
++    int originalValue;
++    int newValue;
+     do {
+         originalValue = _q_value;
+         newValue = originalValue + 1;
+@@ -161,8 +161,8 @@
+ inline bool QBasicAtomicInt::deref()
+ {
+ #ifndef QT_NO_ARM_EABI
+-    register int originalValue;
+-    register int newValue;
++    int originalValue;
++    int newValue;
+     do {
+         originalValue = _q_value;
+         newValue = originalValue - 1;
+@@ -183,7 +183,7 @@
+ inline bool QBasicAtomicInt::testAndSetOrdered(int expectedValue, int newValue)
+ {
+ #ifndef QT_NO_ARM_EABI
+-    register int originalValue;
++    int originalValue;
+     do {
+         originalValue = _q_value;
+         if (originalValue != expectedValue)
+@@ -264,8 +264,8 @@
+ inline int QBasicAtomicInt::fetchAndAddOrdered(int valueToAdd)
+ {
+ #ifndef QT_NO_ARM_EABI
+-    register int originalValue;
+-    register int newValue;
++    int originalValue;
++    int newValue;
+     do {
+         originalValue = _q_value;
+         newValue = originalValue + valueToAdd;
+@@ -303,7 +303,7 @@
+ Q_INLINE_TEMPLATE bool QBasicAtomicPointer<T>::testAndSetOrdered(T *expectedValue, T *newValue)
+ {
+ #ifndef QT_NO_ARM_EABI
+-    register T *originalValue;
++    T *originalValue;
+     do {
+         originalValue = _q_value;
+         if (originalValue != expectedValue)
+@@ -406,8 +406,8 @@
+ Q_INLINE_TEMPLATE T *QBasicAtomicPointer<T>::fetchAndAddOrdered(qptrdiff valueToAdd)
+ {
+ #ifndef QT_NO_ARM_EABI
+-    register T *originalValue;
+-    register T *newValue;
++    T *originalValue;
++    T *newValue;
+     do {
+         originalValue = _q_value;
+         newValue = originalValue + valueToAdd;

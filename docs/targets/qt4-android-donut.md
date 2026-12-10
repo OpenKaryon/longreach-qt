@@ -1,5 +1,11 @@
 # Experimental Qt 4.8.7 for Android 1.6
 
+The [fresh installed SDK checkpoint](../results/qt4-android-api4-sdk-20261210.md)
+fixes the ARMv5 C++23 header issue and confirms clean installed metadata,
+an exported-qmake consumer and eight compiled resident clients. It is a
+compile/link checkpoint; the historical native result below remains bound to
+its original producer. No new emulator or visual/transport attempt was made.
+
 The [2026-11-27 qualification snapshot](../results/android-qualification-20261127.md)
 records the installed static/raster SDK produced at `3b1d72b4`, fresh
 `e04d7dab` clients/APKs and all eight resident diagnostics: 185 PASS, 0 FAIL

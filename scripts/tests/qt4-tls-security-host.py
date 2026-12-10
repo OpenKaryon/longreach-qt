@@ -115,7 +115,8 @@ def main():
     record['actual_library_sha256'] = {str(path.relative_to(root)): sha(path) for path in libraries}
     save()
     run('actual-qt4-backend-security', [sys.executable, str(ROOT / 'scripts/tests/qt4-tls-security.py'),
-        str(root / 'security'), '--qmake', str(qt / 'bin/qmake')], root)
+        str(root / 'security'), '--qmake', str(qt / 'bin/qmake'),
+        '--openssl-include', str(tls / 'include')], root)
     print((root / 'actual-qt4-backend-security.log').read_text(), end='')
     print(json.dumps(record, indent=2))
 

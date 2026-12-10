@@ -246,6 +246,8 @@ static int runGallerySelftest(QApplication &app, QQmlApplicationEngine &engine)
                 const qreal scaleY = qreal(image.height()) / window->height();
                 const QRect bounds(qRound(origin.x() * scaleX), qRound(origin.y() * scaleY),
                     qRound(field->width() * scaleX), qRound(field->height() * scaleY));
+                reporter.observe(QStringLiteral("qml/particle-state"),
+                    pages->childItems().at(page)->property("particleState").toString());
                 int cyan = 0;
                 for (int y = qMax(0, bounds.top()); y < qMin(image.height(), bounds.bottom()); ++y)
                     for (int x = qMax(0, bounds.left()); x < qMin(image.width(), bounds.right()); ++x) {

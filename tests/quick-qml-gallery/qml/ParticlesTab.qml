@@ -12,6 +12,12 @@ Item {
     readonly property int shaderStatus: textureShader.status
     readonly property string shaderError: textureShader.log
     property bool running: true
+    readonly property string particleState: "running=" + system.running
+        + " paused=" + system.paused + " empty=" + system.empty
+        + " enabled=" + emitter.enabled + " visible=" + root.visible
+        + " field=" + particleField.width + "x" + particleField.height
+        + " emitter=" + emitter.width + "x" + emitter.height
+        + " at=" + emitter.x + "," + emitter.y
 
     ResponsiveRow {
         anchors.fill: parent
@@ -24,6 +30,7 @@ Item {
             Layout.fillHeight: true
 
             Rectangle {
+                id: particleField
                 objectName: "gallery-particle-field"
                 anchors.fill: parent
                 color: "#0f172a"
@@ -39,6 +46,8 @@ Item {
                 Emitter {
                     id: emitter
                     system: system
+                    // Defer the initial stream until the page has usable geometry.
+                    enabled: root.visible && particleField.width > 0 && particleField.height > 0
                     anchors.horizontalCenter: parent.horizontalCenter
                     anchors.bottom: parent.bottom
                     anchors.bottomMargin: 18

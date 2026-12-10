@@ -55,6 +55,20 @@ def profile(generation, sdk_version):
             'basis': 'Original iOS4.0/4.3 CF/statfs negative and positive standalone source controls; fresh SDK and eight-app qualification remains required',
             'source_control_result_sha256': 'a499e89ee2203e00005296430840f2f218e175942c50d4ec053e8f20bdd3c793',
         })
+    if generation in {'qt4', 'qt5'}:
+        # These APIs are already supplied by Core/Xml on Qt4/Qt5. The shared
+        # suite now executes the same bodies used for Qt6 Core5Compat.
+        # Keep the historical SKIPs and declare the new requirements here.
+        for name in ['core5compat/sax-reader-and-handlers',
+                     'core5compat/regexp-codec-linkedlist']:
+            if checks['qt-selftest'][name] != 'SKIP':
+                raise ValueError('Historical Core/Xml baseline changed: ' + name)
+            checks['qt-selftest'][name] = 'PASS'
+            changes.append({
+                'app': 'qt-selftest', 'check': name,
+                'from': 'SKIP', 'to': 'PASS',
+                'basis': 'Shared functional bodies enabled for original Core/Xml APIs; fresh client/runtime qualification remains required',
+            })
     provenance = {
         'baseline_file_sha256': hashlib.sha256(DATA.read_bytes()).hexdigest(),
         'historical_snapshot_sha256': data['snapshot_sha256'],

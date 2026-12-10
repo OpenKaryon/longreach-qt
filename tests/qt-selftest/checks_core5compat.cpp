@@ -1,23 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 OpenKaryon
 //
-// QtCore5Compat - the Qt 5 classes Qt 6 kept in a compatibility module rather
-// than dropping outright: the SAX reader family, QRegExp, QTextCodec and
-// QLinkedList.
-//
-// This kit builds the module into every Qt 6 SDK, so it is part of what it
-// ships and belongs under test. The checks elsewhere in the suite deliberately
-// use the modern replacements on Qt 6 (QRegularExpression, QStringConverter,
-// QXmlStreamReader) and report the Qt 5 spellings as SKIP; this file is the
-// other half of that story - it covers the compatibility classes as
-// themselves, and only where the module is actually present.
+// Shared checks for the original SAX, QRegExp, QTextCodec, QLinkedList and
+// QStringRef APIs. Qt4/Qt5 provide these through QtCore and QtXml; Qt6 moves
+// them into the optional Core5Compat module. Keep the same functional bodies
+// and named results on each generation where those APIs are available.
 #include "../common/smokecheck.h"
 
 #include <QBuffer>
 #include <QByteArray>
 #include <QString>
 
-#ifdef SMOKE_HAVE_CORE5COMPAT
+#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0) || defined(SMOKE_HAVE_CORE5COMPAT)
 #include <QLinkedList>
 #include <QRegExp>
 #include <QStringRef>
@@ -85,7 +79,7 @@ private:
 void checkCore5Compat(SmokeReporter &r)
 {
     r.check("core5compat/sax-reader-and-handlers", [&](QString &d) {
-#ifdef SMOKE_HAVE_CORE5COMPAT
+#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0) || defined(SMOKE_HAVE_CORE5COMPAT)
         SmokeSaxHandler handler;
         QXmlSimpleReader reader;
         // The handler interfaces are set separately even though one object
@@ -105,7 +99,7 @@ void checkCore5Compat(SmokeReporter &r)
 
         QXmlReader *readerBase = &reader;
 
-        QByteArray xml = QByteArrayLiteral(
+        QByteArray xml = QByteArray(
             "<root xmlns:p=\"urn:test\"><item id=\"7\">hello</item></root>");
         QBuffer buffer(&xml);
         buffer.open(QIODevice::ReadOnly);
@@ -128,7 +122,7 @@ void checkCore5Compat(SmokeReporter &r)
         if (namespaces.uri(QStringLiteral("p")) != QStringLiteral("urn:test"))
             misses << QStringLiteral("namespacesupport");
         if (!misses.isEmpty())
-            d = misses.join(QLatin1Char(','));
+            d = misses.join(QString::fromLatin1(","));
         return misses.isEmpty();
 #else
         r.skip(d, QStringLiteral("QtCore5Compat is not in this SDK"));
@@ -137,7 +131,7 @@ void checkCore5Compat(SmokeReporter &r)
     });
 
     r.check("core5compat/regexp-codec-linkedlist", [&](QString &d) {
-#ifdef SMOKE_HAVE_CORE5COMPAT
+#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0) || defined(SMOKE_HAVE_CORE5COMPAT)
         QRegExp rx(QStringLiteral("(\\w+)@(\\w+)"));
         const int matchedAt = rx.indexIn(QStringLiteral("a@b"));
 
@@ -159,12 +153,12 @@ void checkCore5Compat(SmokeReporter &r)
 
         QStringList misses;
         if (matchedAt != 0 || rx.cap(2) != QStringLiteral("b")) misses << QStringLiteral("regexp");
-        if (!codec || codec->name() != QByteArrayLiteral("UTF-8")) misses << QStringLiteral("codec");
+        if (!codec || codec->name() != QByteArray("UTF-8")) misses << QStringLiteral("codec");
         if (walked != 6) misses << QStringLiteral("linkedlist");
         if (linked.size() != 2) misses << QStringLiteral("mutableiterator");
         if (ref.toString() != QStringLiteral("smoke")) misses << QStringLiteral("stringref");
         if (!misses.isEmpty())
-            d = misses.join(QLatin1Char(','));
+            d = misses.join(QString::fromLatin1(","));
         return misses.isEmpty();
 #else
         r.skip(d, QStringLiteral("QtCore5Compat is not in this SDK"));

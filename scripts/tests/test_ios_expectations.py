@@ -48,10 +48,10 @@ class LegacyNativeExpectationTests(unittest.TestCase):
                         self.assertEqual(app['stdout_sha256'], witness['selftest_stdout_sha256'])
                 self.assertEqual(data['native_route_observations'][generation], witness['native_default_audio_routes'])
 
-    def test_new_inventory_preserves_routes_and_requires_storage(self):
+    def test_new_inventory_preserves_routes_and_requires_storage_and_core_xml(self):
         for generation, version, totals, routes in [
-                ('qt5', '4.0', [508, 0, 102], {'input': True, 'output': True}),
-                ('qt5', '4.3', [508, 0, 102], {'input': True, 'output': True}),
+                ('qt5', '4.0', [510, 0, 100], {'input': True, 'output': True}),
+                ('qt5', '4.3', [510, 0, 100], {'input': True, 'output': True}),
                 ('qt6', '5.0', [500, 0, 86], {'input': False, 'output': True})]:
             with self.subTest(generation=generation, version=version):
                 checks, provenance = expectations.profile(generation, version)
@@ -62,10 +62,15 @@ class LegacyNativeExpectationTests(unittest.TestCase):
                     self.assertEqual(checks['qt-selftest']['multimedia/audio%s-construct' % direction], 'PASS' if present else 'SKIP')
                 self.assertEqual(provenance['native_route_observations'], routes)
                 changes = provenance['inventory_changes']
-                self.assertEqual(len(changes), 1 if generation == 'qt5' else 0)
+                self.assertEqual(len(changes), 3 if generation == 'qt5' else 0)
                 if changes:
                     self.assertEqual({key: changes[0][key] for key in ['app', 'check', 'from', 'to']},
                                      {'app': 'qt-selftest', 'check': 'io/storageinfo', 'from': 'SKIP', 'to': 'PASS'})
+                    self.assertEqual({change['check'] for change in changes[1:]},
+                                     {'core5compat/sax-reader-and-handlers', 'core5compat/regexp-codec-linkedlist'})
+                    for change in changes[1:]:
+                        self.assertEqual((change['app'], change['from'], change['to']), ('qt-selftest', 'SKIP', 'PASS'))
+                        self.assertEqual(checks['qt-selftest'][change['check']], 'PASS')
 
     def test_all_other_named_outcomes_remain_the_original_contract(self):
         data = json.loads(expectations.DATA.read_text(encoding='utf-8'))
@@ -78,18 +83,21 @@ class LegacyNativeExpectationTests(unittest.TestCase):
             if generation == 'qt5':
                 self.assertEqual(original['qt-selftest'].pop('io/storageinfo'), 'SKIP')
                 self.assertEqual(current['qt-selftest'].pop('io/storageinfo'), 'PASS')
+                for name in ['core5compat/sax-reader-and-handlers', 'core5compat/regexp-codec-linkedlist']:
+                    self.assertEqual(original['qt-selftest'].pop(name), 'SKIP')
+                    self.assertEqual(current['qt-selftest'].pop(name), 'PASS')
             self.assertEqual(current, original)
 
     def test_qt4_tls_contract_keeps_original_witnesses_and_declares_every_delta(self):
         data = json.loads(expectations.DATA.read_text(encoding='utf-8'))
         for version in ['3.2', '4.3']:
             checks, provenance = expectations.profile('qt4', version)
-            self.assertEqual([sum(expectations.counts(app)[i] for app in checks.values()) for i in range(3)], [365,0,134])
+            self.assertEqual([sum(expectations.counts(app)[i] for app in checks.values()) for i in range(3)], [367,0,132])
             self.assertEqual(checks['qt-selftest']['network/ssl-value-types'], 'PASS')
             original = data['baselines']['qt4']
             self.assertEqual([sum(expectations.counts(app)[i] for app in original.values()) for i in range(3)], [359,0,135])
             self.assertIsNone(provenance['native_route_observations'])
-            self.assertEqual(len(provenance['inventory_changes']),8)
+            self.assertEqual(len(provenance['inventory_changes']),10)
             for change in provenance['inventory_changes']:
                 self.assertEqual(checks[change['app']].pop(change['check']),change['to'])
                 if change['from'] is not None:

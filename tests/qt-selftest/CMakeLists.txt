@@ -197,10 +197,9 @@ foreach(iot_module Mqtt Coap HttpServer)
     endif()
 endforeach()
 
-# QtCore5Compat holds the Qt 5 classes Qt 6 kept rather than dropped - the SAX
-# readers, QRegExp, QTextCodec, QLinkedList. This kit builds it into every
-# Qt 6 SDK, so it belongs under test; on Qt 5 those classes are in QtCore and
-# the module does not exist, which is what the guard reads.
+# Qt6 exposes the original SAX/regexp/codec/linked-list APIs through
+# Core5Compat. Qt4/Qt5 already link Core and Xml above and run the same bodies
+# using their original classes; this optional module flag applies to Qt6.
 smoke_have_qt_module(SMOKE_HAVE_CORE5COMPAT Core5Compat)
 if(SMOKE_HAVE_CORE5COMPAT)
     target_link_libraries(qt-selftest PRIVATE Qt${QT_VERSION_MAJOR}::Core5Compat)

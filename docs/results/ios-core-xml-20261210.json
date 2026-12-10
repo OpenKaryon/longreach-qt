@@ -1,0 +1,593 @@
+{
+  "schema_version": 1,
+  "scope": "Shared original Core/Xml API checks enabled on Qt4/Qt5; six fresh common8 API-only qualifications using retained SDKs.",
+  "source": {
+    "compiled_base": "1c3da05abdac7b14c6d672767ea21442f289ff74",
+    "changed_source_sha256": {
+      "tests/qt-selftest/checks_core5compat.cpp": "a69ed53f316a01528116671c9243dd1eaf0e0d73e2b04da3a9ce66c622629078",
+      "tests/qt-selftest/CMakeLists.txt": "dc038b54a7c5d1b9c289401c221206618744e14134da43271bb6b67db2e3f683",
+      "scripts/run/ios-legacy/expectations.py": "b67681615e06e53dbc8f561b582118674ea97129ea74926ffb75816917fbfe01",
+      "scripts/tests/test_ios_expectations.py": "fe92b3fd36b19913a0c1d5b5ca1ee97db44bffe8642708d041de923379c8485b"
+    },
+    "binding": "All declared compiled client-stage blobs witnessed against frozen Git index; old SDK producer IDs and records retained. Modern SDK recipe inputs also unchanged."
+  },
+  "checks": [
+    "core5compat/sax-reader-and-handlers",
+    "core5compat/regexp-codec-linkedlist"
+  ],
+  "change": "Version-aware guards reuse original bodies on Qt4/Qt5 Core/Xml. Qt6 retains its optional compatibility-module guard. Portable literal construction preserves names, data and assertions.",
+  "profiles": [
+    {
+      "profile": "Qt4/iOS3.2",
+      "Qt": "4.8.7",
+      "architecture": "i386",
+      "runtime": {
+        "version": "3.2",
+        "build": "7W367a"
+      },
+      "API_before": [
+        365,
+        0,
+        134
+      ],
+      "API_after": [
+        367,
+        0,
+        132
+      ],
+      "actual_named_changes": [
+        {
+          "app": "qt-selftest",
+          "name": "core5compat/regexp-codec-linkedlist",
+          "before": "SKIP",
+          "after": "PASS"
+        },
+        {
+          "app": "qt-selftest",
+          "name": "core5compat/sax-reader-and-handlers",
+          "before": "SKIP",
+          "after": "PASS"
+        }
+      ],
+      "applications": {
+        "qt-selftest": [
+          119,
+          0,
+          117
+        ],
+        "widgets-gallery": [
+          139,
+          0,
+          10
+        ],
+        "graphics-gallery": [
+          32,
+          0,
+          0
+        ],
+        "painting-lab": [
+          17,
+          0,
+          0
+        ],
+        "multimedia-lab": [
+          9,
+          0,
+          3
+        ],
+        "gl-heavy-gallery": [
+          13,
+          0,
+          1
+        ],
+        "quick-qml-gallery": [
+          32,
+          0,
+          0
+        ],
+        "network-gui": [
+          6,
+          0,
+          1
+        ]
+      },
+      "retained_SDK": {
+        "fingerprint": "d150cc059336522baabf73d5a1295db499d7f705fc220b0a4686f06f756dce3a",
+        "manifest_sha256": "09196509022289e474ace091605c5d12a7b95126a04da5571d3e25194c3f83d1",
+        "compiler_sha256": "ca68c261111925062126fb41e425c466fba2330eec015074b644d6a2d81f12cf",
+        "new_build": false
+      },
+      "client_build_record_sha256": "7f04d4ff78f6b6a3cb40270a73f8ad741a3b6d62f9594ce87953560008863c2b",
+      "executables_canonical_tree_sha256": "fac43e197ef34a61a1992247e50458af7b7366c6955809765228214cb3090294",
+      "reports_canonical_tree_sha256": "e912f834b54a978a69e8930de0e2618d4b2397330596cfb3421d7bb29516359b",
+      "installed_identity_receipt_sha256": "298ee2649f260417eabc5f5a5bf445b72aaa550100f2ae82836b15400050ba84",
+      "native_proof_sha256": "a7a5e06bb4a5c32282502a2969e470c8ff9a96a04867b8f43554e0c330e71617",
+      "native_archive_sha256": "81e0a02618b684d45525d5ff4adafa88e8976e9ec36f10d8e4e926cfca2ebbbf",
+      "source_witness_sha256": "c646b487a7ea751a14225503758ec5242e3d194b63870bddf48a01df7eaca406",
+      "source_witness_files": 251,
+      "source_witness_scope": "Fresh client-stage inputs; retained SDK producer identity recorded separately",
+      "main0_PID_and_natural_exit_verified": true,
+      "report_channel": "legacy application.stdout",
+      "decoded_application_PNGs": 9
+    },
+    {
+      "profile": "Qt4/iOS4.3",
+      "Qt": "4.8.7",
+      "architecture": "i386",
+      "runtime": {
+        "version": "4.3",
+        "build": "8F192"
+      },
+      "API_before": [
+        365,
+        0,
+        134
+      ],
+      "API_after": [
+        367,
+        0,
+        132
+      ],
+      "actual_named_changes": [
+        {
+          "app": "qt-selftest",
+          "name": "core5compat/regexp-codec-linkedlist",
+          "before": "SKIP",
+          "after": "PASS"
+        },
+        {
+          "app": "qt-selftest",
+          "name": "core5compat/sax-reader-and-handlers",
+          "before": "SKIP",
+          "after": "PASS"
+        }
+      ],
+      "applications": {
+        "qt-selftest": [
+          119,
+          0,
+          117
+        ],
+        "widgets-gallery": [
+          139,
+          0,
+          10
+        ],
+        "graphics-gallery": [
+          32,
+          0,
+          0
+        ],
+        "painting-lab": [
+          17,
+          0,
+          0
+        ],
+        "multimedia-lab": [
+          9,
+          0,
+          3
+        ],
+        "gl-heavy-gallery": [
+          13,
+          0,
+          1
+        ],
+        "quick-qml-gallery": [
+          32,
+          0,
+          0
+        ],
+        "network-gui": [
+          6,
+          0,
+          1
+        ]
+      },
+      "retained_SDK": {
+        "fingerprint": "d07611c51c5faef3fbfbdff01e3547f84b13ce1fe0e590216a1f93ea48028422",
+        "manifest_sha256": "d1bb27bb287063905828f88e6214f954d67a3ab62052aaa325e225587d2c7a47",
+        "compiler_sha256": "ca68c261111925062126fb41e425c466fba2330eec015074b644d6a2d81f12cf",
+        "new_build": false
+      },
+      "client_build_record_sha256": "989208fa689f6549bc8a168f1af68e92bfe5b83d46643d8c57e241263a73c81a",
+      "executables_canonical_tree_sha256": "80a8478834f9fee7c65841acf9705d73fdfcab1c81d6a2c18f33a2ceae7605cc",
+      "reports_canonical_tree_sha256": "bdf738d38f5061834ae6729a4dd3fd21d60203cdcb4b1bf1198f9a54c29c6c9f",
+      "installed_identity_receipt_sha256": "c2b51a5b887ee8566d1a50da9f482bd69a725ec6de438bf2fd49234b9ff7e287",
+      "native_proof_sha256": "b18d21845f818a95fed9e3acfd348f3eb9657263174635f7807c67be2949e425",
+      "native_archive_sha256": "3a4387ce6adc704120d7cebf177d1883e63f9b0d2b8e940c61b762c1af398d21",
+      "source_witness_sha256": "7a01847c171ad35e3b0ec8afcafeb51ec48b9ba1934725ff620eb46d30132ca0",
+      "source_witness_files": 251,
+      "source_witness_scope": "Fresh client-stage inputs; retained SDK producer identity recorded separately",
+      "main0_PID_and_natural_exit_verified": true,
+      "report_channel": "legacy application.stdout",
+      "decoded_application_PNGs": 9
+    },
+    {
+      "profile": "Qt5/iOS4.0",
+      "Qt": "5.15.19",
+      "architecture": "i386",
+      "runtime": {
+        "version": "4.0",
+        "build": "8A293"
+      },
+      "API_before": [
+        508,
+        0,
+        102
+      ],
+      "API_after": [
+        510,
+        0,
+        100
+      ],
+      "actual_named_changes": [
+        {
+          "app": "qt-selftest",
+          "name": "core5compat/regexp-codec-linkedlist",
+          "before": "SKIP",
+          "after": "PASS"
+        },
+        {
+          "app": "qt-selftest",
+          "name": "core5compat/sax-reader-and-handlers",
+          "before": "SKIP",
+          "after": "PASS"
+        }
+      ],
+      "applications": {
+        "qt-selftest": [
+          292,
+          0,
+          70
+        ],
+        "widgets-gallery": [
+          87,
+          0,
+          9
+        ],
+        "graphics-gallery": [
+          32,
+          0,
+          0
+        ],
+        "painting-lab": [
+          12,
+          0,
+          4
+        ],
+        "multimedia-lab": [
+          3,
+          0,
+          1
+        ],
+        "gl-heavy-gallery": [
+          53,
+          0,
+          6
+        ],
+        "quick-qml-gallery": [
+          24,
+          0,
+          10
+        ],
+        "network-gui": [
+          7,
+          0,
+          0
+        ]
+      },
+      "retained_SDK": {
+        "fingerprint": "dcc6c29a049130af5db1acba5fd74a7a0567ff43b7cf6a985fe82ffbcafd451c",
+        "manifest_sha256": "f70e81859bb1a2f0a947e1a7e64c59bc9f755525164041ae2b9dc32277300fc5",
+        "compiler_sha256": "ca68c261111925062126fb41e425c466fba2330eec015074b644d6a2d81f12cf",
+        "new_build": false
+      },
+      "client_build_record_sha256": "3713b3e41f0b5b5285fe29fc8486c332a96cff3c4a0923d99cd4dda956f3fb23",
+      "executables_canonical_tree_sha256": "ab42311000ffc89f08669f737151e54cf3ff5a87cd7ea7822e84d163d0c71bbd",
+      "reports_canonical_tree_sha256": "c847b09a206e94cfe446b37681ab96eee6d5d8d05f2524e15c87329cb2267902",
+      "installed_identity_receipt_sha256": "66cb9e2345882e476234c1349e23cadf13c8028e1175159767e22dc166d8e85b",
+      "native_proof_sha256": "6999a990e568170ec3368ce60926b0e57b8e33cddf8fc2620c163db70497b8ad",
+      "native_archive_sha256": "647d546757812c56c3034e81dee25f05f8b982f2681ff7f2509fe9b53d2ded24",
+      "source_witness_sha256": "fefd2bfbbc6afe0ea07472e2e0b96ceedca429f706baee185c12820301c69caa",
+      "source_witness_files": 251,
+      "source_witness_scope": "Fresh client-stage inputs; retained SDK producer identity recorded separately",
+      "main0_PID_and_natural_exit_verified": true,
+      "report_channel": "legacy application.stdout",
+      "decoded_application_PNGs": 5
+    },
+    {
+      "profile": "Qt5/iOS4.3",
+      "Qt": "5.15.19",
+      "architecture": "i386",
+      "runtime": {
+        "version": "4.3",
+        "build": "8F192"
+      },
+      "API_before": [
+        508,
+        0,
+        102
+      ],
+      "API_after": [
+        510,
+        0,
+        100
+      ],
+      "actual_named_changes": [
+        {
+          "app": "qt-selftest",
+          "name": "core5compat/regexp-codec-linkedlist",
+          "before": "SKIP",
+          "after": "PASS"
+        },
+        {
+          "app": "qt-selftest",
+          "name": "core5compat/sax-reader-and-handlers",
+          "before": "SKIP",
+          "after": "PASS"
+        }
+      ],
+      "applications": {
+        "qt-selftest": [
+          292,
+          0,
+          70
+        ],
+        "widgets-gallery": [
+          87,
+          0,
+          9
+        ],
+        "graphics-gallery": [
+          32,
+          0,
+          0
+        ],
+        "painting-lab": [
+          12,
+          0,
+          4
+        ],
+        "multimedia-lab": [
+          3,
+          0,
+          1
+        ],
+        "gl-heavy-gallery": [
+          53,
+          0,
+          6
+        ],
+        "quick-qml-gallery": [
+          24,
+          0,
+          10
+        ],
+        "network-gui": [
+          7,
+          0,
+          0
+        ]
+      },
+      "retained_SDK": {
+        "fingerprint": "80a139d40e7bbe7650d3b92d5318ea71979eb2d5a9943f3f2c978ded8a7f7378",
+        "manifest_sha256": "1a513a7369471dddb4311db531f50856ada2e0c079641800608022816f8796ab",
+        "compiler_sha256": "ca68c261111925062126fb41e425c466fba2330eec015074b644d6a2d81f12cf",
+        "new_build": false
+      },
+      "client_build_record_sha256": "d16f52da6a87be5e31720e680096879d0b913ae1753b3af1d793e8cc57289b46",
+      "executables_canonical_tree_sha256": "03f6ed7da120c8ea1edc3d634785baac401c5793ef021443a1709c3312b9614a",
+      "reports_canonical_tree_sha256": "0e43d9c99728ce56a97771908a72aff67dbc56f4cc398fff1ba7ff90a69bb065",
+      "installed_identity_receipt_sha256": "c1719ce88680b78f7f7089e184d712e48211159f722337577ee1f05eb5fcbe78",
+      "native_proof_sha256": "023a89dac14baed2008eb5a07f10baac0754f62d9a8e1d895f417e4b36ad6db4",
+      "native_archive_sha256": "a64996b4196d50315c9dd8426995e562049a4cc09e588c49ffd43ad9f54a53ec",
+      "source_witness_sha256": "efc098a38b1e62012004d3c0b65370367f89c5086f2d20a25dc13c4edfe95a15",
+      "source_witness_files": 251,
+      "source_witness_scope": "Fresh client-stage inputs; retained SDK producer identity recorded separately",
+      "main0_PID_and_natural_exit_verified": true,
+      "report_channel": "legacy application.stdout",
+      "decoded_application_PNGs": 5
+    },
+    {
+      "profile": "Qt5/iOS17.2",
+      "Qt": "5.15.19",
+      "architecture": "x86_64",
+      "runtime": {
+        "version": "17.2",
+        "build": "21C62"
+      },
+      "API_before": [
+        508,
+        0,
+        101
+      ],
+      "API_after": [
+        510,
+        0,
+        99
+      ],
+      "actual_named_changes": [
+        {
+          "app": "qt-selftest",
+          "name": "core5compat/regexp-codec-linkedlist",
+          "before": "SKIP",
+          "after": "PASS"
+        },
+        {
+          "app": "qt-selftest",
+          "name": "core5compat/sax-reader-and-handlers",
+          "before": "SKIP",
+          "after": "PASS"
+        }
+      ],
+      "applications": {
+        "qt-selftest": [
+          291,
+          0,
+          70
+        ],
+        "widgets-gallery": [
+          87,
+          0,
+          9
+        ],
+        "graphics-gallery": [
+          32,
+          0,
+          0
+        ],
+        "painting-lab": [
+          12,
+          0,
+          4
+        ],
+        "multimedia-lab": [
+          4,
+          0,
+          0
+        ],
+        "gl-heavy-gallery": [
+          53,
+          0,
+          6
+        ],
+        "quick-qml-gallery": [
+          24,
+          0,
+          10
+        ],
+        "network-gui": [
+          7,
+          0,
+          0
+        ]
+      },
+      "retained_SDK": {
+        "fingerprint": "89a482411898c66d20f3fe4f2a918f85701fed585945e8097789c7912b952964",
+        "manifest_sha256": "b9ff63b8ad8226b6b700658dd33fcee3f969cbbc18c12c8836c0bd4f34baeb87",
+        "compiler_sha256": "1f1178d451586c87b9f2e47c9a0a9db22245b945c9152431effa7a756d0f3294",
+        "new_build": false
+      },
+      "client_build_record_sha256": "7e08dc44162a5ddc34bac73ba79634940acb9839254b02eddc32763308a00364",
+      "executables_canonical_tree_sha256": "05d8a4521ec57d927ae0b66a40189c275196cb133e9e673ea7656cdf8d3c98d2",
+      "reports_canonical_tree_sha256": "b43bdb67d6ca4272b048e2e567f31a7d594ee617f3d2fc78f0bd4c56a81d384f",
+      "installed_identity_receipt_sha256": "284a3e80e2ca837746d2586135a94a1c48b058a28dd24615f24a0229348e1ede",
+      "native_proof_sha256": "e3b31c2dc0a0c6c4cb9e4fa3972e17ded86e3553b752ef9325ad7b99a6d0ed60",
+      "native_archive_sha256": "767c0fe582ae69a3c5c6faedc1bc893ec247b6c45525f6b828180f85f75b0bb3",
+      "source_witness_sha256": "9fc233ea87605a36d8b36a7246ac492561cee703e361948255ac0f251b2e87ca",
+      "source_witness_files": 275,
+      "source_witness_scope": "Unchanged SDK recipes plus fresh client inputs",
+      "main0_PID_and_natural_exit_verified": false,
+      "report_channel": "isolated selftest-results.txt",
+      "decoded_application_PNGs": 6
+    },
+    {
+      "profile": "Qt6/iOS17.2",
+      "Qt": "6.8.5",
+      "architecture": "x86_64",
+      "runtime": {
+        "version": "17.2",
+        "build": "21C62"
+      },
+      "API_before": [
+        500,
+        0,
+        85
+      ],
+      "API_after": [
+        500,
+        0,
+        85
+      ],
+      "actual_named_changes": [],
+      "applications": {
+        "qt-selftest": [
+          262,
+          0,
+          72
+        ],
+        "widgets-gallery": [
+          92,
+          0,
+          4
+        ],
+        "graphics-gallery": [
+          32,
+          0,
+          0
+        ],
+        "painting-lab": [
+          17,
+          0,
+          0
+        ],
+        "multimedia-lab": [
+          4,
+          0,
+          0
+        ],
+        "gl-heavy-gallery": [
+          55,
+          0,
+          4
+        ],
+        "quick-qml-gallery": [
+          31,
+          0,
+          5
+        ],
+        "network-gui": [
+          7,
+          0,
+          0
+        ]
+      },
+      "retained_SDK": {
+        "fingerprint": "1183d14506cc1a4a0fdfcda147e7b20c90c7b42d07096549d4762cf922e9145c",
+        "manifest_sha256": "7095a07e209f2d14b6095a1c399f8f3d62394b5426a7795c1b4366eb733fc52c",
+        "compiler_sha256": "977a35db1718b9663f6f709ccf5707ab4eb476fccff95e7964cc9d7193c10bbb",
+        "new_build": false
+      },
+      "client_build_record_sha256": "20924f7ed8cd9d891c701ece3ffe158b710612f8a653166a59d105eb21b7eb12",
+      "executables_canonical_tree_sha256": "af6380a962e9b8b26d7ebe633e35c6d8e929b206d3f88247eaa09e4a345260dc",
+      "reports_canonical_tree_sha256": "47c30ccaa1feb27be4a3ffaab864af4d0dc7bafa03d4ea544c8221a196f6f624",
+      "installed_identity_receipt_sha256": "37d7ea8734c4567165b5df5264126d614dfc29e5863a01c84a4b7d25220c38a5",
+      "native_proof_sha256": "f5ed9f76ae2edf3b7c0b58984ce8edc7e93beedc03e90efb47fb2ff28ff42246",
+      "native_archive_sha256": "1bed6e9c2ac0134c3cf1ae3c59a4025bc8b6479e686b62cc8faff77f03245572",
+      "source_witness_sha256": "60236f11ed014744447ebcddeac781c3641855bbf826625e32379d1f76960bd6",
+      "source_witness_files": 262,
+      "source_witness_scope": "Unchanged SDK recipes plus fresh client inputs",
+      "main0_PID_and_natural_exit_verified": false,
+      "report_channel": "isolated selftest-results.txt",
+      "decoded_application_PNGs": 7
+    }
+  ],
+  "fresh_clients": 48,
+  "actual_SKIP_to_PASS_occurrences": 10,
+  "decoded_application_PNGs": 41,
+  "retained_not_rerun": {
+    "profile": "Qt6/iOS5.0",
+    "SDK_fingerprint": "8a7d476a10472ed4fd9e74a7ff4d72fcc9a3e50955941c155751215eff23bdfb",
+    "API": [
+      500,
+      0,
+      86
+    ],
+    "prior_result": "ios-qt6-ios50-clean-20261207.json",
+    "scope": "Original producer retained; no new legacy Qt6 qualification in this group."
+  },
+  "verification": {
+    "positive_legacy_inventory_tests": 6,
+    "local_security_leak_SPDX_or_preflight_rejection_suites": "NOT_RUN; CI only",
+    "identities": "Exact names/counts/Qt identities and installed executable hashes; legacy original framework/SpringBoard hashes, main0, matching PID and natural disappearance.",
+    "raw_artifacts": "Full logs, SDK/app/native manifests, PNGs, source witnesses and archives stay local."
+  },
+  "limits": [
+    "No new SDK build; retained SDK source identities are not relabelled as current producers.",
+    "API-only: no new focused QML/GL/playback/ordinary UI/lifecycle qualification. Qt5 gray particle failure and modern audio blocker stay open.",
+    "Application PNG decoding is not native compositor or interactive UI qualification.",
+    "Legacy OS application exit status is unavailable; main/PID evidence is separate. Modern OS-exit qualification is not claimed.",
+    "No Android guest requalification, physical devices, audible output, signing or device installation; recorded coverage limits unchanged."
+  ]
+}

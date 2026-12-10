@@ -55,11 +55,11 @@ coverage and source binding. The latest iOS checkpoints are:
 
 | Profile | Eight-app API PASS/FAIL/SKIP | Separately qualified modes |
 | --- | --- | --- |
-| Qt4 / 3.2 and 4.3 | 365/0/134 each | [TLS 3.2](docs/results/ios-qt4-tls32-20261210.md), [TLS 4.3](docs/results/ios-qt4-tls43-20261210.md); API and captured GUI scenes |
-| Qt5 / 4.0 and 4.3 | 508/0/102 each | [QML 50/0/0, GL 4/0/0, WAV12/0/0 and volume information](docs/results/ios-qt5-storageinfo-20261210.md) |
+| Qt4 / 3.2 and 4.3 | 367/0/132 each | [Current Core/Xml API checks](docs/results/ios-core-xml-20261210.md); earlier [TLS 3.2](docs/results/ios-qt4-tls32-20261210.md), [TLS 4.3 and captured scenes](docs/results/ios-qt4-tls43-20261210.md) |
+| Qt5 / 4.0 and 4.3 | 510/0/100 each | [Current Core/Xml API checks](docs/results/ios-core-xml-20261210.md); earlier [QML 50/0/0, GL 4/0/0, WAV12/0/0 and volume information](docs/results/ios-qt5-storageinfo-20261210.md) |
 | Qt6 / 5.0 | 500/0/86 | [QML 50/0/0 and GL 4/0/0](docs/results/ios-qt6-ios50-clean-20261207.md); playback open |
-| Qt5 / 17.2 | 508/0/101 | [Fresh libc++21 SDK and all eight clients, API-only](docs/results/ios-modern-libcxx21-20261210.md) |
-| Qt6 / 17.2 | 500/0/85 | [Fresh libc++21 SDK and all eight clients, API-only](docs/results/ios-modern-libcxx21-20261210.md) |
+| Qt5 / 17.2 | 510/0/99 | [Current Core/Xml API-only regression](docs/results/ios-core-xml-20261210.md), retained [libc++21 SDK](docs/results/ios-modern-libcxx21-20261210.md) |
+| Qt6 / 17.2 | 500/0/85 | [Current Core/Xml API-only regression](docs/results/ios-core-xml-20261210.md), retained [libc++21 SDK](docs/results/ios-modern-libcxx21-20261210.md) |
 
 The modern runtime checkpoint passes all 25 shared C++ checks. It independently
 binds complete isolated reports, exact named outcomes and installed executable

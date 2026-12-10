@@ -18,6 +18,24 @@ an earlier or expired UTC date must have its clock corrected before testing.
 Do not bypass peer verification, ignore date errors, or reinterpret a failed
 handshake as a successful run. Record the guest time in new qualification evidence.
 
+## Qt4 certificate and hostname rejection
+
+The common Qt4 selftest runs only the positive, explicitly trusted loopback
+exchange. Its two rejection checks report named CI-only SKIP outcomes in the
+local lab. `scripts/tests/qt4-tls-security-host.py` builds the pinned Qt4.8.7
+QtCore/QtNetwork sources with the complete common patch stack and pinned static
+OpenSSL3.5.7. It then executes `qt4-tls-security.py` using that actual Qt4 qmake
+and backend. Trusted exchange, untrusted certificate and wrong hostname must
+each pass their own contract; the unchanged legacy certificate/key bytes are
+used directly. Qt5 is not a substitute for this backend regression.
+
+This is a genuine shared Qt4/OpenSSL backend test on the CI Linux host, not
+qualification of iOS SDKs, Simulator, system trust stores or physical devices.
+The workflow runs it on every push/PR. Do not build or execute it locally.
+Enabling TLS in a new Qt4 iOS SDK still requires separate native positive
+exchange, source/SDK/app/runtime binding and updated independent inventories;
+the two explicit CI-only SKIP outcomes must not become native PASS claims.
+
 ## Rotation
 
 Rotate the CA, leaf and server key together: the old CA private key was

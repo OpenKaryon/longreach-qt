@@ -4,6 +4,7 @@
 // Qt4 blocking TLS test. A separate server thread avoids Qt5-only signal APIs.
 #ifndef QT4_TLS_LOOPBACK_H
 #define QT4_TLS_LOOPBACK_H
+#include <cstdio>
 #include <QThread>
 #include <QMutex>
 #include <QMutexLocker>

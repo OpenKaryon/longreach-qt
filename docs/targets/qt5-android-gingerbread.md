@@ -319,3 +319,24 @@ request was accepted for enqueue; API15+ uses the provider `onStart` callback.
 Neither observes audio onset. Ready/Paused after stop/pause and a 250ms stable
 window do not prove that native audio work stopped or exclude arbitrarily late
 callbacks. Resume restarts the phrase; sample-position continuation is unqualified.
+
+## Reusing pinned host dependencies
+
+`-HostDependenciesImage` optionally reuses a host-only package image from the
+same existing `longreach-qt4-android-donut:llvm21` compiler. Qt5 requires git,
+Java17 and pkg-config; the shared Qt6 dependency image is also sufficient.
+To prepare a minimal Qt5 provider while the pinned archive is available:
+
+```powershell
+docker build --platform linux/amd64 --target host-dependencies `
+    -f docker/qt5/android/Dockerfile -t qt5-android-host-deps:llvm21 .
+./scripts/build/qt5-android.ps1 -Mode sdk -Abi x86 `
+    -HostDependenciesImage qt5-android-host-deps:llvm21 -NoCache
+```
+
+This mode records the immutable provider ID and checks compiler ancestry,
+actual compiler/resource bytes, APT configuration/pins and required package
+versions. It preserves a local content-specific input tag and uses the same
+provider for failed-build log export. `-NoCache` rebuilds the Android runtime,
+OpenSSL and Qt while keeping the matched compiler. New SDK provenance records
+the actual host inputs. Reuse does not qualify SDK libraries, APKs or a guest run.

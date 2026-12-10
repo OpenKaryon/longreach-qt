@@ -1,10 +1,16 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 OpenKaryon
 # Select a host-only cached dependency image without changing existing tags.
-function Resolve-Qt6AndroidHostDependencies {
+function Invoke-AndroidHostDependencyDocker {
+    param([string[]]$Arguments)
+    & docker @Arguments
+    if ($LASTEXITCODE -ne 0) { throw "docker exited with code $LASTEXITCODE" }
+}
+
+function Resolve-AndroidHostDependencies {
     param([Parameter(Mandatory)][string]$Reference,[Parameter(Mandatory)][string]$CompilerImage)
-    $compiler=(Invoke-Qt6AndroidTool docker @('image','inspect','--format','{{json .}}',$CompilerImage)) | ConvertFrom-Json
-    $provider=(Invoke-Qt6AndroidTool docker @('image','inspect','--format','{{json .}}',$Reference)) | ConvertFrom-Json
+    $compiler=(Invoke-AndroidHostDependencyDocker @('image','inspect','--format','{{json .}}',$CompilerImage)) | ConvertFrom-Json
+    $provider=(Invoke-AndroidHostDependencyDocker @('image','inspect','--format','{{json .}}',$Reference)) | ConvertFrom-Json
     if ($compiler.Os -ne 'linux' -or $compiler.Architecture -ne 'amd64' -or
             $compiler.Config.Labels.'org.openkaryon.longreach-qt.role' -ne 'android-llvm-tools' -or
             $compiler.Config.Labels.'org.openkaryon.longreach-qt.llvm' -ne '21.1.8') {
@@ -26,19 +32,19 @@ function Resolve-Qt6AndroidHostDependencies {
     }
     # Dockerfile FROM uses this local, content-specific name. Preserve it as a
     # replayable input; never retag the user's compiler/provider reference.
-    $buildReference='longreach-qt6-host-dependencies-input:sha256-'+$provider.Id.Substring(7)
-    $present=Invoke-Qt6AndroidTool docker @('image','ls','--quiet','--filter',"reference=$buildReference")
-    if (!$present) { Invoke-Qt6AndroidTool docker @('image','tag',$provider.Id,$buildReference) | Out-Null }
-    $actual=Invoke-Qt6AndroidTool docker @('image','inspect','--format','{{.Id}}',$buildReference)
+    $buildReference='longreach-android-host-dependencies-input:sha256-'+$provider.Id.Substring(7)
+    $present=Invoke-AndroidHostDependencyDocker @('image','ls','--quiet','--filter',"reference=$buildReference")
+    if (!$present) { Invoke-AndroidHostDependencyDocker @('image','tag',$provider.Id,$buildReference) | Out-Null }
+    $actual=Invoke-AndroidHostDependencyDocker @('image','inspect','--format','{{.Id}}',$buildReference)
     if ($actual -cne $provider.Id) { throw 'Content-specific dependency reference already names another image' }
     [pscustomobject]@{RequestedReference=$Reference;ImageId=$provider.Id;BuildReference=$buildReference;
         CompilerReference=$CompilerImage;CompilerImageId=$compiler.Id;RootFSLayers=$layers}
 }
 
-function Assert-Qt6AndroidHostDependencyBindings {
+function Assert-AndroidHostDependencyBindings {
     param([Parameter(Mandatory)]$Inputs)
     foreach($binding in @(@($Inputs.BuildReference,$Inputs.ImageId),@($Inputs.CompilerReference,$Inputs.CompilerImageId))) {
-        $actual=Invoke-Qt6AndroidTool docker @('image','inspect','--format','{{.Id}}',$binding[0])
+        $actual=Invoke-AndroidHostDependencyDocker @('image','inspect','--format','{{.Id}}',$binding[0])
         if ($actual -cne $binding[1]) { throw "Host image reference changed during SDK operation: $($binding[0])" }
     }
 }

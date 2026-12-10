@@ -15,6 +15,8 @@ PACKAGES = (
     'libxcb-render-util0', 'libxcb-shm0', 'libxcb-sync1', 'libxcb-xfixes0', 'libxcb-render0',
     'libxcb-shape0', 'libxcb-xkb1', 'libxcb-glx0', 'libx11-xcb1',
 )
+QT5_PACKAGES = PACKAGES[:3]
+PACKAGES_BY_QT = {5: QT5_PACKAGES, 6: PACKAGES}
 TOOLS = ('clang-21', 'clang++-21', 'ld.lld-21', 'llvm-ar-21', 'llvm-ranlib-21')
 
 
@@ -65,27 +67,27 @@ def baseline():
     return {'schema_version': 1, 'compiler': compiler(), 'apt_inputs': apt_inputs()}
 
 
-def packages():
-    text = output('dpkg-query', '-W', '-f=${binary:Package}\t${Version}\t${Status}\n', *PACKAGES)
+def packages(required_packages=PACKAGES):
+    text = output('dpkg-query', '-W', '-f=${binary:Package}\t${Version}\t${Status}\n', *required_packages)
     result = {}
     for line in text.splitlines():
         binary, version, status = line.split('\t')
         name = binary.split(':', 1)[0]
-        if name in result or name not in PACKAGES or status != 'install ok installed':
+        if name in result or name not in required_packages or status != 'install ok installed':
             raise ValueError('Required host package is not uniquely installed: ' + binary)
         result[name] = {'binary_package': binary, 'version': version}
-    if set(result) != set(PACKAGES): raise ValueError('Incomplete host dependency set')
+    if set(result) != set(required_packages): raise ValueError('Incomplete host dependency set')
     return result
 
 
-def verify(expected, current, installed, external_image_id):
+def verify(expected, current, installed, external_image_id, required_packages=PACKAGES):
     if expected.get('schema_version') != 1 or current['schema_version'] != 1:
         raise ValueError('Unknown compiler baseline format')
     if expected['compiler'] != current['compiler']:
         raise ValueError('Host dependency image changed the selected compiler/resources')
     if expected['apt_inputs'] != current['apt_inputs']:
         raise ValueError('Host dependency image changed compiler-base APT sources/configuration')
-    if set(installed) != set(PACKAGES): raise ValueError('Incomplete installed host dependency set')
+    if set(installed) != set(required_packages): raise ValueError('Incomplete installed host dependency set')
     if external_image_id:
         if not re.fullmatch(r'sha256:[0-9a-f]{64}', external_image_id):
             raise ValueError('External host dependencies require an immutable image ID')
@@ -93,7 +95,8 @@ def verify(expected, current, installed, external_image_id):
             raise ValueError('External host dependencies require a pinned Ubuntu snapshot')
     return {'schema_version': 1, 'scope': 'Host build dependencies, not an Android target SDK qualification',
             'external_image_id': external_image_id or None, 'compiler': current['compiler'],
-            'apt_inputs': current['apt_inputs'], 'installed_packages': installed}
+            'apt_inputs': current['apt_inputs'], 'installed_packages': installed,
+            'required_packages': list(required_packages)}
 
 
 def reject_target_tree():
@@ -110,13 +113,15 @@ def main():
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--baseline', type=Path)
     parser.add_argument('--external-image-id', default='')
+    parser.add_argument('--qt-major', type=int, choices=[5, 6], default=6)
     args = parser.parse_args()
     current = baseline()
     if args.mode == 'baseline': record = current
     else:
         if args.baseline is None: parser.error('record requires --baseline')
         reject_target_tree()
-        record = verify(json.loads(args.baseline.read_text()), current, packages(), args.external_image_id)
+        required = PACKAGES_BY_QT[args.qt_major]
+        record = verify(json.loads(args.baseline.read_text()), current, packages(required), args.external_image_id, required)
         java = output('java', '-version')
         if not re.search(r'(?:openjdk|java) version "17\.', java):
             raise ValueError('Host build requires Java 17')

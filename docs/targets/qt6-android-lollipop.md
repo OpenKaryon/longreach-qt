@@ -106,6 +106,8 @@ compiler's pinned snapshot. `-NoCache` still rebuilds the Android runtime,
 OpenSSL and Qt, without rebuilding that already matched compiler. Failure-log
 export uses the same provider. New `platform-input-provenance.json` records its
 identity, package versions, compiler/APT inputs and actual moc/qsb hashes.
+Qt5 uses the same host-dependency mechanism with git/Java17/pkg-config.
+Qt6 still requires its complete 20-package set, including the graphics libraries.
 Selecting a dependency image does not qualify a target SDK or any emulator run.
 
 The old implicit SDK → examples → APK chain is replaced by the explicit

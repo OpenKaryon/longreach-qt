@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[3]
-spec = importlib.util.spec_from_file_location('qt6_host_dependencies', ROOT / 'scripts/build/qt6-android/host-dependencies.py')
+spec = importlib.util.spec_from_file_location('qt6_host_dependencies', ROOT / 'scripts/build/android-api21/host-dependencies.py')
 host = importlib.util.module_from_spec(spec); spec.loader.exec_module(host)
 
 
@@ -47,7 +47,23 @@ class HostDependencies(unittest.TestCase):
         result = host.verify(original, copy.deepcopy(original), {name: {} for name in host.PACKAGES}, '')
         self.assertIsNone(result['external_image_id'])
 
+    def test_qt5_collects_and_binds_its_three_required_host_packages(self):
+        names = host.PACKAGES_BY_QT[5]
+        self.assertEqual(names, ('git', 'openjdk-17-jdk-headless', 'pkg-config'))
+        rows = '\n'.join(name + ':amd64\t1.0-fixture\tinstall ok installed' for name in names)
+        with patch.object(host, 'output', return_value=rows) as command:
+            installed = host.packages(names)
+        result = host.verify(baseline(), baseline(), installed, 'sha256:' + 'a' * 64, names)
+        self.assertEqual(result['required_packages'], list(names))
+        self.assertEqual(set(result['installed_packages']), set(names))
+        self.assertEqual(command.call_args.args[-3:], names)
+
     # Input rejection and credential-exclusion coverage is run in CI only.
+    def test_qt6_still_requires_its_full_graphics_host_dependency_set(self):
+        installed = {name: {} for name in host.PACKAGES_BY_QT[5]}
+        with self.assertRaisesRegex(ValueError, 'Incomplete installed host dependency set'):
+            host.verify(baseline(), baseline(), installed, 'sha256:' + 'a' * 64)
+
     def test_changed_compiler_resources_are_rejected(self):
         original = baseline(); current = copy.deepcopy(original)
         current['compiler']['resource_files']['lib/clang/21/include/stddef.h'] = 'f' * 64

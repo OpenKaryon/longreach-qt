@@ -5,12 +5,24 @@
 
 ARG ANDROID_ABI=armeabi-v7a
 ARG LLVM_TOOLS_IMAGE=longreach-qt4-android-donut:llvm21
-FROM ${LLVM_TOOLS_IMAGE} AS tools
-COPY scripts/build/android-api21/generic-atomics.sh /repo/scripts/build/android-api21/
+ARG HOST_DEPENDENCIES_IMAGE=host-dependencies
+FROM ${LLVM_TOOLS_IMAGE} AS compiler-base
+COPY scripts/build/android-api21/host-dependencies.py /repo/scripts/build/android-api21/
+RUN --network=none python3 /repo/scripts/build/android-api21/host-dependencies.py baseline \
+    --output /opt/longreach-host-base.json
+
+FROM compiler-base AS host-dependencies
 RUN apt-get update \
     && apt-get install -y --no-install-recommends git openjdk-17-jdk-headless pkg-config \
     && rm -rf /var/lib/apt/lists/*
-RUN clang-21 --version | grep -E 'clang version 21\.1\.8([[:space:]]|$)'
+FROM ${HOST_DEPENDENCIES_IMAGE} AS tools
+ARG HOST_DEPENDENCIES_IMAGE_ID
+COPY scripts/build/android-api21/generic-atomics.sh /repo/scripts/build/android-api21/
+COPY scripts/build/android-api21/host-dependencies.py /repo/scripts/build/android-api21/
+COPY --from=compiler-base /opt/longreach-host-base.json /opt/longreach-host-base.json
+RUN --network=none python3 /repo/scripts/build/android-api21/host-dependencies.py record --qt-major 5 \
+    --baseline /opt/longreach-host-base.json --external-image-id "${HOST_DEPENDENCIES_IMAGE_ID}" \
+    --output /opt/longreach-host-dependencies.json
 ENV JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
 
 FROM tools AS api10-runtime
@@ -123,7 +135,8 @@ COPY scripts/tests/android/qt5-android-condition-clock.py \
      scripts/tests/android/qt5-android-futex.py \
      scripts/tests/android/test-qt5-api10-x86-compat.sh \
      scripts/tests/android/qt5-api10-x86-wait4.c /repo/scripts/tests/android/
-COPY scripts/build/android-api21/sdk-reports.py /repo/scripts/build/android-api21/
+COPY scripts/build/android-api21/sdk-reports.py \
+     scripts/build/android-api21/attach-host-provenance.py /repo/scripts/build/android-api21/
 COPY scripts/build/android-api21/check-api10-api21-symbols.py /repo/scripts/build/android-api21/
 COPY scripts/build/qt5-android/finish-sdk.sh /repo/scripts/build/qt5-android/
 COPY scripts/build/qt6-android/validate-api21-elf.py \

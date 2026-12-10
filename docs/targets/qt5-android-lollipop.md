@@ -42,6 +42,8 @@ and producer reports, compiles all eight common applications in C++23 and stages
 their dependencies. The additional extended selftest APK uses the same sources.
 A missing/incompatible image produces an error; it does not trigger an SDK build.
 `-SdkOnly` remains an alias for `-Mode sdk`.
+The optional [pinned host dependency reuse](qt5-android-gingerbread.md#reusing-pinned-host-dependencies)
+also applies to these API21 ABIs through `-HostDependenciesImage`.
 
 `package` checks all nine deployments before replacing APKs and uses only saved
 SDK/runtime files and host Android/Java tools. `test` never compiles/packages;

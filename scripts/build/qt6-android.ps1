@@ -52,8 +52,8 @@ switch ($Mode) {
         $hostDependencies=$null
         $dependencyBuildArgs=@()
         if ($HostDependenciesImage) {
-            . "$repo/scripts/build/qt6-android/host-dependencies.ps1"
-            $hostDependencies=Resolve-Qt6AndroidHostDependencies -Reference $HostDependenciesImage -CompilerImage $tools
+            . "$repo/scripts/build/android-api21/host-dependencies.ps1"
+            $hostDependencies=Resolve-AndroidHostDependencies -Reference $HostDependenciesImage -CompilerImage $tools
             $dependencyBuildArgs=@('--build-arg',"HOST_DEPENDENCIES_IMAGE=$($hostDependencies.BuildReference)",
                 '--build-arg',"HOST_DEPENDENCIES_IMAGE_ID=$($hostDependencies.ImageId)")
         }
@@ -69,7 +69,7 @@ switch ($Mode) {
         if ($hostDependencies) {
             $output=(New-Item -ItemType Directory -Force $OutputDirectory).FullName
             $hostDependencies | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath "$output/host-dependencies-$logAttempt.json"
-            Assert-Qt6AndroidHostDependencyBindings $hostDependencies
+            Assert-AndroidHostDependencyBindings $hostDependencies
         }
         try {
             Invoke-Qt6AndroidTool docker (@('build') + $buildFlags + $dependencyBuildArgs + @('--platform','linux/amd64','--progress','plain',
@@ -78,7 +78,7 @@ switch ($Mode) {
                 '--build-arg',"QT_HOST_IMAGE=$HostImage",'--build-arg',"ANDROID_ABI=$Abi",
                 '--build-arg',"LLVM_TOOLS_IMAGE=$tools",
                 '--target','sdk','--tag',$SdkImage,$repo))
-            if ($hostDependencies) { Assert-Qt6AndroidHostDependencyBindings $hostDependencies }
+            if ($hostDependencies) { Assert-AndroidHostDependencyBindings $hostDependencies }
         } catch {
             $sdkBuildError=$_
             try {
@@ -99,7 +99,7 @@ switch ($Mode) {
                             $builderFlags+=@($buildFlags[$i],$buildFlags[++$i])
                         } elseif ($buildFlags[$i].StartsWith('--builder=')) { $builderFlags+=$buildFlags[$i] }
                     }
-                    if ($hostDependencies) { Assert-Qt6AndroidHostDependencyBindings $hostDependencies }
+                    if ($hostDependencies) { Assert-AndroidHostDependencyBindings $hostDependencies }
                     Invoke-Qt6AndroidTool docker (@('build') + $builderFlags + $dependencyBuildArgs + @('--platform','linux/amd64','--progress','plain',
                         '--file',"$repo/docker/qt6/android/Dockerfile",'--secret',"id=longreach-jobs,src=$jobsFile",
                         '--build-arg',"QT_HOST_IMAGE=$HostImage",'--build-arg',"ANDROID_ABI=$Abi",

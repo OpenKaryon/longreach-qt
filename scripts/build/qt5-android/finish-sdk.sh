@@ -29,6 +29,11 @@ else
         --openssl-rand-source /tmp/openssl-build/providers/implementations/rands/seeding/rand_unix.c \
         --report "$report/sdk-api21-forward-symbols.json"
 fi
+host_report=runtime-input-provenance.json
+if [[ "$api" == 21 ]]; then host_report=platform-input-provenance.json; fi
+python3 /repo/scripts/build/android-api21/attach-host-provenance.py "$report/$host_report" \
+    --dependencies /opt/longreach-host-dependencies.json \
+    --dependency-recipe /repo/scripts/build/android-api21/host-dependencies.py
 llvm-readobj-21 --file-header --dynamic-table /opt/longreach-android/lib/libc++_shared.so > "$report/runtime-elf.txt"
 source /repo/scripts/build/android-api21/generic-atomics.sh
 check_android_generic_atomic_exports /opt/longreach-android/lib/libc++_shared.so "$report/runtime-atomic-exports.txt"

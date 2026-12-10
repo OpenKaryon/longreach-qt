@@ -19,7 +19,7 @@ python3 /repo/scripts/build/qt6-android/validate-api21-elf.py "$prefix" --abi "$
 ANDROID_ABI="$abi" python3 /repo/scripts/build/qt6-android/input-provenance.py
 python3 /repo/scripts/build/android-api21/attach-host-provenance.py /out/platform-input-provenance.json \
     --dependencies /opt/longreach-host-dependencies.json \
-    --dependency-recipe /repo/scripts/build/qt6-android/host-dependencies.py \
+    --dependency-recipe /repo/scripts/build/android-api21/host-dependencies.py \
     --qt-host-root /opt/qt6-host-llvm21
 cp /out/platform-input-provenance.json "$report/"
 "$prefix/bin/qmake" -query > "$report/sdk-qmake-query.txt"

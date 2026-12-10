@@ -1,0 +1,231 @@
+{
+  "schema_version": 1,
+  "record_id": "android-qt6-api21-x86-20261210",
+  "verification_UTC": "2026-12-10T04:10:20.900849+00:00",
+  "scope": "Fresh Qt6/API21/x86 target SDK, eight rebuilt common apps/APKs, complete11-case native run and separate32-bit TTS boundary-v2 diagnostic",
+  "profile": {
+    "Qt": "6.8.5",
+    "LLVM": "21.1.8",
+    "Android": "5.0.2",
+    "API": 21,
+    "ABI": "x86",
+    "renderer": "swiftshader_indirect"
+  },
+  "producers": {
+    "SDK_source": "f55c5bd2a58e22ebc3812f4aff29041e8eb90f95",
+    "clients_and_runner_source": "23f1b9b4c75f8a97cca94ec42369f116b8d3b335",
+    "client_generation": "94eddc746a184a659ac103ceb7f1aa4e",
+    "SDK_source_CI": {
+      "run_id": 48439198406,
+      "conclusion": "success"
+    },
+    "client_and_runner_CI": {
+      "run_id": 48467202390,
+      "conclusion": "success"
+    },
+    "apk_manifest_sha256": "a273efa390c30e2d0f1cea0e6e753255a6efc3207226cdadacef52ad546082fd",
+    "examples_manifest_sha256": "d0e622f9466b5fd734405420ad08e5dbd69f5f41da19417c1d91d14d9c10a467"
+  },
+  "SDK": {
+    "image_id": "sha256:ea471fce70807a43d0884e44a7614597cfaf9745ea8c3443c0e107fed25e43a6",
+    "target_runtime_TLS_Qt_no_cache": true,
+    "compiler_image_id": "sha256:651381709a90c1c93c49a70aaae10d867c3e345a2eae8948cd9770f7dbb8cc93",
+    "retained_host_dependency_image_id": "sha256:e7eb5d037588d130c6e9907a25a24c5f3c74a9c6461186a3a1bcfd2c1ed971a9",
+    "retained_Qt_host_image_id": "sha256:ba9b36bbb5a3225cdf9db2e56a631c0be72f898ecab7fc3a2aa499cab05b7788",
+    "source_files_verified": 293,
+    "selected_patch_hashes_verified": 46,
+    "exported_reports_verified": 21,
+    "inventory_sha256": "a2cd3044654aef720217f0a37ca065de5aa240671f9863a85e7c6c3c374f77a7",
+    "patch_state_sha256": "fe72d96cf56b671b3cec81cbf1425635bcf11664e51469fc3ebcec30f7d24eba",
+    "target_libcxx_sha256": "55b698495207f7f3bd6e766296dab61ca3d82af84bb0f502b2ab222fa84e01d9",
+    "Qt_native_build_log_bytes": 8569832,
+    "Qt_native_build_log_sha256": "e64b49c3e0642fec236c6f8cde483ed0a6c4ec14cfa2802aa7f59b4c332e0c78",
+    "pinned_host_packages": 20,
+    "Ubuntu_snapshots": [
+      "20261019T000000Z"
+    ],
+    "target_SDK_build_exit": 0,
+    "eight_clients_build_exit": 0,
+    "eight_APKs_package_exit": 0,
+    "scope": "Target rebuilt cleanly; existing immutable host-only dependencies and Qt host tools were explicitly reused. No fresh online APT acquisition claim."
+  },
+  "native": {
+    "run": "full11-current04",
+    "all11_passed": true,
+    "API8_counts": [
+      543,
+      0,
+      53
+    ],
+    "cases": [
+      {
+        "name": "strict-cxx23",
+        "counts": [
+          25,
+          0,
+          0
+        ],
+        "stdout_sha256": "3d3e556791dce676d193e78f7df26725d6600ddb722ddcd5c8c5d27ad0a8eb14",
+        "natural_process_exit_proof_sha256": "7d2edfc8fff0cd3c3052cef40aa5df0dcd2b8d978ac3f487da39bc8106b17249"
+      },
+      {
+        "name": "qt-selftest",
+        "counts": [
+          298,
+          0,
+          43
+        ],
+        "stdout_sha256": "70dca64f7261489cdc44d30ba581c9f5ddd62c948c7d47493f7cac14b914cc44",
+        "natural_process_exit_proof_sha256": "26d2100210f2944c1488c99661ca57db3d3efbc6287c47d681f2803f0e08bd7e"
+      },
+      {
+        "name": "widgets-gallery",
+        "counts": [
+          92,
+          0,
+          4
+        ],
+        "stdout_sha256": "22ed34e126365ff20d2e392dcdfc122dea78d3df24275931eded6909b5a8a3fa",
+        "natural_process_exit_proof_sha256": "03a15b11d12da98b1e2521db2d7e34f0975d284f87c02bc8fd11e20a9413eb2d"
+      },
+      {
+        "name": "graphics-gallery",
+        "counts": [
+          32,
+          0,
+          0
+        ],
+        "stdout_sha256": "27cb5565e8ac6764d19b04bf636f1eab0750a6bae0e6fb0b15b2c9028f953224",
+        "natural_process_exit_proof_sha256": "e72412d0b8bf8a0925ae1dc729a7e3ac23510cb1d9a7b51947ea5a211674cd61"
+      },
+      {
+        "name": "painting-lab",
+        "counts": [
+          17,
+          0,
+          0
+        ],
+        "stdout_sha256": "58dc153204dbf0286efb6fa3c4d5bee492cf44aeaa091cd298386d86a8073d41",
+        "natural_process_exit_proof_sha256": "bd0f0a4713f810a31a67ea329dbe8761c241fb8cd03c1cad6d5a1ee30100687f"
+      },
+      {
+        "name": "multimedia-lab",
+        "counts": [
+          4,
+          0,
+          0
+        ],
+        "stdout_sha256": "cfbc33430041dc796213d6b4e7db44042eecf509be8f52d1cb227622e69bae9b",
+        "natural_process_exit_proof_sha256": "6f4bb7d754cac75c93773991eb37bdb9e9f91d1dffdee72e16e4c2435f6a95cf"
+      },
+      {
+        "name": "gl-heavy-gallery",
+        "counts": [
+          58,
+          0,
+          1
+        ],
+        "stdout_sha256": "ac0ce6a570ba306890c64ae8b1e247a6bfc66157283069b10b8a914973f0f565",
+        "natural_process_exit_proof_sha256": "10d6b54ea9f315ae9b31b396b8c4b5e0e95d5f4a73961d31644e0a1517cb5f55"
+      },
+      {
+        "name": "quick-qml-gallery",
+        "counts": [
+          35,
+          0,
+          5
+        ],
+        "stdout_sha256": "a4a19085e3dd6cc2f945920ae97758007203481f8cd7052c13296a1eb1e62ecc",
+        "natural_process_exit_proof_sha256": "a8db5ede22d81513e3e6fddd631e966d2b8b8435003d91c4d633d6de4125f8b1"
+      },
+      {
+        "name": "network-gui",
+        "counts": [
+          7,
+          0,
+          0
+        ],
+        "stdout_sha256": "5dd612fb40eac2e161b532e5a3cbe37d39ae52d414f5d4dcb38e0222e72a98cf",
+        "natural_process_exit_proof_sha256": "28429064048ec9d55d6cccec6b4b382187c8071d3b7aa0ca78ec6d7f8640e794"
+      },
+      {
+        "name": "widgets-gui",
+        "counts": [
+          17,
+          0,
+          0
+        ],
+        "stdout_sha256": "3c39cf36e0e13e9c22bb4ba1f424b6486e7c199b0b63dbbfae94e8ab9e131bc9",
+        "natural_process_exit_proof_sha256": "3d67ee605ddbcf98416a4def7818e6ab402cea9b49b4806c6d0765cdcb784cbe"
+      },
+      {
+        "name": "qml-gui",
+        "counts": [
+          50,
+          0,
+          0
+        ],
+        "stdout_sha256": "46f9e2f3f63fab98354f703c0fceff771ace6d1a61362a11343837939c0cb568",
+        "natural_process_exit_proof_sha256": "216d39e18ceed932e9e5212179bb4c7cdf6290e8dc42c7399a26e9202880d3a5"
+      }
+    ],
+    "report_sha256": "6ecade635e1cf1075b745d468081ccf0594e14b71a5400a05b3016a7cb0b629a",
+    "all_native_results_zero": true,
+    "all_app_process_exits_confirmed": true,
+    "all_owned_host_process_trees_exited": true,
+    "main_log_capacity_bytes": 16777216,
+    "main_log_capacity_receipt_sha256": "e14b8e6a59145aa0389e50596111f7a640ddfd0dd2599a789e3f11b7e207d878",
+    "particle_pixels": 189,
+    "particle_threshold_unchanged": 3,
+    "PNGs_decoded": 23,
+    "selected_static_captures_visually_reviewed": 4,
+    "PNG_verification_sha256": "6036b77a7842aa77cc0d8c0cc111faa901a499d70bce13ef55c0889d0bf82a3b"
+  },
+  "TTS": {
+    "run": "tts-boundary-v2-04",
+    "counts": [
+      8,
+      0,
+      0
+    ],
+    "qualification": false,
+    "input_boundary_contract": {
+      "contract": 2,
+      "input_limit": 4000,
+      "input_lengths": [
+        4000,
+        4001
+      ]
+    },
+    "explicit_input_recovery_completion": true,
+    "native_result_zero_and_process_exit_confirmed": true,
+    "report_sha256": "d0300f6ca9a77f49daf3f93fdaf82cbc3d2a15a70063dad949497d6dc0bfab39",
+    "stdout_sha256": "d060f3c9b1c8bbbecf1091261effb5e64a289953fe28b98982963bdad5401543",
+    "audible_output_qualified": false,
+    "arbitrarily_late_callbacks_qualified": false
+  },
+  "preserved_failures": [
+    {
+      "run": "full11-current01",
+      "reason": "Last QML marker evicted; partial disk recovery is not qualification"
+    },
+    {
+      "run": "tts-boundary-v2-01",
+      "reason": "Native8/0/0 but strict protocol failed on the old Qt6 Error label"
+    },
+    {
+      "run": "full11-current02",
+      "reason": "QML49/1/0, particle pixels0"
+    },
+    {
+      "run": "full11-current03",
+      "reason": "QML49/1/0, particle field empty"
+    }
+  ],
+  "limits": [
+    "No physical device, audible output, physical GPU, full lifecycle, IME/touch/rotation or permission-flow qualification",
+    "Other11 Android profiles and iOS regressions are separate; unqualified 64-bit Pico/audio/TTS and other unqualified cases remain excluded",
+    "Dense compact Widgets tab captions truncate with scroll arrows; static captures do not close interactive UI work",
+    "Raw logs, SDKs, manifests, disks and PNGs stay local. Historical failures and original producer IDs are preserved"
+  ]
+}

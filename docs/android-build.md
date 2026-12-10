@@ -31,6 +31,10 @@ Use these architecture names in make and build-all. ABI spellings belong
 to the existing PowerShell `-Abi` parameter; they do not create make aliases.
 The registry is `scripts/build/android_targets.py`.
 
+The [Qt6/API21/x86 native checkpoint](results/android-qt6-api21-x86-20261210.md)
+binds a fresh target SDK and eight rebuilt common apps to a complete11-case
+run and a separate TTS boundary-v2 diagnostic. Other profiles remain separate.
+
 ```sh
 make qt4-android-arm64                  # SDK only
 make qt4-android-arm64-examples         # applications and ready APKs

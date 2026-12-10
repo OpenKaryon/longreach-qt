@@ -174,6 +174,7 @@ try {
         if ($value -ne $expected[$property]) { throw "Unexpected $property=$value" }
     }
     Invoke-Adb @('shell','getprop') | Set-Content -LiteralPath "$run/guest-properties.txt"
+    Initialize-AndroidApi21MainLog -RunDirectory $run
     if ($ActivityManagerAbi -eq 'x86') {
         Invoke-Adb @('pull','/system/bin/app_process32',"$run/activity-manager-helper.elf") | Set-Content "$run/activity-manager-helper-pull.log"
         $helper=[IO.File]::ReadAllBytes("$run/activity-manager-helper.elf")
@@ -236,7 +237,21 @@ try {
             if ($nativeResult -match '^\s*[0-9]+\s*$') { $complete = $true; break }
             if ($attempt % 5 -eq 0) {
                 $pendingRaw = @(Invoke-Adb @('logcat','-d','-v','brief'))
-                $pendingLog = @(Get-AndroidApi21CaseLog -RawLog $pendingRaw -Marker $logMarker)
+                try {
+                    $pendingLog = @(Get-AndroidApi21CaseLog -RawLog $pendingRaw -Marker $logMarker)
+                } catch {
+                    $pendingError=$_
+                    $pendingRaw | Set-Content -LiteralPath "$destination/logcat-pending-failure-raw.log"
+                    # Preserve existing app files before owned guest cleanup.
+                    # Never synthesize a completion or accept a missing marker.
+                    try {
+                        Invoke-AndroidApi21Adb -Adb $adb -Serial $serial -Parameters @('pull',"/data/data/$package/files","$destination/files") `
+                            -AllowNonzero -TimeoutMilliseconds 15000 | Set-Content -LiteralPath "$destination/failure-pull.log"
+                    } catch {
+                        $_ | Out-String | Set-Content -LiteralPath "$destination/failure-pull.log"
+                    }
+                    throw $pendingError
+                }
                 $lifecycle=Get-AndroidApplicationLifecycle $pendingLog $package
                 if ($lifecycle) {
                     $applicationPid=$lifecycle.process_id

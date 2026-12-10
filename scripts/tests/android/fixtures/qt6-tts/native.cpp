@@ -135,6 +135,8 @@ public:
         } \
     } NAME;
 
+// STATE_NAME_IMPLEMENTATION
+
 // ENGINE_IMPLEMENTATION
 
 static void require(bool condition, const char *s) { if (!condition) throw std::runtime_error(s); }
@@ -162,6 +164,12 @@ int main(int argc, char **argv) {
     QCoreApplication app(argc, argv);
     g_qtSpeechClass = reinterpret_cast<jclass>(1);
     try {
+        require(stateName(QTextToSpeech::Ready) == QStringLiteral("Ready"), "common Ready label");
+        require(stateName(QTextToSpeech::Speaking) == QStringLiteral("Speaking"), "common Speaking label");
+        require(stateName(QTextToSpeech::Paused) == QStringLiteral("Paused"), "common Paused label");
+        require(stateName(QTextToSpeech::Error) == QStringLiteral("Error"), "common Error label disagrees with input-boundary protocol");
+        require(stateName(QTextToSpeech::Synthesizing) == QStringLiteral("Synthesizing"), "common Synthesizing label");
+        pass("common-observer-canonical-state-labels");
         auto *e = engine(); const auto id = e->m_id;
         require(e->states.size() == 1 && e->threadOK, "init owner delivery");
         e->say(""); require(lastToken == -1, "empty dispatch");

@@ -172,6 +172,10 @@ function Invoke-AndroidApi21Adb {
     }
     if ($Parameters[0] -eq 'uninstall') { return 'Success' }
     if ($Parameters[0] -in @('start-server','reconnect')) { return }
+    if ($Parameters[0] -eq 'logcat' -and $Parameters -ccontains '-G') { return }
+    if ($Parameters[0] -eq 'logcat' -and $Parameters -ccontains '-g') {
+        return 'main: ring buffer is 16Mb (0b consumed), max entry is 5120b, max payload is 4076b'
+    }
     if ($Parameters[0] -eq 'logcat') { return @(Get-FixtureExitLog | Select-Object -First 2) }
     if ($Parameters[0] -eq 'pull') {
         if ($Parameters[1] -eq '/system/bin/app_process32') {

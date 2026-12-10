@@ -105,6 +105,7 @@ def main():
     if len(actual) != 8 or actual != expected:
         raise RuntimeError(f'Java/C++ callback descriptor mismatch: {actual} != {expected}')
     native_executed = False
+    observer_sha256 = None
     if args.qmake:
         native = output / 'native'
         native.mkdir()
@@ -118,7 +119,15 @@ def main():
         fixture = (fixtures / 'native.cpp').read_text()
         if fixture.count('// ENGINE_IMPLEMENTATION') != 1:
             raise RuntimeError('Native fixture marker changed')
-        (native / 'native.cpp').write_text(fixture.replace('// ENGINE_IMPLEMENTATION', implementation))
+        observer = (root / 'tests/multimedia-lab/speech_tab.cpp').read_text()
+        mapping_start = observer.index('QString stateName(QTextToSpeech::State state)')
+        mapping_end = observer.index('\nbool backendFailed(', mapping_start)
+        mapping = observer[mapping_start:mapping_end]
+        if fixture.count('// STATE_NAME_IMPLEMENTATION') != 1:
+            raise RuntimeError('Common speech state observer fixture marker changed')
+        observer_sha256 = hashlib.sha256((root / 'tests/multimedia-lab/speech_tab.cpp').read_bytes()).hexdigest()
+        (native / 'native.cpp').write_text(fixture.replace('// ENGINE_IMPLEMENTATION', implementation)
+                                        .replace('// STATE_NAME_IMPLEMENTATION', mapping))
         (native / 'test.pro').write_text('QT = core\nCONFIG += console c++17\nCONFIG -= app_bundle\n'
                                         'TARGET = tts-contract\nSOURCES += native.cpp\n')
         run([args.qmake, 'test.pro'], native, output / 'qmake.log')
@@ -129,6 +138,7 @@ def main():
         'scope': 'host Qt6 TTS adapter contracts', 'android_guest_qualified': False,
         'android_tts_engine_executed': False, 'audible_speech_qualified': False,
         'actual_java_adapter_executed': True, 'actual_cpp_state_methods_executed': native_executed,
+        'actual_common_state_mapper_executed': native_executed, 'common_observer_source_sha256': observer_sha256,
         'native_substitutes': 'Android/JNI calls, audio format, speech base; tracked registry access around real Q_GLOBAL_STATIC and Qt6 Core with --qmake',
         'native_descriptors': actual, 'patches': patch_hashes,
         'prepared_sources': {str(p.relative_to(prepared)): hashlib.sha256(p.read_bytes()).hexdigest()

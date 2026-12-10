@@ -36,7 +36,7 @@ QString stateName(QTextToSpeech::State state)
 #if QT_VERSION_MAJOR < 6
     case QTextToSpeech::BackendError: return QStringLiteral("Backend error");
 #else
-    case QTextToSpeech::Error: return QStringLiteral("Backend error");
+    case QTextToSpeech::Error: return QStringLiteral("Error");
     case QTextToSpeech::Synthesizing: return QStringLiteral("Synthesizing");
 #endif
     }

@@ -1,0 +1,214 @@
+{
+  "schema_version": 1,
+  "scope": "Existing Qt4 static ICO handler imported/linked into the same eight common clients; fresh API-only Simulator3.2/4.3 qualifications.",
+  "source": {
+    "compiled_base": "d9fced3af10dedf88de96b520c8775730a671a45",
+    "changed_source_sha256": {
+      "scripts/build/ios-qt4/build-apps.py": "ff7f3a22894d1d2e68d7ed6c02424bc7fa53f27447c0c498dc0fc926d6d15273",
+      "scripts/run/ios-legacy/expectations.py": "066ae24045ace278d6fcbb3140edfce90a55cbd8a111db67669da3a3d59cc98d",
+      "scripts/tests/test_ios_expectations.py": "e1ef1a46a09c840d3df10b27d419ac4c2fbfa71bcedef0a80008885fb8d1f28e"
+    }
+  },
+  "change": "Q_IMPORT_PLUGIN(qico) and libqico.a link closure. Unchanged common32x24 in-memory image/ico encode/decode/size check; no new OS-specific example or weakened assertion.",
+  "profiles": [
+    {
+      "profile": "Qt4/iOS3.2",
+      "Qt": "4.8.7",
+      "architecture": "i386",
+      "runtime": {
+        "version": "3.2",
+        "build": "7W367a"
+      },
+      "API_before": [
+        367,
+        0,
+        132
+      ],
+      "API_after": [
+        368,
+        0,
+        131
+      ],
+      "actual_named_changes": [
+        {
+          "app": "qt-selftest",
+          "name": "image/ico",
+          "before": "SKIP",
+          "after": "PASS"
+        }
+      ],
+      "applications": {
+        "qt-selftest": [
+          120,
+          0,
+          116
+        ],
+        "widgets-gallery": [
+          139,
+          0,
+          10
+        ],
+        "graphics-gallery": [
+          32,
+          0,
+          0
+        ],
+        "painting-lab": [
+          17,
+          0,
+          0
+        ],
+        "multimedia-lab": [
+          9,
+          0,
+          3
+        ],
+        "gl-heavy-gallery": [
+          13,
+          0,
+          1
+        ],
+        "quick-qml-gallery": [
+          32,
+          0,
+          0
+        ],
+        "network-gui": [
+          6,
+          0,
+          1
+        ]
+      },
+      "retained_SDK": {
+        "fingerprint": "d150cc059336522baabf73d5a1295db499d7f705fc220b0a4686f06f756dce3a",
+        "manifest_sha256": "09196509022289e474ace091605c5d12a7b95126a04da5571d3e25194c3f83d1",
+        "compiler_sha256": "ca68c261111925062126fb41e425c466fba2330eec015074b644d6a2d81f12cf",
+        "qico_sha256": "d7cfb51dee52446dec80f9bab57d372b9a42e4690c9084676a9623097b6b5f11",
+        "new_build": false
+      },
+      "client_stage_source_witnesses": 251,
+      "source_witness_sha256": "6413714ab30f6d9d64ba382f6be571bb11d03fbc0b6f8dededa27af94cec64a0",
+      "SDK_recorded_source_differences": {
+        "scripts/build/ios-qt4/build-apps.py": {
+          "expected": "75ef1876c3af431cf8ed4fa277baaa5584f2196dcda862668b4530f06237268a",
+          "current": "ff7f3a22894d1d2e68d7ed6c02424bc7fa53f27447c0c498dc0fc926d6d15273"
+        },
+        "scripts/build/ios-qt4/export.py": {
+          "expected": "7bb857bed1769ba1a66c654d005278a59e99e249b450b18297729cf60dcc6506",
+          "current": "6cbe930a30b90f4094a9f319eecc6932aba62c99e3eec1f40d4b9ae4cf95f219"
+        }
+      },
+      "client_build_record_sha256": "5ec9f2daddfeeaa2e8149e601b47ecf4280f14559195a93026b1d1a4ad81e817",
+      "executables_canonical_tree_sha256": "cb9ed3212c2b67faacb2be33ffdc910b9c06d18958d0e1fa15f2749bbc55d974",
+      "reports_canonical_tree_sha256": "1880b02898047760e2923c244a721d0103cffb26791bf938ceb8432c1f7b243a",
+      "native_archive_sha256": "93c9a4b03152dff9a9998e745466106fb792c206fcfd5e6aab6d87ef7d036a0a",
+      "native_proof_sha256": "0a3e49949cd00a7c752e0733e6f70b7a99cfe103510b8954e13e20beb1c94f8f",
+      "installed_proof_sha256": "37e72d0139b6c008ae5aa1525cb6a0f4163b5ff605668a565e2b063d2eb55e8d",
+      "decoded_application_PNGs": 9
+    },
+    {
+      "profile": "Qt4/iOS4.3",
+      "Qt": "4.8.7",
+      "architecture": "i386",
+      "runtime": {
+        "version": "4.3",
+        "build": "8F192"
+      },
+      "API_before": [
+        367,
+        0,
+        132
+      ],
+      "API_after": [
+        368,
+        0,
+        131
+      ],
+      "actual_named_changes": [
+        {
+          "app": "qt-selftest",
+          "name": "image/ico",
+          "before": "SKIP",
+          "after": "PASS"
+        }
+      ],
+      "applications": {
+        "qt-selftest": [
+          120,
+          0,
+          116
+        ],
+        "widgets-gallery": [
+          139,
+          0,
+          10
+        ],
+        "graphics-gallery": [
+          32,
+          0,
+          0
+        ],
+        "painting-lab": [
+          17,
+          0,
+          0
+        ],
+        "multimedia-lab": [
+          9,
+          0,
+          3
+        ],
+        "gl-heavy-gallery": [
+          13,
+          0,
+          1
+        ],
+        "quick-qml-gallery": [
+          32,
+          0,
+          0
+        ],
+        "network-gui": [
+          6,
+          0,
+          1
+        ]
+      },
+      "retained_SDK": {
+        "fingerprint": "d07611c51c5faef3fbfbdff01e3547f84b13ce1fe0e590216a1f93ea48028422",
+        "manifest_sha256": "d1bb27bb287063905828f88e6214f954d67a3ab62052aaa325e225587d2c7a47",
+        "compiler_sha256": "ca68c261111925062126fb41e425c466fba2330eec015074b644d6a2d81f12cf",
+        "qico_sha256": "87e50ac99ba58e07ea2909f4f85cb1e6393ca91c5d39d7705034dc4467a6b040",
+        "new_build": false
+      },
+      "client_stage_source_witnesses": 251,
+      "source_witness_sha256": "16e978ee0c7dcca361d7fbd8d05d3d13df00ae5468e77878016eb2400b8b7cab",
+      "SDK_recorded_source_differences": {
+        "scripts/build/ios-qt4/build-apps.py": {
+          "expected": "75ef1876c3af431cf8ed4fa277baaa5584f2196dcda862668b4530f06237268a",
+          "current": "ff7f3a22894d1d2e68d7ed6c02424bc7fa53f27447c0c498dc0fc926d6d15273"
+        }
+      },
+      "client_build_record_sha256": "4b33393bac49a7ceeb681ba07064238e6b118828915b6a5659c7c3c865b1ea14",
+      "executables_canonical_tree_sha256": "e1ee7d8ae1d09e6437121e0c7301edb39b2423e716049dbb193d4d028b560f7b",
+      "reports_canonical_tree_sha256": "597c5f14281dd4f1a02e4a0520fbb6a9f173b47dcb3e59c312488f4049b0b60f",
+      "native_archive_sha256": "34d7ca13cc3b0c02d3685c1040e7aa5b6be307a54d734790bb6905664b306e8c",
+      "native_proof_sha256": "f19beb6908294f3099766dea08045f3828ccc9644c45ae71595c40ae2d720d18",
+      "installed_proof_sha256": "148bbe05849deef051fd52e564cd8880480f572b4b734b7f5cb4a5023fd0ddee",
+      "decoded_application_PNGs": 9
+    }
+  ],
+  "fresh_clients": 16,
+  "actual_SKIP_to_PASS_occurrences": 2,
+  "verification": {
+    "positive_legacy_inventory_tests": 6,
+    "local_security_leak_SPDX_or_preflight_rejection_suites": "NOT_RUN; CI only",
+    "identities": "Original runtime/framework/SpringBoard hashes, exact named results/summary, all installed executable hashes, main0, matching PID and natural process disappearance."
+  },
+  "limits": [
+    "No new SDK build. Retained SDK input ledgers record old client-only build-apps.py (both profiles) and exporter (3.2); installed SDK bytes unchanged. Current client helpers witnessed separately.",
+    "API-only; no new focused QML/GL/playback/ordinary UI/lifecycle or OS application exit-code qualification. Decoded application PNGs do not qualify native compositor.",
+    "Qt4 output backend, TIFF/WebP component gates, Qt5 gray particle failure and modern audio blocker stay open.",
+    "Other generation/profile producer identities retained without rerun. No Android guest, physical-device, audible, signing or device installation qualification. Raw evidence stays local."
+  ]
+}

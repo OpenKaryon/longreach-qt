@@ -92,12 +92,13 @@ class LegacyNativeExpectationTests(unittest.TestCase):
         data = json.loads(expectations.DATA.read_text(encoding='utf-8'))
         for version in ['3.2', '4.3']:
             checks, provenance = expectations.profile('qt4', version)
-            self.assertEqual([sum(expectations.counts(app)[i] for app in checks.values()) for i in range(3)], [367,0,132])
+            self.assertEqual([sum(expectations.counts(app)[i] for app in checks.values()) for i in range(3)], [368,0,131])
             self.assertEqual(checks['qt-selftest']['network/ssl-value-types'], 'PASS')
             original = data['baselines']['qt4']
             self.assertEqual([sum(expectations.counts(app)[i] for app in original.values()) for i in range(3)], [359,0,135])
             self.assertIsNone(provenance['native_route_observations'])
-            self.assertEqual(len(provenance['inventory_changes']),10)
+            self.assertEqual(len(provenance['inventory_changes']),11)
+            self.assertEqual(checks['qt-selftest']['image/ico'], 'PASS')
             for change in provenance['inventory_changes']:
                 self.assertEqual(checks[change['app']].pop(change['check']),change['to'])
                 if change['from'] is not None:

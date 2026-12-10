@@ -69,6 +69,17 @@ def profile(generation, sdk_version):
                 'from': 'SKIP', 'to': 'PASS',
                 'basis': 'Shared functional bodies enabled for original Core/Xml APIs; fresh client/runtime qualification remains required',
             })
+    if generation == 'qt4':
+        # The retained static SDK contains qico. Client glue must import/link
+        # it so the unchanged shared image round-trip exercises the handler.
+        if checks['qt-selftest']['image/ico'] != 'SKIP':
+            raise ValueError('Historical Qt4 ICO baseline changed')
+        checks['qt-selftest']['image/ico'] = 'PASS'
+        changes.append({
+            'app': 'qt-selftest', 'check': 'image/ico',
+            'from': 'SKIP', 'to': 'PASS',
+            'basis': 'Existing qico archive imported and linked into common clients; fresh native round-trip qualification remains required',
+        })
     provenance = {
         'baseline_file_sha256': hashlib.sha256(DATA.read_bytes()).hexdigest(),
         'historical_snapshot_sha256': data['snapshot_sha256'],

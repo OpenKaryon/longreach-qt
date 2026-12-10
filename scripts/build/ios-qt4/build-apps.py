@@ -33,7 +33,7 @@ objects.mkdir()
 run([driver,'-std=c++23','-O2','-Dmain=longreachRecordedMain','-c','/repo/scripts/build/ios-qt4/application-entry.cpp','-o',objects/'recorded-main.o'],objects,objects/'recorded-main.log')
 run([driver,'-std=c++23','-O2','-fblocks','-fobjc-abi-version=2','-fobjc-legacy-dispatch','-c','/repo/scripts/build/ios-qt4/uikit-entry.mm','-o',objects/'uikit-entry.o'],objects,objects/'uikit-entry.log')
 imports=objects/'imports.cpp'
-imports.write_text('#include <QtPlugin>\nQ_IMPORT_PLUGIN(UIKit)\nQ_IMPORT_PLUGIN(qsvg)\n')
+imports.write_text('#include <QtPlugin>\nQ_IMPORT_PLUGIN(UIKit)\nQ_IMPORT_PLUGIN(qsvg)\nQ_IMPORT_PLUGIN(qico)\n')
 run([driver,'-std=c++23','-O2','-DQ_OS_IOS','-I'+str(prefix/'include'),'-I'+str(prefix/'include/QtCore'),'-c',imports,'-o',objects/'imports.o'],objects,objects/'imports.log')
 link=objects/'app-link'
 link.write_text('#!/bin/bash\nexec /build/bin/ios4-cxx '+' '.join(str(objects/name) for name in ['recorded-main.o','uikit-entry.o','imports.o'])+' "$@"\n')
@@ -51,7 +51,7 @@ for name in names:
         'QMAKE_CXXFLAGS+=-std=gnu++23','DEFINES+=main=longreachAppMain',
         'QMAKE_LINK='+str(link),'CONFIG-=app_bundle incremental',
         'QT+=declarative opengl',
-        'LIBS+= '+str(prefix/'plugins/platforms/libquikit.a')+' '+str(prefix/'plugins/imageformats/libqsvg.a')+
+        'LIBS+= '+str(prefix/'plugins/platforms/libquikit.a')+' '+str(prefix/'plugins/imageformats/libqsvg.a')+' '+str(prefix/'plugins/imageformats/libqico.a')+
         ' -framework CoreText -framework OpenGLES -framework UIKit -framework QuartzCore -framework CoreGraphics -framework Foundation -framework CoreFoundation -framework Security -lobjc']
     run(arguments,build,build/'qmake.log')
     run(['make','-j3'],build,build/'build.log')

@@ -22,6 +22,7 @@ def profile(generation, sdk_version):
         # Preserve both original no-SSL native witnesses. A new TLS SDK must
         # satisfy these explicit additions; counts never rewrite old results.
         changes_to_apply = [('qt-selftest', 'net/tls-loopback-handshake', 'SKIP', 'PASS'),
+                            ('qt-selftest', 'network/ssl-value-types', 'SKIP', 'PASS'),
                             ('network-gui', 'ssl/supported', 'SKIP', 'PASS')]
         changes_to_apply += [('network-gui', name, None, 'PASS')
                              for name in ['ssl/ciphers', 'ssl/certificate', 'ssl/public-key']]

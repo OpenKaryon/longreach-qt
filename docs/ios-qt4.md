@@ -2,7 +2,13 @@
 <!-- Copyright (C) 2026 OpenKaryon -->
 # Experimental Qt4 on the legacy iOS Simulator
 
-## Static TLS recipe follow-up: native qualification pending
+## Static TLS recipe follow-up
+
+Fresh SDK `d150cc05` and the same eight common clients, source `d320b89`,
+passed **365/0/134** on original3.2/7W367a after the explicit manifest correction
+and bounded network return grace. The first collector failure stays preserved.
+See the [TLS native result](results/ios-qt4-tls32-20261210.md) for all producer
+identities and limits. A separate fresh4.3 TLS regression remains pending.
 
 New SDK builds use the pinned OpenSSL3.5.7 source and compiler-rt generic atomics
 through the shared legacy i386 TLS helper. QtNetwork links them statically;
@@ -11,8 +17,8 @@ includes the real TLS archives, headers, licenses and Qt PRLs, and clients recor
 their actual TLS library hashes. Use a fresh `--cache-salt` and output directory
 for a clean qualification; an old no-SSL SDK is a different producer.
 
-The common positive TLS exchange, SSL availability, cipher inventory, certificate
-and public-key parsing must pass on both original3.2 and4.3 runtimes before this
+The common positive TLS exchange, SSL availability/value types, cipher inventory,
+certificate and public-key parsing must pass on both original3.2 and4.3 before this
 follow-up is qualified. Independent named expectations retain both old native
 witnesses and declare every new TLS outcome explicitly. Certificate and hostname
 rejection are named CI-only SKIP outcomes in the local lab; the dedicated

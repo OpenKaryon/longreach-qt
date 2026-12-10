@@ -28,7 +28,12 @@ for app in build['apps']:
     shutil.copyfile(source/(name+'-macho.txt'),out/(name+'-macho.txt'))
     logs=out/'build-logs'/name;logs.mkdir(parents=True)
     for path in (source/(name+'-build')).glob('*.log'):shutil.copyfile(path,logs/path.name)
-    apps.append(dict(name=name,bundle=name+'.app',bundle_id=app['bundle_id'],qt_version='4.8.7',arguments=app['arguments'],
+    arguments = list(app['arguments'])
+    if name == 'network-gui':
+        # Its short selftest can exit before the legacy session reports launch.
+        # The existing entry wrapper records this bounded post-main grace.
+        arguments.append('--longreach-return-grace-ms=500')
+    apps.append(dict(name=name,bundle=name+'.app',bundle_id=app['bundle_id'],qt_version='4.8.7',arguments=arguments,
                      expected_counts=counts[name],expected_checks=checks[name],summary_format='smoke',required_artifacts=artifacts.get(name,[])))
 for path in [repo/'scripts/run/ios-legacy/guest-run.py',repo/'scripts/run/ios-legacy/legacy-session.m',repo/'scripts/run/ios-legacy/check-rejected-identity.py',
              source/'build.json',Path('/build/sdk-inputs.json'),Path('/build/sdk-manifest.json')]:

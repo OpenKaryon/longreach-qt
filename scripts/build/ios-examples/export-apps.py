@@ -47,6 +47,7 @@ for name in names.split(";"):
                 architecture="x86_64", platform="iPhoneSimulator",
                 minimum_os_version=minimum, sdk_version="17.2",
                 macho_version_command="LC_BUILD_VERSION" if modern_platform else "LC_VERSION_MIN_IPHONEOS")
+    item["result_artifact"] = "selftest-results.txt"
     if name == "graphics-gallery":
         item["required_artifacts"] = ["graphics-gallery-pages.png", "graphics-shaped-window.png"]
     if name == "widgets-gallery":

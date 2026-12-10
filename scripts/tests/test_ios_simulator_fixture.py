@@ -37,6 +37,7 @@ class SimulatorFixtureTests(unittest.TestCase):
                     (bundle / 'Info.plist').write_bytes(plistlib.dumps(dict(CFBundleExecutable=name, CFBundleIdentifier=identifier)))
                     apps.append(dict(name=name, bundle=bundle.name, bundle_id=identifier, qt_version='5.15.19',
                                      executable_sha256=hashlib.sha256(binary.read_bytes()).hexdigest()))
+                apps[0]['result_artifact'] = runner.RESULT_ARTIFACT
                 manifest = root / 'apps.json'
                 manifest.write_text(json.dumps(dict(apps=apps)))
                 launches = []
@@ -54,6 +55,12 @@ class SimulatorFixtureTests(unittest.TestCase):
                         launches.append(dict(directory=str(directory), artifact=environment['SIMCTL_CHILD_LONGREACH_ARTIFACT_RUN']))
                         output = ('OBSERVE: runtime/qt-version - compiled=5.15.19 runtime=5.15.19\n'
                                   'PASS: positive-fixture\n---- fixture: 1 passed, 0 failed, 0 skipped ----\n')
+                        if '--selftest' in args and args[-2].endswith('.first'):
+                            self.assertEqual(environment['SIMCTL_CHILD_LONGREACH_SELFTEST_REPORT'], '1')
+                            source = root / 'data/Documents/longreach' / environment['SIMCTL_CHILD_LONGREACH_ARTIFACT_RUN']
+                            source.mkdir(parents=True)
+                            (source / runner.RESULT_ARTIFACT).write_text(output, encoding='utf-8')
+                            output = output.replace('PASS: positive-fixture', 'PASwarning from stderr\nS: positive-fixture')
                     elif args[2] == 'get_app_container':
                         output = str(root / 'data')
                     return dict(command=args, exit_code=0, output=output)
@@ -66,6 +73,12 @@ class SimulatorFixtureTests(unittest.TestCase):
                 result = json.loads((root / 'results/results.json').read_text())
                 self.assertTrue(result['passed'])
                 self.assertEqual(len(result['probes']), 2)
+                first, second = result['probes']
+                self.assertEqual(first['result_channel'], 'report-artifact')
+                self.assertFalse(first['console_verdict']['passed'])
+                self.assertEqual(first['verdict']['named_checks'], {'positive-fixture': 'PASS'})
+                self.assertEqual(first['result_report']['sha256'], first['artifacts'][0]['sha256'])
+                self.assertEqual(second['result_channel'], 'console')  # Historical manifest, no implicit new requirement.
                 self.assertEqual(len(launches), 3)
                 self.assertEqual(len({entry['directory'] for entry in launches}), 3)
                 self.assertEqual(len({entry['artifact'] for entry in launches}), 3)

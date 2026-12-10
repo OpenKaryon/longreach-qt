@@ -15,6 +15,7 @@
 #include <QStringList>
 #include <QtGlobal>
 #include <cstdio>
+#include <cstdarg>
 #include <functional>
 #include <QFile>
 #include <QCoreApplication>
@@ -31,11 +32,22 @@ class SmokeReporter
 public:
     explicit SmokeReporter(const QString &suite) : m_suite(suite)
     {
+        // An opt-in per-run report keeps Qt/driver stderr out of named outcomes.
+        // The Simulator exporter declares this artifact mandatory for new apps.
+        if (qgetenv("LONGREACH_SELFTEST_REPORT") == "1") {
+            const QString path = smokeArtifactDirectory().filePath(QLatin1String("selftest-results.txt"));
+            m_report = std::fopen(QFile::encodeName(path).constData(), "w");
+        }
         std::printf("OBSERVE: runtime/qt-version - compiled=%s runtime=%s\n",
                     QT_VERSION_STR, qVersion());
         std::fflush(stdout);
+        writeLogs("OBSERVE: runtime/qt-version - compiled=%s runtime=%s\n", QT_VERSION_STR, qVersion());
     }
-    ~SmokeReporter() { if (m_log) std::fclose(m_log); }
+    ~SmokeReporter()
+    {
+        if (m_log) std::fclose(m_log);
+        if (m_report) std::fclose(m_report);
+    }
     SmokeReporter(const SmokeReporter &) = delete;
     SmokeReporter &operator=(const SmokeReporter &) = delete;
 
@@ -58,28 +70,27 @@ public:
         if (m_trace) {
             std::printf("RUN: %s\n", qPrintable(name));
             std::fflush(stdout);
-            if (m_log) { std::fprintf(m_log, "RUN: %s\n", qPrintable(name)); std::fflush(m_log); }
+            writeLogs("RUN: %s\n", qPrintable(name));
         }
         // A check reports failure by returning false and filling `detail`.
         ok = fn(detail);
         if (m_currentSkipped) {
             ++m_skipped;
             std::printf("SKIP: %s - %s\n", qPrintable(name), qPrintable(detail));
-            if (m_log) std::fprintf(m_log, "SKIP: %s - %s\n", qPrintable(name), qPrintable(detail));
+            writeLogs( "SKIP: %s - %s\n", qPrintable(name), qPrintable(detail));
         } else if (ok) {
             ++m_passed;
             std::printf("PASS: %s\n", qPrintable(name));
-            if (m_log) std::fprintf(m_log, "PASS: %s\n", qPrintable(name));
+            writeLogs( "PASS: %s\n", qPrintable(name));
         } else {
             ++m_failed;
             m_failedNames << name;
             std::printf("FAIL: %s - %s\n", qPrintable(name),
                         detail.isEmpty() ? "check returned false" : qPrintable(detail));
-            if (m_log) std::fprintf(m_log, "FAIL: %s - %s\n", qPrintable(name),
+            writeLogs( "FAIL: %s - %s\n", qPrintable(name),
                         detail.isEmpty() ? "check returned false" : qPrintable(detail));
         }
         std::fflush(stdout);
-        if (m_log) std::fflush(m_log);
     }
 
     // Call inside a check to mark it not-applicable on this platform/config.
@@ -91,10 +102,7 @@ public:
     {
         std::printf("OBSERVE: %s - %s\n", qPrintable(name), qPrintable(detail));
         std::fflush(stdout);
-        if (m_log) {
-            std::fprintf(m_log, "OBSERVE: %s - %s\n", qPrintable(name), qPrintable(detail));
-            std::fflush(m_log);
-        }
+        writeLogs("OBSERVE: %s - %s\n", qPrintable(name), qPrintable(detail));
     }
 
     int summary()
@@ -103,11 +111,8 @@ public:
                     qPrintable(m_suite), m_passed, m_failed, m_skipped);
         if (m_failed) std::printf("FAILED: %s\n", qPrintable(m_failedNames.join(", ")));
         std::fflush(stdout);
-        if (m_log) {
-            std::fprintf(m_log, "---- %s: %d passed, %d failed, %d skipped ----\n",
-                         qPrintable(m_suite), m_passed, m_failed, m_skipped);
-            std::fflush(m_log);
-        }
+        writeLogs("---- %s: %d passed, %d failed, %d skipped ----\n",
+                  qPrintable(m_suite), m_passed, m_failed, m_skipped);
         return m_failed == 0 ? 0 : 1;
     }
 
@@ -115,12 +120,27 @@ public:
     void setTrace(bool enabled) { m_trace = enabled; }
 
 private:
+    // The mandatory result stream survives application diagnostic-log rotation.
+    void writeLogs(const char *format, ...)
+    {
+        FILE *streams[] = {m_log, m_report};
+        for (FILE *stream : streams) {
+            if (!stream) continue;
+            std::va_list args;
+            va_start(args, format);
+            std::vfprintf(stream, format, args);
+            va_end(args);
+            std::fflush(stream);
+        }
+    }
+
     QString m_suite;
     int m_passed = 0, m_failed = 0, m_skipped = 0;
     bool m_currentSkipped = false;
     bool m_trace = false;
     QStringList m_failedNames;
     FILE *m_log = nullptr;
+    FILE *m_report = nullptr;
 };
 
 #endif // SMOKECHECK_H

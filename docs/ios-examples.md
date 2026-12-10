@@ -9,6 +9,23 @@ Historical checkpoints do not qualify the current shared HEAD.
 The common Qt5 Qt3D metaobject repair also has a [fresh non-iOS SDK and strict
 link/render control](results/qt5-qt3d-shader-ownership-20261207.md).
 
+## Isolated named-result reports
+
+New exports declare `selftest-results.txt` as their required `result_artifact`.
+The runner enables the shared reporter's `LONGREACH_SELFTEST_REPORT` option and
+collects that file from the unique per-launch artifact directory. Its complete
+Qt identity, named outcomes and summary drive the verdict. The original console
+output and console verdict remain in the receipt, including interleaved warnings.
+The mandatory report stream stays open when an application rotates its diagnostic log.
+Missing, incomplete or failed declared reports cannot fall back to a passing
+console. Historical manifests without this field retain their console route.
+
+This changes collection of results, not checks, timeouts, SKIP rules or renderer
+selection. A populated gray particle field in the current Qt5 modern QML run
+still has a genuine pixel FAIL; the isolated report does not qualify or hide it.
+Channel qualification requires current-client reports, exact names and actual installed hashes.
+Both modern Qt5/Qt6 API-only controls pass; see the [isolated-report proof](results/ios-isolated-reports-20261210.md).
+
 ## Local IPC fixture — 2026-12-10
 
 Same-binary Qt5/Qt6 controls on original iOS17.2/21C62 identify the long

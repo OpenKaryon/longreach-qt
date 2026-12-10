@@ -1,0 +1,290 @@
+{
+  "schema_version": 1,
+  "record_id": "ios-isolated-reports-20261210",
+  "verified_UTC": "2026-12-10T07:39:53.291650+00:00",
+  "scope": "Fresh eight shared clients per Qt generation, positive API-only qualification of mandatory isolated report collection on original iOS17.2.",
+  "source_base": "6b7c8bcd87a6284f1dc5628326017e45c558aa5c",
+  "runtime_candidate_files": {
+    "tests/common/smokecheck.h": "06c176b48301b2b72104dc45224b58237105e4b629aeac252d51b92b90cd04a0",
+    "scripts/run/ios-simulator.py": "fc098a95e20a3cbeacf74bffac97ac6163273a25690fe40c91fb8c04219188a0",
+    "scripts/build/ios-examples/export-apps.py": "b2b45d1db48532b46af62ccb916c10e14dfb9c746d31812fdeeb8ea4113efdac"
+  },
+  "source_binding": "Base plus the three runtime file hashes; exact source bytes are published in the containing commit. Compiled candidates are not pristine base builds.",
+  "runtime": {
+    "version": "17.2",
+    "build": "21C62",
+    "architecture": "x86_64",
+    "Xcode": "15.2"
+  },
+  "profiles": [
+    {
+      "Qt": "5.15.19",
+      "retained_SDK_fingerprint": "91afb9577d665bf96c8ecee9f578370747ceb3eeac0beb1a9755b3a4216e2257",
+      "retained_SDK_manifest_sha256": "62dc654f27bf740cf5e995e8beaade6163f02f64d03b07672e2f550e88c54d92",
+      "retained_SDK_image_id": "sha256:1a092d89547ddc4b598bdf1bf1a9aaf2c6035f3ff9bc3e172ddd6a03c2e84ea9",
+      "SDK_rebuilt": false,
+      "client_build_exit": 0,
+      "full_client_configure_log_sha256": "6874029a8b3d59caebc591db64925a9df893ce55a9d7659aca5b2b9553b9098a",
+      "full_client_build_log_sha256": "31c97b4db1c508baf6349710c8815b6659bc44fe6774c407df564a829b4539b3",
+      "API_counts": [
+        495,
+        0,
+        114
+      ],
+      "applications": [
+        {
+          "name": "qt-selftest",
+          "counts": [
+            276,
+            0,
+            85
+          ],
+          "executable_sha256": "c9794257b5bf9c47d549c0f8152f18de50c039ed3c3b0acd2601391220c71680",
+          "report_sha256": "d14f355c23b9bb7ece54c6b7639210e4ce33e940ce9d22ff1683af725b494a7c",
+          "console_sha256": "58a802f678279280ca8e0bccd45bdf54a36699a777b0f2a6f33ac12d24af4513",
+          "named_sha256": "24c049d6b255b3afb314815dcd381c00a226388a302d2423f6558c011e632709",
+          "result_sha256": "46cbed45a0c69a5c9e4ef4622f3c6d8d72a7f4214e16d664b5a591e1afd0b505"
+        },
+        {
+          "name": "widgets-gallery",
+          "counts": [
+            87,
+            0,
+            9
+          ],
+          "executable_sha256": "6ec9f4d8b8c02656fe29d3264d41df88b76dab0584083c767f15b04747056173",
+          "report_sha256": "d52bbcc74e55ce1101928aecec2d35b5c9911ec9f65e48a13df2920425b94cb9",
+          "console_sha256": "35eba7bebd3c4721b87abc67f4b303129997030c205f21a81f77ba994a4b9b9f",
+          "named_sha256": "68a1dd63ae93304c967e9615e79027e3f2fee9de6c0367d47a8415c15772986f",
+          "result_sha256": "078af4856e47f49e88b7310d83334197fb489e88a0ebdfbfedfb525cf251253a"
+        },
+        {
+          "name": "graphics-gallery",
+          "counts": [
+            32,
+            0,
+            0
+          ],
+          "executable_sha256": "105c9db50af9ffb094c7faf39cf56c920aedd0d8387f8eb2d50d43393212cef9",
+          "report_sha256": "bc98e1555f742e3bddf66529478ca72c593831b6cd3565ab329607e123dc00ca",
+          "console_sha256": "ee6f9006dbbb3dd08e7a8f2baf9038fcc7f1191c17e95eafe31bd56277d7bfb2",
+          "named_sha256": "b854bafa327fd0a050c0c7a01707ba7c386d011d8f8be2ae079c856afcc394c4",
+          "result_sha256": "2c35cb3b39c766b3d89f293b98b65108d906df3097dfdf08f4a607da141a91c8"
+        },
+        {
+          "name": "painting-lab",
+          "counts": [
+            12,
+            0,
+            4
+          ],
+          "executable_sha256": "19728dbcd546270daf93dda77861f4b195a136a45afbbec3601022fedd9b84fd",
+          "report_sha256": "10f8162a586f921c62c7db85eb8c18e6d7f5fbaef5cdb5f9fcc0f45cab8e4470",
+          "console_sha256": "88293783df890359b6bb06188d2344f10e613a50587d03c46789bb7760d0e6cc",
+          "named_sha256": "4a5914c2a9b329e335516c7a3dae716d79026e0ea086b017295eb9e4af0b9f19",
+          "result_sha256": "64b5972801580282b1f2aca771e767025076c6411c21aac4e27e9b9d5d027eef"
+        },
+        {
+          "name": "multimedia-lab",
+          "counts": [
+            4,
+            0,
+            0
+          ],
+          "executable_sha256": "7df557c5c5bbe82e3bccda0ea48db86a38990037df20648603e8d8ced9dee76d",
+          "report_sha256": "1274408e8b39aba43d3581b237f1fc5817e95b3cb893de46710b28bdac098b1f",
+          "console_sha256": "bc2830f52e607a7f7b0203065aab1894b014d3ab41d878a72d8af8603cf96875",
+          "named_sha256": "5e6e6da9831ee1c5b6c476e3ba26789f3bad021e95d4d36982b47de43c4e8d2b",
+          "result_sha256": "88693e9a54d1590d50a11928212fa5881bae93c019332bc2bff38918236fa593"
+        },
+        {
+          "name": "gl-heavy-gallery",
+          "counts": [
+            53,
+            0,
+            6
+          ],
+          "executable_sha256": "7252a424029798ade8b1756b992b313370594efb512184ae9fb6a951826ae7ce",
+          "report_sha256": "bcabf9d7434275e301979d9d16418c30822bb1608a8ce64b5bf11cbf82ac311e",
+          "console_sha256": "97e90981d9ab0caafaeca4010bf1170dce02e0a9cf0efd8774f0e8c7c434c8bc",
+          "named_sha256": "0d225f60b76259d4e3ad04f60904c1e2faca6601f7172584bc4619a9725d2161",
+          "result_sha256": "53ae4491406199bfad3bd280292b55c6df1423d7d994490f600e5bf5f9d9022d"
+        },
+        {
+          "name": "quick-qml-gallery",
+          "counts": [
+            24,
+            0,
+            10
+          ],
+          "executable_sha256": "af7f2bae20fceaac3cc3c06591207c3f48b82baa613f0e68e784b6ee95fc696e",
+          "report_sha256": "25b11907759b014cef83da721a757ff300f765a79d72fbfb023edb3a4a48e52f",
+          "console_sha256": "d73aa1fd6540f3c911256d37129bf6c4004533687b44659ad29902d8ef505198",
+          "named_sha256": "1338a3fae171004bff223f39cb4ab29b3a8db8f87dd5057d87475c94ba775910",
+          "result_sha256": "c6cc596cdaa296dd4977a6d2f1e37b52a9531e04e869cad1713d3232acccfbc5"
+        },
+        {
+          "name": "network-gui",
+          "counts": [
+            7,
+            0,
+            0
+          ],
+          "executable_sha256": "4dbf4f726e6ef254b5f79ad40d6daf88f1812d57dfb33c87856d812d6fe49f18",
+          "report_sha256": "c49f9dd188d1e0cbb93aa32ca883311afa4db13c077f855aaf63499030c40611",
+          "console_sha256": "13a6570940cb39a41006c734e163c885fda71cb54e4d6413dd2d8e5e167cd37e",
+          "named_sha256": "24f1365ec222f2a6ca9509652c60e88a09a6c4236efc9396b667cca8cea23c70",
+          "result_sha256": "c24ded281f20eee087267d27951c66467e4ee03135300ec4b5b1d91335a223cf"
+        }
+      ],
+      "raw_console_named_or_verdict_differences": [],
+      "native_helper_sha256": "95be18cbc4f832b9ef5fe0eee142c9596adb9239d7a897cfed65496433915fca",
+      "native_record_sha256": "f55f6fa5d9e5f0c83831b7e11a902e11352287f4f9dd46175cd49c2229d84937",
+      "native_archive_sha256": "d1b70068c731f34e4ebe7ac2915a8971be13d803ad84577d023157970ca367bf",
+      "independent_saved_byte_verification_sha256": "ef5d84dc1e054541ee3f9fbb9ab671da6604321fd4f13f2b5bafec1921a3e69f",
+      "painting_diagnostic_log_sha256": "c23faf46f79f50c16c9fb12dbcef44b02b13c11a76f537beaea9752fbf7d180a",
+      "painting_mandatory_report_sha256": "10f8162a586f921c62c7db85eb8c18e6d7f5fbaef5cdb5f9fcc0f45cab8e4470",
+      "decoded_PNG_count": 6
+    },
+    {
+      "Qt": "6.8.5",
+      "retained_SDK_fingerprint": "27541819b3d2e0f116c8c4901c1fadfbde1632dab910b6387d70af27fc2536f7",
+      "retained_SDK_manifest_sha256": "2090c3aa2767d6dd42b454d5bd49c49dadc3b43c83f2b3021818d27260fae8f4",
+      "retained_SDK_image_id": "sha256:a6d16474bfcd87d4144662d0905c69f723cc785af96576bba7f908517357cbef",
+      "SDK_rebuilt": false,
+      "client_build_exit": 0,
+      "full_client_configure_log_sha256": "9f8ed516d7e4640292cbc6102a2716b2db39a8e35d476c62cfe3e9d00f830280",
+      "full_client_build_log_sha256": "a69b194164284b3ac9ca5f3fbebe1950c6f9ecbdd733ad8128bb00706c10a0e5",
+      "API_counts": [
+        488,
+        0,
+        97
+      ],
+      "applications": [
+        {
+          "name": "qt-selftest",
+          "counts": [
+            250,
+            0,
+            84
+          ],
+          "executable_sha256": "34878515ca1036aa088650a26b06907edb4c01e83dff348144f018c1368f6fa4",
+          "report_sha256": "21896382272eaa87617af24891916741b19dc602791468587aca1582219a48b2",
+          "console_sha256": "86296083c13c8dcd666059c3d0edd637aa9d5ecada35eaf1a5562ac324b8c066",
+          "named_sha256": "2cc81cf92d73c47f95bd929db4923406b1839ae1ac5a97cb805d562ade3387e5",
+          "result_sha256": "77a3de91686a8cb70c0fabdc1ab4c78d0c061d6f0adf47d7e46ea917d0fb78ed"
+        },
+        {
+          "name": "widgets-gallery",
+          "counts": [
+            92,
+            0,
+            4
+          ],
+          "executable_sha256": "d727212a16658d104276cdf4cb1ba4ee241ae9c98c7f148e65b40b3c216d7836",
+          "report_sha256": "3ec907f914b7d99d3b7439ef55a4691ebce0740fc73b7a2442969235dbf7a845",
+          "console_sha256": "82da25da8985f66484e1107a43388cb248130192bda2dd5baa9c805d69a8dc1d",
+          "named_sha256": "5cc11ce5668ed010c5e09d290a5d08c2defc76a08f02097791e9d6ca568d5116",
+          "result_sha256": "258bd2116473a2453543286bcd79bef795d74274367e105d3cedeaaed34aaf2c"
+        },
+        {
+          "name": "graphics-gallery",
+          "counts": [
+            32,
+            0,
+            0
+          ],
+          "executable_sha256": "a44263092fc4b67b578d1dcb43e3c3782b0b629f48d686d00ebf1f824c101d78",
+          "report_sha256": "27cb5565e8ac6764d19b04bf636f1eab0750a6bae0e6fb0b15b2c9028f953224",
+          "console_sha256": "0674883da412d343ad22d6196b368d03611c7d0d4fbf54377ac17043e790ae97",
+          "named_sha256": "b854bafa327fd0a050c0c7a01707ba7c386d011d8f8be2ae079c856afcc394c4",
+          "result_sha256": "16aeefdbcc739ab6dd9eb4a1713285a08f01ca248671428d620e846f76e2c4aa"
+        },
+        {
+          "name": "painting-lab",
+          "counts": [
+            17,
+            0,
+            0
+          ],
+          "executable_sha256": "689905609637d25925e840618fa2de4d235ea90465d7c3268fe60d80926e0dd2",
+          "report_sha256": "df8d26f1dbe8c162fd51f1a201e274a2161313a8411bbf5194235a9aeb8f3fbb",
+          "console_sha256": "27883457733054165ece53dc85b4b1c27fec15b756862ab149149c057de6cef6",
+          "named_sha256": "b4e1aa1e3fbcbf5fabd2745860138e7dc5c612f5c09ba2621e6e3a71cfbe8848",
+          "result_sha256": "e258b936305428a1acf7aadbec0ece504fd42418490496a20aa5e0f4f74e60db"
+        },
+        {
+          "name": "multimedia-lab",
+          "counts": [
+            4,
+            0,
+            0
+          ],
+          "executable_sha256": "b428e178b7c20aaa4065019ef816efc635181706afce97cde4359f0200be4f53",
+          "report_sha256": "cfbc33430041dc796213d6b4e7db44042eecf509be8f52d1cb227622e69bae9b",
+          "console_sha256": "637ad0c30e222e37cd728d8df0392f24838d5cb9ce2441119e882591dad0f4fd",
+          "named_sha256": "5e6e6da9831ee1c5b6c476e3ba26789f3bad021e95d4d36982b47de43c4e8d2b",
+          "result_sha256": "df70e9a7fbb5301b989b618d37045875ae7a9a0fa5400321de0539ce2e7cde2b"
+        },
+        {
+          "name": "gl-heavy-gallery",
+          "counts": [
+            55,
+            0,
+            4
+          ],
+          "executable_sha256": "314d9e4708b74411f059f0e9964a83cc3661ceb57c6169231bbaa48d2dbbbb8b",
+          "report_sha256": "ec4b04835684bfa462f414b8a3a541a7ec4afbcefcf91d9346f2af7e0bd49316",
+          "console_sha256": "27326ace0be5863ecfa9e2ef0ed70af3b5bdf5b143bfb07b656fbfb7aefd5b0a",
+          "named_sha256": "3cc408e34dcd328da4d77911dc14e62b68a9f4d18fe2159c9a9fae448c70ccec",
+          "result_sha256": "865617f2cb471befc8ad69b399ed4b6a661d17eb0d6cb886fed4d13ea981b3bc"
+        },
+        {
+          "name": "quick-qml-gallery",
+          "counts": [
+            31,
+            0,
+            5
+          ],
+          "executable_sha256": "5c46dd9debda34d578bf296216404bdf5b71125e392c4569b2e48ecc3d4b1f03",
+          "report_sha256": "8ef9152fc19b73918f2fddc6c5c5ccbeba74ad7c1ebe7f12e2e749e4bd85c0fe",
+          "console_sha256": "943ab90dc5da0cfb2bc65049d39328477493ab85417a464ddc4b042e0bd40400",
+          "named_sha256": "47e0ac227d320411458372c258d18b10da7c801ca54431bd79b737b7b46e84af",
+          "result_sha256": "ab66033844d3944a4060603609ff473cfb35ee2f916571308f9871c568a452ce"
+        },
+        {
+          "name": "network-gui",
+          "counts": [
+            7,
+            0,
+            0
+          ],
+          "executable_sha256": "56e547671d127ee891074ccdd674389fc817bf7cf0ba18d61ea9dac0cc22252b",
+          "report_sha256": "5dd612fb40eac2e161b532e5a3cbe37d39ae52d414f5d4dcb38e0222e72a98cf",
+          "console_sha256": "ee723fb774594ee3f112bdc136a140e987193ab7200274fc963a98ecb5db5e45",
+          "named_sha256": "24f1365ec222f2a6ca9509652c60e88a09a6c4236efc9396b667cca8cea23c70",
+          "result_sha256": "77f8c548119c6b01746fe37db8d377b03e1f6eeb364c28e0269537f034528503"
+        }
+      ],
+      "raw_console_named_or_verdict_differences": [],
+      "native_helper_sha256": "95be18cbc4f832b9ef5fe0eee142c9596adb9239d7a897cfed65496433915fca",
+      "native_record_sha256": "a8eeb6d76f478c544d92ec94f14cbff08b0d93bcfab363298c599b5718625e38",
+      "native_archive_sha256": "45390e3a9180c4e0d21d873d8840481db091c68f6c4eb70cda3aea9cb26bca65",
+      "independent_saved_byte_verification_sha256": "31750dc58b8cf7cfdc1b604def020545efe709f39d763e7e15b953bb74b06153",
+      "painting_diagnostic_log_sha256": "a27e060b8cc59be03dc12e851ea5c1779346d88fc3626bc2d46b261cbdf0c70f",
+      "painting_mandatory_report_sha256": "df8d26f1dbe8c162fd51f1a201e274a2161313a8411bbf5194235a9aeb8f3fbb",
+      "decoded_PNG_count": 7
+    }
+  ],
+  "outcome_contract": "Eight full unique named reports, compiled/runtime Qt identities, one complete summary, exact independent API names/counts and actual installed executable hashes per generation. Original console output and verdict remain separate.",
+  "host_positive_control": "Multi-app/open-after fixture passes: corrupted console with clean mandatory report, preserved environment/socket/artifact identities and historical console-only second application.",
+  "CI_contracts": "Missing/failed mandatory report and unsupported report path cases are CI-only. Actual C++ reporter/diagnostic rotation fixtures for Qt5Core and Qt6Core are wired into CI; no local negative/security test execution.",
+  "preserved_failure": "First report-channel Qt5 native run correctly FAILED painting-lab: app diagnostic-log rotation left only the mandatory header. Its full original source snapshot/native evidence remain local. Revision02 uses independent report and diagnostic FILE streams; no fallback to passing console.",
+  "particle_limit": "Original Qt5 QML49/1/0 cyan1 remains unresolved. Separate diagnostic SDK pair produced50/0/0 in both modes but no intended Unknown+explicit-color samples; causal attribution failed and no backend fix was published.",
+  "limits": [
+    "API-only report-channel qualification, no new SDK or QML/GL/playback/UI/lifecycle qualification.",
+    "Eight installed binary hashes and modern simctl/driver outcomes, no legacy main/PID/natural/OS application exit proof.",
+    "No physical devices, audible output, microphone, signing/install/run on device. Android coverage limits remain unchanged.",
+    "Raw SDK/manifests/logs/native archives/screenshots and failed controls remain local."
+  ]
+}

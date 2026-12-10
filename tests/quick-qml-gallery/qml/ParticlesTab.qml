@@ -31,7 +31,9 @@ Item {
 
                 ParticleSystem {
                     id: system
-                    running: root.running
+                    // Hidden pages must not consume the initial particle cloud.
+                    // Pause also preserves particles when the user stops the scene.
+                    paused: !root.visible || !root.running
                 }
 
                 Emitter {
@@ -42,6 +44,9 @@ Item {
                     anchors.bottomMargin: 18
                     width: parent.width * 0.7
                     height: 10
+                    // Show an established stream from the first visible frame,
+                    // including the normal Fade entry effect.
+                    startTime: 1000
                     emitRate: 140
                     lifeSpan: 2600
                     lifeSpanVariation: 900

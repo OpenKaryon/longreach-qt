@@ -1,0 +1,276 @@
+{
+  "schema_version": 1,
+  "record_id": "ios-qt4-tls43-20261210",
+  "verification_UTC": "2026-12-10T05:21:41.543512+00:00",
+  "scope": "Separate fresh Qt4 TLS SDK and same eight freshly compiled clients; original iOS4.3 Simulator regression",
+  "source_commit": "4e245e2f2f3fad9f849caa2ee07d838db5b88fc2",
+  "source_CI": {
+    "run_id": 48476408535,
+    "conclusion": "success"
+  },
+  "runtime": {
+    "version": "4.3",
+    "build": "8F192",
+    "architecture": "i386",
+    "Qt": "4.8.7",
+    "device_family": 1,
+    "framework_sha256": {
+      "Foundation": "b098f336c2f2c9dc5da1d6629fb2a8c852032f75431ab555cc2da449099905e4",
+      "CoreFoundation": "1518e2da878e5c581f3020df456ad4a17bdbd64c636f44a355cfe45c600ec702",
+      "UIKit": "cdb5970db438915cf876d2bf5bc4c871717725ed92a836a6b43084b98c9fd416",
+      "OpenGLES": "0c2f6124cb471460766ffd6bf35105e66d21fea9f6ddd73cc946ac0f27565464"
+    },
+    "SpringBoard_sha256": "03d378db7e1663b785e8470e6e3d776ac41a20af70fcf4c38793dadd3b6b831f"
+  },
+  "SDK": {
+    "fingerprint": "d07611c51c5faef3fbfbdff01e3547f84b13ce1fe0e590216a1f93ea48028422",
+    "original_archive_sha256": "d1ef27d945f5a24c6482342c2b5683e6aa63b3b8cc926f2d6614a17ffb1319c4",
+    "compiler_image_id": "sha256:621b8c364d7cdf82b18a63c65996d6ae325c1f9074eebba68a9e83939b1a5329",
+    "compiler_binary_sha256": "ca68c261111925062126fb41e425c466fba2330eec015074b644d6a2d81f12cf",
+    "manifest_sha256": "d1bb27bb287063905828f88e6214f954d67a3ab62052aaa325e225587d2c7a47",
+    "sdk_and_all8_build_exit": 0,
+    "full_SDK_phase_logs": 7,
+    "TLS_libraries": {
+      "libcrypto.a": "0d0abbf71ba05db775cb91c57bb9e9d25aef62dc752840179244e4e8facadeb8",
+      "liblongreach-atomic.a": "03ed4ec929a813d7eed4717308014d16fa7ab50cb36b75a959aa64d93d098562",
+      "libssl.a": "738ab4f867c36be1cffe5b62f7fff2d55b7ea9b6c87eb9a369362e34b662d14d"
+    },
+    "OpenSSL": "3.5.7"
+  },
+  "source_witnesses": {
+    "unique_files": 306,
+    "sdk_files": 92,
+    "client_files": 214,
+    "sha256": "0574a251f9bc0b7cf20c429c99e0f5738aa2eaecb923140f2383c2f096ea82a0",
+    "byte_scope": "Actual4e245e2 SDK/clients: exact Git or explicit LF/CRLF reconstruction."
+  },
+  "API_counts": [
+    365,
+    0,
+    134
+  ],
+  "applications": [
+    {
+      "name": "qt-selftest",
+      "counts": [
+        117,
+        0,
+        119
+      ],
+      "executable_sha256": "f0a26dc3831a96ac5caf82256efeed56c56995bb32338f6a3b969be750a61e7c",
+      "stdout_sha256": "d7d52623b0e1802168262e6eb7a981950d29dbf0f2f686ae261933e22708e686",
+      "named_checks_sha256": "7b4b479e2119a486f997913be8ea458b5647f6ca31875b0ea46a97b3fab73387",
+      "main_return": 0,
+      "natural_pid_exit": true,
+      "original_frameworks_and_springboard": true,
+      "post_main_return_grace_ms": 0
+    },
+    {
+      "name": "widgets-gallery",
+      "counts": [
+        139,
+        0,
+        10
+      ],
+      "executable_sha256": "d35814274ebb5b8ff42d29ee15566e5c54d0380c7a32e517ceba5c00a5832e74",
+      "stdout_sha256": "3e8daef7a518e793fd241499ca06b924dadb1a9b070a63d011b3950ca7d984e5",
+      "named_checks_sha256": "b7b3005d6fd585c08ca884639ba2af16ca73f5ae5a0332ad2ddb2983f7a292ca",
+      "main_return": 0,
+      "natural_pid_exit": true,
+      "original_frameworks_and_springboard": true,
+      "post_main_return_grace_ms": 0
+    },
+    {
+      "name": "graphics-gallery",
+      "counts": [
+        32,
+        0,
+        0
+      ],
+      "executable_sha256": "baa17447edc2f0adf3d4888aa17a345c24edd1da90dbf0751abe67629ea10404",
+      "stdout_sha256": "c4e1e3b6915eb96d6d6ea9f6ddc2bb9b5f2dc235e1b4b18ef2b8ca636730cc53",
+      "named_checks_sha256": "b854bafa327fd0a050c0c7a01707ba7c386d011d8f8be2ae079c856afcc394c4",
+      "main_return": 0,
+      "natural_pid_exit": true,
+      "original_frameworks_and_springboard": true,
+      "post_main_return_grace_ms": 0
+    },
+    {
+      "name": "painting-lab",
+      "counts": [
+        17,
+        0,
+        0
+      ],
+      "executable_sha256": "d64c53aa364f35d6dba6402660e27d74b42215895ceeba1d5ca0bec789368cf4",
+      "stdout_sha256": "44c6db3b5c991a9a0365394af2ef46281dbb37610ce15be3d0d9738588c3fac6",
+      "named_checks_sha256": "b4e1aa1e3fbcbf5fabd2745860138e7dc5c612f5c09ba2621e6e3a71cfbe8848",
+      "main_return": 0,
+      "natural_pid_exit": true,
+      "original_frameworks_and_springboard": true,
+      "post_main_return_grace_ms": 0
+    },
+    {
+      "name": "multimedia-lab",
+      "counts": [
+        9,
+        0,
+        3
+      ],
+      "executable_sha256": "7ef7c75b91fee0efa7c2abb5583f018bfc6ee32d401127c196f37c7dcb15dbbb",
+      "stdout_sha256": "2a5993efb8f1eb8f8ef4dadb1c39b60fda6f3f18ec84af42c1bf1ff1d349b500",
+      "named_checks_sha256": "d3074fd9814d108932feb255564665761fbb0763fd1f702d54636c61ea8ba22f",
+      "main_return": 0,
+      "natural_pid_exit": true,
+      "original_frameworks_and_springboard": true,
+      "post_main_return_grace_ms": 0
+    },
+    {
+      "name": "gl-heavy-gallery",
+      "counts": [
+        13,
+        0,
+        1
+      ],
+      "executable_sha256": "e6d9bbcc5057de1bbd171ba314b7af38f5e64d278c20a83bc32710af30f05b74",
+      "stdout_sha256": "14b7835cf8aba23a886a39927c68ac1f6fb778648058abd2ae73ba41673a48a3",
+      "named_checks_sha256": "9b7d68749dcf6cdb43bbe65bcbd286f98b6a560eed2309d54fcf46961db58133",
+      "main_return": 0,
+      "natural_pid_exit": true,
+      "original_frameworks_and_springboard": true,
+      "post_main_return_grace_ms": 0
+    },
+    {
+      "name": "quick-qml-gallery",
+      "counts": [
+        32,
+        0,
+        0
+      ],
+      "executable_sha256": "9356757449c4f2a290584f6f2b65b63173af6e27721a8acd0cd2d054c71595a5",
+      "stdout_sha256": "5ead9bd2106d20c5569e8978a25c2ab265c35e1ea8e9f0c5887bfd0616de3fce",
+      "named_checks_sha256": "a73f26e874bb4b1004e0636940ace1fa350be30679a1eba1a88adbd942227356",
+      "main_return": 0,
+      "natural_pid_exit": true,
+      "original_frameworks_and_springboard": true,
+      "post_main_return_grace_ms": 0
+    },
+    {
+      "name": "network-gui",
+      "counts": [
+        6,
+        0,
+        1
+      ],
+      "executable_sha256": "c84c338bd8808b39c528a36439a0e5e197201da7269bc828ef8bac238c3db6a7",
+      "stdout_sha256": "cba5ef5bab7e97565888fe3ea27a2686e622d0110481b9d9ac21851d0364e924",
+      "named_checks_sha256": "3fb492cb6dde471447d14e2789e271d2fcf919f357d4fad0bcf73b93f9481a19",
+      "main_return": 0,
+      "natural_pid_exit": true,
+      "original_frameworks_and_springboard": true,
+      "post_main_return_grace_ms": 500
+    }
+  ],
+  "TLS_positive_exchange": "PASS: explicit TLS1.2/AES128-GCM-SHA256 with VerifyPeer, explicit fixture CA, hostname and bidirectional payload",
+  "native_evidence": {
+    "batch_sha256": "8e1aae7a4bc71667ee99cccffe9b5e166bfc34e9d9751a485c10291fcb56789a",
+    "archive_sha256": "5ee560eaa0a3bebb17997d6f48686d29fdb0eb0950efff77e3232ea0b6b24968",
+    "result_sha256": "a7c5d921719f752e23326331c17103dc91fbbe56831acc2ebc3cf009f7d2f922",
+    "independent_verification_sha256": "50a17766764a46dc6782ba8bfdee5264c572f7dcb1cf5bda69cc872969572861",
+    "installed_executable_proof_sha256": "15f2a343f7c8933da3169cb8f58b72edeb3a469f310130e00e3a4577e382f5c0",
+    "all_three_native_commands_exit": 0,
+    "all8_actual_installed_binaries_match": true,
+    "all8_main_return_and_natural_PID_exit": true,
+    "application_OS_exit_code_available": false,
+    "original_frameworks_and_SpringBoard_per_application": true
+  },
+  "visual_review": {
+    "decoded": 9,
+    "viewed": [
+      "widgets-gallery-compact.png",
+      "graphics-shaped-window.png",
+      "gl-gallery-frame.png",
+      "qml-gallery-pages.png"
+    ],
+    "observations": "Widgets controls, shaped ellipse, colored OpenGL triangle and QtQuick1 pages visible. Dense tabs have scroll arrows. App-rendered artifacts do not qualify native window composition or interactive UI."
+  },
+  "limits": [
+    "Distinct fresh3.2 and4.3 TLS SDK/native checkpoints pass; this does not close the remaining Qt4 audio/UI/lifecycle work.",
+    "Certificate and hostname rejection controls run only in GitHub CI; local named checks explicitly SKIP.",
+    "Explicit loopback CA does not qualify public/system CA trust.",
+    "No physical device, audible output, signing, install/run on device or full interactive UI/lifecycle qualification.",
+    "Historical no-SSL359/0/135 producers remain unchanged."
+  ],
+  "native_contract": {
+    "payload_sha256": "c0bc9e28531dc8bd30731c3e3d2b5e59321662ee4c642b2fbf1c89e3f507f785",
+    "independent_contract_sha256": "7a95941861273dc0f7b8a83d873976decc6f3edf6c54d5e135de68b56a626946",
+    "inventory_changes": [
+      {
+        "app": "qt-selftest",
+        "check": "net/tls-loopback-handshake",
+        "from": "SKIP",
+        "to": "PASS",
+        "basis": "TLS-enabled SDK requires native positive exchange/cipher/certificate/key checks; explicit rejection tests are CI-only",
+        "original_contract_recovery_sha256": "dcb74e31c7f5f329b562d0bd140090fcd8ef400834bb0317f7dfc639795c8b4d"
+      },
+      {
+        "app": "qt-selftest",
+        "check": "network/ssl-value-types",
+        "from": "SKIP",
+        "to": "PASS",
+        "basis": "TLS-enabled SDK requires native positive exchange/cipher/certificate/key checks; explicit rejection tests are CI-only",
+        "original_contract_recovery_sha256": "dcb74e31c7f5f329b562d0bd140090fcd8ef400834bb0317f7dfc639795c8b4d"
+      },
+      {
+        "app": "network-gui",
+        "check": "ssl/supported",
+        "from": "SKIP",
+        "to": "PASS",
+        "basis": "TLS-enabled SDK requires native positive exchange/cipher/certificate/key checks; explicit rejection tests are CI-only",
+        "original_contract_recovery_sha256": "dcb74e31c7f5f329b562d0bd140090fcd8ef400834bb0317f7dfc639795c8b4d"
+      },
+      {
+        "app": "network-gui",
+        "check": "ssl/ciphers",
+        "from": null,
+        "to": "PASS",
+        "basis": "TLS-enabled SDK requires native positive exchange/cipher/certificate/key checks; explicit rejection tests are CI-only",
+        "original_contract_recovery_sha256": "dcb74e31c7f5f329b562d0bd140090fcd8ef400834bb0317f7dfc639795c8b4d"
+      },
+      {
+        "app": "network-gui",
+        "check": "ssl/certificate",
+        "from": null,
+        "to": "PASS",
+        "basis": "TLS-enabled SDK requires native positive exchange/cipher/certificate/key checks; explicit rejection tests are CI-only",
+        "original_contract_recovery_sha256": "dcb74e31c7f5f329b562d0bd140090fcd8ef400834bb0317f7dfc639795c8b4d"
+      },
+      {
+        "app": "network-gui",
+        "check": "ssl/public-key",
+        "from": null,
+        "to": "PASS",
+        "basis": "TLS-enabled SDK requires native positive exchange/cipher/certificate/key checks; explicit rejection tests are CI-only",
+        "original_contract_recovery_sha256": "dcb74e31c7f5f329b562d0bd140090fcd8ef400834bb0317f7dfc639795c8b4d"
+      },
+      {
+        "app": "qt-selftest",
+        "check": "net/tls-reject-untrusted-certificate",
+        "from": null,
+        "to": "SKIP",
+        "basis": "TLS-enabled SDK requires native positive exchange/cipher/certificate/key checks; explicit rejection tests are CI-only",
+        "original_contract_recovery_sha256": "dcb74e31c7f5f329b562d0bd140090fcd8ef400834bb0317f7dfc639795c8b4d"
+      },
+      {
+        "app": "qt-selftest",
+        "check": "net/tls-reject-wrong-hostname",
+        "from": null,
+        "to": "SKIP",
+        "basis": "TLS-enabled SDK requires native positive exchange/cipher/certificate/key checks; explicit rejection tests are CI-only",
+        "original_contract_recovery_sha256": "dcb74e31c7f5f329b562d0bd140090fcd8ef400834bb0317f7dfc639795c8b4d"
+      }
+    ],
+    "network_argument": "--longreach-return-grace-ms=500",
+    "original_no_SSL_baselines_unchanged": true
+  }
+}

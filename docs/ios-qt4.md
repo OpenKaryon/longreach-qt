@@ -8,7 +8,9 @@ Fresh SDK `d150cc05` and the same eight common clients, source `d320b89`,
 passed **365/0/134** on original3.2/7W367a after the explicit manifest correction
 and bounded network return grace. The first collector failure stays preserved.
 See the [TLS native result](results/ios-qt4-tls32-20261210.md) for all producer
-identities and limits. A separate fresh4.3 TLS regression remains pending.
+identities and limits. A [separate fresh4.3 TLS regression](results/ios-qt4-tls43-20261210.md)
+with SDK `d07611c5` and fresh source `4e245e2` clients also passed 365/0/134;
+all8 main/PID/natural exit, original providers and installed binaries verified.
 
 New SDK builds use the pinned OpenSSL3.5.7 source and compiler-rt generic atomics
 through the shared legacy i386 TLS helper. QtNetwork links them statically;

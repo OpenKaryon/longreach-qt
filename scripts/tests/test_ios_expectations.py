@@ -5,6 +5,7 @@ import hashlib
 import importlib.util
 import json
 from pathlib import Path
+import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -79,8 +80,54 @@ class LegacyNativeExpectationTests(unittest.TestCase):
                 self.assertEqual(current['qt-selftest'].pop('io/storageinfo'), 'PASS')
             self.assertEqual(current, original)
 
+    def test_qt4_tls_contract_keeps_original_witnesses_and_declares_every_delta(self):
+        data = json.loads(expectations.DATA.read_text(encoding='utf-8'))
+        for version in ['3.2', '4.3']:
+            checks, provenance = expectations.profile('qt4', version)
+            self.assertEqual([sum(expectations.counts(app)[i] for app in checks.values()) for i in range(3)], [364,0,135])
+            original = data['baselines']['qt4']
+            self.assertEqual([sum(expectations.counts(app)[i] for app in original.values()) for i in range(3)], [359,0,135])
+            self.assertIsNone(provenance['native_route_observations'])
+            self.assertEqual(len(provenance['inventory_changes']),7)
+            for change in provenance['inventory_changes']:
+                self.assertEqual(checks[change['app']].pop(change['check']),change['to'])
+                if change['from'] is not None:
+                    checks[change['app']][change['check']]=change['from']
+            self.assertEqual(checks,original)
+            for name in ['net/tls-reject-untrusted-certificate','net/tls-reject-wrong-hostname']:
+                self.assertEqual(expectations.profile('qt4',version)[0]['qt-selftest'][name],'SKIP')
+
+    def test_qt4_manifest_records_real_tls_headers_archives_prl_and_licenses(self):
+        spec = importlib.util.spec_from_file_location('qt4_sdk_manifest', ROOT / 'scripts/build/ios-qt4/sdk-manifest.py')
+        manifest = importlib.util.module_from_spec(spec);spec.loader.exec_module(manifest)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            files = {'sdk-inputs.json':'{"profile":"metadata fixture only"}',
+                     'qt4-complete/mkspecs/qconfig.pri':'QT_CONFIG = static openssl-linked',
+                     'qt4-complete/lib/libQtNetwork.prl':'QMAKE_PRL_LIBS = -L/build/tls/lib -lssl -lcrypto -llongreach-atomic',
+                     'tls/include/openssl/ssl.h':'fixture TLS header',
+                     'tls/lib/libssl.a':'fixture SSL archive',
+                     'tls/lib/libcrypto.a':'fixture crypto archive',
+                     'tls/lib/liblongreach-atomic.a':'fixture atomic archive',
+                     'tls/share/licenses/legacy-tls/OpenSSL.txt':'fixture OpenSSL license',
+                     'tls/share/licenses/legacy-tls/compiler-rt.txt':'fixture compiler-rt license'}
+            for name in ['qmake','moc','rcc','uic']:
+                files['qt4-complete/bin/'+name]='fixture host tool '+name
+            for index in range(14):
+                files['qt4-complete/lib/libQtFixture%d.a'%index]='fixture Qt archive %d'%index
+            for name, value in files.items():
+                path=root/name;path.parent.mkdir(parents=True,exist_ok=True);path.write_text(value)
+            compiler=root/'compiler';compiler.write_bytes(b'fixture compiler')
+            record=manifest.collect(root,root/'sdk-inputs.json',compiler)
+            self.assertEqual(record,manifest.collect(root,root/'sdk-inputs.json',compiler))
+            for name in files:
+                if name!='sdk-inputs.json':
+                    self.assertEqual(record['files'][name],hashlib.sha256((root/name).read_bytes()).hexdigest())
+            self.assertEqual(record['compiler_sha256'],hashlib.sha256(compiler.read_bytes()).hexdigest())
+            self.assertIn('native positive exchange not yet qualified',record['features']['TLS'])
+
     def test_unknown_sdk_profiles_have_no_fallback(self):
-        for generation, version in [('qt4', '3.2'), ('qt5', '5.0'), ('qt6', '4.0'), ('qt6', '17.2')]:
+        for generation, version in [('qt4', '4.0'), ('qt5', '5.0'), ('qt6', '4.0'), ('qt6', '17.2')]:
             with self.assertRaises(ValueError):
                 expectations.profile(generation, version)
 

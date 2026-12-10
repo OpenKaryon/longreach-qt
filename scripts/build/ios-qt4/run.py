@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parents[3]
 LABEL = 'org.openkaryon.longreach-qt.ios-examples'
 IOS_LLVM_TARGETS = 'X86;ARM;AArch64'
 SOURCES = {
+    'openssl-3.5.7.tar.gz': 'a8c0d28a529ca480f9f36cf5792e2cd21984552a3c8e4aa11a24aa31aeac98e8',
     'qt-everywhere-opensource-src-4.8.7.tar.gz': 'e2882295097e47fe089f8ac741a95fef47e0a73a3f3cdf21b56990638f626ea0',
     'llvm-project-21.1.8.src.tar.xz': '4633a23617fa31a3ea51242586ea7fb1da7140e426bd62fc164261fe036aa142'}
 
@@ -119,6 +120,7 @@ def main():
         recipes = files_below(directory, ROOT / 'patches/qt4/all', ROOT / 'patches/qt4/ios',
                               ROOT / 'patches/llvm/macos-tiger', ROOT / 'scripts/tests/ios-legacy')
         recipes += [ROOT / p for p in [
+            'scripts/build/ios-qtcore/build-legacy-tls.sh',
             'patches/qt4/android/04-qpa-qt3support.patch',
             'patches/qt4/macos-tiger-llvm/02-xmlpatterns-background-mask.patch',
             'patches/qt4/macos-tiger-llvm/03-javascriptcore-ceil.patch',

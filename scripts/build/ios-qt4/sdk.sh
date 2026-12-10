@@ -22,5 +22,16 @@ if [ "$IOS_SDK_VERSION" = 3.2 ]; then
     bash /repo/scripts/tests/ios-legacy/ios32-abi.sh
 fi
 bash /repo/scripts/build/ios-qt4/build-runtime.sh
+if [ ! -f /build/tls-ready ]; then
+    if ! bash /repo/scripts/build/ios-qtcore/build-legacy-tls.sh \
+        /downloads/openssl-3.5.7.tar.gz /downloads/llvm-project-21.1.8.src.tar.xz \
+        /build/tls-build /build/tls /build/bin/ios4-c \
+        /opt/llvm-21/bin/llvm-ar /opt/llvm-21/bin/llvm-ranlib \
+        > /build/tls-build.log 2>&1; then
+        tail -n 75 /build/tls-build.log
+        exit 1
+    fi
+    touch /build/tls-ready
+fi
 bash /repo/scripts/build/ios-qt4/build-qt.sh
 python3 /repo/scripts/build/ios-qt4/sdk-manifest.py write

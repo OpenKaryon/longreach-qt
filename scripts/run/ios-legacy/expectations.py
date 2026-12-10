@@ -16,17 +16,32 @@ def profile(generation, sdk_version):
     if generation not in data['profiles'] or sdk_version not in data['profiles'][generation]['sdk_versions']:
         raise ValueError('No independently recorded native baseline for this SDK profile')
     checks = data['baselines'][generation]
-    # I-5: recover each direction from the original native route observation.
-    # Qt5 had both routes; Qt6 had only output. An available direction must
-    # now pass its own round-trip; the new path still needs native qualification.
-    audio = checks['qt-selftest']
-    routes = data['native_route_observations'][generation]
-    prior = 'PASS' if all(routes.values()) else 'SKIP'
-    if audio.pop('multimedia/audioinput-output-construct') != prior:
-        raise ValueError('Audio baseline disagrees with the original native route witness')
-    for direction in ['input', 'output']:
-        audio['multimedia/audio%s-construct' % direction] = 'PASS' if routes[direction] else 'SKIP'
     changes = []
+    routes = data['native_route_observations'][generation]
+    if generation == 'qt4':
+        # Preserve both original no-SSL native witnesses. A new TLS SDK must
+        # satisfy these explicit additions; counts never rewrite old results.
+        changes_to_apply = [('qt-selftest', 'net/tls-loopback-handshake', 'SKIP', 'PASS'),
+                            ('network-gui', 'ssl/supported', 'SKIP', 'PASS')]
+        changes_to_apply += [('network-gui', name, None, 'PASS')
+                             for name in ['ssl/ciphers', 'ssl/certificate', 'ssl/public-key']]
+        changes_to_apply += [('qt-selftest', name, None, 'SKIP')
+                             for name in ['net/tls-reject-untrusted-certificate', 'net/tls-reject-wrong-hostname']]
+        for app, name, prior, expected in changes_to_apply:
+            if checks[app].get(name) != prior:
+                raise ValueError('Historical Qt4 TLS inventory changed: ' + name)
+            checks[app][name] = expected
+            changes.append({'app':app, 'check':name, 'from':prior, 'to':expected,
+                'basis':'TLS-enabled SDK requires native positive exchange/cipher/certificate/key checks; explicit rejection tests are CI-only',
+                'original_contract_recovery_sha256':'dcb74e31c7f5f329b562d0bd140090fcd8ef400834bb0317f7dfc639795c8b4d'})
+    else:
+        # I-5: preserve the independent original route observations for Qt5/6.
+        audio = checks['qt-selftest']
+        prior = 'PASS' if all(routes.values()) else 'SKIP'
+        if audio.pop('multimedia/audioinput-output-construct') != prior:
+            raise ValueError('Audio baseline disagrees with the original native route witness')
+        for direction in ['input', 'output']:
+            audio['multimedia/audio%s-construct' % direction] = 'PASS' if routes[direction] else 'SKIP'
     if generation == 'qt5':
         # Source-level native controls isolate the iOS4 CF property failure.
         # A fresh SDK/app run must now pass this case; keep the saved baseline.
@@ -44,7 +59,7 @@ def profile(generation, sdk_version):
         'historical_snapshot_sha256': data['snapshot_sha256'],
         'native_witnesses': data['profiles'][generation]['native_witnesses'],
         'native_route_observations': routes,
-        'inventory_change': 'I-5 splits the aggregate audio check; additional named changes are declared separately, all remaining original outcomes unchanged',
+        'inventory_change': ('Qt4 enables TLS with mandatory positive checks and explicit CI-only rejection SKIP outcomes' if generation == 'qt4' else 'I-5 splits the aggregate audio check; additional named changes are declared separately, all remaining original outcomes unchanged'),
         'inventory_changes': changes,
         'scope': 'Independent expected outcomes; new SDK/app/runtime qualification remains required',
     }

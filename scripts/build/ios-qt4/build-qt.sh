@@ -54,6 +54,7 @@ if [ "${1:-}" = prepare ]; then
     exit 0
 fi
 if [ ! -f .ios4-configured ]; then
+    OPENSSL_LIBS='-L/build/tls/lib -lssl -lcrypto -llongreach-atomic' \
     ./configure -v -prefix /build/qt4-complete -opensource -confirm-license -release -static \
         -platform linux-ios-host-clang -xplatform macx-iossimulator-longreach-llvm -arch i386 -host-arch x86_64 \
         -qpa UIKit -no-framework -no-dwarf2 -no-pch -no-separate-debug-info \
@@ -61,12 +62,18 @@ if [ ! -f .ios4-configured ]; then
         -little-endian -host-little-endian \
         -no-webkit -no-phonon -no-phonon-backend -no-dbus -no-cups -no-nis -no-icu \
         -no-glib -no-gtkstyle -no-fontconfig -no-freetype -no-openvg \
-        -no-sql-mysql -no-sql-psql -no-sql-odbc -qt-sql-sqlite -no-openssl \
+        -no-sql-mysql -no-sql-psql -no-sql-odbc -qt-sql-sqlite \
+        -openssl-linked -I/build/tls/include -L/build/tls/lib \
         -qt-zlib -qt-libpng -qt-libjpeg -qt-libtiff -qt-libmng \
         -opengl es2 -qt3support -xmlpatterns -script -scripttools -svg -declarative \
         -no-javascript-jit -multimedia -audio-backend -accessibility -stl -exceptions -largefile \
         > /build/qt4-complete-configure.log 2>&1 || { tail -n 75 /build/qt4-complete-configure.log; exit 1; }
     touch .ios4-configured
+fi
+grep -q openssl-linked mkspecs/qconfig.pri
+if grep -Eq '^#define QT_NO_(SSL|OPENSSL)( |$)' src/corelib/global/qconfig.h; then
+    echo 'Qt4 configure disabled the required TLS backend' >&2
+    exit 1
 fi
 make -C src -j"${PARALLEL_JOBS:-3}" sub-moc sub-rcc sub-uic sub-corelib sub-gui sub-network sub-xml sub-sql sub-testlib sub-qt3support sub-opengl sub-xmlpatterns sub-multimedia sub-svg sub-script sub-declarative sub-scripttools sub-plugins sub-imports > /build/qt4-complete-core-build.log 2>&1 || {
     tail -n 85 /build/qt4-complete-core-build.log; exit 1;
@@ -80,3 +87,9 @@ cd /build/qt-source-complete/src/plugins/platforms/uikit
 make -j"${PARALLEL_JOBS:-3}" > /build/qt4-complete-uikit-build.log 2>&1 || { tail -n 50 /build/qt4-complete-uikit-build.log; exit 1; }
 make -C /build/qt-source-complete -j"${PARALLEL_JOBS:-3}" install > /build/qt4-complete-install.log 2>&1
 make install >> /build/qt4-complete-install.log 2>&1
+python3 - <<'PY'
+from pathlib import Path
+prl=Path('/build/qt4-complete/lib/libQtNetwork.prl').read_text()
+for library in ['-lssl','-lcrypto','-llongreach-atomic']:
+    assert library in prl.split(), 'Installed QtNetwork PRL lost static TLS dependency: '+library
+PY

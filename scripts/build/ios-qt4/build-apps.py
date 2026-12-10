@@ -81,5 +81,6 @@ for name in names:
     artifact_helper_sha256=digest(repo/'tests/common/artifacts.h'),
     installed_headers_tree=tree_digest(prefix/'include'),
     libraries={str(p.relative_to(prefix)):digest(p) for p in sorted(prefix.rglob('*.a'))},
+    tls_libraries={p.name:digest(p) for p in sorted(Path('/build/tls/lib').glob('*.a'))},
     host_tools={name:digest(prefix/'bin'/name) for name in ['qmake','moc','rcc','uic']},
     glue={str(p):digest(p) for p in [Path('/repo/scripts/build/ios-qt4/application-entry.cpp'),Path('/repo/scripts/build/ios-qt4/uikit-entry.mm')]}),indent=2)+'\n')

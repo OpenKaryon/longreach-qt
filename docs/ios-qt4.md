@@ -2,6 +2,24 @@
 <!-- Copyright (C) 2026 OpenKaryon -->
 # Experimental Qt4 on the legacy iOS Simulator
 
+## Static TLS recipe follow-up: native qualification pending
+
+New SDK builds use the pinned OpenSSL3.5.7 source and compiler-rt generic atomics
+through the shared legacy i386 TLS helper. QtNetwork links them statically;
+its installed PRL must preserve all three library dependencies. The SDK manifest
+includes the real TLS archives, headers, licenses and Qt PRLs, and clients record
+their actual TLS library hashes. Use a fresh `--cache-salt` and output directory
+for a clean qualification; an old no-SSL SDK is a different producer.
+
+The common positive TLS exchange, SSL availability, cipher inventory, certificate
+and public-key parsing must pass on both original3.2 and4.3 runtimes before this
+follow-up is qualified. Independent named expectations retain both old native
+witnesses and declare every new TLS outcome explicitly. Certificate and hostname
+rejection are named CI-only SKIP outcomes in the local lab; the dedicated
+[CI helper regression](tls-loopback-fixture.md#qt4-certificate-and-hostname-rejection)
+executes those checks separately. No system trust-store or device claim follows.
+The historical359/0/135 results below used no SSL and remain unchanged.
+
 ## Research floor 3.2 and 4.3 regression
 
 The public recipes now build a completely fresh selected SDK and all eight
@@ -85,6 +103,7 @@ The regular downloads directory must contain these pinned source archives:
 | --- | --- |
 | qt-everywhere-opensource-src-4.8.7.tar.gz | `e2882295097e47fe089f8ac741a95fef47e0a73a3f3cdf21b56990638f626ea0` |
 | llvm-project-21.1.8.src.tar.xz | `4633a23617fa31a3ea51242586ea7fb1da7140e426bd62fc164261fe036aa142` |
+| openssl-3.5.7.tar.gz | `a8c0d28a529ca480f9f36cf5792e2cd21984552a3c8e4aa11a24aa31aeac98e8` |
 
 The SDK archive is an xz tar with `iPhoneSimulator4.3.sdk/` at its root. The
 qualified original archive hash was

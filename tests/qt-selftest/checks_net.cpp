@@ -4,6 +4,9 @@
 // Networking over loopback + value types (no external hosts). Headless.
 #include "../common/smokecheck.h"
 #include "checks.h"
+#if SMOKE_QT5
+#include "../common/local-socket-path.h"
+#endif
 
 #include <QTcpServer>
 #include <QTcpSocket>
@@ -43,6 +46,9 @@
 #include <QFile>
 #include <QCoreApplication>
 #include <QUuid>
+#if SMOKE_QT5 && defined(Q_OS_UNIX)
+#include <sys/un.h>
+#endif
 #if !SMOKE_QT5 && !defined(QT_NO_SSL) && !defined(QT_NO_OPENSSL)
 #include "../common/qt4-tls-loopback.h"
 #endif
@@ -137,9 +143,18 @@ void checkNetwork(SmokeReporter &r)
         return dg.data()=="pong";
     });
     r.check("net/localsocket", [&r](QString &d) {
-        QString name = "qtsmoke-" + QUuid::createUuid().toString(QUuid::Id128);
+        const QString name = smokeLocalSocketName("qtsmoke-" + QUuid::createUuid().toString(QUuid::Id128));
         QLocalServer srv; QLocalServer::removeServer(name);
-        if (!srv.listen(name)) { r.skip(d,"local server unavailable: "+srv.errorString()); return false; }
+#if defined(Q_OS_UNIX)
+        const QString path = QDir::isAbsolutePath(name) ? name : QDir(QDir::tempPath()).filePath(name);
+        r.observe("net/localsocket-address", QStringLiteral("temporary-directory=%1 path=%2 encoded-bytes=%3 sun-path-bytes=%4")
+                  .arg(QDir::tempPath(), path).arg(QFile::encodeName(path).size())
+                  .arg(int(sizeof(sockaddr_un().sun_path))));
+#endif
+        const bool listening = srv.listen(name);
+        r.observe("net/localsocket-listen", QStringLiteral("listening=%1 error=%2 full-name=%3 detail=%4")
+                  .arg(listening).arg(int(srv.serverError())).arg(srv.fullServerName(), srv.errorString()));
+        if (!listening) { r.skip(d,"local server unavailable: "+srv.errorString()); return false; }
         QByteArray got;
         QObject::connect(&srv,&QLocalServer::newConnection,&srv,[&]{
             QLocalSocket *c = srv.nextPendingConnection();

@@ -20,6 +20,7 @@ void checkRemoteObjects(SmokeReporter &r)
 
 #else
 
+#include "../common/local-socket-path.h"
 #include <QRemoteObjectHost>
 #include <QRemoteObjectHostBase>
 #include <QRemoteObjectNode>
@@ -114,8 +115,14 @@ private:
 void checkRemoteObjects(SmokeReporter &r)
 {
     r.check("remoteobjects/host-node-registry", [&](QString &d) {
-        const QUrl endpoint(QStringLiteral("local:qt-smoke-ro-%1").arg(QCoreApplication::applicationPid()));
+        QUrl endpoint;
+        endpoint.setScheme(QStringLiteral("local"));
+        endpoint.setPath(smokeLocalSocketName(QStringLiteral("qt-smoke-ro-%1").arg(QCoreApplication::applicationPid())));
+        r.observe("remoteobjects/local-endpoint", QStringLiteral("endpoint=%1 temporary-directory=%2 directory-bytes=%3")
+                  .arg(endpoint.toString(), QDir::tempPath()).arg(QFile::encodeName(QDir::tempPath()).size()));
         QRemoteObjectHost host(endpoint);
+        r.observe("remoteobjects/local-host", QStringLiteral("requested=%1 actual=%2")
+                  .arg(endpoint.toString(), host.hostUrl().toString()));
         QRemoteObjectNode node;
         node.connectToNode(endpoint);   // async; result not asserted
         QRemoteObjectRegistryHost registryHost;

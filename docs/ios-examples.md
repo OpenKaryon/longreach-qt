@@ -9,6 +9,16 @@ Historical checkpoints do not qualify the current shared HEAD.
 The common Qt5 Qt3D metaobject repair also has a [fresh non-iOS SDK and strict
 link/render control](results/qt5-qt3d-shader-ownership-20261207.md).
 
+## Local IPC fixture — 2026-12-10
+
+Same-binary Qt5/Qt6 controls on original iOS17.2/21C62 identify the long
+Foundation temporary path as the cause of local socket and QtRO binding skips.
+The runner now supplies a short owned socket directory per launch; both named
+checks pass with real local transport. See the [source attribution and native
+controls](results/ios-modern-local-ipc-20261210.md). This covers one common
+application per Qt version; fresh full-eight API/QML/GL regression remains open.
+Retained SDK identities and historical checkpoints below stay unchanged.
+
 ## Clean recipe qualification — 2026-12-05
 
 Fresh Qt5/Qt6 SDK17.2 builds with the same legacy backports repeated API 492/0/116 and485/0/99, separate QML 50/0/0 and GL 4/0/0 each, negative identity and eight ordinary GUI scenes each.

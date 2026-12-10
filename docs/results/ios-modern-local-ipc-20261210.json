@@ -1,0 +1,157 @@
+{
+  "schema_version": 1,
+  "record_id": "ios-modern-local-ipc-20261210",
+  "verification_UTC": "2026-12-10T06:07:10.662122+00:00",
+  "scope": "Same common Qt5/Qt6 client, same original SDK/runtime, unscoped versus explicit owned short Unix-socket directory; no new SDK or full8 qualification",
+  "source_binding": "Base66edfcb plus five candidate file hashes. These exact source bytes are published by the containing commit; compiled clients are not pristine66edfcb builds.",
+  "runtime": {
+    "version": "17.2",
+    "build": "21C62",
+    "architecture": "x86_64",
+    "Xcode": "15.2"
+  },
+  "source_attribution": {
+    "unscoped_address_bytes": 201,
+    "sockaddr_un_capacity_bytes": 104,
+    "scoped_address_bytes": 71,
+    "Qt6_original_QLocalServer_source_sha256": "e6ef4bdca8f44bcb85192b1a8789a23357d62c621066346ce04f351833b62cb5",
+    "observed_failure": "QLocalServer::listen: Name error; QtRO cannot bind the same default temporary-directory provider.",
+    "failed_TMPDIR_control": "Qt6 --env TMPDIR did not change Foundation QDir::tempPath;201-byte address remained. Original FAILED control retained.",
+    "fix": "Simulator runner creates a private owned per-launch directory and passes LONGREACH_LOCAL_SOCKET_DIR. Shared checks use explicit local-socket paths. Foundation temp directory and local protocol remain unchanged."
+  },
+  "profiles": [
+    {
+      "Qt": "5.15.19",
+      "SDK_fingerprint": "91afb9577d665bf96c8ecee9f578370747ceb3eeac0beb1a9755b3a4216e2257",
+      "retained_SDK_image_id": "sha256:1a092d89547ddc4b598bdf1bf1a9aaf2c6035f3ff9bc3e172ddd6a03c2e84ea9",
+      "SDK_manifest_sha256": "62dc654f27bf740cf5e995e8beaade6163f02f64d03b07672e2f550e88c54d92",
+      "application": "qt-selftest",
+      "executable_sha256": "fae355157182fd7a522dc58c37b02a3e30c01cacd6ee22737ee9532a1df978a6",
+      "SDK_or_library_bytes_changed": false,
+      "controls": {
+        "unscoped": {
+          "counts": [
+            274,
+            0,
+            87
+          ],
+          "stdout_sha256": "029fa8a755d6ff51f7169f8b74fc28f2d0973496fe5ddfa16f5fa82dba21d4fa",
+          "result_sha256": "cd935d7f5a4a44fd432fae521b15c90e575245683cd40e28a6b7f5163fd86857",
+          "executable_sha256": "fae355157182fd7a522dc58c37b02a3e30c01cacd6ee22737ee9532a1df978a6",
+          "address_bytes": 201,
+          "capacity": 104,
+          "named_checks_sha256": "114f9f0ce93474df6c398b0157f9a1c077f23ec5fa08c910274545dd9a3986a3"
+        },
+        "scoped": {
+          "counts": [
+            276,
+            0,
+            85
+          ],
+          "stdout_sha256": "40379e84c7e462cd50a442f051815ad26621d7689fc0d3e970d7880eba2dbba0",
+          "result_sha256": "2f3e3c8bf003ea6d8a73aef4eb475e588eac7dba711823ecaf78990ca49bd144",
+          "executable_sha256": "fae355157182fd7a522dc58c37b02a3e30c01cacd6ee22737ee9532a1df978a6",
+          "address_bytes": 71,
+          "capacity": 104,
+          "named_checks_sha256": "24c049d6b255b3afb314815dcd381c00a226388a302d2423f6558c011e632709"
+        }
+      },
+      "exact_named_deltas": {
+        "net/localsocket": {
+          "before": "SKIP",
+          "after": "PASS"
+        },
+        "remoteobjects/host-node-registry": {
+          "before": "SKIP",
+          "after": "PASS"
+        }
+      },
+      "source_base": "360cebb03123ce1bc01a9ca1288f9c10c200d3c1",
+      "candidate_file_sha256": {
+        "tests/qt-selftest/checks_net.cpp": "52cac4323b9675926fd74b6c8721aaaa965f6eb2f1e2ff07caf293eb8916dcf5",
+        "tests/qt-selftest/checks_remoteobjects.cpp": "90c9e0fc08bb1bd9f92fb231575f8f4d237ce01c8c3af8f771b17a2060e31238",
+        "scripts/run/ios-simulator.py": "243b15786984ffa3c8b50c9d297d7487dabee95fcc18dfb9317d68408973d6ae",
+        "tests/common/local-socket-path.h": "aaf411adfd6c510a64278279c0b0a3145bdb955321654c6aa46aa1f4d0e50efc",
+        "scripts/tests/test_ios_simulator_fixture.py": "603f2c73fd6a543c9113d502c9c9c49e0176a19ae91b22269f9b84f29b7dd059"
+      },
+      "baseline_driver_sha256": "f15786588cafa3ccd3098ad2e5254a6d98725c0fc4e180cb26a726adc92fb3d2",
+      "fixed_driver_sha256": "243b15786984ffa3c8b50c9d297d7487dabee95fcc18dfb9317d68408973d6ae",
+      "native_helper_sha256": "2906ca888decbf7b21044653148e3ec39968d4587eeb532bff794922c4c0eaf6",
+      "native_record_sha256": "61eb0e9cd3da24b65fb35e470886d25304152c79cb614e3b698614ed3dc4158a",
+      "native_archive_sha256": "22f00627250d6ecdce2aacdde001a3b0cc646690a2fe76ecef00fe8b00704a29",
+      "independent_verification_sha256": "d931c67ad98c90bb4774c81047588fe219ae4b9340fa14fc0d71557dd720843f",
+      "original_observation_archive_sha256": "d2ecf14741fe2d0b553536e7cd632bb28351d1f0027c4c544017bd84943407b7"
+    },
+    {
+      "Qt": "6.8.5",
+      "SDK_fingerprint": "27541819b3d2e0f116c8c4901c1fadfbde1632dab910b6387d70af27fc2536f7",
+      "retained_SDK_image_id": "sha256:a6d16474bfcd87d4144662d0905c69f723cc785af96576bba7f908517357cbef",
+      "SDK_manifest_sha256": "2090c3aa2767d6dd42b454d5bd49c49dadc3b43c83f2b3021818d27260fae8f4",
+      "application": "qt-selftest",
+      "executable_sha256": "590a455890f7c74146778d28e061fd804d70c11e934ea15edd6dc79aba85d932",
+      "SDK_or_library_bytes_changed": false,
+      "controls": {
+        "unscoped": {
+          "counts": [
+            248,
+            0,
+            86
+          ],
+          "stdout_sha256": "4aed5a4537f8ded2dcd96b75a0f7cbec841cc137a83962462bee716d791b5d04",
+          "result_sha256": "1e30dc9ca0e74f278f776d51b18bbecd117c3aa150586aa436ca35ba6e80b558",
+          "executable_sha256": "590a455890f7c74146778d28e061fd804d70c11e934ea15edd6dc79aba85d932",
+          "address_bytes": 201,
+          "capacity": 104,
+          "named_checks_sha256": "3c4a8cb4f2ecbd6a7e7d0d0b322c80feda6c1a605dda30bb9bbecda9ff8613b9"
+        },
+        "scoped": {
+          "counts": [
+            250,
+            0,
+            84
+          ],
+          "stdout_sha256": "3d362d9230f4f9f5b3485b43db62a068efa4166d05e1b326a613388be1e5e39f",
+          "result_sha256": "23613b26f9e57f458e6cc9aded206803b37d2eea655661f41cc4813d6e096030",
+          "executable_sha256": "590a455890f7c74146778d28e061fd804d70c11e934ea15edd6dc79aba85d932",
+          "address_bytes": 71,
+          "capacity": 104,
+          "named_checks_sha256": "2cc81cf92d73c47f95bd929db4923406b1839ae1ac5a97cb805d562ade3387e5"
+        }
+      },
+      "exact_named_deltas": {
+        "net/localsocket": {
+          "before": "SKIP",
+          "after": "PASS"
+        },
+        "remoteobjects/host-node-registry": {
+          "before": "SKIP",
+          "after": "PASS"
+        }
+      },
+      "source_base": "360cebb03123ce1bc01a9ca1288f9c10c200d3c1",
+      "candidate_file_sha256": {
+        "tests/qt-selftest/checks_net.cpp": "52cac4323b9675926fd74b6c8721aaaa965f6eb2f1e2ff07caf293eb8916dcf5",
+        "tests/qt-selftest/checks_remoteobjects.cpp": "90c9e0fc08bb1bd9f92fb231575f8f4d237ce01c8c3af8f771b17a2060e31238",
+        "scripts/run/ios-simulator.py": "243b15786984ffa3c8b50c9d297d7487dabee95fcc18dfb9317d68408973d6ae",
+        "tests/common/local-socket-path.h": "aaf411adfd6c510a64278279c0b0a3145bdb955321654c6aa46aa1f4d0e50efc",
+        "scripts/tests/test_ios_simulator_fixture.py": "603f2c73fd6a543c9113d502c9c9c49e0176a19ae91b22269f9b84f29b7dd059"
+      },
+      "baseline_driver_sha256": "f15786588cafa3ccd3098ad2e5254a6d98725c0fc4e180cb26a726adc92fb3d2",
+      "fixed_driver_sha256": "243b15786984ffa3c8b50c9d297d7487dabee95fcc18dfb9317d68408973d6ae",
+      "native_helper_sha256": "2906ca888decbf7b21044653148e3ec39968d4587eeb532bff794922c4c0eaf6",
+      "native_record_sha256": "4b5820e95a20e05e024eb7621a6e54918eeb554d330dbae1ea79692280723843",
+      "native_archive_sha256": "d9c60ac4a16d14d13e6d7d68fbb6f104f8f00278ac3930bba868824e952eb072",
+      "independent_verification_sha256": "7daee72cf977ff249ebb68e36b3291f82901967e43b678b05ed82e19d1b22a38",
+      "original_observation_archive_sha256": "94aa0e2862d4919a7ed485989493ed42a45eedc25ec38440f0a93874cf0ab6a7"
+    }
+  ],
+  "positive_host_control": "One functional multi-app runner test passes: distinct mode0700/owned directories for two app launches and open-after, caller environment and separate artifact identities retained.",
+  "limits": [
+    "One common application per Qt generation; fresh full8/API/QML/GL regressions remain pending.",
+    "Real local socket payload exchange and QtRO host binding; no full cross-process replication/concurrency claim.",
+    "Original modern SDK producer IDs/manifests remain unchanged; this is a fixture-path repair, not a Qt backend backport.",
+    "Old observations, ignored-TMPDIR failure and full8 native snapshots remain intact.",
+    "Modern simctl exit/installed hashes do not supply legacy main/PID OS-exit records.",
+    "No physical device, microphone, audible output, signing/install/run on device or full UI/lifecycle qualification."
+  ]
+}

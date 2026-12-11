@@ -98,6 +98,61 @@ if os.path.isfile(monitor_source):
     monitor_passed = monitor_build_exit == 0 and monitor_exit == 0
     record['exit_monitor_control'] = {'build_exit':monitor_build_exit, 'exit':monitor_exit, 'passed':monitor_passed}
 
+def inspect_active_runtime_context(service_path, expected_sha256=None):
+    """Allow an idle guest or one matching current-user SpringBoard.
+
+    This is a bounded pre-launch observation, not a lock against another
+    process changing the Simulator context after the snapshot. Never stop or
+    change another session here. Keep the existing post-launch identity checks.
+    """
+    result = {'schema_version': 1, 'passed': False, 'uid': os.getuid(),
+              'requested_path': os.path.realpath(service_path),
+              'requested_sha256': expected_sha256, 'active_services': [],
+              'observation': 'before_application_launch'}
+    try:
+        with open(service_path, 'rb') as stream:
+            requested_sha = hashlib.sha256(stream.read()).hexdigest()
+        if expected_sha256 is not None and requested_sha != expected_sha256:
+            result['error'] = 'Requested SpringBoard changed before launch'
+            return result
+        result['requested_sha256'] = requested_sha
+        command = ['/bin/ps', '-axww', '-o', 'uid=,pid=,ppid=,comm=']
+        process = subprocess.Popen(command, stdout=subprocess.PIPE,
+                                   stderr=subprocess.PIPE)
+        raw, errors = process.communicate()
+        result['ps_exit'] = process.returncode
+        result['ps_stdout_sha256'] = hashlib.sha256(raw).hexdigest()
+        result['ps_stderr_sha256'] = hashlib.sha256(errors).hexdigest()
+        if process.returncode != 0:
+            result['error'] = 'Cannot inspect active Simulator services'
+            return result
+        for line in raw.decode('utf-8', 'replace').splitlines():
+            if not line.strip():
+                continue
+            fields = line.strip().split(None, 3)
+            if len(fields) != 4:
+                raise ValueError('Incomplete ps process row')
+            uid, pid, ppid = [int(value) for value in fields[:3]]
+            path = fields[3]
+            if uid != result['uid'] or not path.endswith('/SpringBoard.app/SpringBoard'):
+                continue
+            actual_path = os.path.realpath(path)
+            with open(path, 'rb') as stream:
+                digest = hashlib.sha256(stream.read()).hexdigest()
+            result['active_services'].append({'uid': uid, 'pid': pid,
+                'ppid': ppid, 'path': path, 'canonical_path': actual_path,
+                'sha256': digest, 'matches_requested_sdk':
+                    actual_path == result['requested_path'] and digest == requested_sha})
+        active = result['active_services']
+        result['passed'] = (not active or
+                            (len(active) == 1 and active[0]['matches_requested_sdk']))
+        if not result['passed']:
+            result['error'] = 'An incompatible or duplicate Simulator context is active'
+    except (IOError, OSError, ValueError) as error:
+        result['error'] = str(error)
+    return result
+
+
 def alive(pid):
     try:
         os.kill(pid, 0)
@@ -155,6 +210,15 @@ def collect_new_crash_reports(before, pid, case):
 
 
 for item in manifest['apps']:
+    context = inspect_active_runtime_context(service_path, service_expected.get('SpringBoard'))
+    context['application'] = item['name']
+    record.setdefault('runtime_context_preflights', []).append(context)
+    if not context['passed']:
+        record['runtime_context_failure'] = context['error']
+        json.dump(record, open(os.path.join(output, 'results.json'), 'w'), indent=2)
+        print('Simulator context preflight failed before', item['name'], ':', context['error'])
+        print('Close the previous Simulator context before selecting another SDK; results:', output)
+        sys.exit(2)
     name = item['name']
     assert re.match(r'^[a-z0-9-]+$', name)
     assert item['bundle'] == name + '.app'

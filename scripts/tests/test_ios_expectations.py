@@ -226,5 +226,133 @@ class LegacyNativeExpectationTests(unittest.TestCase):
         self.assertEqual(manifest, {'apps': [{'name': 'qt-selftest', 'bundle_id': 'core.only'}]})
 
 
+class LegacyRuntimeContextTests(unittest.TestCase):
+    """CI-only preflight rejection fixtures; no Simulator process is started."""
+
+    def setUp(self):
+        import ast
+        import os
+        import subprocess
+        from unittest import mock
+        self.ast, self.mock = ast, mock
+        self.tree = ast.parse((ROOT / 'scripts/run/ios-legacy/guest-run.py').read_text())
+        function = next(node for node in self.tree.body
+                        if isinstance(node, ast.FunctionDef)
+                        and node.name == 'inspect_active_runtime_context')
+        module = ast.Module(body=[function], type_ignores=[])
+        namespace = {'os': os, 'hashlib': hashlib, 'subprocess': subprocess}
+        exec(compile(module, 'guest-run.py', 'exec'), namespace)
+        self.inspect = namespace['inspect_active_runtime_context']
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.base = Path(self.temporary.name)
+        self.services = []
+        for version in ['4.0', '4.3']:
+            path = self.base / ('Developer ' + version) / 'SpringBoard.app/SpringBoard'
+            path.parent.mkdir(parents=True)
+            path.write_bytes(('original fixture ' + version).encode())
+            self.services.append(path)
+        self.requested = self.services[1]
+        self.digest = hashlib.sha256(self.requested.read_bytes()).hexdigest()
+        self.uid = os.getuid() if hasattr(os, 'getuid') else 501
+
+    def observe(self, rows, exit_code=0, expected=None):
+        process = self.mock.Mock(returncode=exit_code)
+        process.communicate.return_value = ('\n'.join(rows).encode(), b'')
+        with self.mock.patch('subprocess.Popen', return_value=process) as launch:
+            with self.mock.patch('os.getuid', return_value=self.uid, create=True):
+                result = self.inspect(str(self.requested), self.digest if expected is None else expected)
+        return result, launch
+
+    def row(self, path, pid=120, uid=None):
+        return '%d %d 1 %s' % (self.uid if uid is None else uid, pid, path)
+
+    def test_idle_guest_can_boot_requested_runtime(self):
+        result, launch = self.observe([self.row('/usr/bin/python')])
+        self.assertTrue(result['passed'])
+        self.assertEqual(result['active_services'], [])
+        self.assertEqual(result['requested_sha256'], self.digest)
+        self.assertEqual(launch.call_args.args[0],
+                         ['/bin/ps', '-axww', '-o', 'uid=,pid=,ppid=,comm='])
+
+    def test_matching_runtime_with_spaces_and_other_user_context(self):
+        result, _ = self.observe([self.row(self.requested),
+                                  self.row(self.services[0], pid=121, uid=self.uid + 1)])
+        self.assertTrue(result['passed'])
+        self.assertEqual(len(result['active_services']), 1)
+        self.assertEqual(result['active_services'][0]['pid'], 120)
+        self.assertEqual(result['active_services'][0]['sha256'], self.digest)
+
+    def test_old_springboard_prevents_new_application_launch(self):
+        result, _ = self.observe([self.row(self.services[0])])
+        self.assertFalse(result['passed'])
+        self.assertFalse(result['active_services'][0]['matches_requested_sdk'])
+        self.assertEqual(result['active_services'][0]['path'], str(self.services[0]))
+
+    def test_duplicates_are_not_a_single_matching_context(self):
+        for second in self.services:
+            with self.subTest(second=second):
+                result, _ = self.observe([self.row(self.requested), self.row(second, pid=121)])
+                self.assertFalse(result['passed'])
+                self.assertEqual(len(result['active_services']), 2)
+
+    def test_failed_or_incomplete_process_snapshot_is_not_idle(self):
+        for rows, code in [([], 1), (['501 120'], 0), (['invalid 120 1 /usr/bin/python'], 0)]:
+            with self.subTest(rows=rows, code=code):
+                result, _ = self.observe(rows, exit_code=code)
+                self.assertFalse(result['passed'])
+                self.assertIn('error', result)
+
+    def test_changed_or_missing_service_is_not_a_valid_context(self):
+        self.requested.write_bytes(b'changed after initial payload validation')
+        result, launch = self.observe([])
+        self.assertFalse(result['passed'])
+        launch.assert_not_called()
+        self.requested.unlink()
+        result, _ = self.observe([])
+        self.assertFalse(result['passed'])
+
+    def test_unreadable_active_service_fails_without_killing_it(self):
+        self.services[0].unlink()
+        with self.mock.patch('os.kill') as kill:
+            result, _ = self.observe([self.row(self.services[0])])
+        self.assertFalse(result['passed'])
+        kill.assert_not_called()
+
+    def test_actual_case_loop_saves_partial_failure_before_case_or_launcher(self):
+        import contextlib
+        import io
+        import os
+        import sys
+        # Execute the real production loop: rejection must occur before case
+        # creation/launch, preserving an earlier completed application's result.
+        loops = [node for node in self.tree.body if isinstance(node, self.ast.For)
+                 and isinstance(node.iter, self.ast.Subscript)
+                 and isinstance(node.iter.value, self.ast.Name)
+                 and node.iter.value.id == 'manifest']
+        self.assertEqual(len(loops), 2)
+        record = {'applications': [{'name': 'already-complete', 'passed': True}],
+                  'all_passed': False}
+        preflight = {'passed': False, 'error': 'previous runtime still active'}
+        namespace = {'manifest': {'apps': [{'name': 'next-app'}]}, 'record': record,
+                     'inspect_active_runtime_context': lambda *args: dict(preflight),
+                     'service_path': str(self.requested),
+                     'service_expected': {'SpringBoard': self.digest}, 'json': json,
+                     'os': os, 'sys': sys, 'output': str(self.base)}
+        module = self.ast.Module(body=[loops[-1]], type_ignores=[])
+        with self.mock.patch('os.mkdir') as mkdir, self.mock.patch('subprocess.Popen') as launch:
+            with contextlib.redirect_stdout(io.StringIO()), self.assertRaises(SystemExit) as stopped:
+                exec(compile(module, 'guest-run.py', 'exec'), namespace)
+        self.assertEqual(stopped.exception.code, 2)
+        mkdir.assert_not_called()
+        launch.assert_not_called()
+        saved = json.loads((self.base / 'results.json').read_text())
+        self.assertEqual(saved['applications'], record['applications'])
+        self.assertFalse(saved['all_passed'])
+        self.assertEqual(saved['runtime_context_preflights'][0]['application'], 'next-app')
+        self.assertEqual(saved['runtime_context_failure'], preflight['error'])
+
+
+
 if __name__ == '__main__':
     unittest.main()

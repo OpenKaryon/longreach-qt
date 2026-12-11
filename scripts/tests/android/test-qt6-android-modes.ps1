@@ -95,6 +95,18 @@ function Invoke-ModeKeytool {
 function python {
     param([Parameter(ValueFromRemainingArguments)][string[]]$Arguments)
     # File-integrity behavior is exercised by test_android_artifacts.py.
+    if ($Arguments[0] -like '*resolved-build-context.py') {
+        $context=$Arguments[[Array]::IndexOf($Arguments,'--directory')+1]
+        Add-Content -LiteralPath $env:LONGREACH_MODE_TEST_LOG -Value ('context|'+$Arguments[1])
+        $global:LASTEXITCODE=0
+        if ($Arguments[1] -eq 'create') {
+            New-Item -ItemType Directory -Path $context | Out-Null
+            foreach ($name in 'scripts','docker') { Copy-Item -LiteralPath "$fixture/$name" -Destination $context -Recurse }
+            return (@{context=$context} | ConvertTo-Json -Compress)
+        }
+        if ($Arguments[1] -ne 'verify') { throw 'Unexpected context phase' }
+        return
+    }
     if ($Arguments[0] -like '*host-tools.py') {
         if (!(Test-Path -LiteralPath $Arguments[0] -PathType Leaf)) { throw 'Shared Java helper path was not resolved from its defining script' }
         $global:Qt6PackagingPhases.Add('java-home')
@@ -235,19 +247,29 @@ $global:Qt6PackagingPhases.Add('package')
     Assert-Mode ($hostReceipt.Count -eq 1 -and
         (Get-Content $hostReceipt[0].FullName -Raw | ConvertFrom-Json).ImageId -ceq ('sha256:'+('b'*64))) 'Actual selected host image was not recorded'
 
+    Reset-ModeCalls
+    $copiedContext=Join-Path $fixture 'resolved context positive'
+    Invoke-Mode @{Mode='sdk';OutputDirectory=$output;BuildContextDirectory=$copiedContext}
+    $copiedCalls=@(Get-ModeCalls)
+    $copiedBuilds=@($copiedCalls | Where-Object { $_ -like 'docker|build|*' })
+    Assert-Mode ($copiedBuilds.Count -eq 2 -and @($copiedBuilds | Where-Object { !$_.EndsWith('|'+$copiedContext) }).Count -eq 0) 'Compiler/SDK context forwarding changed'
+    Assert-Mode (@($copiedCalls | Where-Object { $_ -eq 'context|create' }).Count -eq 1 -and
+        @($copiedCalls | Where-Object { $_ -eq 'context|verify' }).Count -eq 2) 'Context creation and before/after verification changed'
+
     # SDK failure export is separate from native compilation and keeps the
     # original exit even if recovery fails. These are recording Docker calls.
     foreach ($exportFails in @($false,$true)) {
         Reset-ModeCalls
         $before=[IO.File]::ReadAllBytes("$output/sdk-image-id.txt")
         $global:Qt6ModeBuildFails=$true; $global:Qt6ModeExportFails=$exportFails
-        Expect-ModeFailure @{Mode='sdk';OutputDirectory=$output;HostDependenciesImage='ready-host-deps-fixture';NoCache=$true;DockerBuildFlagsJson='["--builder","fixture-builder"]'} 'docker exited with code 17'
+        Expect-ModeFailure @{Mode='sdk';OutputDirectory=$output;BuildContextDirectory=(Join-Path $fixture "resolved failure $exportFails");HostDependenciesImage='ready-host-deps-fixture';NoCache=$true;DockerBuildFlagsJson='["--builder","fixture-builder"]'} 'docker exited with code 17'
         $calls=@(Get-ModeCalls)
         $recovery=@($calls | Where-Object { $_ -like '*|--target|sdk-failure-reports|*' })
         Assert-Mode ($recovery.Count -eq 1 -and $recovery[0] -notlike '*|--no-cache|*' -and
             $recovery[0] -like '*|--builder|fixture-builder|*' -and $recovery[0] -notlike '*|--tag|*') 'Log recovery replayed native flags or lost its builder'
         Assert-Mode ($recovery[0].Contains('HOST_DEPENDENCIES_IMAGE_ID=sha256:'+('b'*64)) -and
             $recovery[0].Contains('HOST_DEPENDENCIES_IMAGE=longreach-android-host-dependencies-input:sha256-'+('b'*64))) 'Failure export lost its exact cached host provider'
+        Assert-Mode ($recovery[0].EndsWith('|'+(Join-Path $fixture "resolved failure $exportFails"))) 'Failure export lost its materialized context'
         $attempts=@(Get-ChildItem "$output/sdk-failures" -Directory)
         Assert-Mode ($attempts.Count -eq $(if ($exportFails) {2} else {1})) 'Failed SDK attempt overwrote earlier diagnostics'
         $attempt=@($attempts | Where-Object { (Test-Path "$($_.FullName)/log-export-error.txt") -eq $exportFails })[0]

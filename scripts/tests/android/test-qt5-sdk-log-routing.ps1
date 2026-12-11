@@ -48,6 +48,18 @@ function docker {
         [IO.File]::WriteAllText("$destination/qt-sdk-build.log",'original complete configure/build/install log')
     } else {throw 'Unexpected SDK target'}
 }
+function python {
+    param([Parameter(ValueFromRemainingArguments)][string[]]$Arguments)
+    if ($Arguments[0] -notlike '*resolved-build-context.py') { throw 'Unexpected Python call' }
+    $context=$Arguments[[Array]::IndexOf($Arguments,'--directory')+1]
+    $global:LASTEXITCODE=0
+    if ($Arguments[1] -eq 'create') {
+        New-Item -ItemType Directory -Path $context | Out-Null
+        foreach ($name in 'scripts','docker') { Copy-Item -LiteralPath "$fixture/$name" -Destination $context -Recurse }
+        return (@{context=$context} | ConvertTo-Json -Compress)
+    }
+    if ($Arguments[1] -ne 'verify') { throw 'Unexpected context phase' }
+}
 try {
     foreach($relative in @('scripts/build/qt5-android.ps1','scripts/build/android-api21/build-options.ps1',
         'scripts/build/qt5-android/record-sdk-attempt.sh','scripts/build/android-api21/host-dependencies.ps1','docker/qt5/android/Dockerfile')) {
@@ -68,7 +80,7 @@ function Exit-AndroidArtifactLock {param($Lease)}
         $root=Join-Path $fixture "$abi-$mode-cached-$cached"
         $failed=$false
         $hostOptions=@{}
-        if($cached){$hostOptions.HostDependenciesImage='ready-host-deps-fixture'}
+        if($cached){$hostOptions.HostDependenciesImage='ready-host-deps-fixture';$hostOptions.BuildContextDirectory=Join-Path $root 'resolved context'}
         try { & "$fixture/scripts/build/qt5-android.ps1" -Mode sdk -Abi $abi -AndroidSdk "$fixture/sdk" -OutputDirectory $root -NoCache -ParallelJobs 3 @hostOptions | Out-Null }
         catch {if($_.Exception.Message -notmatch 'docker exited with code 17'){throw};$failed=$true}
         if($failed -ne ($mode -ne 'success')){throw 'Wrong original build outcome'}
@@ -78,6 +90,11 @@ function Exit-AndroidArtifactLock {param($Lease)}
         if($cached) {
             $builds=@($global:Qt5LogRoutingCalls | Where-Object {$_.Arguments[0] -eq 'build'})
             if($builds.Count -ne (1+[int]$failed)){throw 'Cached host inputs unexpectedly rebuilt the compiler'}
+            foreach($build in $builds) {
+                if ($build.Arguments[-1] -cne $hostOptions.BuildContextDirectory) { throw 'Build or failure export lost the copied context' }
+                $file=$build.Arguments[[Array]::IndexOf($build.Arguments,'--file')+1]
+                if ($file -cne "$($hostOptions.BuildContextDirectory)/docker/qt5/android/Dockerfile") { throw 'Build or failure export used a different Dockerfile' }
+            }
             foreach($call in @($native)+@($recovery)) {
                 if($call.Arguments -notcontains ('HOST_DEPENDENCIES_IMAGE_ID=sha256:'+('b'*64)) -or
                         $call.Arguments -notcontains ('HOST_DEPENDENCIES_IMAGE=longreach-android-host-dependencies-input:sha256-'+('b'*64))) {

@@ -240,3 +240,29 @@ Docker provenance attestations can still create a different manifest/index ID
 on a cache hit even when runtime layers and configuration are identical. The
 job-count change fixes compiler-layer invalidation; it does not promise that
 attestation-bearing image IDs are stable across separate build invocations.
+
+## Archived inputs and Windows junctions
+
+Windows can read archives through junctions and file symlinks, while BuildKit
+may omit those entries from its build context. Qt5/Qt6 `sdk` mode accepts
+`-BuildContextDirectory` to materialize a new context as ordinary files.
+Choose a disk with room for the selected source archives, set `SDK_WORK_ROOT`
+to a directory there, and use a fresh child path:
+
+```powershell
+$context = Join-Path $env:SDK_WORK_ROOT 'qt6-sdk-context-01'
+./scripts/build/qt6-android.ps1 -Mode sdk -Abi x86_64 -BuildContextDirectory $context
+```
+
+The helper copies working source files from a Git checkout (including new
+files that are not ignored) and only the pinned SDK archives for
+that Qt/ABI, including API10 forward-symbol inputs. Emulator media is excluded.
+It preserves source bytes, checks archive hashes and records a local receipt.
+The copied tree is checked against the checkout and locks before and after the
+SDK build. Compiler bootstrap, SDK build and failure-log export use the same
+context and Dockerfile. Existing context paths are not overwritten or deleted;
+retain a failed attempt and choose a new path for a changed attempt.
+
+This option belongs to `sdk` mode; examples, packaging and emulator execution
+continue to consume their existing inputs. A copied context is build input,
+not SDK, application or native qualification evidence.

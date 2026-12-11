@@ -7,6 +7,7 @@ param(
     [string]$OutputDirectory,
     [string]$SdkImage,
     [string]$HostDependenciesImage,
+    [string]$BuildContextDirectory,
     [string]$Emulator,
     [switch]$SdkOnly,
     [string]$RunName='sdk-suite',
@@ -29,6 +30,7 @@ if ($SdkOnly) {
     if ($PSBoundParameters.ContainsKey('Mode') -and $Mode -ne 'sdk') { throw '-SdkOnly cannot be combined with a mode other than sdk.' }
     $Mode='sdk'
 }
+if ($BuildContextDirectory -and $Mode -ne 'sdk') { throw '-BuildContextDirectory requires -Mode sdk.' }
 if ($Emulator -and ($Mode -ne 'test' -or $Abi -ne 'x86')) { throw '-Emulator requires -Mode test -Abi x86.' }
 $api=if ($Abi -in @('armeabi-v7a','x86')) { '10' } else { '21' }
 $platform=if ($api -eq '10') { "android-gingerbread-$Abi" } else { "android-lollipop-$Abi" }
@@ -58,9 +60,15 @@ switch ($Mode) {
                 '--build-arg',"HOST_DEPENDENCIES_IMAGE_ID=$($hostDependencies.ImageId)")
         }
         & "$repo/scripts/fetch/qt5-android.ps1" -Abi $Abi -Scope sdk -AndroidSdk $AndroidSdk
+        $buildContext=$repo
+        if ($BuildContextDirectory) {
+            $contextInfo=& python "$repo/scripts/build/android-api21/resolved-build-context.py" create --repo $repo --directory $BuildContextDirectory --qt-major 5 --abi $Abi
+            if ($LASTEXITCODE) { throw 'Cannot materialize the pinned SDK build context.' }
+            $buildContext=($contextInfo | ConvertFrom-Json).context
+        }
         if (!$hostDependencies) {
             Invoke-AndroidBuildTool docker (@('build') + $buildFlags + @('--platform','linux/amd64','--file',
-                "$repo/docker/qt4/android/Dockerfile",'--secret',"id=longreach-jobs,src=$jobsFile",'--tag',$tools,$repo))
+                "$buildContext/docker/qt4/android/Dockerfile",'--secret',"id=longreach-jobs,src=$jobsFile",'--tag',$tools,$buildContext))
         }
         $logAttempt=[guid]::NewGuid().ToString('N')
         $logIdFile=[IO.Path]::GetTempFileName()
@@ -71,10 +79,18 @@ switch ($Mode) {
             Assert-AndroidHostDependencyBindings $hostDependencies
         }
         try {
+            if ($BuildContextDirectory) {
+                & python "$repo/scripts/build/android-api21/resolved-build-context.py" verify --repo $repo --directory $buildContext --qt-major 5 --abi $Abi | Out-Null
+                if ($LASTEXITCODE) { throw 'SDK build context changed during the build.' }
+            }
             Invoke-AndroidBuildTool docker (@('build') + $buildFlags + $dependencyBuildArgs + @('--platform','linux/amd64','--progress','plain',
-                '--file',"$repo/docker/qt5/android/Dockerfile",'--secret',"id=longreach-jobs,src=$jobsFile",
+                '--file',"$buildContext/docker/qt5/android/Dockerfile",'--secret',"id=longreach-jobs,src=$jobsFile",
                 '--secret',"id=longreach-sdk-log-id,src=$logIdFile",
-                '--build-arg',"LLVM_TOOLS_IMAGE=$tools",'--build-arg',"ANDROID_ABI=$Abi",'--target','sdk','--tag',$SdkImage,$repo))
+                '--build-arg',"LLVM_TOOLS_IMAGE=$tools",'--build-arg',"ANDROID_ABI=$Abi",'--target','sdk','--tag',$SdkImage,$buildContext))
+            if ($BuildContextDirectory) {
+                & python "$repo/scripts/build/android-api21/resolved-build-context.py" verify --repo $repo --directory $buildContext --qt-major 5 --abi $Abi | Out-Null
+                if ($LASTEXITCODE) { throw 'SDK build context changed during the build.' }
+            }
             if ($hostDependencies) { Assert-AndroidHostDependencyBindings $hostDependencies }
         } catch {
             $sdkBuildError=$_
@@ -84,8 +100,8 @@ switch ($Mode) {
                 @{schema_version=1;qt_major=5;abi=$Abi;attempt_id=$logAttempt;api=$api;
                     host_dependencies=$hostDependencies;
                     cache_id="longreach-qt5-sdk-$Abi";cache_subdirectory=$logAttempt;qualification=$false;
-                    dockerfile_sha256=(Get-FileHash "$repo/docker/qt5/android/Dockerfile").Hash.ToLowerInvariant();
-                    wrapper_sha256=(Get-FileHash "$repo/scripts/build/qt5-android/record-sdk-attempt.sh").Hash.ToLowerInvariant()} |
+                    dockerfile_sha256=(Get-FileHash "$buildContext/docker/qt5/android/Dockerfile").Hash.ToLowerInvariant();
+                    wrapper_sha256=(Get-FileHash "$buildContext/scripts/build/qt5-android/record-sdk-attempt.sh").Hash.ToLowerInvariant()} |
                     ConvertTo-Json -Depth 10 | Set-Content -LiteralPath "$failure/build-attempt.json"
                 try {
                     # Only preserve an explicitly selected builder. NoCache and
@@ -98,10 +114,10 @@ switch ($Mode) {
                     }
                     if ($hostDependencies) { Assert-AndroidHostDependencyBindings $hostDependencies }
                     Invoke-AndroidBuildTool docker (@('build') + $builderFlags + $dependencyBuildArgs + @('--platform','linux/amd64','--progress','plain',
-                        '--file',"$repo/docker/qt5/android/Dockerfile",'--secret',"id=longreach-jobs,src=$jobsFile",
+                        '--file',"$buildContext/docker/qt5/android/Dockerfile",'--secret',"id=longreach-jobs,src=$jobsFile",
                         '--build-arg',"LLVM_TOOLS_IMAGE=$tools",'--build-arg',"ANDROID_ABI=$Abi",
                         '--build-arg',"QT_BUILD_LOG_ID=$logAttempt",'--target','sdk-failure-reports',
-                        '--output',"type=local,dest=$failure/logs",$repo))
+                        '--output',"type=local,dest=$failure/logs",$buildContext))
                     if (!(Test-Path -LiteralPath "$failure/logs/qt-sdk-build.log" -PathType Leaf)) {
                         throw 'No Qt native attempt log was exported; failure may precede Qt compilation'
                     }

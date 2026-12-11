@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 # Copyright (C) 2026 OpenKaryon
-# Extend recorded legacy Darwin runtime fixes to the iOS4.x Simulator.
+# Extend recorded legacy Darwin runtime fixes to early iOS SDKs.
 # Apply after the existing macos-snow-leopard and macos-tiger patches.
 # Keep real mach time/gettimeofday, filesystem and pthread TLS behavior.
+# *at API floor: https://github.com/apple/darwin-xnu/blob/main/bsd/sys/fcntl.h
+# Native TLV floors follow pinned LLVM21 clang/lib/Basic/Targets/OSTargets.h.
 --- a/libcxx/src/chrono.cpp
 +++ b/libcxx/src/chrono.cpp
 @@ -43,9 +43,12 @@
@@ -58,7 +60,7 @@
 +     ((defined(__ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__) && \
 +       __ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__ < 101000) || \
 +      (defined(__ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__) && \
-+       __ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__ <= 40300)))
++       __ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__ < 80000)))
  #  define REMOVE_ALL_USE_DIRECTORY_ITERATOR
  #endif
  
@@ -86,7 +88,7 @@
  #  elif defined(_LIBCPP_MSVCRT_LIKE)
 --- a/compiler-rt/lib/builtins/emutls.c
 +++ b/compiler-rt/lib/builtins/emutls.c
-@@ -22,7 +22,11 @@
+@@ -22,7 +22,13 @@
  // after the final malloc/free call to free its thread-specific data (see
  // https://reviews.llvm.org/D46978#1107507).
  #define EMUTLS_SKIP_DESTRUCTOR_ROUNDS 1
@@ -95,13 +97,15 @@
 +    ((defined(__ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__) && \
 +      __ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__ < 1070) || \
 +     (defined(__ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__) && \
-+      __ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__ <= 40300))
++      (__ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__ < 80000 || \
++       (!defined(__LP64__) && __ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__ < 90000) || \
++       (defined(__i386__) && __ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__ < 100000))))
  // Keep storage alive during the libc++abi pthread destructor pass.
  #define EMUTLS_SKIP_DESTRUCTOR_ROUNDS 1
  #else
 --- a/libcxxabi/src/cxa_thread_atexit.cpp
 +++ b/libcxxabi/src/cxa_thread_atexit.cpp
-@@ -21,7 +21,11 @@
+@@ -21,7 +21,13 @@
  
    using Dtor = void(*)(void*);
  
@@ -110,7 +114,9 @@
 +    ((defined(__ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__) && \
 +      __ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__ < 1070) || \
 +     (defined(__ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__) && \
-+      __ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__ <= 40300))
++      (__ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__ < 80000 || \
++       (!defined(__LP64__) && __ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__ < 90000) || \
++       (defined(__i386__) && __ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__ < 100000))))
  #define LIBCXXABI_DARWIN_WITHOUT_NATIVE_TLS
  #endif
  

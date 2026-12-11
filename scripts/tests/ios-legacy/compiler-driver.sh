@@ -19,6 +19,11 @@ cat > "$out/main.cpp" <<'CPP'
 #include <atomic>
 thread_local int value;
 #if defined(__arm__) && defined(__APPLE__)
+#include <filesystem>
+// Bind actual filesystem operations and the emulated TLS destructor hook.
+// The SDK builder links this control; it does not execute the ARM program.
+struct ExitState { int value = 3; ~ExitState() { value = 0; } };
+thread_local ExitState exitState;
 // Real half storage operations must link on the original ARM libgcc SDKs.
 __attribute__((noinline)) static float halfFloat(float source) {
     volatile __fp16 half = source;
@@ -33,7 +38,8 @@ int main() {
     std::atomic<int> counter{3};
 #if defined(__arm__) && defined(__APPLE__)
     return counter.load() + value == 3 && halfFloat(1.5f) == 1.5f
-        && halfDouble(-2.25) == -2.25f ? 0 : 1;
+        && halfDouble(-2.25) == -2.25f && exitState.value == 3
+        && std::filesystem::exists("/") ? 0 : 1;
 #else
     return counter.load() + value == 3 ? 0 : 1;
 #endif

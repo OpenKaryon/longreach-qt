@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
+# Copyright (C) 2026 OpenKaryon
+# iOS 5 loader.h calls the Mach-O SDK-version word reserved.
+
+--- a/qtbase/src/corelib/kernel/qcore_mac.mm
++++ b/qtbase/src/corelib/kernel/qcore_mac.mm
+@@ -758,7 +758,12 @@
+         load_command *loadCommand = reinterpret_cast<load_command *>(commandCursor);
+         if (loadCommand->cmd == LC_VERSION_MIN_MACOSX || loadCommand->cmd == LC_VERSION_MIN_IPHONEOS
+             || loadCommand->cmd == LC_VERSION_MIN_TVOS || loadCommand->cmd == LC_VERSION_MIN_WATCHOS) {
+-            auto versionCommand = reinterpret_cast<version_min_command *>(loadCommand);
++            // The final word was named reserved in the original iOS 5 SDK.
++            // Read the stable Mach-O wire layout, including SDK versions written
++            // by newer linkers, without depending on that header's field name.
++            struct VersionMinCommand { uint32_t cmd, cmdsize, version, sdk; };
++            static_assert(sizeof(VersionMinCommand) == 16);
++            auto versionCommand = reinterpret_cast<VersionMinCommand *>(loadCommand);
+             return makeVersionTuple(versionCommand->version, versionCommand->sdk, osForLoadCommand(loadCommand->cmd));
+         } else if (loadCommand->cmd == LC_BUILD_VERSION) {
+             auto versionCommand = reinterpret_cast<build_version_command *>(loadCommand);

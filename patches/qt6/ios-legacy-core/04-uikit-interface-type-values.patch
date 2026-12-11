@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
+# Copyright (C) 2026 OpenKaryon
+# Preserve actual interface classification with early UIKit device headers.
+# Numeric ABI reference: https://github.com/apple-oss-distributions/xnu/blob/xnu-1699.24.8/bsd/net/if_types.h
+
+--- a/qtbase/src/network/kernel/qnetworkinterface_unix.cpp
++++ b/qtbase/src/network/kernel/qnetworkinterface_unix.cpp
+@@ -388,7 +388,20 @@
+ #  include <net/if_dl.h>
+ #if defined(QT_PLATFORM_UIKIT)
+ #  include "qnetworkinterface_uikit_p.h"
+-#  include <net/if_types.h>
++#  if __has_include(<net/if_types.h>)
++#    include <net/if_types.h>
++#  else
++// Early device SDKs omit if_types.h. These are Darwin's interface-type
++// numbers, verified against XNU 1699.24.8 bsd/net/if_types.h.
++enum {
++    IFT_PPP = 23,
++    IFT_LOOP = 24,
++    IFT_SLIP = 28,
++    IFT_IEEE1394 = 144,
++    IFT_GIF = 55,
++    IFT_STF = 57
++};
++#  endif
+ #else
+ #  include <net/if_media.h>
+ #  include <net/if_types.h>

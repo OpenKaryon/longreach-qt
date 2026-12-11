@@ -7,7 +7,7 @@ if [[ -n "${LONGREACH_QT4_LOG_DIR:-}" ]]; then
     source /repo/scripts/build/qt4-android/api4-build-logs.sh
     set -x
 else
-    api4_phase() { "$@"; }
+    api4_phase() { shift; "$@"; }
 fi
 
 source /repo/scripts/build/qt4-android/target-config.sh

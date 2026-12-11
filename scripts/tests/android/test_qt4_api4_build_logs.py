@@ -28,6 +28,34 @@ class Api4BuildLogTests(unittest.TestCase):
         return subprocess.run(['bash', '-c', 'source "$1"; shift; api4_phase "$@"', 'fixture',
                                str(WRAPPER), phase, *command], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
 
+    def run_core_preamble(self, command):
+        # Execute the real entry-script preamble, stopping before SDK setup.
+        # Stand-in commands exercise argv/exit semantics, not compiler work.
+        text = (ROOT / 'scripts/build/qt4-android/build-qtcore.sh').read_text()
+        preamble, separator, unused = text.partition('\nsource /repo/scripts/build/qt4-android/target-config.sh\n')
+        self.assertTrue(separator, 'Could not isolate the real Qt4 build preamble')
+        env = dict(os.environ)
+        env.pop('LONGREACH_QT4_LOG_DIR', None)
+        return subprocess.run([shutil.which('bash'), '--noprofile', '--norc', '-s'],
+                              input=(preamble + '\n' + command + '\n').encode(), env=env,
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=10)
+
+    @unittest.skipUnless(shutil.which('bash'), 'Bash functional fixture')
+    def test_default_core_phase_forwards_command_arguments(self):
+        for phase in ('core-configure', 'quick-host-tools', 'quick-modules', 'quick-minimal'):
+            with self.subTest(phase=phase):
+                result = self.run_core_preamble(
+                    'api4_phase ' + phase + " printf '%s\\0' 'two words' 'quoted\"argument' 'line1\nline2'")
+                self.assertEqual(result.returncode, 0, result.stdout)
+                self.assertEqual(result.stdout, b'two words\0quoted"argument\0line1\nline2\0')
+
+    @unittest.skipUnless(shutil.which('bash'), 'Bash functional fixture')
+    def test_default_core_phase_preserves_command_exit(self):
+        result = self.run_core_preamble('ordinary_result() { return 7; }; api4_phase quick-minimal ordinary_result')
+        self.assertEqual(result.returncode, 7, result.stdout)
+        self.assertEqual(result.stdout, b'')
+
+
     @unittest.skipUnless(os.name == 'posix' and shutil.which('bash'), 'POSIX Docker RUN fixture')
     def test_docker_native_and_install_run_reach_declared_commands(self):
         # Execute the actual RUN shell grammar with a valid attempt. Stand-ins

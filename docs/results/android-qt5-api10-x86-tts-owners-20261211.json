@@ -1,0 +1,70 @@
+{
+  "scope": "Selected Qt5/API10/x86 real two-instance TTS owner diagnostic, not full API/UI/audio qualification",
+  "source_commit": "87ec6cd3adeda60e9a04ca768b0b671a3fe5fc9f",
+  "compiled_source_base": "c51854c8e1b402fa5cba9238708e162d7c8d59c1",
+  "SDK_image": "sha256:70e8f8b40b2cc76a76a2eb922defdbdf75dd0493af6e1b37f2a63844a3ad8c55",
+  "SDK_original_source": "a39cc396d5aa0eeb2d48802cf46742cb7a373a5e",
+  "SDK_rebuilt": false,
+  "source_binding_sha256": "51046cd8a14c01485a6d4eb8fdcec5a4bcfdc6d2f32ec4da3baf28a5909dae5c",
+  "declared_source_files": 284,
+  "native_proof_sha256": "9efe7ac7988b9b160df7fd6aa2664a39197f083aca77a1a4ae7c221d4914d562",
+  "native_receipt_sha256": "36c5f491d4b897270998333b7b6f110c5df4d19899822a0d028b6a4df75abd6b",
+  "stdout_sha256": "ecbd41a3f7b659b6b11107d98ef13774c41eb8878cfccd2b49668ddf3820dc11",
+  "counts": [
+    5,
+    0,
+    0
+  ],
+  "named_outcomes": {
+    "owners/ready": "PASS",
+    "owners/first": "PASS",
+    "owners/second": "PASS",
+    "owners/first-again": "PASS",
+    "owners/after-second-destroy": "PASS"
+  },
+  "owner_contract": 1,
+  "live_engines": 2,
+  "live_completions": 3,
+  "post_destroy_completions": 1,
+  "unrelated_owner_state_transitions": 0,
+  "main_return": 0,
+  "app_PID": 1320,
+  "natural_app_exit": true,
+  "owned_host_tree_exit": true,
+  "owned_emulator_cleanup_forced": true,
+  "guest": {
+    "Android": "2.3.7",
+    "API": 10,
+    "ABI": "x86",
+    "stock_archive_sha256": "1c0ecc0c76e64aa011e9f3739ab72b41537f4f7c5ffde0d59da23e9939665666",
+    "original_media_files": 7,
+    "original_media_files_unchanged": true,
+    "emulator_sha256": "0c37bfe93b3f9d9cfb5ffa829624f9b36dae301eee05926ba4a45837bc0b1986",
+    "emulator_rebuilt": false
+  },
+  "APK_generation": "4119eb61f14448828b64a0ab27a446bd",
+  "APKs_compiled_packaged": 9,
+  "APK_manifest_sha256": "f9764271e922f9d8308354a30a68d13672d09df56c2121e9025c10541e0f3f70",
+  "APK_files": {
+    "apk/extended/qt-selftest.apk": "281100fdd35c665a0950f6c129a0f254610a3b3eb753ad38c76ad5f1735a031f",
+    "apk/gl-heavy-gallery.apk": "8e5861cdb51b00dee3c8dbae10ad5dbe6bdf17e0553bfc12473e93b85c61e9a1",
+    "apk/graphics-gallery.apk": "1fa6c8a36f6d33f327668f691f1594a07d8b94ae01e0a606d50b3f85cb77c83c",
+    "apk/multimedia-lab.apk": "29e643f26fc65ac76f2834fae0e9b9957d7dc612a7be27a946757139cc73a464",
+    "apk/network-gui.apk": "924175fb4cfc3204e86d09b32f3e6e727ca02ade03d0d4f5b30f27b58cb2035a",
+    "apk/painting-lab.apk": "813634cb097d30059a145924e0980c2451a5f7ebbccc551e044fcbe09f6414e2",
+    "apk/qt-selftest.apk": "60c6f11813d033b1122dc2e3ef69a11782f391bd368c7bb4f89cb7b33114bce4",
+    "apk/quick-qml-gallery.apk": "81ca9a6a71d7450f71e34634e7759e936cf515910e8ae7d523e36163f96bfcc1",
+    "apk/widgets-gallery.apk": "5f4e3ebbe42ce30feebc919ad01384c64d257243e7c2f04e8d34242cf79f06be"
+  },
+  "preserved_client_compile_failure": {
+    "build_record_sha256": "fd338151e98d66d4e21a5982ddf06148c88d4935ceff1676d4034bfc5ed3535a",
+    "log_sha256": "85a406265cc13515d91e75e7605be83bedacd404aa9f5b7111613a481625b41f",
+    "source_freeze_sha256": "33e6be4885aa0f2370b036fc8ff6f0030f3036c08bc55698fced0275a651a9d0",
+    "reason": "Current shared Unix socket-path check included sys/un.h without its sys/socket.h prerequisite on old Bionic; compiler failed before multimedia owner mode was built. Add standard prerequisite include, no SDK/header shim or behavior change."
+  },
+  "saved_verifier_correction_sha256": "5de99867e36d5ffb5958be4f5a81ea0fcebe8608670c6c653e7fcf73a3fe29ab",
+  "full8_or_full11_native_qualification": false,
+  "old_eight_check_speech_mode_body": "unchanged",
+  "security_tests": "CI only",
+  "limits": "API10 Speaking=accepted enqueue. Four completions do not establish audible output, audio onset/cancellation, arbitrarily late callbacks or full lifecycle. Nine current APKs are compiled/packaged; only multimedia --tts-owners ran natively. Original SDK70e8/de235 and historical native producers retain their identities. No 64-bit/hardware/physical qualification."
+}

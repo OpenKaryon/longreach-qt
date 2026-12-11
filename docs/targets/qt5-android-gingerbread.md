@@ -305,6 +305,21 @@ The [API21 diagnostic route](qt5-android-lollipop.md#explicit-tts-behavior-diagn
 uses the same observations with the API21 engine callback path.
 
 
+### Two live engine owners
+
+The separate common `multimedia-lab --tts-owners` mode now has a
+[native API10/x86 result](../results/android-qt5-api10-x86-tts-owners-20261211.md):
+5/0/0 for two initialized speech instances, three owner-local completions
+without unrelated state transitions, then completion after the second
+instance is destroyed. Nine current APKs were compiled and packaged from
+retained SDK70e8; the SDK itself was not rebuilt.
+
+Use the standalone command above with `-ApplicationArguments '--tts-owners'`
+and a fresh output directory. It requires the generation-bound multimedia
+APK/package and stays `qualification=false`. The old eight-check speech mode
+is unchanged. This selected32-bit result does not qualify audible output,
+arbitrarily late callbacks or other unqualified ABIs.
+
 ### Explicit main return and TTS observation limits
 
 On API10/API21, Qt5's explicit native-main return requests Activity finish and

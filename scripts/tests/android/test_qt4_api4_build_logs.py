@@ -28,6 +28,44 @@ class Api4BuildLogTests(unittest.TestCase):
         return subprocess.run(['bash', '-c', 'source "$1"; shift; api4_phase "$@"', 'fixture',
                                str(WRAPPER), phase, *command], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
 
+    @unittest.skipUnless(os.name == 'posix' and shutil.which('bash'), 'POSIX Docker RUN fixture')
+    def test_docker_native_and_install_run_reach_declared_commands(self):
+        # Execute the actual RUN shell grammar with a valid attempt. Stand-ins
+        # record only the expensive compiler/install endpoints; no SDK builds.
+        text = (ROOT / 'docker/qt4/android/Dockerfile').read_text()
+        logical = text.replace('\\\n', ' ')
+        stages = {}
+        stage = None
+        for line in logical.splitlines():
+            if line.startswith('FROM '): stage = line.rsplit(' AS ', 1)[-1]
+            elif line.startswith('RUN ') and stage in ['api4-built', 'api4-export']:
+                import re
+                stages[stage] = re.sub(r'^RUN (?:--\S+\s+)*', '', line)
+        self.assertEqual(set(stages), {'api4-built', 'api4-export'})
+        attempt = self.root / 'attempt'; attempt.write_text('a' * 32)
+        jobs = self.root / 'jobs'; jobs.write_text('2')
+        for stage, body in stages.items():
+            with self.subTest(stage=stage):
+                calls = self.root / (stage + '.calls')
+                replacements = {'/run/secrets/longreach-sdk-log-id': str(attempt),
+                                '/run/secrets/longreach-jobs': str(jobs),
+                                '/out': str(self.root / 'out'),
+                                '/longreach-sdk-log': str(self.root / 'cache')}
+                for source, target in replacements.items(): body = body.replace(source, target)
+                env = dict(os.environ, CALLS=str(calls))
+                standins = ('bash() { printf "bash %s\\n" "$*" >> "$CALLS"; }; '
+                            'python3() { printf "python3 %s\\n" "$*" >> "$CALLS"; }; ')
+                result = subprocess.run(['bash', '-ec', standins + body], env=env,
+                                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                self.assertEqual(result.returncode, 0, result.stdout.decode(errors='replace'))
+                invoked = calls.read_text().splitlines()
+                self.assertEqual(len(invoked), 1 if stage == 'api4-built' else 2)
+                self.assertIn('api4-build-logs.sh ', invoked[0])
+                self.assertIn('/' + 'a' * 32 + ' ', invoked[0])
+                endpoint = 'build-native.sh' if stage == 'api4-built' else 'install-api4-sdk.sh'
+                self.assertTrue(invoked[0].endswith('/' + endpoint), invoked)
+                if stage == 'api4-export': self.assertTrue(invoked[1].endswith('/api4-sdk.py seal'))
+
     @unittest.skipUnless(shutil.which('bash'), 'Bash functional fixture')
     def test_large_transcript_keeps_eof_and_original_command_failure(self):
         expected = b'begin\n' + b'native-object\n' * 300000 + b'stderr-eof\n'

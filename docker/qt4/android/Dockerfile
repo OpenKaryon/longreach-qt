@@ -186,8 +186,8 @@ RUN --network=none \
     export PARALLEL_JOBS="$(cat /run/secrets/longreach-jobs 2>/dev/null || echo 2)" && \
     log_attempt="$(cat /run/secrets/longreach-sdk-log-id 2>/dev/null || python3 -c 'import uuid; print(uuid.uuid4().hex)')" && \
     test "${#log_attempt}" = 32 && \
-+    case "$log_attempt" in *[!0-9a-f]*) exit 2 ;; esac && \
-+    mkdir -p /out && bash /repo/scripts/build/qt4-android/api4-build-logs.sh \
+    case "$log_attempt" in *[!0-9a-f]*) exit 2 ;; esac && \
+    mkdir -p /out && bash /repo/scripts/build/qt4-android/api4-build-logs.sh \
         "/longreach-sdk-log/$log_attempt" native /out/api4-sdk-native-logs \
         bash /repo/scripts/build/qt4-android/build-native.sh
 
@@ -207,8 +207,8 @@ RUN --network=none \
     --mount=type=bind,source=downloads/qt-everywhere-opensource-src-4.8.7.tar.gz,target=/inputs/qt-everywhere-opensource-src-4.8.7.tar.gz \
     log_attempt="$(cat /run/secrets/longreach-sdk-log-id 2>/dev/null || python3 -c 'import uuid; print(uuid.uuid4().hex)')" && \
     test "${#log_attempt}" = 32 && \
-+    case "$log_attempt" in *[!0-9a-f]*) exit 2 ;; esac && \
-+    bash /repo/scripts/build/qt4-android/api4-build-logs.sh \
+    case "$log_attempt" in *[!0-9a-f]*) exit 2 ;; esac && \
+    bash /repo/scripts/build/qt4-android/api4-build-logs.sh \
         "/longreach-sdk-log/$log_attempt" install /opt/qt4-android-armeabi-llvm/longreach-reports/build-logs \
         bash /repo/scripts/build/qt4-android/install-api4-sdk.sh && \
     python3 /repo/scripts/build/qt4-android/api4-sdk.py seal

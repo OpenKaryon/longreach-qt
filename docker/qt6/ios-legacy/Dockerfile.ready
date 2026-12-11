@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 OpenKaryon
+# Offline compiler refresh of an existing matching Qt6 host-tool image.
+ARG COMPILER_IMAGE=longreach-qt4-ios:arm-backends-20261209
+ARG READY_HOST_IMAGE=qt6-ios-i386-llvm21:toolchain
+FROM ${COMPILER_IMAGE} AS compiler
+FROM ${READY_HOST_IMAGE}
+COPY --from=compiler /opt/llvm-21 /opt/llvm-21
+COPY --from=compiler /opt/tiger-toolchain /opt/tiger-toolchain
+RUN /opt/llvm-21/bin/clang --print-targets > /opt/longreach-llvm-targets.txt && \
+    grep -Eq '^ *arm +-' /opt/longreach-llvm-targets.txt && \
+    grep -Eq '^ *aarch64 +-' /opt/longreach-llvm-targets.txt && \
+    grep -Eq '^ *x86 +-' /opt/longreach-llvm-targets.txt && \
+    /opt/tiger-toolchain/bin/i386-apple-darwin8-ld -v && \
+    /opt/qt6-host-llvm21/bin/qsb --version

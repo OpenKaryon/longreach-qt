@@ -60,6 +60,25 @@ The same image serves legacy i386 and modern x86_64 Qt6 iOS builds; target
 SDK/app containers remain offline. The image assembly uses the shared build
 lock and retains its log. It supplies compiler/linker and Linux host tools only.
 
+If an existing matching Qt6 host-tool image already has its GL/EGL/XCB
+loader dependencies, reuse it offline with an ARM-enabled compiler image:
+
+```sh
+python3 scripts/build/ios-legacy-toolchain.py \
+  --legacy-image YOUR_ARM_COMPILER_IMAGE \
+  --ready-host-image YOUR_MATCHING_QT6_HOST_IMAGE \
+  --image qt6-ios-arm-llvm21:offline \
+  --output /local/toolchain-evidence
+```
+
+This explicit mode uses `Dockerfile.ready` and `--network none`, retaining the
+host tools and loader providers while copying the selected compiler/cctools.
+Choose an output tag distinct from both input tags. The build checks ARM,
+AArch64 and X86 backends and executes the host `qsb --version`/linker checks.
+Actual base image IDs, Dockerfile hash and the build log are retained.
+This prepares tools; SDK and application qualification remain separate stages.
+The original `--host-image` route and its command are unchanged.
+
 ## Build the SDK and installed clients
 
 ```sh

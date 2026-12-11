@@ -1,0 +1,183 @@
+{
+  "scope": "Qt4 ARMv7/iOS3.2 compile/link/unsigned package preparation and independent current i386 Simulator API regression",
+  "source_commit": "c81cd59112580f5dc2927a002578ea915254152b",
+  "source_binding_index_sha256": "885d72bd7c09458cb4b5a115334d21fd542bfd8c69d1b25c4d32d0abdd60e4df",
+  "ARM": {
+    "SDK_fingerprint": "44847a1cbf4c4b6f8efc4f52528c26534059355be8ff8bd733c610f921cef8b6",
+    "SDK_manifest_sha256": "c3fd5f883854f55ea92533433a4b19e0709a39500bce8e0d4574aea2b50f111f",
+    "SDK_archive_sha256": "c3dda15e872a97d2f1a22773927843a5ebd45dc8dc2da01052538aebbea582a2",
+    "toolchain_image": "sha256:621b8c364d7cdf82b18a63c65996d6ae325c1f9074eebba68a9e83939b1a5329",
+    "SDK_RAM_state_sha256": "624ff39a531f937d2ad63b28273d5a839b245c570804c4c5f21ec66733782139",
+    "ABI_proof_sha256": "d42dceab607ca5b82507f82a2fd411df7edafbf2e796512c906ff9bd1762b120",
+    "availability_proof_sha256": "b518824fb38f2e44b9e50e6037271cc62fd73259a194ac417c08f3b8ebbfb5a5",
+    "runtime_equivalence_proof_sha256": "7bd4ff04a7e44c464e58805ef73b0e92ea832d2e776c4078f990f3986216df5e",
+    "source_binding_sha256": "8ff15fdedfe43c1b4d87488e5af0653745df01418ef01a16755dfb25139712c7",
+    "source_files": 314,
+    "original_SDK_files": 2241,
+    "original_SDK_links": 72,
+    "target_ABI": {
+      "platform": "device",
+      "architecture": "armv7",
+      "archives": 35,
+      "objects": 3200,
+      "qualification": "Compile/link preparation only; target execution NOT_RUN"
+    },
+    "device_family": [
+      2
+    ],
+    "strong_imports": 4663,
+    "missing_or_weak_imports": 0,
+    "host_provider_substitution": false,
+    "runtime_artifacts": {
+      "libc++.a": "fd3417d3ae857d9fd19c4bc25759322cb351fb931a80fc48483e7bc21e804c90",
+      "libc++abi.a": "24c715793c1336b9e0158b2d8b25a638305a87665988fc87117b8a508b36acfb",
+      "emutls.o": "079a2a4f50804466c29a6def9863f64c9a2539ccbca200a2ecb403aa57dc137d",
+      "cxa_thread_atexit.o": "7bac75c5fc87f934287e6dfeb2520dd0bed00d89362991c62ab2eb7f1c5dbbad"
+    },
+    "common_apps": {
+      "qt-selftest": "7256c68f0dd526711eccfd5e1cc4db5f43acef197ee8da0d2a06a67882268ea9",
+      "widgets-gallery": "5163803d5667c5dc16a854d4a9ebf7884b657df05f8d8de1e6aa75fde8438e4f",
+      "graphics-gallery": "b6d77ead5432f3a64a8675b321ca5097fe432ffa049cce93ad70e42d01f8e8d1",
+      "painting-lab": "58b34f65621630462d18bc7e7fa5f1b00cad128721d752d0821c543b964d40d1",
+      "multimedia-lab": "398f0ff1b6ebf1f0d26daf5618415eb1ee1055176444f4b4232d2510eac093b5",
+      "gl-heavy-gallery": "03d3dc22af2410230b0960e23e7774665ca26a1fddc8c38197f38f01155cf522",
+      "quick-qml-gallery": "7bbb2164cbcc33a28805f9616ab87d21dcd50c358fc5c76324db261b9569bc06",
+      "network-gui": "2b9edba86a91590d2423b8c09bb2e24b93ed780861d0e3ae943deab6556f1fb6"
+    },
+    "target_execution": "NOT_RUN",
+    "signing_or_installation": "NOT_RUN"
+  },
+  "Simulator_regressions": {
+    "Qt4/iOS3.2": {
+      "retained_SDK_fingerprint": "a0045f757a6fefc49bc63e9a2eea6a3324902a581cc8f09341fd07420ceb737e",
+      "retained_SDK_published_source": "e4cd6fd7fdae9713280829d3c9a1347d133b9309",
+      "SDK_rebuilt": false,
+      "fresh_clients": 8,
+      "API_counts": [
+        370,
+        0,
+        129
+      ],
+      "named_transitions": [],
+      "native_proof_sha256": "a950aec819c85c83641e9f7d4c71824465f6b765170bcf4cb8775ff40d962fd9",
+      "native_archive_sha256": "e3e308bb50a9a55d406969e40c956ec1f42d8b686bf7c28d481780f53f380f05",
+      "installed_proof_sha256": "c9b2e9778c5265189617e930113fda191ec747afdd622b3d008cea4f8e724c7f",
+      "source_binding_sha256": "2a0ddbbad11a5c0c8bd3d742e018a39f95d63e0df81e7e640c2598d4d2876753",
+      "current_client_source_files": 237,
+      "executables": {
+        "qt-selftest": "5b9a4746e9dd0c02a0b2b65fbd5f8882404887bc1c173089ae45fcd87aa1417f",
+        "widgets-gallery": "5d208aa82e9e86bc256c914bb0f4a930a01e4908adc0412a80b70a470fd31b57",
+        "graphics-gallery": "42d6a69bb9d8bd42673f78ed5ef49d54905c798aadf99f858f0382db686d20e4",
+        "painting-lab": "85c932fc09aa8b7cd30133d43b0e15221ff4fae9356565f8b92ddd1dd65e3862",
+        "multimedia-lab": "c7987d9ce22efed97bfd25347ad63b100753dae63d5394d9b763e4b26726fa50",
+        "gl-heavy-gallery": "dc952d03002b8deb1b319b2a12115a0c41907f0ad7a65306b27f942b0b4de433",
+        "quick-qml-gallery": "c45590879fa6dd75cb7148914e3bb52f8b795db8021b3f83bfaee8c1cb315ac4",
+        "network-gui": "6e3ccff5770abae1712cc7aac3cedbded29afa4e95126c2bbc8227a42e804936"
+      },
+      "main_return": 0,
+      "natural_PID_exit": true,
+      "OS_exit_code": null,
+      "original_framework_and_SpringBoard_identity": true,
+      "decoded_API_PNGs": 9,
+      "UI_qualification": false
+    },
+    "Qt4/iOS4.3": {
+      "retained_SDK_fingerprint": "901b354a364a0106e43776975e082c2751a73dcd3d44b580b56a0cb13a956cdb",
+      "retained_SDK_published_source": "e4cd6fd7fdae9713280829d3c9a1347d133b9309",
+      "SDK_rebuilt": false,
+      "fresh_clients": 8,
+      "API_counts": [
+        370,
+        0,
+        129
+      ],
+      "named_transitions": [],
+      "native_proof_sha256": "55b2cd4aa67a31c69cc457707bca424279b64d0ddd918d8852d2aeebbdaf9303",
+      "native_archive_sha256": "fd394680ceffb864a6636f35ad9599da5e76c1f19ae5af134bf2340645ec25ff",
+      "installed_proof_sha256": "c477334f9066a0674b074d247120066146678124d4da4d53ad9e37e27b099e15",
+      "source_binding_sha256": "0fdd7ac7c3a81e7aa5653d4180917cd55cfde7d74f0886956c4cdb3c58da0e78",
+      "current_client_source_files": 237,
+      "executables": {
+        "qt-selftest": "783f442b66e3b48ae7af71058383d931aa7d734d2eab4c3efd1d230865cba39d",
+        "widgets-gallery": "39809e045a7cd889f4e69f00912441f6dd7713f7b8607815f4a223ef9fe931ae",
+        "graphics-gallery": "174f439c9470fe474713c926abb962b5128b1a7840bc1dd67f50f5ac7133dec4",
+        "painting-lab": "ba5065bef0d698d8667dcb26426a8c33ae5d52bd052e4c9c986eda08e19c73fe",
+        "multimedia-lab": "399ce51e6bb9bab521d6e3fefd5b262fdd582027823a536142b4586bc9d30722",
+        "gl-heavy-gallery": "180850e8cff1859c1cfc78eb97fc6d254417893d5055f60ea319ef5a814cd4ca",
+        "quick-qml-gallery": "b41b7079d457c0f8df450ebf26cf997a23177d25f0740123d46b853fc205c6ee",
+        "network-gui": "efcc19b7f8ef80805f081c51955bcb544273d9bbbd295d98cf0a737b7f37f56e"
+      },
+      "main_return": 0,
+      "natural_PID_exit": true,
+      "OS_exit_code": null,
+      "original_framework_and_SpringBoard_identity": true,
+      "decoded_API_PNGs": 9,
+      "UI_qualification": false
+    }
+  },
+  "runtime_prototypes": {
+    "scope": "Independent runtime compile/link only, not additional full Qt SDK qualification",
+    "matrix_index_sha256": "1130af33582ddfc36933f8cd9403c67efd11fe71ed7175731dbf197ad4fd3a0c",
+    "profiles": [
+      {
+        "SDK": "3.2",
+        "architecture": "armv6",
+        "ABI_proof_sha256": "8a53d082913efef564b5b427381cce11f5797c859ad9b9b8a2e52e8e4f4c9e94",
+        "source_proof_sha256": "d2e23ebeb36e0f670d2e4f554bbe732d44fdad6e2924ce0c87435aa56c228004",
+        "canonical_source_files": 230,
+        "CXX_binaries": {
+          "c++14": "880c455304295911fc4b73f9a6cee725d45aa3c97e0c00409cc820ebbff7a0ee",
+          "c++23": "880c455304295911fc4b73f9a6cee725d45aa3c97e0c00409cc820ebbff7a0ee"
+        }
+      },
+      {
+        "SDK": "3.2",
+        "architecture": "armv7",
+        "ABI_proof_sha256": "d293a937ead64b8cd1729c41b3dde4a9b33314f1267f46a4b47ab34c4bcc69bc",
+        "source_proof_sha256": "cb309440b17c2016480ce66fd49706ae5d7ccda63de24939f2808e16358b3686",
+        "canonical_source_files": 230,
+        "CXX_binaries": {
+          "c++14": "b89aa2fb81bbc07445b9d70501db96bd6a3bb28fa221435fb1e6f9d27e125b10",
+          "c++23": "b89aa2fb81bbc07445b9d70501db96bd6a3bb28fa221435fb1e6f9d27e125b10"
+        }
+      },
+      {
+        "SDK": "4.0",
+        "architecture": "armv6",
+        "ABI_proof_sha256": "21922ab1e181dd4483023c513da3dd44bfa6e69736098205232beffab7180619",
+        "source_proof_sha256": "74a9d8e173f376e657de02693d593a255fa92c09b23835e7ea91974dbc2958f6",
+        "canonical_source_files": 230,
+        "CXX_binaries": {
+          "c++14": "255c464c11a7bfaf6e920f604a57c0f9ec6933b9d8b25988e1ebab3721e47351",
+          "c++23": "255c464c11a7bfaf6e920f604a57c0f9ec6933b9d8b25988e1ebab3721e47351"
+        }
+      },
+      {
+        "SDK": "4.0",
+        "architecture": "armv7",
+        "ABI_proof_sha256": "38ba07f4899220b4eea58b3511d4d65510c7204a162944102ba9de3d65bf2eb4",
+        "source_proof_sha256": "ba072680e564fca2e7a223b1ba8c45dab3cadc374bc7dfc6d8a35768f590cdfe",
+        "canonical_source_files": 230,
+        "CXX_binaries": {
+          "c++14": "ec3245be60dd8979aba25113e6231211e643a5d9e3a294d9fe18c9666fbd1603",
+          "c++23": "ec3245be60dd8979aba25113e6231211e643a5d9e3a294d9fe18c9666fbd1603"
+        }
+      }
+    ],
+    "target_execution": "NOT_RUN"
+  },
+  "functional_controls": {
+    "atomic_codegen_proof_sha256": "cd1c9bce466cbe36f0937392efb95483454eaaeb4e8bb12290e65f5f81389afa",
+    "atomic_codegen": "Original C++14, patched C++14 and patched C++23 produce identical object bytes on ARMv6 and ARMv7; only asm source-coordinate IR metadata differs",
+    "positive_recipe_check_sha256": "4604f69addfdfe6819f314a4bea1c3efb7a70e8192bb7a44de2015e2b780fe04",
+    "security_tests": "CI only"
+  },
+  "preserved_failures": [
+    "runtime01 noexec workspace",
+    "runtime02 Clang missing SJLJ DeleteException declaration",
+    "SDK01 client C++17 register rejection",
+    "SDK02 first clients mixed qreal Widgets overloads",
+    "SDK02 clients-qreal02 mixed qreal video frame-rate overload"
+  ],
+  "limits": "Selected ARMv7/iOS3.2 iPad-family compile/link/unsigned packaging only. All other full ARM Qt4/Qt5/Qt6 profiles, actual device loader/API/UI/hardware/audio/lifecycle/signing/install remain unqualified. The four runtime-only profiles do not establish device OS availability. Simulator evidence is API-only on retained original SDKs; prior focused modes and old failures retain their own producers."
+}

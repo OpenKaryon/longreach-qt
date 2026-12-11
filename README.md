@@ -55,7 +55,7 @@ coverage and source binding. The latest iOS checkpoints are:
 
 | Profile | Eight-app API PASS/FAIL/SKIP | Separately qualified modes |
 | --- | --- | --- |
-| Qt4 / 3.2 and 4.3 | 370/0/129 each | [Current API and silent AudioQueue checks (8/0/0)](docs/results/ios-qt4-audioqueue-20261210.md); earlier [ICO API check](docs/results/ios-qt4-ico-20261210.md); [Core/Xml checks](docs/results/ios-core-xml-20261210.md); earlier [TLS 3.2](docs/results/ios-qt4-tls32-20261210.md), [TLS 4.3 and captured scenes](docs/results/ios-qt4-tls43-20261210.md) |
+| Qt4 / 3.2 and 4.3 | 370/0/129 each | [Current API regression and unsigned ARMv7 preparation](docs/results/ios-qt4-arm-preparation-20261211.md); [silent AudioQueue checks (8/0/0)](docs/results/ios-qt4-audioqueue-20261210.md); earlier [ICO API check](docs/results/ios-qt4-ico-20261210.md); [Core/Xml checks](docs/results/ios-core-xml-20261210.md); earlier [TLS 3.2](docs/results/ios-qt4-tls32-20261210.md), [TLS 4.3 and captured scenes](docs/results/ios-qt4-tls43-20261210.md) |
 | Qt5 / 4.0 and 4.3 | 512/0/98 each | [Current bundled TIFF/WebP API](docs/results/ios-bundled-imageformats-20261211.md); [Current Core/Xml API checks](docs/results/ios-core-xml-20261210.md); earlier [QML 50/0/0, GL 4/0/0, WAV12/0/0 and volume information](docs/results/ios-qt5-storageinfo-20261210.md) |
 | Qt6 / 5.0 | 502/0/84 | [Current bundled TIFF/WebP API](docs/results/ios-bundled-imageformats-20261211.md); [QML 50/0/0 and GL 4/0/0](docs/results/ios-qt6-ios50-clean-20261207.md); playback open |
 | Qt5 / 17.2 | 512/0/97 | [Current bundled TIFF/WebP API](docs/results/ios-bundled-imageformats-20261211.md); [Current Core/Xml API-only regression](docs/results/ios-core-xml-20261210.md), retained [libc++21 SDK](docs/results/ios-modern-libcxx21-20261210.md) |
@@ -69,6 +69,10 @@ producers. The later Qt5 gray-particle result remains a QML failure
 GL 4/0/0 checkpoint is retained. The [local IPC](docs/results/ios-modern-local-ipc-20261210.md)
 and [isolated report](docs/results/ios-isolated-reports-20261210.md) records
 explain their exact changes and preserve earlier failures.
+
+Qt4 now has a selected clean ARMv7/iOS3.2 SDK and eight unsigned common
+application bundles with compile/link/provider-audit evidence. Other complete
+device ABI profiles remain open; this does not add physical-device qualification.
 
 Modern Simulator playback, Qt4 audio input, interactive CJK/IME/touch/rotation,
 background/resume and complete lifecycle coverage remain open. Captured GUI

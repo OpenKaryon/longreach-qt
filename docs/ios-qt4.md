@@ -2,6 +2,33 @@
 <!-- Copyright (C) 2026 OpenKaryon -->
 # Experimental Qt4 on the legacy iOS Simulator
 
+## Unsigned ARM preparation
+
+An explicit device profile now builds an original ARM SDK and exports the
+same common applications as unsigned `.app` bundles. A clean ARMv7/iOS3.2
+SDK and all eight apps have compile/link/package evidence; current i386
+clients also pass API 370/0/129 on original Simulator3.2 and4.3 using retained
+SDKs. See the [result and limits](results/ios-qt4-arm-preparation-20261211.md).
+The default remains `--target-platform simulator --architecture i386`.
+
+For the selected research ARMv7/iPad-family3.2 profile, supply an unchanged,
+licensed original `iPhoneOS3.2.sdk` archive and its own SHA256. Omit Simulator
+host-provider inputs. With the pinned source downloads and built toolchain:
+
+```sh
+python scripts/build/ios-qt4/run.py --stage all \
+  --target-platform device --architecture armv7 --sdk-version 3.2 \
+  --sdk-archive /path/to/original-iPhoneOS3.2-sdk.tar.xz \
+  --sdk-sha256 YOUR_ORIGINAL_SDK_ARCHIVE_SHA256 \
+  --storage ram --memory-gb 16 --jobs 6 \
+  --output /path/to/fresh-armv7-sdk --cache-salt YOUR_FRESH_ATTEMPT
+```
+
+The CLI also selects ARMv6 and SDK4.3, but those full Qt profiles are not
+qualified by the selected ARMv7/3.2 build. Device exports carry no Simulator
+runner or signature. Physical loading, API/UI/audio/hardware/lifecycle,
+signing and installation require their own qualification.
+
 ## AudioQueue output follow-up
 
 Clean Qt4 SDKs and all eight common clients pass API **370/0/129** on

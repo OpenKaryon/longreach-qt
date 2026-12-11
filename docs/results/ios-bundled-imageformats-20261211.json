@@ -1,0 +1,654 @@
+{
+  "schema_version": 1,
+  "scope": "Five new full iOS SDKs and 40 fresh common clients; API-only bundled TIFF/WebP qualification.",
+  "source_commit": "8df41643c5d95b4a46528dcca81183a415979b99",
+  "change": "Select qtimageformats in iOS widget/QML/full recipes; force bundled TIFF/WebP, verify generated features/static factories/object architecture, and include complete codec notices in SDK/client exports.",
+  "Qt6_legacy_C_fix": "Use _Static_assert in the C-only qtypes.h branch: old Apple assert.h lacks the C11 static_assert macro. The size invariant, types and C++ branch remain unchanged.",
+  "profiles": [
+    {
+      "profile": "Qt5/iOS17.2",
+      "Qt": "5.15.19",
+      "architecture": "x86_64",
+      "runtime": {
+        "version": "17.2",
+        "build": "21C62"
+      },
+      "API_before": [
+        510,
+        0,
+        99
+      ],
+      "API_after": [
+        512,
+        0,
+        97
+      ],
+      "actual_named_changes": [
+        {
+          "app": "qt-selftest",
+          "name": "image/tiff",
+          "before": "SKIP",
+          "after": "PASS"
+        },
+        {
+          "app": "qt-selftest",
+          "name": "image/webp",
+          "before": "SKIP",
+          "after": "PASS"
+        }
+      ],
+      "applications": {
+        "qt-selftest": [
+          293,
+          0,
+          68
+        ],
+        "widgets-gallery": [
+          87,
+          0,
+          9
+        ],
+        "graphics-gallery": [
+          32,
+          0,
+          0
+        ],
+        "painting-lab": [
+          12,
+          0,
+          4
+        ],
+        "multimedia-lab": [
+          4,
+          0,
+          0
+        ],
+        "gl-heavy-gallery": [
+          53,
+          0,
+          6
+        ],
+        "quick-qml-gallery": [
+          24,
+          0,
+          10
+        ],
+        "network-gui": [
+          7,
+          0,
+          0
+        ]
+      },
+      "SDK": {
+        "fingerprint": "67765fe2b3adc31db8df241ae4c1d1a06b27a35c19cc54561333e5b897b59298",
+        "new_build": true,
+        "manifest_sha256": "949c64cd74d0fe2723b1eb37097ab8fd40a875329a8bbf237cb2c1290b3e951f",
+        "compiler_sha256": "1f1178d451586c87b9f2e47c9a0a9db22245b945c9152431effa7a756d0f3294",
+        "source_base": "e4cd6fd7fdae9713280829d3c9a1347d133b9309",
+        "full_phase_logs": 75
+      },
+      "codecs": {
+        "configured_features": {
+          "tiff": 1,
+          "webp": 1,
+          "system_tiff": -1,
+          "system_webp": -1
+        },
+        "configuration_sha256": "b78fa9f1e4030d14ab60ee4c5834fef489d84069baed039715ebb95ae58f6444",
+        "plugins": {
+          "qtiff": {
+            "sha256": "432aa2cd9a2dbe0d165d143e0cc9edd7f6d7284ef7a626dcb05967d9d04edbe6",
+            "static_factory": "QTiffPlugin",
+            "architecture": "x86_64"
+          },
+          "qwebp": {
+            "sha256": "ece2cd94396e48f083b0b45496a19a6772995d338553f61580007c777b36d53d",
+            "static_factory": "QWebpPlugin",
+            "architecture": "x86_64"
+          }
+        },
+        "notice_files": 6,
+        "notice_tree_sha256": "c0ac7f7b50c62dde6f550e913ddca802cec44b6ee01d90b896305b341a1e7f00"
+      },
+      "source_binding": {
+        "commit": "8df41643c5d95b4a46528dcca81183a415979b99",
+        "witness_sha256": "6ff32ff4cb298b344ece1986592033f8b703353e0c866125517cd64c0fd7d389",
+        "witness_files": 278,
+        "compiled_client_base": "96eb239d3ad443bc6c5e7baebbb5e6c402190704"
+      },
+      "client_build_record_sha256": "430b9dfd0ce356c327b51dd81148697898cd792aa5b638befca356f00e904319",
+      "executable_tree_sha256": "7ebc3aad5b81516e3e819d1f5c7363e77c4cebecb30324f65c66d5979a93558c",
+      "report_tree_sha256": "8f79f8e1078ff001d2a179689430fd8006a246c9eaed1c7cc7984dd4089ac632",
+      "native_proof_sha256": "f3738ef4f6fffb758f37e8cf80a0be5b6ca5a0ae0fca221aaaa80e4de405924c",
+      "native_archive_sha256": "e6b75fcdd8f01c52b2bb8ddf52f3b4298a65bbce644b9f21132f1a2e256359ed",
+      "installed_identity_receipt_sha256": "8a43d08c5234d975e229806be251e5323c415f50dd16c02517187e623d2043c5",
+      "decoded_application_PNGs": 6,
+      "compiled_library": "libc++:210108",
+      "compiled_language": 202302,
+      "shared_CXX_checks_passed": 25,
+      "legacy_main0_matching_PID_natural_exit_verified": false,
+      "report_channel": "isolated selftest-results.txt"
+    },
+    {
+      "profile": "Qt6/iOS17.2",
+      "Qt": "6.8.5",
+      "architecture": "x86_64",
+      "runtime": {
+        "version": "17.2",
+        "build": "21C62"
+      },
+      "API_before": [
+        500,
+        0,
+        85
+      ],
+      "API_after": [
+        502,
+        0,
+        83
+      ],
+      "actual_named_changes": [
+        {
+          "app": "qt-selftest",
+          "name": "image/tiff",
+          "before": "SKIP",
+          "after": "PASS"
+        },
+        {
+          "app": "qt-selftest",
+          "name": "image/webp",
+          "before": "SKIP",
+          "after": "PASS"
+        }
+      ],
+      "applications": {
+        "qt-selftest": [
+          264,
+          0,
+          70
+        ],
+        "widgets-gallery": [
+          92,
+          0,
+          4
+        ],
+        "graphics-gallery": [
+          32,
+          0,
+          0
+        ],
+        "painting-lab": [
+          17,
+          0,
+          0
+        ],
+        "multimedia-lab": [
+          4,
+          0,
+          0
+        ],
+        "gl-heavy-gallery": [
+          55,
+          0,
+          4
+        ],
+        "quick-qml-gallery": [
+          31,
+          0,
+          5
+        ],
+        "network-gui": [
+          7,
+          0,
+          0
+        ]
+      },
+      "SDK": {
+        "fingerprint": "03fc0865b9a00b0bc5d8fc7f6c05a78db2fa431958bb4ab879312e87b7c22a05",
+        "new_build": true,
+        "manifest_sha256": "7cf447e857e7e18896542e1f2155060985eb208645e3ac1b9e61d784f8525032",
+        "compiler_sha256": "977a35db1718b9663f6f709ccf5707ab4eb476fccff95e7964cc9d7193c10bbb",
+        "source_base": "96eb239d3ad443bc6c5e7baebbb5e6c402190704",
+        "full_phase_logs": 63
+      },
+      "codecs": {
+        "configured_features": {
+          "tiff": 1,
+          "webp": 1,
+          "system_tiff": -1,
+          "system_webp": -1
+        },
+        "configuration_sha256": "9e2970e0d33ae3bff7447ba562cd39b1ac9432e213d839dc8658dc668266bcff",
+        "plugins": {
+          "qtiff": {
+            "sha256": "36d94a0bbd40850cfc1369eb8725eaf7389acf88783baac7476161d772c82aab",
+            "static_factory": "QTiffPlugin",
+            "architecture": "x86_64"
+          },
+          "qwebp": {
+            "sha256": "18199ca96bafeba0b233bc52f887c7e7aa54a8695a2d9a7eb68693fa82985e33",
+            "static_factory": "QWebpPlugin",
+            "architecture": "x86_64"
+          }
+        },
+        "notice_files": 8,
+        "notice_tree_sha256": "5891a0b09d6432b5d97c54d32337a0054cfd1314644d67ef30e39728e95fdda5"
+      },
+      "source_binding": {
+        "commit": "8df41643c5d95b4a46528dcca81183a415979b99",
+        "witness_sha256": "90a45ca26c70a1aa87df43be9ec0af5dd11b01abba82203c2359619025f649c0",
+        "witness_files": 266,
+        "compiled_client_base": "96eb239d3ad443bc6c5e7baebbb5e6c402190704"
+      },
+      "client_build_record_sha256": "030e5aa4eb0f91d185ed6f2ddef596212cf7111235a6f43b9a3a42f7119e6fa8",
+      "executable_tree_sha256": "fdcfcffb156ad95bc92243c5f17b064b8dc2c4d034adda69e70ac144cce0f991",
+      "report_tree_sha256": "f6b3d72d1f1846e3c0a5365e918eb1e2cf7d9b5454daa913db1d373db6967e41",
+      "native_proof_sha256": "012f0231cfce3ba4fb4fd3293f1927e0fae44967aaad9fd00f69449760c665ad",
+      "native_archive_sha256": "fca90222f688e53ea20ff13880cb77206b7619b0d7bdddb9782a273d4bc0fc76",
+      "installed_identity_receipt_sha256": "a6749b7781451f60ad63a4384c0fcae39fdf721f397e0492082b54ef1942ac60",
+      "decoded_application_PNGs": 7,
+      "compiled_library": "libc++:210108",
+      "compiled_language": 202302,
+      "shared_CXX_checks_passed": 25,
+      "legacy_main0_matching_PID_natural_exit_verified": false,
+      "report_channel": "isolated selftest-results.txt"
+    },
+    {
+      "profile": "Qt5/iOS4.0",
+      "Qt": "5.15.19",
+      "architecture": "i386",
+      "runtime": {
+        "version": "4.0",
+        "build": "8A293"
+      },
+      "API_before": [
+        510,
+        0,
+        100
+      ],
+      "API_after": [
+        512,
+        0,
+        98
+      ],
+      "actual_named_changes": [
+        {
+          "app": "qt-selftest",
+          "name": "image/tiff",
+          "before": "SKIP",
+          "after": "PASS"
+        },
+        {
+          "app": "qt-selftest",
+          "name": "image/webp",
+          "before": "SKIP",
+          "after": "PASS"
+        }
+      ],
+      "applications": {
+        "qt-selftest": [
+          294,
+          0,
+          68
+        ],
+        "widgets-gallery": [
+          87,
+          0,
+          9
+        ],
+        "graphics-gallery": [
+          32,
+          0,
+          0
+        ],
+        "painting-lab": [
+          12,
+          0,
+          4
+        ],
+        "multimedia-lab": [
+          3,
+          0,
+          1
+        ],
+        "gl-heavy-gallery": [
+          53,
+          0,
+          6
+        ],
+        "quick-qml-gallery": [
+          24,
+          0,
+          10
+        ],
+        "network-gui": [
+          7,
+          0,
+          0
+        ]
+      },
+      "SDK": {
+        "fingerprint": "3a2ecce2958db5eed3b8496b7c6191ac2bc3f58bb3e81f27f21e25bae1c7b08e",
+        "new_build": true,
+        "manifest_sha256": "1feff7f554ad760b623deb74a72b1d14f2dbf45252567de8ff9dccd8373aef6a",
+        "compiler_sha256": "ca68c261111925062126fb41e425c466fba2330eec015074b644d6a2d81f12cf",
+        "source_base": "96eb239d3ad443bc6c5e7baebbb5e6c402190704",
+        "full_phase_logs": 76
+      },
+      "codecs": {
+        "configured_features": {
+          "tiff": 1,
+          "webp": 1,
+          "system_tiff": -1,
+          "system_webp": -1
+        },
+        "configuration_sha256": "b78fa9f1e4030d14ab60ee4c5834fef489d84069baed039715ebb95ae58f6444",
+        "plugins": {
+          "qtiff": {
+            "sha256": "bd67de2f1cfef7b329a609a97f3f1935a875256daa2546921b49114c7a285b15",
+            "static_factory": "QTiffPlugin",
+            "architecture": "i386"
+          },
+          "qwebp": {
+            "sha256": "b2369ede76789710509d35f3e9fc0175f524458d845e345e412e218784dc2802",
+            "static_factory": "QWebpPlugin",
+            "architecture": "i386"
+          }
+        },
+        "notice_files": 6,
+        "notice_tree_sha256": "c0ac7f7b50c62dde6f550e913ddca802cec44b6ee01d90b896305b341a1e7f00"
+      },
+      "source_binding": {
+        "commit": "8df41643c5d95b4a46528dcca81183a415979b99",
+        "witness_sha256": "a8ee124ccc7c1c57cc0c2f4443c4d7752c4dd9027631acf22939bb927c5bb912",
+        "witness_files": 299,
+        "compiled_client_base": "96eb239d3ad443bc6c5e7baebbb5e6c402190704"
+      },
+      "client_build_record_sha256": "1689b83f452c1f15b7f44898bf751d5bcec92c02501fb391abd2e38825bea590",
+      "executable_tree_sha256": "d602f950c0c5adcd87fb6896365fabfa3a438b3444fa74bf94c6bcacc6571ce2",
+      "report_tree_sha256": "39096a52e6ac8a8d41a08f6f46b647b43be28b7b02476b986eb8057eb7b26793",
+      "native_proof_sha256": "92bbd064fa4a4d9c737ca31efeba2fd4231c571181b94b46795ca6b606a08e46",
+      "native_archive_sha256": "b39ffa7b8631b46c02c76365d18973bc6a9999aa2370bf0bc59b2445ba5a6a36",
+      "installed_identity_receipt_sha256": "62493aaf9b7db12347710beb37b16d9bf7014da9c94490c17cff8876ed2a3aee",
+      "decoded_application_PNGs": 5,
+      "compiled_library": "libc++:210108",
+      "compiled_language": 202302,
+      "shared_CXX_checks_passed": 25,
+      "legacy_main0_matching_PID_natural_exit_verified": true,
+      "report_channel": "legacy application.stdout"
+    },
+    {
+      "profile": "Qt5/iOS4.3",
+      "Qt": "5.15.19",
+      "architecture": "i386",
+      "runtime": {
+        "version": "4.3",
+        "build": "8F192"
+      },
+      "API_before": [
+        510,
+        0,
+        100
+      ],
+      "API_after": [
+        512,
+        0,
+        98
+      ],
+      "actual_named_changes": [
+        {
+          "app": "qt-selftest",
+          "name": "image/tiff",
+          "before": "SKIP",
+          "after": "PASS"
+        },
+        {
+          "app": "qt-selftest",
+          "name": "image/webp",
+          "before": "SKIP",
+          "after": "PASS"
+        }
+      ],
+      "applications": {
+        "qt-selftest": [
+          294,
+          0,
+          68
+        ],
+        "widgets-gallery": [
+          87,
+          0,
+          9
+        ],
+        "graphics-gallery": [
+          32,
+          0,
+          0
+        ],
+        "painting-lab": [
+          12,
+          0,
+          4
+        ],
+        "multimedia-lab": [
+          3,
+          0,
+          1
+        ],
+        "gl-heavy-gallery": [
+          53,
+          0,
+          6
+        ],
+        "quick-qml-gallery": [
+          24,
+          0,
+          10
+        ],
+        "network-gui": [
+          7,
+          0,
+          0
+        ]
+      },
+      "SDK": {
+        "fingerprint": "ee02f476b9e6d15b8f6cd8c128aaf2650f7f510a27222d336524d43ad8a98aef",
+        "new_build": true,
+        "manifest_sha256": "e656514a954334dbdc4e9485e5e966890f05e80cf282d030b356c12a37257b20",
+        "compiler_sha256": "ca68c261111925062126fb41e425c466fba2330eec015074b644d6a2d81f12cf",
+        "source_base": "96eb239d3ad443bc6c5e7baebbb5e6c402190704",
+        "full_phase_logs": 76
+      },
+      "codecs": {
+        "configured_features": {
+          "tiff": 1,
+          "webp": 1,
+          "system_tiff": -1,
+          "system_webp": -1
+        },
+        "configuration_sha256": "b78fa9f1e4030d14ab60ee4c5834fef489d84069baed039715ebb95ae58f6444",
+        "plugins": {
+          "qtiff": {
+            "sha256": "c2a0b221c624b229cd3a5d48eca9421872df3af4246b283a2566ec0b47044c98",
+            "static_factory": "QTiffPlugin",
+            "architecture": "i386"
+          },
+          "qwebp": {
+            "sha256": "f95548baa2c168168155db7d91fb679bae7e1d5fbf6e3f564bcb10dcdb5f00ea",
+            "static_factory": "QWebpPlugin",
+            "architecture": "i386"
+          }
+        },
+        "notice_files": 6,
+        "notice_tree_sha256": "c0ac7f7b50c62dde6f550e913ddca802cec44b6ee01d90b896305b341a1e7f00"
+      },
+      "source_binding": {
+        "commit": "8df41643c5d95b4a46528dcca81183a415979b99",
+        "witness_sha256": "1b9d3e1b2a1f880e168a438823c2df63154b5efb4322f006eb9690d7235de81d",
+        "witness_files": 299,
+        "compiled_client_base": "96eb239d3ad443bc6c5e7baebbb5e6c402190704"
+      },
+      "client_build_record_sha256": "7aed12d0ddab50bcf173e878876a4c88a630852f0d9af6fedaf4a25c8037dfed",
+      "executable_tree_sha256": "4bd9cff688acbdfed3ff7556d6c9aefe472970c792d415bb53ed02162ca2fee8",
+      "report_tree_sha256": "b4858f7dafaf93335019731f26dd39fefadfc4f552b32703253fda238e5faf63",
+      "native_proof_sha256": "dd85ba65aedba985b371bf7f5f697cedc4952813ea18a7777c682aa63f36c159",
+      "native_archive_sha256": "06e018cd7f8ac407ac5e86af01c8da8631288a47f13a6b813b4a9f0ae1c5bc6c",
+      "installed_identity_receipt_sha256": "e801cab8fa6bd849770aea834a31292fa7b8cb38b2b8971138bd90dca3321884",
+      "decoded_application_PNGs": 5,
+      "compiled_library": "libc++:210108",
+      "compiled_language": 202302,
+      "shared_CXX_checks_passed": 25,
+      "legacy_main0_matching_PID_natural_exit_verified": true,
+      "report_channel": "legacy application.stdout"
+    },
+    {
+      "profile": "Qt6/iOS5.0",
+      "Qt": "6.8.5",
+      "architecture": "i386",
+      "runtime": {
+        "version": "5.0",
+        "build": "9A334"
+      },
+      "API_before": [
+        500,
+        0,
+        86
+      ],
+      "API_after": [
+        502,
+        0,
+        84
+      ],
+      "actual_named_changes": [
+        {
+          "app": "qt-selftest",
+          "name": "image/tiff",
+          "before": "SKIP",
+          "after": "PASS"
+        },
+        {
+          "app": "qt-selftest",
+          "name": "image/webp",
+          "before": "SKIP",
+          "after": "PASS"
+        }
+      ],
+      "applications": {
+        "qt-selftest": [
+          266,
+          0,
+          69
+        ],
+        "widgets-gallery": [
+          92,
+          0,
+          4
+        ],
+        "graphics-gallery": [
+          32,
+          0,
+          0
+        ],
+        "painting-lab": [
+          17,
+          0,
+          0
+        ],
+        "multimedia-lab": [
+          3,
+          0,
+          1
+        ],
+        "gl-heavy-gallery": [
+          55,
+          0,
+          4
+        ],
+        "quick-qml-gallery": [
+          30,
+          0,
+          6
+        ],
+        "network-gui": [
+          7,
+          0,
+          0
+        ]
+      },
+      "SDK": {
+        "fingerprint": "de3a1dba955c2a6ff782bea88cfead82cf193efbef662054f6e3f769b187de9b",
+        "new_build": true,
+        "manifest_sha256": "fd303b497aa4a39e3df0ffc42c366039e9a0655af13155fbc79643978ed4b2b7",
+        "compiler_sha256": "5aa3a6f7ac32028ea38149afae3e17e95ebb656bdc2d42c60562e6cb136d7458",
+        "source_base": "96eb239d3ad443bc6c5e7baebbb5e6c402190704",
+        "full_phase_logs": 63
+      },
+      "codecs": {
+        "configured_features": {
+          "tiff": 1,
+          "webp": 1,
+          "system_tiff": -1,
+          "system_webp": -1
+        },
+        "configuration_sha256": "9e2970e0d33ae3bff7447ba562cd39b1ac9432e213d839dc8658dc668266bcff",
+        "plugins": {
+          "qtiff": {
+            "sha256": "f7a79f2d09f719bde59047328856139a32e6d85d913d95dcbcceff3506be9514",
+            "static_factory": "QTiffPlugin",
+            "architecture": "i386"
+          },
+          "qwebp": {
+            "sha256": "930af46436335636c936479c8a8643a4e9934f52dfc9969050ce9c1418cc5c3b",
+            "static_factory": "QWebpPlugin",
+            "architecture": "i386"
+          }
+        },
+        "notice_files": 8,
+        "notice_tree_sha256": "5891a0b09d6432b5d97c54d32337a0054cfd1314644d67ef30e39728e95fdda5"
+      },
+      "source_binding": {
+        "commit": "8df41643c5d95b4a46528dcca81183a415979b99",
+        "witness_sha256": "8c2abde2b02cbe8b019c5a9495c436bd328449c014014361f7339ca14a60ea3e",
+        "witness_files": 287,
+        "compiled_client_base": "96eb239d3ad443bc6c5e7baebbb5e6c402190704"
+      },
+      "client_build_record_sha256": "d09fdec239ac2be7721a121f9c3cb971418d4a92a145ebce2979d5c4c3bbd691",
+      "executable_tree_sha256": "a588ec43d588dbb37dcf784bb0b09305e698e8ba750f4ce60e948c1a79e347b8",
+      "report_tree_sha256": "f3c990c3020273a134ef4cf1b2a5c1b2b07013dfb62dd8ebe0660455f28106f4",
+      "native_proof_sha256": "9b77919ab4508ff8d595bea89a519ab49e20f4dd2003db44b62962b0988ce4b0",
+      "native_archive_sha256": "b98f2ac76a7c946243a9476238f39caefaaebdf348949320f21e051b1ea313b4",
+      "installed_identity_receipt_sha256": "7edb7c754ac5ee9889909c9b0ab2230f8d9e97f2f8a6ab4e97bf9fda6fcfc3eb",
+      "decoded_application_PNGs": 5,
+      "compiled_library": "libc++:210108",
+      "compiled_language": 202302,
+      "shared_CXX_checks_passed": 25,
+      "legacy_main0_matching_PID_natural_exit_verified": true,
+      "report_channel": "legacy application.stdout"
+    }
+  ],
+  "actual_SKIP_to_PASS_occurrences": 10,
+  "fresh_SDKs": 5,
+  "fresh_clients": 40,
+  "decoded_application_PNGs": 28,
+  "preserved_failure": {
+    "profile": "Qt5/iOS4.3",
+    "kind": "Mixed runtime context before application main",
+    "archive_sha256": "5820f3968326bb0df032c7dd6e14e7af9006c74ceb2d42ca7c18f9358efec6c0",
+    "context_reset_sha256": "2e7bf6a083f75d92416919900a035f52442a48ac51e042b27f00de85fc206c00",
+    "correction": "A running 4.0 SpringBoard remained while apps requested 4.3 frameworks. Closing the exact owned Simulator session removed its Bridge/SpringBoard; the same SDK/apps passed with original 4.3 SpringBoard in a separate attempt. No Qt backend change or SDK rebuild."
+  },
+  "verification": {
+    "source": "Every declared SDK/client input maps to the actual implementation commit, including lossless EOL witnesses.",
+    "native": "Exact named results, compiler/library identity, all installed executable hashes; legacy original framework/SpringBoard/main0/PID/natural disappearance proof.",
+    "local_security_leak_SPDX_or_preflight_rejection_suites": "NOT_RUN; CI only",
+    "raw_artifacts": "Complete SDK/app/native logs/manifests, source witnesses, PNGs, preserved failures and archives stay local."
+  },
+  "limits": [
+    "API-only: no new focused QML/GL/playback/interactive UI/lifecycle or OS application exit-code qualification.",
+    "Qt5 gray-particle failure and modern AudioQueue playback blocker retain their prior evidence and open status.",
+    "Qt4 profiles are unchanged; WebP on Qt4 remains a portable software/backport question, not proven OS API unavailability.",
+    "Qt6/iOS5.0 uses original SDK4.3 for its private runtime and SDK5.0 for Qt; the runtime objects are not relabelled as SDK5.0.",
+    "Application PNG decoding does not qualify the native compositor or touch/IME behavior.",
+    "No Android guest requalification, physical devices, audible output, signing or device installation; recorded coverage limits unchanged."
+  ]
+}

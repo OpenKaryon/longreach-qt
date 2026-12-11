@@ -119,6 +119,14 @@ report, exact APK, guest CPU and natural process exit. Renderer captures do
 not establish that native window embedding, layout or interaction is correct;
 those need separate screen inspection and UI checks. Raw PNGs remain local.
 
+Qt6's common Qt3D image-unit capability patch avoids querying
+`GL_MAX_IMAGE_UNITS` on ES2/ES3.0 and legacy desktop GL. Unsupported contexts
+retain zero image units; supported core/ARB contexts retain their actual limits.
+The pinned initialization-function control runs in CI with a recording provider;
+it is separate from target rendering. Rebuild the installed SDK before rebuilding
+the applications to use this patch. A source/CI result alone does not qualify
+the gallery or change a recorded native FAIL.
+
 ## Batch builds
 
 ```sh

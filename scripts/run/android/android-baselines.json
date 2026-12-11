@@ -249,6 +249,22 @@
       "qml-gui": {
         "min_pass": 3,
         "max_skip": 0
+      },
+      "gl-heavy-gui": {
+        "min_pass": 4,
+        "max_skip": 0,
+        "exact_counts": [
+          4,
+          0,
+          0
+        ],
+        "allowed_skip": [],
+        "required_pass": [
+          "gl-bars",
+          "gl-scatter",
+          "gl-bars-return",
+          "gl-qt3d"
+        ]
       }
     },
     "5/21/x86": {
@@ -330,6 +346,22 @@
       "qml-gui": {
         "min_pass": 3,
         "max_skip": 0
+      },
+      "gl-heavy-gui": {
+        "min_pass": 4,
+        "max_skip": 0,
+        "exact_counts": [
+          4,
+          0,
+          0
+        ],
+        "allowed_skip": [],
+        "required_pass": [
+          "gl-bars",
+          "gl-scatter",
+          "gl-bars-return",
+          "gl-qt3d"
+        ]
       }
     },
     "6/21/armeabi-v7a": {
@@ -392,6 +424,22 @@
       "qml-gui": {
         "min_pass": 3,
         "max_skip": 0
+      },
+      "gl-heavy-gui": {
+        "min_pass": 4,
+        "max_skip": 0,
+        "exact_counts": [
+          4,
+          0,
+          0
+        ],
+        "allowed_skip": [],
+        "required_pass": [
+          "gl-bars",
+          "gl-scatter",
+          "gl-bars-return",
+          "gl-qt3d"
+        ]
       }
     },
     "6/21/arm64-v8a": {
@@ -454,6 +502,22 @@
       "qml-gui": {
         "min_pass": 3,
         "max_skip": 0
+      },
+      "gl-heavy-gui": {
+        "min_pass": 4,
+        "max_skip": 0,
+        "exact_counts": [
+          4,
+          0,
+          0
+        ],
+        "allowed_skip": [],
+        "required_pass": [
+          "gl-bars",
+          "gl-scatter",
+          "gl-bars-return",
+          "gl-qt3d"
+        ]
       }
     },
     "6/21/x86": {
@@ -516,6 +580,22 @@
       "qml-gui": {
         "min_pass": 3,
         "max_skip": 0
+      },
+      "gl-heavy-gui": {
+        "min_pass": 4,
+        "max_skip": 0,
+        "exact_counts": [
+          4,
+          0,
+          0
+        ],
+        "allowed_skip": [],
+        "required_pass": [
+          "gl-bars",
+          "gl-scatter",
+          "gl-bars-return",
+          "gl-qt3d"
+        ]
       }
     },
     "6/21/x86_64": {
@@ -578,6 +658,22 @@
       "qml-gui": {
         "min_pass": 3,
         "max_skip": 0
+      },
+      "gl-heavy-gui": {
+        "min_pass": 4,
+        "max_skip": 0,
+        "exact_counts": [
+          4,
+          0,
+          0
+        ],
+        "allowed_skip": [],
+        "required_pass": [
+          "gl-bars",
+          "gl-scatter",
+          "gl-bars-return",
+          "gl-qt3d"
+        ]
       }
     },
     "5/10/x86": {

@@ -94,6 +94,30 @@ emulator. Select that existing executable with the runner's `-Emulator`
 option to repeat that setup; it does not qualify the affected stock emulator.
 No make target builds or patches an emulator.
 
+### Optional GLES gallery rendering
+
+The default `gl-heavy-gallery --selftest` case checks module APIs. To exercise
+DataVisualization Bars, Scatter, Bars return and Qt3D rendering, select the
+existing application's `--gallery-selftest` through the API21 runner:
+
+```powershell
+./scripts/run/android-api21-suite.ps1 -QtMajor 5 -Abi x86_64 -CaseNames gl-heavy-gui -Gpu on -RunName gl-render-1 -OutputDirectory 'D:/path/to/completed/applications'
+```
+
+This opt-in case is supported by native API21 SDK profiles: Qt5 ARM64/x86_64
+and Qt6 ARMv7/ARM64/x86/x86_64. It leaves the default suite unchanged and does
+not qualify a complete suite. For x86/x86_64, `-Gpu on` selects SwiftShader;
+these are software renderer results, not physical GPU qualification. Use
+`-ActivityManagerAbi x86` only when required by the existing x86_64 guest's
+Activity Manager helper; the application and APK ABI remain x86_64.
+
+The collector requires exactly four named PASS results, no FAIL or SKIP, and
+four complete PNGs with matching dimensions and independently decoded coloured
+geometry. Their hashes are bound to the case receipt alongside the native
+report, exact APK, guest CPU and natural process exit. Renderer captures do
+not establish that native window embedding, layout or interaction is correct;
+those need separate screen inspection and UI checks. Raw PNGs remain local.
+
 ## Batch builds
 
 ```sh

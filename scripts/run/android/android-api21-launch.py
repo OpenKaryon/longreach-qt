@@ -49,8 +49,9 @@ def application_arguments(qt, case, options):
         app, arguments = 'qt-selftest', '--modern-cpp'
     elif name == 'qt-selftest-extended':
         app, arguments = 'qt-selftest', '--selftest'
-    elif name in ('widgets-gui', 'qml-gui'):
-        app = 'widgets-gallery' if name == 'widgets-gui' else 'quick-qml-gallery'
+    elif name in ('widgets-gui', 'qml-gui', 'gl-heavy-gui'):
+        app = {'widgets-gui': 'widgets-gallery', 'qml-gui': 'quick-qml-gallery',
+               'gl-heavy-gui': 'gl-heavy-gallery'}[name]
         arguments = '--gallery-selftest'
     else:
         app, arguments = name, '--selftest'

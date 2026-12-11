@@ -111,6 +111,13 @@ if ($QtMajor -eq 5) {
 }
 $cases += @{ App='widgets-gallery'; Name='widgets-gui'; Arguments='--gallery-selftest'; Strict=$false }
 $cases += @{ App='quick-qml-gallery'; Name='qml-gui'; Arguments='--gallery-selftest'; Strict=$false }
+# Explicit rendering is separate from the unchanged default API suite.
+if ($CaseNames -contains 'gl-heavy-gui') {
+    if ($QtMajor -eq 5 -and $Abi -notin @('arm64-v8a','x86_64')) {
+        throw 'GL gallery rendering requires a native API21 SDK profile'
+    }
+    $cases += @{ App='gl-heavy-gallery'; Name='gl-heavy-gui'; Arguments='--gallery-selftest'; Strict=$false }
+}
 if ($SoundCacheTeardown) {
     $cases=@(@{App='qt-selftest';Name='sound-cache-teardown';Arguments='--sound-cache-teardown';Strict=$false;Extended=($QtMajor -eq 5)})
 } elseif ($SpeechBehavior) {
@@ -337,6 +344,12 @@ try {
             }
             & python "$repo/scripts/run/android/android-baselines.py" --qt $QtMajor --api $coverageApi --abi $Abi --case $coverageCase --report $stdout
             if ($LASTEXITCODE) { throw "Coverage regression: $($case.Name)" }
+            if ($case.Name -eq 'gl-heavy-gui') {
+                & python "$repo/scripts/tests/require-gl-gallery.py" --report $stdout --artifacts "$destination/files" |
+                    Set-Content -LiteralPath "$destination/gl-gallery-artifacts.json" -Encoding utf8
+                if ($LASTEXITCODE) { throw 'GL gallery render artifacts did not match the native report' }
+                $glGalleryArtifactsSha=(Get-FileHash -LiteralPath "$destination/gl-gallery-artifacts.json" -Algorithm SHA256).Hash.ToLowerInvariant()
+            }
             if ($Api10Compatibility) { Get-AndroidVerifiedHash "$repo/scripts/run/android/android-baselines.json" $forwardCoverage.coverage_policy_sha256 | Out-Null }
         }
         $summary = @($report | Where-Object { $_ -match 'passed,.*failed,.*skipped' })
@@ -368,6 +381,9 @@ try {
         $outcomes[-1] | Add-Member -NotePropertyMembers @{
             case_cleanup_raw_logcat_sha256=(Get-FileHash "$destination/logcat-after-cleanup-raw.log" -Algorithm SHA256).Hash.ToLowerInvariant();
             case_cleanup_logcat_sha256=(Get-FileHash "$destination/logcat-after-cleanup.log" -Algorithm SHA256).Hash.ToLowerInvariant()}
+        if ($case.Name -eq 'gl-heavy-gui') {
+            $outcomes[-1] | Add-Member -NotePropertyName gl_gallery_artifacts_sha256 -NotePropertyValue $glGalleryArtifactsSha
+        }
         if ($SoundCacheTeardown -or $SpeechBehavior -or $AndroidExtrasBehavior -or $PluginTlsOwner -or $CompassDiagnostic -or $Api10Compatibility) {
             $diagnostic=if ($SoundCacheTeardown) { "qt$QtMajor-sound-cache-teardown" } elseif ($SpeechBehavior) { "qt$QtMajor-tts-behavior" } elseif ($AndroidExtrasBehavior) { 'qt5-android-extras' } elseif ($PluginTlsOwner) { "qt$QtMajor-plugin-tls-owner" } elseif ($CompassDiagnostic) { 'qt5-compass-heading' } else { 'qt5-api10-on-api21' }
             $outcomes[-1] | Add-Member -NotePropertyMembers @{scope='single-case';qualification=$false;
@@ -420,6 +436,15 @@ foreach ($outcome in $outcomes) {
     $outcome | Add-Member -NotePropertyMembers @{
         final_logcat_sha256=(Get-FileHash "$run/final-logcat.log" -Algorithm SHA256).Hash.ToLowerInvariant();
         final_logcat_capture_sha256=(Get-FileHash "$run/final-logcat-capture.json" -Algorithm SHA256).Hash.ToLowerInvariant()}
+    if ($outcome.name -eq 'gl-heavy-gui') {
+        $galleryCase="$run/$($outcome.name)"
+        Get-AndroidVerifiedHash "$galleryCase/gl-gallery-artifacts.json" $outcome.gl_gallery_artifacts_sha256 | Out-Null
+        $galleryProof=Get-Content -LiteralPath "$galleryCase/gl-gallery-artifacts.json" -Raw | ConvertFrom-Json
+        Get-AndroidVerifiedHash "$galleryCase/files/selftest.stdout" $galleryProof.stdout_sha256 | Out-Null
+        foreach ($frame in $galleryProof.captures) {
+            Get-AndroidVerifiedHash "$galleryCase/files/$($frame.relative_path)" $frame.sha256 | Out-Null
+        }
+    }
     if ($AndroidExtrasBehavior) {
         $extrasCase="$run/$($outcome.name)"
         Write-AndroidOwnedProcessJson "$extrasCase/extras-case-pending.json" $outcome

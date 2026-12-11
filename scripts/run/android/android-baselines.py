@@ -122,6 +122,8 @@ def require(qt, api, abi, case, stdout):
     coverage = audio_coverage(stdout, counts) if qt in (5, 6) and case in ('qt-selftest', 'qt-selftest-extended') else counts
     if case == 'qml-gui':
         coverage = qml_renderer_coverage(qt, api, stdout, counts)
+    if 'exact_counts' in baseline and list(counts) != baseline['exact_counts']:
+        raise ValueError(f'{key}/{case}: native counts {counts} differ from the exact policy')
     if coverage[0] < baseline['min_pass'] or coverage[1] or coverage[2] > baseline['max_skip']:
         raise ValueError(f'{key}/{case}: coverage {coverage} (native {counts}), expected at least {baseline["min_pass"]} PASS and at most {baseline["max_skip"]} SKIP')
     lines = stdout.splitlines()

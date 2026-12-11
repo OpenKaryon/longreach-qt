@@ -40,7 +40,21 @@ if inputs.get('imageformats'):
     assert inputs['imageformats'] == {'tiff': 'bundled', 'webp': 'bundled'}
     imageformats = runpy.run_path(str(Path(__file__).parents[1] / 'ios-imageformats.py'))
     record['imageformats'] = imageformats['collect'](work / (generation + '-sdk'),
-        work / 'build-qtimageformats', generation, 'i386', work / 'sources/qtimageformats')
+        work / 'build-qtimageformats', generation, inputs['architecture'], work / 'sources/qtimageformats')
+if inputs.get('target_platform') == 'device':
+    resolution = json.loads(Path('/build/sdk-provider-resolution.json').read_text())
+    assert resolution['target_platform'] == 'device' and not resolution['original_sdk_modified']
+    assert not list(Path('/build/host').rglob('*')), 'Device profile must not contain Snow host providers'
+    sdk_name = 'iPhoneOS' + inputs['sdk_version'] + '.sdk'
+    provider_links = {}
+    for base in [Path('/build/sdk-original') / sdk_name, Path('/build/sdk') / sdk_name]:
+        expected = resolution['symlinks']
+        actual = {p.relative_to(base).as_posix(): str(p.readlink()) for p in base.rglob('*') if p.is_symlink()}
+        assert actual == expected, 'Original device SDK links changed'
+        original_files = {p.relative_to(base).as_posix(): sha(p) for p in base.rglob('*') if p.is_file() and not p.is_symlink()}
+        assert original_files == resolution['files'], 'Original device SDK file set changed'
+        provider_links[str(base)] = actual
+    record['original_device_provider_links'] = provider_links
 path = work / 'sdk-manifest.json'
 if mode == 'write':
     with path.open('x') as stream:

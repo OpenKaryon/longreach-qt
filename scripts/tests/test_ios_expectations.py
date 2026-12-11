@@ -354,5 +354,212 @@ class LegacyRuntimeContextTests(unittest.TestCase):
 
 
 
+class LegacyDeviceTargetTests(unittest.TestCase):
+    """Target/profile and exporter rejection fixtures run in CI only."""
+
+    @classmethod
+    def setUpClass(cls):
+        import runpy
+        cls.select = staticmethod(runpy.run_path(str(ROOT / 'scripts/build/ios-legacy/target.py'))['select_profile'])
+
+    def test_existing_simulator_defaults_and_sdk_names(self):
+        for generation, version in [('qt5', '4.3'), ('qt6', '5.0')]:
+            target = self.select(generation)
+            self.assertEqual(target['architecture'], 'i386')
+            self.assertEqual(target['version'], version)
+            self.assertEqual(target['triple'], 'i386-apple-ios' + version + '-simulator')
+            self.assertEqual(target['sdk_canonical_name'], 'iphonesimulator' + version)
+            self.assertEqual(target['qmake_spec'], 'longreach-ios-legacy-simulator-clang')
+        self.assertEqual(self.select('qt5', '4.0')['sdk_path'], '/build/sdk/iPhoneSimulator4.0.sdk')
+
+    def test_explicit_unsigned_arm_profiles(self):
+        for generation, version, architecture in [
+                ('qt5', version, architecture) for version in ['4.0', '4.3'] for architecture in ['armv6', 'armv7']
+                ] + [('qt6', '5.0', 'armv7')]:
+            target = self.select(generation, version, 'device', architecture)
+            self.assertEqual(target['triple'], architecture + '-apple-ios' + version)
+            self.assertEqual(target['sdk_path'], '/build/sdk/iPhoneOS' + version + '.sdk')
+            self.assertEqual(target['qmake_sdk'], 'iphoneos')
+            self.assertEqual(target['qmake_spec'], 'longreach-ios-legacy-device-clang')
+
+    def test_incompatible_or_implicit_device_identities_are_rejected(self):
+        for args in [('qt4',), ('qt5', '5.0'), ('qt6', '4.0'),
+                     ('qt5', '4.0', 'device'), ('qt5', '4.0', 'device', 'i386'),
+                     ('qt6', '5.0', 'device', 'armv6'), ('qt5', '4.0', 'simulator', 'armv7')]:
+            with self.subTest(args=args), self.assertRaises(ValueError):
+                self.select(*args)
+
+
+class LegacyDeviceExportTests(unittest.TestCase):
+    """Execute the actual exporter with tiny metadata fixtures, never a build or guest."""
+
+    def setUp(self):
+        import ast
+        import contextlib
+        import io
+        import plistlib
+        import shutil
+        import sys
+        from unittest import mock
+        self.ast, self.contextlib, self.io, self.mock = ast, contextlib, io, mock
+        self.shutil, self.sys = shutil, sys
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.base = Path(self.temporary.name)
+        self.names = [name for name in (ROOT / 'tests/expected-apps.txt').read_text().splitlines()
+                      if name and not name.startswith('#') and name != 'smoke-runner']
+        self.assertEqual(len(self.names), 8)
+        self.platform = 'iPhoneOS'
+        self.format = 'Mach-O arm'
+        self.subtype = 'CPU_SUBTYPE_ARM_V7'
+        self.signed = False
+        for name in self.names:
+            bundle = self.redirect('/apps/build') / name / (name + '.app')
+            bundle.mkdir(parents=True)
+            (bundle / name).write_bytes(('metadata-only executable fixture: ' + name).encode())
+            info = {'MinimumOSVersion': '4.0', 'CFBundleSupportedPlatforms': [self.platform],
+                    'CFBundleExecutable': name, 'CFBundleIdentifier': 'fixture.' + name,
+                    'UIDeviceFamily': [1, 2]}
+            (bundle / 'Info.plist').write_bytes(plistlib.dumps(info))
+        metadata = {'/work/sdk-inputs.json': {'generation': 'qt5', 'sdk_version': '4.0',
+                    'target_platform': 'device', 'architecture': 'armv7', 'fingerprint': 'fixture-sdk'},
+                    '/work/sdk-manifest.json': {'fixture': True},
+                    '/work/sources-prepared.json': {'modules': []},
+                    '/apps/source-inputs-sha256.json': {'fixture': True},
+                    '/inputs/client-inputs.json': {'fixture': True},
+                    '/build/sdk-provider-resolution.json': {'fixture': True}}
+        for name, value in metadata.items():
+            path = self.redirect(name); path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(value))
+        for component in ['libcxx', 'libcxxabi', 'compiler-rt']:
+            path = self.redirect('/build/licenses') / (component + '-LICENSE.txt')
+            path.parent.mkdir(parents=True, exist_ok=True); path.write_text('metadata fixture license')
+        for name in ['/work/sources/qtbase/LICENSE', '/work/tls/share/licenses/legacy-tls/OpenSSL.txt']:
+            path = self.redirect(name); path.parent.mkdir(parents=True, exist_ok=True); path.write_text('metadata fixture license')
+
+    def redirect(self, value):
+        path = Path(value)
+        if path.is_absolute() and any(str(path) == prefix or str(path).startswith(prefix + '/')
+                                      for prefix in ['/apps', '/work', '/inputs', '/build']):
+            return self.base / str(path).lstrip('/')
+        return path
+
+    def tool_output(self, command, **kwargs):
+        tool = Path(command[0]).name
+        if tool == 'llvm-readobj':
+            return ('Format: ' + self.format + '\nMachHeader {\n  CpuSubType: ' + self.subtype + ' (0x9)\n'
+                    '  Flags [ MH_NOUNDEFS ]\n}\nNeededLibraries [\n /usr/lib/libSystem.B.dylib\n]\n'
+                    'MinVersion {\n Cmd: LC_VERSION_MIN_IPHONEOS\n Size: 16\n Version: 4.0\n SDK: 4.0\n}\n')
+        if tool == 'llvm-objdump':
+            return 'Load command: LC_CODE_SIGNATURE\n' if self.signed else 'Load command: LC_SEGMENT\n'
+        if tool == 'llvm-nm':
+            return ' U _puts\n' if '--undefined-only' in command else '0 T _main\n0 T __Z5qMainiPPc\n0 T _OPENSSL_init_ssl\n'
+        self.fail('Exporter attempted an unexpected external command: ' + repr(command))
+
+    def execute_export(self):
+        script = ROOT / 'scripts/build/ios-legacy/export.py'
+        tree = self.ast.parse(script.read_text())
+        tree.body = [node for node in tree.body
+                     if not (isinstance(node, self.ast.ImportFrom) and node.module == 'pathlib')]
+        copyfile, copytree = self.shutil.copyfile, self.shutil.copytree
+        def redirected_copyfile(source, destination, *args, **kwargs):
+            return copyfile(self.redirect(source), self.redirect(destination), *args, **kwargs)
+        def redirected_copytree(source, destination, *args, **kwargs):
+            return copytree(self.redirect(source), self.redirect(destination), *args, **kwargs)
+        with self.mock.patch.object(self.sys, 'argv', [str(script), 'qt5', ';'.join(self.names)]):
+            with self.mock.patch('subprocess.check_output', side_effect=self.tool_output), \
+                 self.mock.patch('shutil.copyfile', side_effect=redirected_copyfile), \
+                 self.mock.patch('shutil.copytree', side_effect=redirected_copytree), \
+                 self.contextlib.redirect_stdout(self.io.StringIO()):
+                exec(compile(tree, str(script), 'exec'), {'__file__': str(script), 'Path': self.redirect})
+
+    def test_same_eight_apps_export_without_simulator_claims_or_collectors(self):
+        self.execute_export()
+        root = self.redirect('/apps/export')
+        payload = json.loads((root / 'payload.json').read_text())
+        self.assertEqual({app['name'] for app in payload['apps']}, set(self.names))
+        self.assertEqual(payload['target_platform'], 'device')
+        self.assertEqual(payload['architecture'], 'armv7')
+        self.assertEqual(payload['target_execution'], 'NOT_RUN')
+        self.assertNotIn('simulator_profile', payload)
+        self.assertNotIn('native_expectation_provenance', payload)
+        for app in payload['apps']:
+            self.assertNotIn('expected_counts', app)
+            self.assertNotIn('expected_checks', app)
+        for name in ['guest-run.py', 'legacy-session.m', 'check-rejected-identity.py', 'iossim-reference']:
+            self.assertFalse((root / name).exists())
+
+    def test_device_export_does_not_publish_wrong_cpu_or_signed_payloads(self):
+        for kind in ['i386', 'wrong-ARM-subtype', 'signed']:
+            with self.subTest(kind=kind):
+                root = self.redirect('/apps/export')
+                if root.exists(): self.shutil.rmtree(root)
+                self.format = 'Mach-O 32-bit i386' if kind == 'i386' else 'Mach-O arm'
+                self.subtype = 'CPU_SUBTYPE_ARM_V6' if kind == 'wrong-ARM-subtype' else 'CPU_SUBTYPE_ARM_V7'
+                self.signed = kind == 'signed'
+                with self.assertRaises(AssertionError): self.execute_export()
+                self.assertFalse((root / 'payload.json').exists())
+
+
+
+class LegacyQt6ProviderPreparationTests(unittest.TestCase):
+    @unittest.skipUnless(__import__('os').name == 'posix', 'SDK symlink fixture requires POSIX')
+    def test_sdk5_provider_resolution_preserves_target_profile(self):
+        import ast
+        import contextlib
+        import io
+        import plistlib
+        import subprocess
+        import sys
+        import tarfile
+        from unittest import mock
+        script = ROOT / 'scripts/build/ios-legacy/prepare.py'
+        tree = ast.parse(script.read_text())
+        stop = next(i for i, node in enumerate(tree.body)
+                    if isinstance(node, ast.FunctionDef) and node.name == 'sha')
+        tree.body = [node for node in tree.body[:stop]
+                     if not (isinstance(node, ast.ImportFrom) and node.module == 'pathlib')]
+        with tempfile.TemporaryDirectory() as temporary:
+            base = Path(temporary)
+            def redirect(value):
+                path = Path(value)
+                if path.is_absolute() and any(str(path) == prefix or str(path).startswith(prefix + '/')
+                                              for prefix in ['/build', '/work', '/inputs']):
+                    return base / str(path).lstrip('/')
+                return path
+            def write(name, value):
+                path = redirect(name); path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(value)
+                return path
+            write('/inputs/build-inputs.json', json.dumps({'sdk_version': '5.0', 'architecture': 'i386'}).encode())
+            write('/inputs/snow-host-inputs.json', json.dumps({'files': [{'path': '/usr/lib/libSystem.B.dylib'}]}).encode())
+            provider = b'positive provider-resolution fixture, not an SDK binary\n'
+            write('/build/host/usr/lib/libSystem.B.dylib', provider)
+            redirect('/work').mkdir()
+            settings = plistlib.dumps({'Version': '5.0', 'CanonicalName': 'iphonesimulator5.0'})
+            with tarfile.open(redirect('/inputs/sdk50.tar.xz'), 'w:xz') as archive:
+                info = tarfile.TarInfo('iPhoneSimulator5.0.sdk/SDKSettings.plist')
+                info.size = len(settings); archive.addfile(info, io.BytesIO(settings))
+                info = tarfile.TarInfo('iPhoneSimulator5.0.sdk/usr/lib/libSystem.dylib')
+                info.type = tarfile.SYMTYPE; info.linkname = '/usr/lib/libSystem.B.dylib'
+                archive.addfile(info)
+            run = subprocess.run
+            def redirected_run(command, **kwargs):
+                return run([str(redirect(arg)) if str(arg).startswith('/') else arg for arg in command], **kwargs)
+            namespace = {'__file__': str(script), 'Path': redirect}
+            with mock.patch.object(sys, 'argv', [str(script), 'qt6']), \
+                 mock.patch('subprocess.run', side_effect=redirected_run), \
+                 contextlib.redirect_stdout(io.StringIO()):
+                exec(compile(tree, str(script), 'exec'), namespace)
+            self.assertEqual(namespace['target']['triple'], 'i386-apple-ios5.0-simulator')
+            original = redirect('/work/sdk-original/iPhoneSimulator5.0.sdk/usr/lib/libSystem.dylib')
+            derived = redirect('/work/sdk/iPhoneSimulator5.0.sdk/usr/lib/libSystem.dylib')
+            self.assertEqual(str(original.readlink()), '/usr/lib/libSystem.B.dylib')
+            self.assertFalse(derived.is_symlink())
+            self.assertEqual(derived.read_bytes(), provider)
+            report = json.loads(redirect('/work/sdk5-provider-resolution.json').read_text())
+            self.assertEqual(report['resolved'], [{'path': 'usr/lib/libSystem.dylib', 'host_path': '/usr/lib/libSystem.B.dylib'}])
+
+
 if __name__ == '__main__':
     unittest.main()

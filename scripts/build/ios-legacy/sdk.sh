@@ -4,6 +4,11 @@
 set -euo pipefail
 generation=${1:?generation required}
 jobs=${PARALLEL_JOBS:-3}
+target_platform=${IOS_TARGET_PLATFORM:-simulator}
+architecture=${IOS_TARGET_ARCH:-i386}
+qt_spec=longreach-ios-legacy-simulator-clang
+qt_sdk=iphonesimulator
+if [ "$target_platform" = device ]; then qt_spec=longreach-ios-legacy-device-clang; qt_sdk=iphoneos; fi
 unset CC CXX CFLAGS CXXFLAGS LDFLAGS MACOSX_DEPLOYMENT_TARGET QMAKEFEATURES
 run_logged() {
     local log=$1; shift
@@ -26,6 +31,10 @@ if [ ! -f /build/runtime-ready ]; then
     bash /repo/scripts/build/ios-qt4/build-runtime.sh
     touch /build/runtime-ready
 fi
+if [ "$target_platform" = device ] && [ ! -f /build/arm-builtins-ready ]; then
+    bash /repo/scripts/build/ios-legacy/build-arm-builtins.sh
+    touch /build/arm-builtins-ready
+fi
 python3 /repo/scripts/build/ios-legacy/prepare.py "$generation"
 if [ ! -f /work/tls-ready ]; then
     run_logged /work/tls-build.log bash /repo/scripts/build/ios-qtcore/build-legacy-tls.sh \
@@ -36,7 +45,7 @@ if [ ! -f /work/tls-ready ]; then
 fi
 if [ ! -f /work/compiler-driver-checked ]; then
     timeout 45s bash /repo/scripts/tests/ios-legacy/compiler-driver.sh /work/bin/legacy-cxx \
-        /opt/llvm-21/bin/llvm-readobj /work/compiler-driver-control
+        /opt/llvm-21/bin/llvm-readobj /work/compiler-driver-control "$architecture"
     touch /work/compiler-driver-checked
 fi
 source=/work/sources
@@ -46,7 +55,7 @@ if [ "$generation" = qt5 ]; then
     if [ ! -f /work/base-configured ]; then
         (cd /work/qt5-build && run_logged /work/base-configure.log "$base/configure" \
             -prefix /work/qt5-sdk -hostprefix /work/qt5-host \
-            -platform linux-g++ -xplatform longreach-ios-legacy-simulator-clang -sdk iphonesimulator \
+            -platform linux-g++ -xplatform "$qt_spec" -sdk "$qt_sdk" \
             -release -static -opensource -confirm-license -c++std c++17 \
             -opengl es2 -openssl-linked -no-securetransport \
             -sql-sqlite -qt-sqlite -qt-libpng -qt-libjpeg -qt-freetype -qt-harfbuzz \

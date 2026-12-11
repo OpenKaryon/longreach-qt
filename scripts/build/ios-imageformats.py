@@ -44,7 +44,8 @@ def collect(prefix, build, generation, architecture, source):
         r'^#define QT_FEATURE_(\w+) (-?\d+)\s*$', configuration.decode(), re.M)}
     required = {'tiff': 1, 'webp': 1, 'system_tiff': -1, 'system_webp': -1}
     assert all(features.get(name) == value for name, value in required.items()), 'Bundled TIFF/WebP required'
-    formats = {'i386': 'Mach-O 32-bit i386', 'x86_64': 'Mach-O 64-bit x86-64'}
+    formats = {'i386': 'Mach-O 32-bit i386', 'x86_64': 'Mach-O 64-bit x86-64',
+               'armv6': 'Mach-O arm', 'armv7': 'Mach-O arm'}
     expected_format = formats[architecture]
     plugins = {}
     for name, factory in [('qtiff', 'QTiffPlugin'), ('qwebp', 'QWebpPlugin')]:
@@ -55,6 +56,9 @@ def collect(prefix, build, generation, architecture, source):
         headers = subprocess.check_output(['/opt/llvm-21/bin/llvm-readobj', '--file-headers',
                                            str(archive)], text=True)
         assert set(re.findall(r'^Format: (.+)$', headers, re.M)) == {expected_format}, 'Wrong plugin architecture: ' + name
+        if architecture in ('armv6', 'armv7'):
+            expected_subtype = 'CPU_SUBTYPE_ARM_V6' if architecture == 'armv6' else 'CPU_SUBTYPE_ARM_V7'
+            assert set(re.findall(r'^  CpuSubType: (\S+) ', headers, re.M)) == {expected_subtype}, 'Wrong plugin ARM CPU: ' + name
         plugins[name] = {'sha256': hashlib.sha256(archive.read_bytes()).hexdigest(),
                          'static_factory': factory, 'architecture': architecture}
     notices = {}

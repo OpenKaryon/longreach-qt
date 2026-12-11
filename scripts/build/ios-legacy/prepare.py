@@ -1,23 +1,27 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 OpenKaryon
-"""Prepare pinned legacy Qt sources and genuine i386 compiler drivers."""
+"""Prepare pinned legacy Qt sources and explicit legacy compiler drivers."""
 from pathlib import Path
 import hashlib
 import json
 import os
 import plistlib
+import runpy
 import shutil
 import subprocess
 import sys
 
 generation = sys.argv[1]
-version = json.loads(Path('/inputs/build-inputs.json').read_text())['sdk_version']
-assert version in (['4.0', '4.3'] if generation == 'qt5' else ['5.0'])
+inputs = json.loads(Path('/inputs/build-inputs.json').read_text())
+select_profile = runpy.run_path(str(Path(__file__).with_name('target.py')))['select_profile']
+target = select_profile(generation, inputs['sdk_version'], inputs.get('target_platform', 'simulator'), inputs['architecture'])
+version, architecture = target['version'], target['architecture']
+device = target['platform'] == 'device'
 work = Path('/work')
 repo = Path('/repo')
-sdk = Path('/build/sdk/iPhoneSimulator' + version + '.sdk')
-if generation == 'qt6':
+sdk = Path(target['sdk_path'])
+if generation == 'qt6' and not device:
     original = work / 'sdk-original'
     if not original.exists():
         original.mkdir()
@@ -36,26 +40,26 @@ if generation == 'qt6':
         for path in sdk.rglob('*'):
             if not path.is_symlink() or not path.readlink().is_absolute():
                 continue
-            target = path.readlink()
-            provider = Path('/build/host') / str(target).lstrip('/')
+            link_target = path.readlink()
+            provider = Path('/build/host') / str(link_target).lstrip('/')
             if not provider.is_file():
                 relative = path.relative_to(sdk).as_posix()
                 if (relative == 'usr/lib/libCRFSuite0.10.dylib'
-                        and str(target).startswith('/BinaryCache/CRFSuite_Sim/')
-                        and target.name == 'libCRFSuite.dylib'):
+                        and str(link_target).startswith('/BinaryCache/CRFSuite_Sim/')
+                        and link_target.name == 'libCRFSuite.dylib'):
                     # Original SDK packaging alias to Apple's build machine;
                     # retained by the qualified SDK and unused by these links.
-                    optional_aliases.append({'path': relative, 'target': str(target)})
+                    optional_aliases.append({'path': relative, 'target': str(link_target)})
                     continue
-                raise SystemExit('Missing original SDK5 host provider: ' + str(target))
+                raise SystemExit('Missing original SDK5 host provider: ' + str(link_target))
             path.unlink()
             shutil.copyfile(provider, path)
-            resolved.append({'path': str(path.relative_to(sdk)), 'host_path': str(target)})
+            resolved.append({'path': str(path.relative_to(sdk)), 'host_path': str(link_target)})
         (work / 'sdk5-provider-resolution.json').write_text(json.dumps({'resolved': resolved, 'unresolved_optional_aliases': optional_aliases}, indent=2) + '\n')
     sdk = work / 'sdk/iPhoneSimulator5.0.sdk'
 settings = plistlib.loads((sdk / 'SDKSettings.plist').read_bytes())
 assert settings['Version'] == version
-assert settings['CanonicalName'] == 'iphonesimulator' + version
+assert settings['CanonicalName'] == target['sdk_canonical_name']
 
 def sha(path):
     digest = hashlib.sha256()
@@ -65,7 +69,7 @@ def sha(path):
     return digest.hexdigest()
 
 provider_roots = [Path('/build/sdk'), Path('/build/sdk-original'), Path('/build/host')]
-if generation == 'qt6':
+if generation == 'qt6' and not device:
     provider_roots += [work / 'sdk', work / 'sdk-original']
 providers = {str(path): sha(path) for root in provider_roots for path in sorted(root.rglob('*')) if path.is_file()}
 provider_ledger = work / 'providers-before-build.json'
@@ -116,7 +120,9 @@ for language, compiler in [('c', 'clang'), ('cxx', 'clang++')]:
     cxx_flags = '-stdlib=libc++ -nostdinc++ -isystem /build/runtime/include/c++/v1' if language == 'cxx' else ''
     if language == 'cxx' and generation == 'qt6':
         cxx_flags += ' -faligned-allocation'
-    gcc = '-Wl,/build/host/usr/lib/libgcc_s.1.dylib' if generation == 'qt6' else '-lgcc_s.1'
+    gcc = '-Wl,/build/host/usr/lib/libgcc_s.1.dylib' if generation == 'qt6' and not device else '-lgcc_s.1'
+    compat_flags = ' -I/build/compat-headers' if device else ''
+    builtins_flag = ' -Wl,/build/runtime/lib/liblongreach-builtins.a' if device else ''
     driver = f'''#!/bin/bash
 set -euo pipefail
 unset MACOSX_DEPLOYMENT_TARGET
@@ -135,20 +141,20 @@ if [ "$action" = link ]; then
     extra=(-fuse-ld=/opt/tiger-toolchain/bin/i386-apple-darwin8-ld -mlinker-version=450 -nostdlib)
     if [ "$kind" = executable ]; then extra+=(-Wl,-no_pie -Wl,{sdk}/usr/lib/crt1.o); fi
     extra+=(-Wl,/build/runtime/lib/emutls.o -Wl,/build/runtime/lib/cxa_thread_atexit.o
-            -Wl,/build/runtime/lib/libc++.a -Wl,/build/runtime/lib/libc++abi.a -lSystem {gcc})
+            -Wl,/build/runtime/lib/libc++.a -Wl,/build/runtime/lib/libc++abi.a{builtins_flag} -lSystem {gcc})
     if [ -f /work/tls/lib/liblongreach-atomic.a ]; then extra+=(-Wl,/work/tls/lib/liblongreach-atomic.a); fi
 fi
-exec /opt/llvm-21/bin/{compiler} --target=i386-apple-ios{version}-simulator \\
-    -isysroot {sdk} -fno-blocks -femulated-tls -D_DARWIN_C_SOURCE "${{objc_flags[@]}}" {cxx_flags} "$@" "${{extra[@]}}"
+exec /opt/llvm-21/bin/{compiler} --target={target['triple']} \\
+    -isysroot {sdk} -fno-blocks -femulated-tls -D_DARWIN_C_SOURCE{compat_flags} "${{objc_flags[@]}}" {cxx_flags} "$@" "${{extra[@]}}"
 '''
     path = bindir / ('legacy-' + language)
     path.write_text(driver)
     path.chmod(0o755)
 
 toolchain = f'''set(CMAKE_SYSTEM_NAME iOS)
-set(CMAKE_SYSTEM_PROCESSOR i386)
+set(CMAKE_SYSTEM_PROCESSOR {architecture})
 set(CMAKE_OSX_SYSROOT {sdk} CACHE PATH "Original legacy SDK plus original host providers" FORCE)
-set(CMAKE_OSX_ARCHITECTURES i386 CACHE STRING "Simulator ABI" FORCE)
+set(CMAKE_OSX_ARCHITECTURES {architecture} CACHE STRING "Simulator ABI" FORCE)
 set(CMAKE_OSX_DEPLOYMENT_TARGET {version} CACHE STRING "Qualified experimental profile" FORCE)
 set(CMAKE_C_COMPILER /work/bin/legacy-c)
 set(CMAKE_CXX_COMPILER /work/bin/legacy-cxx)
@@ -156,7 +162,7 @@ set(CMAKE_OBJC_COMPILER /work/bin/legacy-c)
 set(CMAKE_OBJCXX_COMPILER /work/bin/legacy-cxx)
 set(CMAKE_ASM_COMPILER /work/bin/legacy-c)
 foreach(lang C CXX OBJC OBJCXX ASM)
-    set(CMAKE_${{lang}}_COMPILER_TARGET i386-apple-ios{version}-simulator)
+    set(CMAKE_${{lang}}_COMPILER_TARGET {target['triple']})
 endforeach()
 set(CMAKE_AR /opt/llvm-21/bin/llvm-ar)
 set(CMAKE_RANLIB /opt/llvm-21/bin/llvm-ranlib)
@@ -173,7 +179,7 @@ endforeach()
 (work / 'legacy.cmake').write_text(toolchain)
 if generation == 'qt5':
     base = source / 'qtbase'
-    spec = base / 'mkspecs/longreach-ios-legacy-simulator-clang'
+    spec = base / 'mkspecs' / target['qmake_spec']
     (spec / 'features').mkdir(parents=True, exist_ok=True)
     for feature in ['default_pre', 'default_post']:
         (spec / 'features' / (feature + '.prf')).write_text(f'include({base}/mkspecs/features/{feature}.prf)\n')
@@ -205,5 +211,13 @@ DEFINES += _DARWIN_C_SOURCE
 QMAKE_CFLAGS_ARCH_HASWELL = -march=core-avx2
 load(qt_config)
 '''
+    if device:
+        conf = conf.replace('CONFIG -= sdk app_bundle asset_catalogs rez',
+                            'CONFIG -= sdk app_bundle asset_catalogs rez simulator')
+        conf = conf.replace('CONFIG += simulator objective_c', 'CONFIG += device iphoneos objective_c')
+        conf = conf.replace('QMAKE_MAC_SDK = iphonesimulator', 'QMAKE_MAC_SDK = iphoneos')
+        conf = conf.replace('QMAKE_APPLE_SIMULATOR_ARCHS = i386', 'QMAKE_APPLE_SIMULATOR_ARCHS =')
+        conf = conf.replace('QMAKE_APPLE_DEVICE_ARCHS = i386', 'QMAKE_APPLE_DEVICE_ARCHS = ' + architecture)
+        conf = conf.replace('QMAKE_CFLAGS_ARCH_HASWELL = -march=core-avx2\n', '')
     (spec / 'qmake.conf').write_text(conf.replace('@SDK@', str(sdk)).replace('@VERSION@', version))
 print('Prepared pinned legacy sources, original providers and compiler drivers:', generation)

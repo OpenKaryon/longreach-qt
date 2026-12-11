@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- Copyright (C) 2026 OpenKaryon -->
-# Reproducible legacy Qt5/Qt6 Simulator SDK recipes
+# Reproducible legacy Qt5/Qt6 iOS SDK recipes
 
 These experimental recipes build the complete selected static SDK and the same
 eight common applications. Qt5 accepts original SDK4.0/i386 (research) or
@@ -101,6 +101,41 @@ and `IOS_LEGACY_APPLICATION_DATA_VERSION` when the Mac layout differs from
 the native defaults. `IOS_LEGACY_VERSION`, `IOS_LEGACY_STORAGE` and
 `IOS_LEGACY_OUTPUT` select the new coordinator options. These profiles remain
 outside `build-all`.
+
+## Unsigned ARM package preparation
+
+The same coordinator can select an original device SDK with
+`--target-platform device` and an explicit ARM architecture. This mode builds
+static libraries and the same common `.app` bundles without signing or target
+execution. It does not export a Simulator runner, expected native results or
+focused playback/UI payloads. Supply the original `iPhoneOS` archive and its
+explicit SHA256; omit Snow host providers and the separate Simulator5.0 input.
+For example, the selected Qt5 ARMv7/SDK4.0 recipe is:
+
+```sh
+python3 scripts/build/ios-legacy/run.py qt5 --stage all \
+  --target-platform device --architecture armv7 --sdk-version 4.0 \
+  --sdk-archive /inputs/original-iPhoneOS4.0-sdk.tar.xz \
+  --sdk-sha256 YOUR_ORIGINAL_SDK_ARCHIVE_SHA256 \
+  --image YOUR_ARM_ENABLED_TOOLCHAIN_IMAGE \
+  --storage ram --memory-gb 24 --jobs 3 \
+  --output /local/fresh-qt5-armv7 --cache-salt YOUR_FRESH_ATTEMPT
+```
+
+Qt5 also accepts original SDK4.3 and explicit ARMv6 preparation; Qt6 accepts
+ARMv7 with original device SDK5.0. In Qt6 device mode that SDK supplies both
+runtime and Qt compilation inputs, rather than the Simulator4.3/5.0 pair.
+An accepted profile is not evidence that a complete SDK or application has
+built or run on that CPU/OS. ARMv6 graphics capability and physical OS/CPU
+availability require their own qualification.
+
+The original SDK files and symlinks remain unchanged and no Snow host providers
+are imported. Exports verify the selected ARM subtype, minimum OS/SDK version,
+system-library load paths and absence of a code signature; executable hashes,
+undefined-symbol listings and SDK/source manifests accompany the bundles.
+Actual deployed symbol availability needs a separate original-provider audit.
+Compile/link/package evidence does not establish signing, installation,
+physical loading, API/UI/media behavior or hardware support.
 
 ## Native execution and evidence
 

@@ -4,7 +4,7 @@
 set -euo pipefail
 unset MACOSX_DEPLOYMENT_TARGET CC CXX CFLAGS CXXFLAGS LDFLAGS
 source /repo/scripts/build/ios-qt4/target.sh
-sdk_archive=/inputs/iphonesim-sdk.tar.xz
+sdk_archive=${IOS_SDK_ARCHIVE:-/inputs/iphonesim-sdk.tar.xz}
 echo "${IOS_SDK_SHA256:?SDK SHA required}  $sdk_archive" | sha256sum -c -
 if [ "$IOS_TARGET_PLATFORM" = simulator ]; then
     echo "${IOS_HOST_SHA256:?host providers SHA required}  /inputs/snow-host-inputs.tar.bz2" | sha256sum -c -

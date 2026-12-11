@@ -6,16 +6,43 @@ set -euo pipefail
 driver=${1:?C++ driver required}
 readobj=${2:?llvm-readobj required}
 out=${3:?fresh output directory required}
+architecture=${4:-i386}
+case "$architecture" in
+    i386) format='Mach-O 32-bit i386'; subtype= ;;
+    armv6) format='Mach-O arm'; subtype=CPU_SUBTYPE_ARM_V6 ;;
+    armv7) format='Mach-O arm'; subtype=CPU_SUBTYPE_ARM_V7 ;;
+    *) exit 2 ;;
+esac
 test ! -e "$out"
 mkdir -p "$out"
 cat > "$out/main.cpp" <<'CPP'
 #include <atomic>
 thread_local int value;
-int main() { std::atomic<int> counter{3}; return counter.load() + value == 3 ? 0 : 1; }
+#if defined(__arm__) && defined(__APPLE__)
+// Real half storage operations must link on the original ARM libgcc SDKs.
+__attribute__((noinline)) static float halfFloat(float source) {
+    volatile __fp16 half = source;
+    return half;
+}
+__attribute__((noinline)) static float halfDouble(double source) {
+    volatile __fp16 half = source;
+    return half;
+}
+#endif
+int main() {
+    std::atomic<int> counter{3};
+#if defined(__arm__) && defined(__APPLE__)
+    return counter.load() + value == 3 && halfFloat(1.5f) == 1.5f
+        && halfDouble(-2.25) == -2.25f ? 0 : 1;
+#else
+    return counter.load() + value == 3 ? 0 : 1;
+#endif
+}
 CPP
 "$driver" -std=c++23 -x c++ - -o "$out/control" < "$out/main.cpp" > "$out/compile.log" 2>&1
 "$readobj" --file-headers --macho-version-min "$out/control" > "$out/macho.txt"
-grep -q 'Format: Mach-O 32-bit i386' "$out/macho.txt"
+grep -Fq "Format: $format" "$out/macho.txt"
+if [ -n "$subtype" ]; then grep -Fq "CpuSubType: $subtype " "$out/macho.txt"; fi
 grep -q 'MH_NOUNDEFS' "$out/macho.txt"
 # Removing the forwarding flag must reproduce the archived-library-as-source
 # error. Keep this failure separate; it is not native execution evidence.

@@ -6,9 +6,9 @@ from pathlib import Path
 import hashlib, json, os, plistlib, shutil
 
 version = os.environ.get('IOS_SDK_VERSION', '4.3')
-assert version in ['3.2', '4.0', '4.3']
 platform = os.environ.get('IOS_TARGET_PLATFORM', 'simulator')
 assert platform in ['simulator', 'device']
+assert version in (['3.2', '4.0', '4.3', '5.0'] if platform == 'device' else ['3.2', '4.0', '4.3'])
 sdk = Path('/build/sdk') / (('iPhoneOS' if platform == 'device' else 'iPhoneSimulator') + version + '.sdk')
 original = Path('/build/sdk-original') / sdk.name
 if platform == 'device':

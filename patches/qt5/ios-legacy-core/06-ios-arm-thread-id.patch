@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
+# Copyright (C) 2026 OpenKaryon
+# Use original Mach thread information when ARM pthread.h omits the Intel API.
+--- a/qtbase/src/corelib/global/qlogging.cpp
++++ b/qtbase/src/corelib/global/qlogging.cpp
+@@ -133,6 +133,23 @@
+ }
+ #elif defined(Q_OS_DARWIN)
+ #  include <pthread.h>
++#  if defined(Q_OS_IOS) && defined(Q_PROCESSOR_ARM_32)
++#    include <mach/mach.h>
++static QT_PREPEND_NAMESPACE(qint64) qt_gettid()
++{
++    // The original iPhoneOS4 pthread.h exposes pthread_threadid_np only on Intel.
++    // Borrow the current pthread's Mach port; no new send right is acquired.
++    thread_identifier_info_data_t info = {};
++    mach_msg_type_number_t count = THREAD_IDENTIFIER_INFO_COUNT;
++    if (thread_info(pthread_mach_thread_np(pthread_self()), THREAD_IDENTIFIER_INFO,
++                    reinterpret_cast<thread_info_t>(&info), &count) == KERN_SUCCESS
++            && count >= THREAD_IDENTIFIER_INFO_COUNT) {
++        return static_cast<QT_PREPEND_NAMESPACE(qint64)>(info.thread_id);
++    }
++    // Older kernels may not implement this flavor. Match Qt's Unix fallback.
++    return QT_PREPEND_NAMESPACE(qintptr)(pthread_self());
++}
++#  else
+ static int qt_gettid()
+ {
+     // no error handling: this call cannot fail
+@@ -140,6 +157,7 @@
+     pthread_threadid_np(NULL, &tid);
+     return tid;
+ }
++#  endif
+ #elif defined(Q_OS_FREEBSD_KERNEL) && defined(__FreeBSD_version) && __FreeBSD_version >= 900031
+ #  include <pthread_np.h>
+ static int qt_gettid()

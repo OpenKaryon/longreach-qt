@@ -1,19 +1,21 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 OpenKaryon
-"""Build pinned legacy i386 Qt5/Qt6 SDKs and the eight common iOS apps offline."""
+"""Build pinned legacy Simulator or unsigned ARM Qt5/Qt6 SDKs and the eight common iOS apps offline."""
 from pathlib import Path
 import argparse
 import hashlib
 import importlib.util
 import json
 import re
+import runpy
 import shutil
 import subprocess
 import uuid
 
 ROOT = Path(__file__).resolve().parents[3]
 LABEL = 'org.openkaryon.longreach-qt.ios-examples'
+select_profile = runpy.run_path(str(Path(__file__).with_name('target.py')))['select_profile']
 SOURCES = {
     'qt5': ('qt-everywhere-opensource-src-5.15.19.tar.xz', '173c2326dae138bbb0d98921e9d911e55c00163d93a6db29f294b5e19ff306ae'),
     'qt6': ('qt-everywhere-src-6.8.5.tar.xz', 'c0537548bb3871cbb3cac85fb55813430d45ac4d5d4daa64bdf41f3c2ae65ff9'),
@@ -48,15 +50,18 @@ def main():
     parser.add_argument('generation', choices=SOURCES)
     parser.add_argument('--stage', choices=['sdk', 'examples', 'all'], default='all')
     parser.add_argument('--downloads', type=Path, default=ROOT / 'downloads')
+    parser.add_argument('--target-platform', choices=['simulator', 'device'], default='simulator')
+    parser.add_argument('--architecture', choices=['i386', 'armv6', 'armv7'],
+                        help='Default i386 for Simulator; explicit ARM CPU required for unsigned device preparation')
     parser.add_argument('--sdk-version', choices=['4.0', '4.3', '5.0'],
                         help='Qt5: original 4.0 or 4.3 (default); Qt6: original 5.0')
     parser.add_argument('--sdk-archive', '--sdk43', dest='sdk43', type=Path, required=True,
-                        help='Qt5 target SDK, or Qt6 runtime SDK4.3 input')
+                        help='Device target SDK; Simulator Qt5 target SDK or Qt6 runtime SDK4.3 input')
     parser.add_argument('--sdk-sha256', '--sdk43-sha256', dest='sdk43_sha256')
     parser.add_argument('--sdk50', type=Path)
     parser.add_argument('--sdk50-sha256', default='75ecb9b5e77742a00307219d6117d7d43fdefa90e51ae0457f39f87170702366')
-    parser.add_argument('--host-archive', type=Path, required=True)
-    parser.add_argument('--host-manifest', type=Path, required=True)
+    parser.add_argument('--host-archive', type=Path)
+    parser.add_argument('--host-manifest', type=Path)
     parser.add_argument('--image')
     parser.add_argument('--native-sdk-path', help='Absolute SDK path on the native Mac; default /Developer platform SDK')
     parser.add_argument('--native-developer-directory', default='/Developer')
@@ -74,25 +79,34 @@ def main():
     minimum_memory = 12 if args.storage == 'ram' else 8
     if not 1 <= args.jobs <= 32 or not minimum_memory <= memory <= 128:
         parser.error('Jobs must be 1..32; memory 8..128 GiB (at least 12 for RAM)')
-    sdk_version = args.sdk_version or ('4.3' if args.generation == 'qt5' else '5.0')
-    if sdk_version not in (['4.0', '4.3'] if args.generation == 'qt5' else ['5.0']):
-        parser.error('Qt5 accepts SDK4.0/4.3; Qt6 accepts SDK5.0')
+    try:
+        target = select_profile(args.generation, args.sdk_version, args.target_platform, args.architecture)
+    except ValueError as error:
+        parser.error(str(error))
+    sdk_version = target['version']
+    device = target['platform'] == 'device'
+    if device and any([args.host_archive, args.host_manifest, args.sdk50, args.native_sdk_path]):
+        parser.error('Device target uses its original ARM SDK; omit Simulator/Snow host inputs')
+    if not device and not all([args.host_archive, args.host_manifest]):
+        parser.error('Simulator requires recorded --host-archive and --host-manifest')
     if args.sdk43_sha256 is None:
-        if sdk_version == '4.0':
-            parser.error('SDK4.0 requires an explicit --sdk-sha256')
+        if device or sdk_version == '4.0':
+            parser.error('Device SDKs and Simulator SDK4.0 require an explicit --sdk-sha256')
         args.sdk43_sha256 = 'd1ef27d945f5a24c6482342c2b5683e6aa63b3b8cc926f2d6614a17ffb1319c4'
     if not re.fullmatch('[a-fA-F0-9]{64}', args.sdk43_sha256):
         parser.error('Invalid SDK SHA256')
-    if args.generation == 'qt6' and args.sdk50 is None:
+    if args.generation == 'qt6' and not device and args.sdk50 is None:
         parser.error('Qt6 requires the original --sdk50 in addition to the SDK4.3 runtime inputs')
     for path in [args.native_developer_directory, args.native_sdk_path]:
         if path is not None and not path.startswith('/'):
             parser.error('Native Mac paths must be absolute')
     downloads = args.downloads.resolve()
-    sdk43, host, host_manifest = [p.resolve() for p in [args.sdk43, args.host_archive, args.host_manifest]]
+    sdk43 = args.sdk43.resolve()
+    host = args.host_archive.resolve() if args.host_archive else None
+    host_manifest = args.host_manifest.resolve() if args.host_manifest else None
     sdk50 = args.sdk50.resolve() if args.sdk50 else None
     for path in [ROOT, downloads, sdk43, host, host_manifest, *([sdk50] if sdk50 else [])]:
-        if ',' in str(path):
+        if path is not None and ',' in str(path):
             parser.error('Docker bind paths must not contain commas')
     expected_apps = [name for name in (ROOT / 'tests/expected-apps.txt').read_text().splitlines()
                      if name and not name.startswith('#') and name != 'smoke-runner']
@@ -109,9 +123,8 @@ def main():
         for name, digest in archives.items():
             if sha(downloads / name) != digest:
                 parser.error('Missing input or SHA256 mismatch: ' + name)
-        report = json.loads(host_manifest.read_text())
-        host_sha = report['archive_sha256']
-        if sha(host) != host_sha or sha(sdk43) != args.sdk43_sha256.lower():
+        host_sha = json.loads(host_manifest.read_text())['archive_sha256'] if host_manifest else None
+        if (host and sha(host) != host_sha) or sha(sdk43) != args.sdk43_sha256.lower():
             parser.error('Original SDK or host archive hash mismatch')
         if sdk50 and sha(sdk50) != args.sdk50_sha256.lower():
             parser.error('Original SDK5.0 hash mismatch')
@@ -121,8 +134,10 @@ def main():
                             ROOT / f'patches/{args.generation}/ios-legacy-core',
                             ROOT / f'patches/{args.generation}/ios-legacy-gui',
                             ROOT / f'patches/{args.generation}/ios-legacy-modules')
-        paths += [ROOT / 'scripts/build/ios-legacy' / name for name in ['run.py', 'state.sh', 'sdk.sh', 'prepare.py', 'manifest.py']]
-        paths += [ROOT / 'scripts/build/ios-qt4' / name for name in ['prepare-sdk.sh', 'prepare-sdk.py', 'verify-frontend.sh', 'build-runtime.sh']]
+        paths += [ROOT / 'scripts/build/ios-legacy' / name for name in ['run.py', 'state.sh', 'sdk.sh', 'prepare.py', 'manifest.py', 'target.py']]
+        paths += [ROOT / 'scripts/build/ios-qt4' / name for name in ['prepare-sdk.sh', 'prepare-sdk.py', 'verify-frontend.sh', 'build-runtime.sh', 'target.sh']]
+        if device:
+            paths.append(ROOT / 'scripts/build/ios-legacy/build-arm-builtins.sh')
         paths += files_below(ROOT / 'scripts/build/ios-qt4/compat-headers')
         paths += [ROOT / 'scripts/tests/ios-legacy/compiler-driver.sh',
                   ROOT / 'scripts/build/ios-qtcore/build-legacy-tls.sh',
@@ -140,9 +155,15 @@ def main():
         inputs = {'generation': args.generation, 'sdk_version': sdk_version,
                   'architecture': 'i386', 'archives': archives, 'sdk43_sha256': args.sdk43_sha256.lower(),
                   'sdk50_sha256': args.sdk50_sha256.lower() if sdk50 else None,
-                  'host_archive_sha256': host_sha, 'host_manifest_sha256': sha(host_manifest),
+                  'host_archive_sha256': host_sha, 'host_manifest_sha256': sha(host_manifest) if host_manifest else None,
                   'image_id': image, 'cache_salt': args.cache_salt,
                   'imageformats': {'tiff': 'bundled', 'webp': 'bundled'}, 'files': ledger(paths)}
+        if device:
+            # Keep historical Simulator fields and IDs distinct from the
+            # original device SDK, which is not an SDK4.3 Simulator provider.
+            inputs['sdk43_sha256'] = None
+            inputs.update(target_platform='device', architecture=target['architecture'],
+                          target=target['triple'], sdk_sha256=args.sdk43_sha256.lower())
         key = fingerprint(inputs)
         inputs['fingerprint'] = key
         destination = (args.output or ROOT / 'artifacts/ios-legacy' / args.generation / key[:24]).resolve()
@@ -166,16 +187,17 @@ def main():
         else:
             input_path.write_text(json.dumps(inputs, indent=2) + '\n')
         app_paths = files_below(ROOT / 'tests', ROOT / 'scripts/run/ios-legacy')
-        app_paths += [ROOT / 'scripts/build/ios-legacy' / name for name in ['examples.sh', 'export.py']]
+        app_paths += [ROOT / 'scripts/build/ios-legacy' / name for name in ['examples.sh', 'export.py', 'target.py']]
         app_paths += [ROOT / 'scripts/build/ios-qt4/application-entry.cpp']
         app_recipe_baseline = ledger(app_paths)
         kit_volume, sdk_volume = ['longreach-ios-legacy-' + kind + '-' + key[:24] for kind in ['runtime', 'sdk']]
         mounts = [f'type=bind,source={ROOT},target=/repo,readonly',
                   f'type=bind,source={downloads},target=/downloads,readonly',
-                  f'type=bind,source={sdk43},target=/inputs/iphonesim-sdk.tar.xz,readonly',
-                  f'type=bind,source={host},target=/inputs/snow-host-inputs.tar.bz2,readonly',
-                  f'type=bind,source={host_manifest},target=/inputs/snow-host-inputs.json,readonly',
+                  f'type=bind,source={sdk43},target=/inputs/' + ('target-sdk.tar.xz' if device else 'iphonesim-sdk.tar.xz') + ',readonly',
                   f'type=bind,source={input_path},target=/inputs/build-inputs.json,readonly']
+        if host:
+            mounts += [f'type=bind,source={host},target=/inputs/snow-host-inputs.tar.bz2,readonly',
+                       f'type=bind,source={host_manifest},target=/inputs/snow-host-inputs.json,readonly']
         if sdk50:
             mounts += [f'type=bind,source={sdk50},target=/inputs/sdk50.tar.xz,readonly']
         for stage in ['sdk', 'examples'] if args.stage == 'all' else [args.stage]:
@@ -211,6 +233,9 @@ def main():
                                  'native_sdk_path': args.native_sdk_path,
                                  'native_developer_directory': args.native_developer_directory,
                                  'application_data_version': args.application_data_version}
+                if device:
+                    client_inputs = {k: v for k, v in client_inputs.items() if not k.startswith('native_') and k != 'application_data_version'}
+                    client_inputs.update(target_platform='device', architecture=target['architecture'])
                 with client_path.open('x') as stream:
                     json.dump(client_inputs, stream, indent=2)
                     stream.write('\n')
@@ -221,12 +246,16 @@ def main():
             for mount in stage_mounts:
                 command += ['--mount', mount]
             environment = {'PARALLEL_JOBS': str(args.jobs), 'IOS_SDK_SHA256': args.sdk43_sha256.lower(),
-                           'IOS_HOST_SHA256': host_sha, 'IOS_SDK_VERSION': sdk_version if args.generation == 'qt5' else '4.3',
+                           'IOS_HOST_SHA256': host_sha or '', 'IOS_SDK_VERSION': sdk_version if device or args.generation == 'qt5' else '4.3',
                            'LONGREACH_SOURCE_HEAD': output('git', '-C', str(ROOT), 'rev-parse', 'HEAD'), **state_environment}
-            environment.update(IOS_NATIVE_SDK_PATH=args.native_sdk_path or
-                               '/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator' + inputs['sdk_version'] + '.sdk',
-                               IOS_NATIVE_DEVELOPER_DIRECTORY=args.native_developer_directory,
-                               IOS_APPLICATION_DATA_VERSION=args.application_data_version)
+            if device:
+                environment.update(IOS_TARGET_PLATFORM='device', IOS_TARGET_ARCH=target['architecture'],
+                                   IOS_SDK_ARCHIVE='/inputs/target-sdk.tar.xz')
+            else:
+                environment.update(IOS_NATIVE_SDK_PATH=args.native_sdk_path or
+                                   '/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator' + inputs['sdk_version'] + '.sdk',
+                                   IOS_NATIVE_DEVELOPER_DIRECTORY=args.native_developer_directory,
+                                   IOS_APPLICATION_DATA_VERSION=args.application_data_version)
             for name_env, value in environment.items():
                 command += ['--env', name_env + '=' + value]
             command += ['--entrypoint', '/bin/bash', image, '/repo/scripts/build/ios-legacy/' +

@@ -75,6 +75,10 @@ GL 4/0/0 checkpoint is retained. The [local IPC](docs/results/ios-modern-local-i
 and [isolated report](docs/results/ios-isolated-reports-20261210.md) records
 explain their exact changes and preserve earlier failures.
 
+The [legacy collector context preflight](docs/results/ios-legacy-runtime-context-20261211.md)
+checks the active SpringBoard before each launch. Positive checks on 3.2 and
+4.3 reuse retained Qt4 clients/SDKs; wrong-context rejection fixtures run in CI.
+
 Qt4 now has a selected clean ARMv7/iOS3.2 SDK and eight unsigned common
 application bundles with compile/link/provider-audit evidence. Other complete
 device ABI profiles remain open; this does not add physical-device qualification.

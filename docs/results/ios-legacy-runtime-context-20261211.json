@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "source_commit": "8672061de079a78512cf8a56265cd4fc1e28bbf9",
+  "source_CI": {
+    "run": 48712947364,
+    "conclusion": "success"
+  },
+  "profiles": [
+    {
+      "Simulator": "3.2",
+      "Qt": "4.8.7",
+      "SDK": "a0045f757a6fefc49bc63e9a2eea6a3324902a581cc8f09341fd07420ceb737e",
+      "SDK_original_source": "e4cd6fd7fdae9713280829d3c9a1347d133b9309",
+      "retained_client_published_source": "c81cd59112580f5dc2927a002578ea915254152b",
+      "client_raw_base": "4fbe239bcc964fa0cbb75393422f459422665d27",
+      "runner_sha256": "acbd924ec31077e8a95cf7676fd303dda7208523318d59536a5cfe6847a0da0f",
+      "API": [
+        370,
+        0,
+        129
+      ],
+      "named_transitions": 0,
+      "preflights": 8,
+      "idle_preflights": 1,
+      "matching_active_preflights": 7,
+      "original_SpringBoard_sha256": "9b6fe0b51987a9ddca593cbbea9e3145413409977d4c6ec77f3f1c1c83ce8663",
+      "decoded_API_PNGs": 9,
+      "installed_executables_verified": 8,
+      "main_returns_zero": 8,
+      "natural_PID_exits": 8,
+      "positive_verifier_sha256": "392cd3c73f54ddce24633cacb54e7994e586972e24c164ad8e2bd6f48454ab07",
+      "native_archive_sha256": "97c336d6484c1acd30086ef5e4c05c0116006ca187c2b568537fa0013528b106",
+      "installed_proof_sha256": "819b2078659747d48b88326e40dad4fdd0e0fd5828799a6573ff0650018c4681",
+      "closed_context_receipt_sha256": "4ec3b49f51452c423ad417ce2ee45e9c6da7b21f44e25e807af4b3f500a3c28e"
+    },
+    {
+      "Simulator": "4.3",
+      "Qt": "4.8.7",
+      "SDK": "901b354a364a0106e43776975e082c2751a73dcd3d44b580b56a0cb13a956cdb",
+      "SDK_original_source": "e4cd6fd7fdae9713280829d3c9a1347d133b9309",
+      "retained_client_published_source": "c81cd59112580f5dc2927a002578ea915254152b",
+      "client_raw_base": "4fbe239bcc964fa0cbb75393422f459422665d27",
+      "runner_sha256": "acbd924ec31077e8a95cf7676fd303dda7208523318d59536a5cfe6847a0da0f",
+      "API": [
+        370,
+        0,
+        129
+      ],
+      "named_transitions": 0,
+      "preflights": 8,
+      "idle_preflights": 1,
+      "matching_active_preflights": 7,
+      "original_SpringBoard_sha256": "03d378db7e1663b785e8470e6e3d776ac41a20af70fcf4c38793dadd3b6b831f",
+      "decoded_API_PNGs": 9,
+      "installed_executables_verified": 8,
+      "main_returns_zero": 8,
+      "natural_PID_exits": 8,
+      "positive_verifier_sha256": "040c01293bd037a8740b09a4b42981496b4589affabb50f3338f00f859be3fbf",
+      "native_archive_sha256": "91a4715ea37540da23d3b83ebbe71d433fe1ba5ba0612c2e28b5823c259a6a00",
+      "installed_proof_sha256": "c646e1e3a352cc1e0754754a9b8a7421041c79b17b9786c6a19d86ed36bb449a",
+      "closed_context_receipt_sha256": "aa906d6c2dee60ea29c7d45f78177d15be05de92446ce10107a53bc8cef83fe3"
+    }
+  ],
+  "new_SDKs": 0,
+  "new_client_builds": 0,
+  "wrong_context_guest_tests": 0,
+  "rejection_fixtures": "CI-only",
+  "limitation": "Current-user active SpringBoard snapshot before each launch, not an inter-process lock or proof about a cached context with no active service. Original post-launch framework/service/PID/crash checks remain required. No new UI/playback/full-lifecycle/device qualification."
+}

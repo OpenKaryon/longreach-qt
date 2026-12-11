@@ -154,9 +154,11 @@ logs are diagnostics, not a successful SDK receipt.
 The logging controls use an ordinary failed command with more than4MB output;
 its complete stdout/stderr and original exit17 were recovered from a real
 failed BuildKit layer, with exactly one producer invocation. This validates
-logging only. A complete new API4 SDK build with these recipes is still pending;
-the earlier producer's clipped console cannot be reconstructed. No new guest
-or visual qualification follows.
+logging only. A later [clean SDK and eight-client compilation](../results/android-api4-full-logs-20261211.md)
+verified all16 actual native/install phase logs, including3,813,024 aggregate
+native/install bytes despite BuildKit console clipping. That target build
+keeps its retained host LLVM compiler separate. The earlier producer's clipped
+console cannot be reconstructed. No new guest or visual qualification follows.
 
 The installed prefix `/opt/qt4-android-armeabi-llvm` supplies headers, host
 qmake/moc/rcc/uic, eight selected static Qt modules, raster/QML plugins and

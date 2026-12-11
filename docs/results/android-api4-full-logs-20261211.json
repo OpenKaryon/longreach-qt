@@ -1,0 +1,216 @@
+{
+  "scope": "Fresh API4 target SDK and eight resident client compile/link profiles; complete actual phase logs, no guest execution",
+  "source_commit": "3c1f982332ae0da7476161ff268d0c297a3cfef5",
+  "compiled_source_base": "463ac1801f2ddb42f75691f97b64d873f20448cb",
+  "image": "sha256:10f2a65297e9b2ee8b8f8a5b233b55e53feac969322a4063ffeb6d3d59d7710e",
+  "prior_image": "sha256:f8b934434637787c5ee7e4fe946f26e935e90cd53044192189fd34b9fd834fc4",
+  "SDK_manifest_sha256": "195a2698590e6eca8b4aeb154efe82c86f99c7e819f43c0772f04ced2be7805c",
+  "SDK_source_inputs_sha256": "867ca6872fa410416577873ca247c61c5b1806d2cc6a208ea8f7e8b775429e6e",
+  "source_binding_sha256": "8235d60a98f72eb6f24b47703704c5c9b5d27678802e95056f28ddafda9b4b16",
+  "declared_source_files": 361,
+  "SDK_full_log_proof_sha256": "467f4f0a368dfd1029a9f528542e7d3d82269e3c705c20b4301249577e0d2151",
+  "client_proof_sha256": "ede2d107dac9bc635480105bf4569de7ae96f38af950e73e1fa9a2c870801b71",
+  "native_client_manifest_sha256": "daa8b5eb159cb4dfb08c72e0482188120cfea186d7c6bd40975ae11df5f4217a",
+  "attempt": "2781163fcc7a415eb00958bd0482cea3",
+  "phases": {
+    "builtins-build": {
+      "bytes": 15575,
+      "sha256": "d6be97fcc514dcd2c66c1733c87c8559e7d9ee9d00ddc0874b9502aab74a65d1",
+      "metadata_sha256": "36e3fcf5d0459d54267cb9510ce1fc8d8bfc3e7413b74bd543794cf5df8e611e",
+      "command_exit": 0,
+      "capture_exit": 0,
+      "origin_attempt": "2781163fcc7a415eb00958bd0482cea3"
+    },
+    "builtins-configure": {
+      "bytes": 18682,
+      "sha256": "639dc3ba0e8edf496e4478e59e1f7f578593d6babb56d9b98319271db77ab5f3",
+      "metadata_sha256": "0cada3fbafcc50eea635260794e825bffd2155596515a3ced939cb17e3b2efae",
+      "command_exit": 0,
+      "capture_exit": 0,
+      "origin_attempt": "2781163fcc7a415eb00958bd0482cea3"
+    },
+    "core-configure": {
+      "bytes": 75704,
+      "sha256": "a168bf48f79f892d9a2a4898ebb5c94f61dea112e6587e5a581e0e4dc2472bc5",
+      "metadata_sha256": "16efdfbd22640334fbc688defb6b332a01d6adf2329d50d99404979ec7219535",
+      "command_exit": 0,
+      "capture_exit": 0,
+      "origin_attempt": "2781163fcc7a415eb00958bd0482cea3"
+    },
+    "core-modules": {
+      "bytes": 316980,
+      "sha256": "e21b50b9e8e2788bc747e41f3c8f75780c499d01421118adac23e468958d94f3",
+      "metadata_sha256": "cf8f07653e5785ccd971af6f61d90dc0bbc6215ccd1be575281acbe297e9f8f1",
+      "command_exit": 0,
+      "capture_exit": 0,
+      "origin_attempt": "2781163fcc7a415eb00958bd0482cea3"
+    },
+    "import-folderlistmodel": {
+      "bytes": 2991,
+      "sha256": "4b86f1d905b9d7e9a6f69edca56488ba626fb61c16480d94d1420e991c116933",
+      "metadata_sha256": "1ba4c20e5fd2748228a353127c72b25e430924039d5d774a0bc1ee36686a87a3",
+      "command_exit": 0,
+      "capture_exit": 0,
+      "origin_attempt": "2781163fcc7a415eb00958bd0482cea3"
+    },
+    "import-gestures": {
+      "bytes": 4329,
+      "sha256": "7e238db3dae59f85cebd92e8b73d6a7fe749306d802c3049c4a03e3df7fd3773",
+      "metadata_sha256": "19163e9d643366fc3cb0dcb0b0ef11a6b74dbc311c7a6e2564c3f6970d420f0f",
+      "command_exit": 0,
+      "capture_exit": 0,
+      "origin_attempt": "2781163fcc7a415eb00958bd0482cea3"
+    },
+    "import-particles": {
+      "bytes": 9814,
+      "sha256": "eab4698ccfbea916770b9b5439bdcd66c9c3b12e92bdb877d5e7cad7c3f9a31e",
+      "metadata_sha256": "40ea16441945f5b414f115f52efffc7cd642edb7507ac982cc3e3f8ea7d8d441",
+      "command_exit": 0,
+      "capture_exit": 0,
+      "origin_attempt": "2781163fcc7a415eb00958bd0482cea3"
+    },
+    "install": {
+      "bytes": 264411,
+      "sha256": "e97dfdd71b636d673328f022fd4c19a5054e3c2b14d258c531130359d3071234",
+      "metadata_sha256": "ece1747b4534f04729bb482932dfd7012f261b93b82e565e8dfc7010c25c89d7",
+      "command_exit": 0,
+      "capture_exit": 0,
+      "origin_attempt": "2781163fcc7a415eb00958bd0482cea3"
+    },
+    "native": {
+      "bytes": 3548613,
+      "sha256": "bac9b52b879570a2d65fa900d5ec9651419e37757d89d8a707b0e869737f9088",
+      "metadata_sha256": "a5f64420da8fad9012f5132617dc8f975d38b67737f2eb497329921a610e2217",
+      "command_exit": 0,
+      "capture_exit": 0,
+      "origin_attempt": "2781163fcc7a415eb00958bd0482cea3"
+    },
+    "quick-configure": {
+      "bytes": 86653,
+      "sha256": "ccf4bf3a2dad72614e25fe32d612900fa16cdef18ecd1ad1d765db5f61e712b5",
+      "metadata_sha256": "46031f45a7ade1518256102c9301e43d679484631e5bf899037f32c1716bbf0e",
+      "command_exit": 0,
+      "capture_exit": 0,
+      "origin_attempt": "2781163fcc7a415eb00958bd0482cea3"
+    },
+    "quick-host-tools": {
+      "bytes": 89947,
+      "sha256": "b5fb2c7b94eb2e7a136b82600d03188e2c26abffc80215935c36695ffed70958",
+      "metadata_sha256": "5e1cf64b57e858e24473bf1b2e02b0fdf7c7270f3c986a2a1235a19a29063fcb",
+      "command_exit": 0,
+      "capture_exit": 0,
+      "origin_attempt": "2781163fcc7a415eb00958bd0482cea3"
+    },
+    "quick-minimal": {
+      "bytes": 40433,
+      "sha256": "88b89e304cc427633140d4b5d0593e66ff384ac5f6054bb86ca3771fb29f6880",
+      "metadata_sha256": "662076ad53af1cac2e359b63a60684ab533dd90bc763b21caad675435156c636",
+      "command_exit": 0,
+      "capture_exit": 0,
+      "origin_attempt": "2781163fcc7a415eb00958bd0482cea3"
+    },
+    "quick-modules": {
+      "bytes": 2614897,
+      "sha256": "f3e5e9260afa57b5b6fb5236700797f67f6ee54cefc630f203663d91ee1c7b98",
+      "metadata_sha256": "5ad840c0100c916349f0b9d33a4610eb0b3474230c469ee25d4baaee7efe05c2",
+      "command_exit": 0,
+      "capture_exit": 0,
+      "origin_attempt": "2781163fcc7a415eb00958bd0482cea3"
+    },
+    "runtime-build": {
+      "bytes": 152720,
+      "sha256": "8d11634d9dcdfce1886a8f4fdf82f5ac9c22db877786fa59c79c77d58342fe78",
+      "metadata_sha256": "cbee382749eeb98b17d8bec8172a0fcb5fa35a73f992d8e965fd7ddfd5663496",
+      "command_exit": 0,
+      "capture_exit": 0,
+      "origin_attempt": "2781163fcc7a415eb00958bd0482cea3"
+    },
+    "runtime-configure": {
+      "bytes": 8877,
+      "sha256": "3b4b0b3ba6e00ae280b7d1bdaecbe7471584a70f56b74d990c22253599022bc6",
+      "metadata_sha256": "63b58b004e97fcf7f150519cacff2d394164e4991b073e567145b265466f3258",
+      "command_exit": 0,
+      "capture_exit": 0,
+      "origin_attempt": "2781163fcc7a415eb00958bd0482cea3"
+    },
+    "svg-plugin": {
+      "bytes": 1354,
+      "sha256": "2a3538cc1cdd17b97150dae1c82cb5e7549d53b30605402200a3d9abcae9b524",
+      "metadata_sha256": "8e2adc27edb85588ddc936230c061e05bcc0ae98d8a76b3bfcd27952b081c55d",
+      "command_exit": 0,
+      "capture_exit": 0,
+      "origin_attempt": "2781163fcc7a415eb00958bd0482cea3"
+    }
+  },
+  "phase_count": 16,
+  "aggregate_native_and_install_bytes": 3813024,
+  "nested_phase_file_bytes_with_overlap": 7251980,
+  "actual_BuildKit_clipping_lines": 1,
+  "console_counter_clarification_sha256": "26fe282c34466a58bb5d8fa052fa1eb901df09811ba98e95f35801b0e3110cb2",
+  "all_phase_command_and_capture_exits": 0,
+  "all_phase_hashes_verified": true,
+  "all_origins_match_fresh_attempt": true,
+  "host_compiler_bootstrap": "Separate retained LLVM21 provider, not relabelled as rebuilt by this SDK attempt",
+  "resident_clients": {
+    "native/bootstrap.so": {
+      "sha256": "7f140542a5f56fc7f8e9b564f1d375bf0b80451b8872f37d51f4b551d018b3f2",
+      "bytes": 1408,
+      "class_bits": 32,
+      "machine": "ARM",
+      "type": "ET_DYN"
+    },
+    "native/core.so": {
+      "sha256": "ac9ab1e25b25e66ee39b7eb566a0fa37713f0e5473ebb75d28bc7590433025d8",
+      "bytes": 3196948,
+      "class_bits": 32,
+      "machine": "ARM",
+      "type": "ET_DYN"
+    },
+    "native/graphics.so": {
+      "sha256": "c4cb27cd590bbf7d0a7ba67924f1f7c9b88905d2023fec615671367c91f32595",
+      "bytes": 14529436,
+      "class_bits": 32,
+      "machine": "ARM",
+      "type": "ET_DYN"
+    },
+    "native/network.so": {
+      "sha256": "80ff2b30a72b65aa91443fe5b48b223e564d3167bbedf196cb3ddb61959cc697",
+      "bytes": 15254004,
+      "class_bits": 32,
+      "machine": "ARM",
+      "type": "ET_DYN"
+    },
+    "native/painting.so": {
+      "sha256": "89a84f25a95852b2fb2823479231fe40ae61760b21de551300cebe7507b6858c",
+      "bytes": 14491340,
+      "class_bits": 32,
+      "machine": "ARM",
+      "type": "ET_DYN"
+    },
+    "native/quick.so": {
+      "sha256": "d7c5f8e17d5ab6fa08b64b90e7e9ee899ab7f948aefd672ef3876058a96be54a",
+      "bytes": 23013140,
+      "class_bits": 32,
+      "machine": "ARM",
+      "type": "ET_DYN"
+    },
+    "native/selftest.so": {
+      "sha256": "dc1de07c388e22f9a4eaae8a8f95c9e473ae2712d2d3261348cf108b89666831",
+      "bytes": 19021432,
+      "class_bits": 32,
+      "machine": "ARM",
+      "type": "ET_DYN"
+    },
+    "native/strict.so": {
+      "sha256": "c30db572ebda612c9c8eea88d2dc7ae94cb10e0cacbda4b639dfc2bb8d7eb627",
+      "bytes": 827576,
+      "class_bits": 32,
+      "machine": "ARM",
+      "type": "ET_DYN"
+    }
+  },
+  "installed_SDK_positive_verify_exit": 0,
+  "target_execution": "NOT_RUN",
+  "security_tests": "CI only",
+  "limits": "SDK/runtime/Qt/install and eight JNI/resident client compile/link only. No APK, classic emulator rebuild/start, guest/visual/media/TTS/physical/audible qualification. Earlier clipped SDK f8b934 and prior FAILs remain preserved."
+}

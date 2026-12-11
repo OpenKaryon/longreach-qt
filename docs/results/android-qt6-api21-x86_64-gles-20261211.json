@@ -1,0 +1,177 @@
+{
+  "schema_version": 1,
+  "record_id": "android-qt6-api21-x86_64-gles-20261211",
+  "scope": "Clean SDK, eight common applications/eight APKs; one selected GLES gallery with natural application exit",
+  "profile": {
+    "Qt": "6.8.5",
+    "LLVM": "21.1.8",
+    "Android": "5.0.2",
+    "API": 21,
+    "ABI": "x86_64",
+    "guest_RAM_MiB": 1024,
+    "renderer": "swiftshader_indirect"
+  },
+  "producers": {
+    "source": "25fdf943b2e04dfb423b3759939c37a621bfe095",
+    "source_CI": {
+      "run_id": 48811925699,
+      "conclusion": "success"
+    },
+    "compiler_image_id": "sha256:651381709a90c1c93c49a70aaae10d867c3e345a2eae8948cd9770f7dbb8cc93",
+    "host_dependency_image_id": "sha256:e7eb5d037588d130c6e9907a25a24c5f3c74a9c6461186a3a1bcfd2c1ed971a9",
+    "Qt_host_image_id": "sha256:ba9b36bbb5a3225cdf9db2e56a631c0be72f898ecab7fc3a2aa499cab05b7788",
+    "client_generation": "a3b351ca49ad48f486e9f31debd50381",
+    "examples_manifest_sha256": "f6116373b532bdb2d29ac92c2336b6095c1aabedad84e865531bffaa122589bf",
+    "apk_manifest_sha256": "92d5c9bdbf6ff1280817dfcde1881e1bd5c56d4531c44e945e26ba124266307b",
+    "application_build_inputs_identical_to_original_failed_run": true,
+    "captured_context_sources": {
+      "files": 1303,
+      "literal_Git_blob_matches": 1244,
+      "reversible_line_ending_views": 59,
+      "witness_sha256": "72944aced40951faf5d161b823f40cd3c6c11876670dbb758106caf62edb09f1",
+      "scope": "Captured Docker context, not a direct-contributor count"
+    }
+  },
+  "SDK": {
+    "image_id": "sha256:713c1b3f3a825a973c55cbc3718aa8c8683f525f2881a3ac609cdc238282d352",
+    "retained_original_image": "sha256:61fbe2f0eda83f97cb69e31fdb0a3496b1233c2a76722a70448678d1d2819ddb",
+    "target_no_cache": true,
+    "actual_applied_patches": 48,
+    "retained_original_actual_patches": 47,
+    "newly_applied": [
+      "patches/qt6/all/31-qt3d-image-unit-capability.patch"
+    ],
+    "new_patch_sha256": "a5ffb7c5802202967c3c361e32b33024ff1ccbe1416ebfb13464bf757b67f258",
+    "Qt_library_inventory_entries": 137,
+    "selected_target_ELF_metadata_checks": 290,
+    "producer_reports_verified": 21,
+    "producer_inventory_sha256": "2888c01b37a267c228fa0718bf3a27b551ca6386225d0a0106054dc6985c5eb3",
+    "native_build_log": {
+      "bytes": 8670492,
+      "sha256": "af11067c0f6167e590c0b2bd641d713442113f01e688ee976d59d5c63e154515",
+      "buildkit_clipping_markers": 0
+    },
+    "target_libcxx_sha256": "59ac755450699747e5acea25c1a3b641c073c1876a94b2e72ab418c28c1e395c",
+    "SDK_build_exit": 0,
+    "eight_common_clients_build_exit": 0,
+    "eight_APKs_package_exit": 0,
+    "whole_binary_delta_audited": false
+  },
+  "native": {
+    "run": "gl-render-current02",
+    "selected_cases": 1,
+    "counts": [
+      4,
+      0,
+      0
+    ],
+    "natural_application_exit_verified": true,
+    "main_result": 0,
+    "APK_sha256": "426d3b8a9ef3a93dc4f51623f1223e6d24fd28bf1f69b0bcd8664e789622beb6",
+    "stdout_sha256": "10d86126e140d7eae5ac44fe70444845be7c7d05712637f2340a48e729fcd2a9",
+    "case_receipt_sha256": "0719a3c10d3d6ea0cb83153801e8e95d0e5f4cef2336c7760af11f8824c63547",
+    "process_exit_proof_sha256": "0221d40e4d78a7cddf160ea3fcca61e593455ed8ac740ff6a6329867d01b7849",
+    "final_logcat_sha256": "3fc5fa06a7a2c4c177c58781912c68b122b46bc6d6b287b4c52ea181c110b95e",
+    "frames": [
+      {
+        "name": "gl-bars",
+        "relative_path": "gl-bars.png",
+        "sha256": "6f0de903f1f9c4e8741a9ab5519d66376254362e45179a33420c9b80b4adc15c",
+        "width": 320,
+        "height": 300,
+        "reported_coloured": null,
+        "decoded_coloured": 12201,
+        "native_statistics_present": false
+      },
+      {
+        "name": "gl-scatter",
+        "relative_path": "gl-scatter.png",
+        "sha256": "f296eee9ef0410ff72c99a8931f362318d39d42ebf0d22357030966b9c1962a9",
+        "width": 320,
+        "height": 300,
+        "reported_coloured": null,
+        "decoded_coloured": 2958,
+        "native_statistics_present": false
+      },
+      {
+        "name": "gl-bars-return",
+        "relative_path": "gl-bars-return.png",
+        "sha256": "6f0de903f1f9c4e8741a9ab5519d66376254362e45179a33420c9b80b4adc15c",
+        "width": 320,
+        "height": 300,
+        "reported_coloured": null,
+        "decoded_coloured": 12201,
+        "native_statistics_present": false
+      },
+      {
+        "name": "gl-qt3d",
+        "relative_path": "gl-qt3d.png",
+        "sha256": "299c2b2b7722146a231167abfea26fa350807f2f10419ea8a83cc03c3bd1820e",
+        "width": 796,
+        "height": 335,
+        "reported_coloured": null,
+        "decoded_coloured": 5427,
+        "native_statistics_present": false
+      }
+    ],
+    "geometry_directly_viewed": true,
+    "activity_manager_helper_ABI": "x86",
+    "OpenGLRendererPlugin": {
+      "old_sha256": "1fe50fd5b44c2a90f83128c87129b81e696ef4ac20247d4d9383e87a10d61c08",
+      "new_sha256": "767b076e2839e936f1805c324054be70cf106ca7c64cf9df7a2e1804c14e88b0",
+      "SDK_path": "/opt/qt6-android-x86_64-llvm/plugins/renderers/libplugins_renderers_openglrenderer_x86_64.so",
+      "APK_entry": "lib/x86_64/libplugins_renderers_openglrenderer_x86_64.so",
+      "SDK_bytes_equal_actual_APK_entry": true,
+      "late_plugin_memory_maps_observed": false
+    },
+    "Qt3DRender": {
+      "old_sha256": "64bcaae0c44ef0124a18068f48dbe35477dc240155c55f66f1d2b662fab95c2e",
+      "new_sha256": "64bcaae0c44ef0124a18068f48dbe35477dc240155c55f66f1d2b662fab95c2e",
+      "SDK_bytes_equal_actual_APK_entry": true,
+      "change_required": false
+    },
+    "host_cleanup": {
+      "backend": "windows-job-startup-v2",
+      "shutdown_policy": "passive-grace-then-owned-job-termination",
+      "frontend_exit_code": 1,
+      "forced": true,
+      "active_processes": 0,
+      "host_tree_exit_confirmed": true
+    }
+  },
+  "preserved_original_failure": {
+    "SDK": "sha256:61fbe2f0eda83f97cb69e31fdb0a3496b1233c2a76722a70448678d1d2819ddb",
+    "run": "gl-render-current01",
+    "overall": "FAIL",
+    "completed_frames": 3,
+    "Qt3D_frame": null,
+    "summary": null,
+    "natural_application_exit": false,
+    "guest_RAM_MiB": 1024,
+    "app_anon_RSS_kB_at_kill": 792468,
+    "kernel_sha256": "4d58055687c0bf0d536f323c6e694f02a2cf3cc208c049ad16525fc88e7c8fe4",
+    "stdout_sha256": "2ef5c73e46f4096a0eac598d5178769022ddfe062f4bf28dce6f1d879cd20a0d"
+  },
+  "independent_original_provider_control": {
+    "binary_sha256": "f569da1008461f91e1d3a421d7bb4de6ef194de008e929f693fe24d5eef36f57",
+    "source_sha256": "83933d7d1f6ab967efb550e4b0e09ef7315dc81a9d0076b580da7da7f2becb1d",
+    "stdout_sha256": "9c50219209c6a7f5aeaab94ebfbe37f21df803ce930a0a6578db34421592740f",
+    "SDK": "sha256:61fbe2f0eda83f97cb69e31fdb0a3496b1233c2a76722a70448678d1d2819ddb",
+    "context": "OpenGL ES2.0",
+    "valid_texture_units": 16,
+    "valid_texture_query_error": 0,
+    "image_units_before": 0,
+    "image_units_after": -59,
+    "image_query_error": "GL_INVALID_ENUM (0x0500)",
+    "limit_dependent_allocation": false,
+    "actual_failed_Qt3D_callsite_limit_observed": false
+  },
+  "limits": [
+    "One software GLES renderer case; full default API suite and other profiles are not qualified.",
+    "Renderer PNGs do not qualify native window embedding, label legibility, interaction, rotation or lifecycle.",
+    "Physical GPU/device and audible audio/TTS remain unqualified; unqualified cases were not run.",
+    "Host cleanup has its recorded typed exit/forced policy, separate from natural application exit.",
+    "The capability guard targets OpenGLRendererPlugin; SDK/APK bytes match, but late plugin maps were not captured.",
+    "The original exact Qt3D callsite argument and the whole SDK binary delta were not measured."
+  ]
+}

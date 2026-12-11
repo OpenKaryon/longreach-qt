@@ -26,6 +26,8 @@ jobs:
         run: |
           python3 -m unittest discover -s scripts/tests -p test_tooling.py
           python3 -m unittest discover -s scripts/tests -p test_ios_expectations.py
+          python3 -m unittest discover -s scripts/tests -p test_ios_simulator_fixture.py
+          python3 -m unittest discover -s scripts/tests -p test_ios_simulator_report_contract.py
           python3 -m unittest discover -s scripts/tests/android -p 'test_*.py'
       - name: Check x86 futex syscall behavior
         run: python3 scripts/tests/android/qt5-android-futex.py patches/qt5/android/x86/01-api10-futex-stub.patch "$RUNNER_TEMP/qt5-futex" --compiler g++

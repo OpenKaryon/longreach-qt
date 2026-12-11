@@ -3,6 +3,7 @@
 # Copyright (C) 2026 OpenKaryon
 """Install the shared examples on one iOS Simulator and collect selftest evidence."""
 import argparse
+import contextlib
 import hashlib
 import json
 import os
@@ -78,6 +79,31 @@ def local_socket_environment(environment):
     return child, dict(path=str(directory), uid=info.st_uid, mode=oct(info.st_mode & 0o777))
 
 
+@contextlib.contextmanager
+def local_socket_scope(environment):
+    child, info = local_socket_environment(environment)
+    directory = Path(info["path"])
+    identity = directory.stat()
+    info["cleanup"] = "pending"
+    try:
+        yield child, info
+    finally:
+        if info.get("retain_reason"):
+            # A visual launch, or an unconfirmed termination, may still use it.
+            info["cleanup"] = "retained"
+        else:
+            # Delete only the exact absolute directory this scope created.
+            # Check its identity again before recursively removing socket files.
+            current = directory.stat()
+            if (not directory.is_absolute() or directory.is_symlink()
+                    or directory.resolve() != directory
+                    or not directory.name.startswith("lrqt-ipc-")
+                    or (current.st_dev, current.st_ino) != (identity.st_dev, identity.st_ino)):
+                raise ValueError("Owned IPC directory changed before cleanup")
+            shutil.rmtree(directory)
+            info["cleanup"] = "removed"
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", type=Path, required=True)
@@ -135,57 +161,64 @@ def main():
     if report["boot"]["exit_code"] == 0:
         for item, app in prepared:
             run_id = uuid.uuid4().hex
-            child_environment, socket_directory = local_socket_environment(environment)
-            child_environment["SIMCTL_CHILD_LONGREACH_ARTIFACT_RUN"] = run_id
-            if item.get("result_artifact"):
-                child_environment["SIMCTL_CHILD_LONGREACH_SELFTEST_REPORT"] = "1"
-            entry = dict(name=item["name"], bundle_id=item["bundle_id"],
-                         artifact_run_id=run_id, local_socket_directory=socket_directory,
-                         result_channel="console",
-                         executable_sha256=item["executable_sha256"],
-                         install=run(["xcrun", "simctl", "install", args.device, str(app)], 90),
-                         passed=False)
-            if entry["install"]["exit_code"] == 0:
-                launch = run(["xcrun", "simctl", "launch", "--console", "--terminate-running-process",
-                              args.device, item["bundle_id"], *item.get("arguments", ["--selftest"])],
-                             args.timeout, child_environment)
-                entry["launch"] = launch
-                entry["verdict"] = parse_selftest(launch, item["qt_version"])
-                entry["passed"] = entry["verdict"]["passed"]
-                if launch.get("timed_out"):
-                    entry["terminate"] = run(["xcrun", "simctl", "terminate", args.device,
-                                              item["bundle_id"]], 30)
-                container = run(["xcrun", "simctl", "get_app_container", args.device,
-                                 item["bundle_id"], "data"], 30)
-                entry["data_container"] = container
-                entry["artifacts"] = []
-                if container["exit_code"] == 0:
-                    source = Path(container["output"].strip()) / "Documents" / "longreach" / run_id
-                    destination = args.output / item["name"] / "artifacts"
-                    destination.mkdir(parents=True)
-                    if source.is_dir():
-                        for path in sorted(source.iterdir()):
-                            if path.is_file() and not path.is_symlink():
-                                shutil.copyfile(path, destination / path.name)
-                                entry["artifacts"].append(dict(name=path.name, bytes=path.stat().st_size,
-                                                               sha256=sha256(path)))
-                names = {artifact["name"] for artifact in entry["artifacts"]}
-                required = set(item.get("required_artifacts", []))
-                result_artifact = item.get("result_artifact")
-                if result_artifact:
-                    required.add(result_artifact)
-                    entry["result_channel"] = "report-artifact"
-                    entry["console_verdict"] = entry["verdict"]
-                    entry["verdict"] = dict(passed=False, reason="Missing required isolated selftest report")
-                    if result_artifact in names:
-                        path = destination / result_artifact
-                        output = path.read_text(encoding="utf-8")
-                        entry["result_report"] = dict(name=result_artifact, sha256=sha256(path), output=output)
-                        entry["verdict"] = parse_selftest(dict(launch, output=output), item["qt_version"])
+            with local_socket_scope(environment) as (child_environment, socket_directory):
+                child_environment["SIMCTL_CHILD_LONGREACH_ARTIFACT_RUN"] = run_id
+                if item.get("result_artifact"):
+                    child_environment["SIMCTL_CHILD_LONGREACH_SELFTEST_REPORT"] = "1"
+                entry = dict(name=item["name"], bundle_id=item["bundle_id"],
+                             artifact_run_id=run_id, local_socket_directory=socket_directory,
+                             result_channel="console",
+                             executable_sha256=item["executable_sha256"],
+                             install=run(["xcrun", "simctl", "install", args.device, str(app)], 90),
+                             passed=False)
+                if entry["install"]["exit_code"] == 0:
+                    socket_directory["retain_reason"] = "Application launch outcome is unknown"
+                    launch = run(["xcrun", "simctl", "launch", "--console", "--terminate-running-process",
+                                  args.device, item["bundle_id"], *item.get("arguments", ["--selftest"])],
+                                 args.timeout, child_environment)
+                    entry["launch"] = launch
+                    if not launch.get("timed_out"):
+                        socket_directory.pop("retain_reason", None)
+                    entry["verdict"] = parse_selftest(launch, item["qt_version"])
                     entry["passed"] = entry["verdict"]["passed"]
-                missing = sorted(required - names)
-                entry["missing_artifacts"] = missing
-                entry["passed"] = entry["passed"] and not missing
+                    if launch.get("timed_out"):
+                        entry["terminate"] = run(["xcrun", "simctl", "terminate", args.device,
+                                                  item["bundle_id"]], 30)
+                        if entry["terminate"]["exit_code"] == 0:
+                            socket_directory.pop("retain_reason", None)
+                        else:
+                            socket_directory["retain_reason"] = "Application termination is unconfirmed"
+                    container = run(["xcrun", "simctl", "get_app_container", args.device,
+                                     item["bundle_id"], "data"], 30)
+                    entry["data_container"] = container
+                    entry["artifacts"] = []
+                    if container["exit_code"] == 0:
+                        source = Path(container["output"].strip()) / "Documents" / "longreach" / run_id
+                        destination = args.output / item["name"] / "artifacts"
+                        destination.mkdir(parents=True)
+                        if source.is_dir():
+                            for path in sorted(source.iterdir()):
+                                if path.is_file() and not path.is_symlink():
+                                    shutil.copyfile(path, destination / path.name)
+                                    entry["artifacts"].append(dict(name=path.name, bytes=path.stat().st_size,
+                                                                   sha256=sha256(path)))
+                    names = {artifact["name"] for artifact in entry["artifacts"]}
+                    required = set(item.get("required_artifacts", []))
+                    result_artifact = item.get("result_artifact")
+                    if result_artifact:
+                        required.add(result_artifact)
+                        entry["result_channel"] = "report-artifact"
+                        entry["console_verdict"] = entry["verdict"]
+                        entry["verdict"] = dict(passed=False, reason="Missing required isolated selftest report")
+                        if result_artifact in names:
+                            path = destination / result_artifact
+                            output = path.read_text(encoding="utf-8")
+                            entry["result_report"] = dict(name=result_artifact, sha256=sha256(path), output=output)
+                            entry["verdict"] = parse_selftest(dict(launch, output=output), item["qt_version"])
+                        entry["passed"] = entry["verdict"]["passed"]
+                    missing = sorted(required - names)
+                    entry["missing_artifacts"] = missing
+                    entry["passed"] = entry["passed"] and not missing
             report["probes"].append(entry)
             write_json(args.output / (item["name"] + ".json"), entry)
             print(item["name"], "PASS" if entry["passed"] else "FAIL", flush=True)
@@ -194,11 +227,12 @@ def main():
     if args.open_after:
         item = next(item for item, _ in prepared if item["name"] == args.open_after)
         environment["SIMCTL_CHILD_LONGREACH_ARTIFACT_RUN"] = uuid.uuid4().hex
-        environment, socket_directory = local_socket_environment(environment)
-        report["opened_for_visual_local_socket_directory"] = socket_directory
-        report["opened_for_visual_check"] = run(
-            ["xcrun", "simctl", "launch", "--terminate-running-process", args.device,
-             item["bundle_id"]], 30, environment)
+        with local_socket_scope(environment) as (visual_environment, socket_directory):
+            report["opened_for_visual_local_socket_directory"] = socket_directory
+            socket_directory["retain_reason"] = "Visual application may still be running"
+            report["opened_for_visual_check"] = run(
+                ["xcrun", "simctl", "launch", "--terminate-running-process", args.device,
+                 item["bundle_id"]], 30, visual_environment)
     write_json(args.output / "results.json", report)
     print("Native example results:", report["passed"], flush=True)
     return 0 if report["passed"] else 1

@@ -51,6 +51,8 @@ def require(report_path, artifacts):
             raise ValueError('Expected decoded RGB/RGBA pixels: ' + name)
         coloured = sum(max(pixels[i:i+3]) - min(pixels[i:i+3]) > 40
                        for i in range(0, len(pixels), channels))
+        if match and coloured != int(match[3]):
+            raise ValueError('Captured coloured-pixel count differs from the native report: ' + name)
         if coloured < 100:
             raise ValueError('Capture contains no qualifying coloured geometry: ' + name)
         captures.append(dict(name=name,relative_path=path.relative_to(artifacts).as_posix(),

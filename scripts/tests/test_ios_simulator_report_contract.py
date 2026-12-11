@@ -57,7 +57,6 @@ class IsolatedReportContractTests(unittest.TestCase):
 
                 args = ['ios-simulator.py', '--manifest', str(manifest), '--device', 'CI-fixture', '--output', str(root / 'result')]
                 with patch.object(sys, 'argv', args), patch.object(runner, 'run', side_effect=command), \
-                        patch.object(runner, 'local_socket_environment', side_effect=lambda env: (env.copy(), dict(path='/tmp/CI-fixture', uid=os.getuid(), mode='0o700'))), \
                         contextlib.redirect_stdout(io.StringIO()):
                     self.assertEqual(runner.main(), 1)
                 entry = json.loads((root / 'result/fixture.json').read_text())
@@ -69,6 +68,78 @@ class IsolatedReportContractTests(unittest.TestCase):
                     self.assertEqual(entry['missing_artifacts'], [runner.RESULT_ARTIFACT])
                 else:
                     self.assertEqual(entry['verdict']['counts'], dict(PASS=0, FAIL=1, SKIP=0))
+
+    def test_failed_install_and_timeout_cleanup_respect_application_lifetime(self):
+        for mode, expected in [('install-failed', 'removed'), ('terminated', 'removed'),
+                               ('termination-unconfirmed', 'retained')]:
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as work:
+                root = Path(work)
+                manifest = self.manifest(root, runner.RESULT_ARTIFACT)
+                directories = []
+                create = runner.local_socket_environment
+
+                def environment(values):
+                    child, info = create(values)
+                    directories.append(Path(info['path']))
+                    (directories[-1] / 'owned.socket').write_bytes(b'CI lifetime fixture')
+                    return child, info
+
+                def command(args, timeout, environment=None):
+                    result = dict(command=args, exit_code=0, output='')
+                    if args[2] == 'install' and mode == 'install-failed':
+                        result['exit_code'] = 1
+                    elif args[2] == 'launch':
+                        result.update(exit_code=None, timed_out=True)
+                    elif args[2] == 'terminate' and mode == 'termination-unconfirmed':
+                        result['exit_code'] = 1
+                    elif args[2] == 'get_app_container':
+                        result['exit_code'] = 1
+                    return result
+
+                args = ['ios-simulator.py', '--manifest', str(manifest), '--device', 'CI-fixture',
+                        '--output', str(root / 'result')]
+                try:
+                    with patch.object(sys, 'argv', args), patch.object(runner, 'run', side_effect=command), \
+                            patch.object(runner, 'local_socket_environment', side_effect=environment), \
+                            contextlib.redirect_stdout(io.StringIO()):
+                        self.assertEqual(runner.main(), 1)
+                    info = json.loads((root / 'result/fixture.json').read_text())['local_socket_directory']
+                    self.assertEqual(info['cleanup'], expected)
+                    self.assertEqual(directories[0].exists(), expected == 'retained')
+                    if expected == 'retained':
+                        self.assertIn('unconfirmed', info['retain_reason'])
+                finally:
+                    for directory in directories:
+                        if directory.exists():
+                            (directory / 'owned.socket').unlink()
+                            directory.rmdir()
+
+    def test_collection_exception_cleans_up_after_completed_console_launch(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            manifest = self.manifest(root, runner.RESULT_ARTIFACT)
+            directories = []
+            create = runner.local_socket_environment
+
+            def environment(values):
+                child, info = create(values)
+                directories.append(Path(info['path']))
+                return child, info
+
+            def command(args, timeout, environment=None):
+                if args[2] == 'get_app_container':
+                    raise OSError('CI collection failure after console launch returned')
+                return dict(command=args, exit_code=0, output='')
+
+            args = ['ios-simulator.py', '--manifest', str(manifest), '--device', 'CI-fixture',
+                    '--output', str(root / 'result')]
+            with patch.object(sys, 'argv', args), patch.object(runner, 'run', side_effect=command), \
+                    patch.object(runner, 'local_socket_environment', side_effect=environment), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                with self.assertRaises(OSError):
+                    runner.main()
+            self.assertEqual(len(directories), 1)
+            self.assertFalse(directories[0].exists())
 
     def test_unsupported_report_path_is_rejected_before_simulator_calls(self):
         with tempfile.TemporaryDirectory() as work:

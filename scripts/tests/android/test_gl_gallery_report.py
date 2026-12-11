@@ -46,6 +46,7 @@ class GlGalleryReport(unittest.TestCase):
                 proof=gate.require(self.report,self.root)
                 self.assertEqual([r['name'] for r in proof['captures']],list(self.names))
                 self.assertEqual([r['decoded_coloured'] for r in proof['captures']],[12000]*4)
+                self.assertTrue(all(r['reported_coloured'] == r['decoded_coloured'] for r in proof['captures']))
                 self.assertTrue(all(r['width']==120 and r['height']==100 for r in proof['captures']))
 
     def test_actual_smoke_reporter_plain_pass_names_are_supported(self):
@@ -95,7 +96,8 @@ class GlGalleryReport(unittest.TestCase):
         original=self.report.read_text()
         for text in (original.replace('120x100','121x100',1),
                      original.replace('/app/files/gl-bars.png','/app/files/unrelated.png'),
-                     original.replace('coloured=12000','coloured=12001',1)):
+                     original.replace('coloured=12000','coloured=12001',1),
+                     original.replace('coloured=12000','coloured=11999',1)):
             with self.subTest(text=text):
                 self.report.write_text(text)
                 with self.assertRaises(ValueError):gate.require(self.report,self.root)

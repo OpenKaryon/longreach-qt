@@ -20,7 +20,6 @@ runner = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(runner)
 
 
-@unittest.skipUnless(os.name == 'posix', 'Simulator fixture uses a POSIX host')
 class SimulatorFixtureTests(unittest.TestCase):
     def test_multi_app_and_visual_launch_have_independent_owned_socket_directories(self):
         directories = []
@@ -50,8 +49,10 @@ class SimulatorFixtureTests(unittest.TestCase):
                         directory = Path(environment['SIMCTL_CHILD_LONGREACH_LOCAL_SOCKET_DIR'])
                         directories.append(directory)
                         self.assertTrue(directory.is_absolute() and directory.is_dir())
-                        self.assertEqual(directory.stat().st_uid, os.getuid())
-                        self.assertEqual(directory.stat().st_mode & 0o777, 0o700)
+                        if os.name == "posix":
+                            self.assertEqual(directory.stat().st_uid, os.getuid())
+                            self.assertEqual(directory.stat().st_mode & 0o777, 0o700)
+                        (directory / "fixture.socket").write_bytes(b"owned socket fixture")
                         launches.append(dict(directory=str(directory), artifact=environment['SIMCTL_CHILD_LONGREACH_ARTIFACT_RUN']))
                         output = ('OBSERVE: runtime/qt-version - compiled=5.15.19 runtime=5.15.19\n'
                                   'PASS: positive-fixture\n---- fixture: 1 passed, 0 failed, 0 skipped ----\n')
@@ -67,7 +68,11 @@ class SimulatorFixtureTests(unittest.TestCase):
 
                 args = ['ios-simulator.py', '--manifest', str(manifest), '--device', 'positive-fixture',
                         '--output', str(root / 'results'), '--env', 'TEST_SETTING=chosen', '--open-after', 'first']
+                make_directory = tempfile.mkdtemp
+                def owned_directory(*args, **kwargs):
+                    return make_directory(prefix="lrqt-ipc-", dir=root)
                 with patch.object(sys, 'argv', args), patch.object(runner, 'run', side_effect=command), \
+                        patch.object(runner.tempfile, "mkdtemp", side_effect=owned_directory), \
                         patch.dict(os.environ, {'SCOPED_SENTINEL': 'caller-kept'}), contextlib.redirect_stdout(io.StringIO()):
                     self.assertEqual(runner.main(), 0)
                 result = json.loads((root / 'results/results.json').read_text())
@@ -85,9 +90,15 @@ class SimulatorFixtureTests(unittest.TestCase):
                 self.assertEqual([entry['local_socket_directory']['path'] for entry in result['probes']],
                                  [entry['directory'] for entry in launches[:2]])
                 self.assertEqual(result['opened_for_visual_local_socket_directory']['path'], launches[2]['directory'])
+                self.assertTrue(all(entry['local_socket_directory']['cleanup'] == 'removed' for entry in result['probes']))
+                self.assertTrue(all(not Path(entry['directory']).exists() for entry in launches[:2]))
+                self.assertEqual(result['opened_for_visual_local_socket_directory']['cleanup'], 'retained')
+                self.assertTrue(Path(launches[2]['directory']).is_dir())
         finally:
             for directory in directories:
-                directory.rmdir()  # Only the empty directories this positive flow created.
+                if directory.exists():
+                    (directory / "fixture.socket").unlink()
+                    directory.rmdir()  # Only this positive fixture's retained visual directory.
 
 
 if __name__ == '__main__':

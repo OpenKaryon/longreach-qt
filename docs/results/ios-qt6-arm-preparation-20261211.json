@@ -1,0 +1,218 @@
+{
+  "profile": "Qt6 6.8.5 / original iPhoneOS5.0 SDK / ARMv7",
+  "qualification": "compile-link-unsigned-package-original-provider-availability-only",
+  "source_commit": "adbb3af568cc9ec4421adea6790d41ec6f8aefe2",
+  "source_CI": {
+    "run": 48754732064,
+    "conclusion": "success"
+  },
+  "SDK_fingerprint": "ec51c382ee76425dffe1ea2efde0706723795fb5ee0dfdbef1b6aa44f3ed1a6c",
+  "compiler_image": "sha256:bda5049e2e2a967b405dead835560827f0dea96e1f8fa786f68ee5e27ddfec61",
+  "original_SDK_sha256": "d42b663cddbd6ab0c26e1c4bc1bffb2163ac8d95702fbc83a05e05866cc32ed6",
+  "original_SDK_files": 2490,
+  "original_SDK_symlinks": 54,
+  "original_SDK_modified": false,
+  "Snow_host_providers": false,
+  "selected_modules": {
+    "qtbase": true,
+    "additional": 19
+  },
+  "Qt_static_archives": 243,
+  "Qt_ARMv7_objects": 4875,
+  "runtime_ARMv7_objects": 78,
+  "regular_installed_files": 12617,
+  "common_apps": [
+    {
+      "name": "qt-selftest",
+      "executable_sha256": "1325abcbe2816b2eef1820965a497bd638777524487e7de1acd076b33567ecd9",
+      "strong_imports": 1058,
+      "weak_imports": 0,
+      "missing_imports": 0,
+      "minimum_OS": "5.0",
+      "SDK": "5.0",
+      "architecture": "armv7",
+      "device_family": [
+        1,
+        2
+      ],
+      "unsigned": true,
+      "target_execution": "NOT_RUN"
+    },
+    {
+      "name": "widgets-gallery",
+      "executable_sha256": "5632da86429aa9a862da98090169d20a04e1097dccccdc0292499d29a384c274",
+      "strong_imports": 953,
+      "weak_imports": 0,
+      "missing_imports": 0,
+      "minimum_OS": "5.0",
+      "SDK": "5.0",
+      "architecture": "armv7",
+      "device_family": [
+        1,
+        2
+      ],
+      "unsigned": true,
+      "target_execution": "NOT_RUN"
+    },
+    {
+      "name": "graphics-gallery",
+      "executable_sha256": "090750e05621c96f3430e8c66dd8630e27fd0e171b0ab91957814176edf17863",
+      "strong_imports": 725,
+      "weak_imports": 0,
+      "missing_imports": 0,
+      "minimum_OS": "5.0",
+      "SDK": "5.0",
+      "architecture": "armv7",
+      "device_family": [
+        1,
+        2
+      ],
+      "unsigned": true,
+      "target_execution": "NOT_RUN"
+    },
+    {
+      "name": "painting-lab",
+      "executable_sha256": "16ca607229f736148fb9b1a50c921771da21cba5b8946da6f6f2cb9895c70ec9",
+      "strong_imports": 726,
+      "weak_imports": 0,
+      "missing_imports": 0,
+      "minimum_OS": "5.0",
+      "SDK": "5.0",
+      "architecture": "armv7",
+      "device_family": [
+        1,
+        2
+      ],
+      "unsigned": true,
+      "target_execution": "NOT_RUN"
+    },
+    {
+      "name": "multimedia-lab",
+      "executable_sha256": "f6092904806951755aeb9fd20020bb0f47a1eb9c9c4afb09a643978763ec2640",
+      "strong_imports": 951,
+      "weak_imports": 0,
+      "missing_imports": 0,
+      "minimum_OS": "5.0",
+      "SDK": "5.0",
+      "architecture": "armv7",
+      "device_family": [
+        1,
+        2
+      ],
+      "unsigned": true,
+      "target_execution": "NOT_RUN"
+    },
+    {
+      "name": "gl-heavy-gallery",
+      "executable_sha256": "bf513200e3c35a286a9c7ae1dedaa131c444ec0c1d480c17828e1eca91f4767d",
+      "strong_imports": 840,
+      "weak_imports": 0,
+      "missing_imports": 0,
+      "minimum_OS": "5.0",
+      "SDK": "5.0",
+      "architecture": "armv7",
+      "device_family": [
+        1,
+        2
+      ],
+      "unsigned": true,
+      "target_execution": "NOT_RUN"
+    },
+    {
+      "name": "quick-qml-gallery",
+      "executable_sha256": "253a105219bd3ecea5123a4207bab07e149c20d6ac762f29c16156a475b06183",
+      "strong_imports": 828,
+      "weak_imports": 0,
+      "missing_imports": 0,
+      "minimum_OS": "5.0",
+      "SDK": "5.0",
+      "architecture": "armv7",
+      "device_family": [
+        1,
+        2
+      ],
+      "unsigned": true,
+      "target_execution": "NOT_RUN"
+    },
+    {
+      "name": "network-gui",
+      "executable_sha256": "ca3e1ee6349d6563021f6ce97dae42a17ca7ae63fb9a696c22f02cfa2a3cf3be",
+      "strong_imports": 802,
+      "weak_imports": 0,
+      "missing_imports": 0,
+      "minimum_OS": "5.0",
+      "SDK": "5.0",
+      "architecture": "armv7",
+      "device_family": [
+        1,
+        2
+      ],
+      "unsigned": true,
+      "target_execution": "NOT_RUN"
+    }
+  ],
+  "total_strong_imports": 6883,
+  "missing_strong_imports": 0,
+  "weak_imports": 0,
+  "dynamic_lookup_imports": 0,
+  "source_binding": {
+    "total": 301,
+    "literal_Git_blob_matches": 299,
+    "reversible_inherited_line_ending_maps": 2,
+    "original_producer_IDs_preserved": true,
+    "proof_sha256": "ded1961dc0d2349a648f80ec3548fcf273c2c3635c6c86aea0d21294bfb3bc15"
+  },
+  "proof_sha256": {
+    "packages_and_imports": "fcaf6b08ecf83787139b2b9e5a53685dfbfb3dd183108c0b12e542427dcebdb2",
+    "target_and_runtime_archives": "97a6802e5d785e019a9d1478a29732e376f34937bb6d4fd703b3a85358916035",
+    "producer": "4b72c2d9b23adce1ea3fc38e5254e202a08fa4a0f57bc574060ab899a6c4f8f4"
+  },
+  "fixes": [
+    "Genuine directory-iterator filesystem implementation below iOS8",
+    "Real pthread/emutls destruction below LLVM native-TLV floors",
+    "Stable Mach-O version-command wire layout with original SDK5 reserved word",
+    "Six genuine Darwin UIKit interface types when if_types.h is absent"
+  ],
+  "controls": {
+    "positive_real_compiler_policy_profiles": 16,
+    "unchanged_existing_policy_selections": 11,
+    "non_policy_implementation_unchanged": true,
+    "guard_proof_sha256": "8bcba46da45ba85f6737f2492e3603454516a2904ff140f6f89a4ff66273da20",
+    "early_ARM_CXX23_filesystem_TLS_destructor_half_link": true,
+    "real_qYieldCpu_ARMv7_CXX23_object": true,
+    "yield_proof_sha256": "acc76274d162503002b8ae5452a161e65d0f8a2312fb1d704896cbe13924c920",
+    "retained_Simulator5_runtime_target": "i386-apple-ios4.3-simulator",
+    "retained_Simulator_runtime_unchanged_policy_proof_sha256": "630caa69f38165e16162348b8c02261344f586958519c3fa41e8a6c92a78e171",
+    "development_SDK_and_common8_not_used_as_clean_qualification": true,
+    "local_security_or_rejection_suites": "NOT_RUN; CI only",
+    "retained_Simulator5_SDK_fingerprint": "de3a1dba955c2a6ff782bea88cfead82cf193efbef662054f6e3f769b187de9b"
+  },
+  "retained_failures": [
+    {
+      "producer": "clean-sdk01",
+      "SDK_fingerprint": "ea8409f450985ad3c5e6fef63bd3df890504ff463e2376cc0d8c9cf3a7d6b764",
+      "exit": 1,
+      "reason": "Runtime filesystem selected openat/fdopendir/unlinkat absent from original SDK5",
+      "original_records_preserved": true
+    },
+    {
+      "producer": "clean-sdk02",
+      "SDK_fingerprint": "4bb8ba0e22ea3dca73b23c1d9b77cb9dd758f709b6d2242521849649f0d560d9",
+      "exit": 1,
+      "reason": "Original SDK5 version_min_command has reserved, not sdk",
+      "original_records_preserved": true
+    },
+    {
+      "producer": "development-restored03",
+      "exit": 1,
+      "reason": "Original UIKit device SDK5 lacks net/if_types.h",
+      "clean_SDK_qualification": false,
+      "original_records_preserved": true
+    }
+  ],
+  "native_API_UI_audio_hardware": "NOT_RUN",
+  "signing_install_device_execution": "NOT_RUN",
+  "TLS_destructor_runtime_lifetime": "NOT_QUALIFIED",
+  "other_full_device_ABIs": "NOT_QUALIFIED",
+  "raw_artifacts": "Local archive, outside Git"
+}

@@ -112,8 +112,9 @@ these are software renderer results, not physical GPU qualification. Use
 Activity Manager helper; the application and APK ABI remain x86_64.
 
 The collector requires exactly four named PASS results, no FAIL or SKIP, and
-four complete PNGs with matching dimensions and independently decoded coloured
-geometry. Their hashes are bound to the case receipt alongside the native
+four complete PNGs with independently decoded dimensions and coloured geometry.
+Ordinary SmokeReporter PASS lines contain only check names; optional native
+statistics, when present, must also match the captured dimensions. Their hashes are bound to the case receipt alongside the native
 report, exact APK, guest CPU and natural process exit. Renderer captures do
 not establish that native window embedding, layout or interaction is correct;
 those need separate screen inspection and UI checks. Raw PNGs remain local.

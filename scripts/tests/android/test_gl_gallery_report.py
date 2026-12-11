@@ -48,6 +48,18 @@ class GlGalleryReport(unittest.TestCase):
                 self.assertEqual([r['decoded_coloured'] for r in proof['captures']],[12000]*4)
                 self.assertTrue(all(r['width']==120 and r['height']==100 for r in proof['captures']))
 
+    def test_actual_smoke_reporter_plain_pass_names_are_supported(self):
+        # Success detail is not printed by tests/common/smokecheck.h.
+        text='OBSERVE: runtime/qt-version - compiled=5.15.19 runtime=5.15.19\n'
+        text+=''.join(f'RUN: {name}\nPASS: {name}\n' for name in self.names)
+        text+='---- gl-gallery: 4 passed, 0 failed, 0 skipped ----\n'
+        self.report.write_text(text)
+        proof=gate.require(self.report,self.root)
+        self.assertEqual([r['name'] for r in proof['captures']],list(self.names))
+        self.assertTrue(all(r['decoded_coloured']==12000 for r in proof['captures']))
+        self.assertTrue(all(r['reported_coloured'] is None and not r['native_statistics_present'] for r in proof['captures']))
+        self.assertEqual(baselines.require(5,21,'x86_64','gl-heavy-gui',text),(4,0,0))
+
     def test_opt_in_policy_keeps_existing_cases_and_requires_exact_four(self):
         targets=((5,'arm64-v8a'),(5,'x86_64'),(6,'armeabi-v7a'),(6,'arm64-v8a'),(6,'x86'),(6,'x86_64'))
         text=self.report.read_text()

@@ -21,7 +21,7 @@ def require(report_path, artifacts):
     report_bytes = report_path.read_bytes()
     text = report_bytes.decode('utf-8-sig')
     summaries = re.findall(r'^---- [^\r\n:]+: (\d+) passed, (\d+) failed, (\d+) skipped ----\s*$', text, re.M)
-    results = re.findall(r'^(PASS|FAIL|SKIP): ([^\r\n]+?) - ([^\r\n]*)\r?$', text, re.M)
+    results = re.findall(r'^(PASS|FAIL|SKIP): ([^\r\n]+?)(?: - ([^\r\n]*))?\r?$', text, re.M)
     all_results = re.findall(r'^(?:PASS|FAIL|SKIP): [^\r\n]*\r?$', text, re.M)
     if summaries != [('4', '0', '0')] or len(results) != 4 or len(all_results) != 4:
         raise ValueError('GL gallery requires exactly four PASS, zero FAIL and zero SKIP')
@@ -29,17 +29,22 @@ def require(report_path, artifacts):
         raise ValueError('GL gallery requires Bars, Scatter, Bars return and Qt3D in order')
     captures = []
     for _, name, detail in results:
-        match = re.fullmatch(r'(\d+)x(\d+) coloured=(\d+); (.+)', detail)
-        if (not match or int(match[3]) < 100 or int(match[3]) > int(match[1]) * int(match[2])
-                or match[4].replace('\\', '/').rsplit('/', 1)[-1] != name + '.png'):
-            raise ValueError('Missing rendered geometry statistics: ' + name)
+        # SmokeReporter intentionally emits only the name on PASS. Older or
+        # external reports may also include statistics; validate them if present.
+        match = re.fullmatch(r'(\d+)x(\d+) coloured=(\d+); (.+)', detail) if detail else None
+        if detail and (not match or int(match[3]) < 100
+                       or int(match[3]) > int(match[1]) * int(match[2])
+                       or match[4].replace('\\', '/').rsplit('/', 1)[-1] != name + '.png'):
+            raise ValueError('Invalid native geometry statistics: ' + name)
         paths = list(artifacts.rglob(name + '.png'))
         if len(paths) != 1 or paths[0].is_symlink() or not paths[0].is_file():
             raise ValueError('Expected exactly one captured PNG: ' + name)
         path = paths[0]
         raw = path.read_bytes()
         width, height, pixels = _png.decode_gallery_png(raw)
-        if (width, height) != (int(match[1]), int(match[2])) or width < 100 or height < 100:
+        if width < 100 or height < 100:
+            raise ValueError('Captured image is too small: ' + name)
+        if match and (width, height) != (int(match[1]), int(match[2])):
             raise ValueError('Captured dimensions differ from the native report: ' + name)
         channels = len(pixels) // (width * height)
         if channels not in (3, 4):
@@ -50,8 +55,9 @@ def require(report_path, artifacts):
             raise ValueError('Capture contains no qualifying coloured geometry: ' + name)
         captures.append(dict(name=name,relative_path=path.relative_to(artifacts).as_posix(),
                              sha256=hashlib.sha256(raw).hexdigest(),width=width,height=height,
-                             reported_coloured=int(match[3]),decoded_coloured=coloured))
-    return dict(schema_version=1,scope='Four common renderer captures; no native embedding or physical GPU qualification',
+                             reported_coloured=int(match[3]) if match else None,decoded_coloured=coloured,
+                             native_statistics_present=match is not None))
+    return dict(schema_version=1,scope='Four common renderer captures; no process-exit, native embedding or physical GPU qualification',
                 stdout_sha256=hashlib.sha256(report_bytes).hexdigest(),captures=captures)
 
 

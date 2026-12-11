@@ -8,6 +8,11 @@ import hashlib, json, os, plistlib, re, subprocess, sys, uuid
 repo=Path('/repo')
 inputs=json.loads(Path('/build/sdk-inputs.json').read_text())
 version=inputs.get('sdk_version','4.3')
+platform=inputs.get('target_platform','simulator')
+architecture=inputs.get('architecture','i386')
+assert platform in ['simulator','device']
+assert architecture in (['i386'] if platform=='simulator' else ['armv6','armv7'])
+spec_name='macx-ios'+('device' if platform=='device' else 'simulator')+'-longreach-llvm'
 assert version in ['3.2','4.3']
 assert os.environ.get('IOS_SDK_VERSION',version)==version
 family=2 if version=='3.2' else 1
@@ -47,7 +52,7 @@ for name in names:
     build.mkdir()
     bundle=output/(name+'.app')
     bundle.mkdir()
-    arguments=[prefix/'bin/qmake','-spec',prefix/'mkspecs/macx-iossimulator-longreach-llvm',project,'-after',
+    arguments=[prefix/'bin/qmake','-spec',prefix/'mkspecs'/spec_name,project,'-after',
         'QMAKE_CXXFLAGS+=-std=gnu++23','DEFINES+=main=longreachAppMain',
         'QMAKE_LINK='+str(link),'CONFIG-=app_bundle incremental',
         'QT+=declarative opengl',
@@ -60,12 +65,16 @@ for name in names:
     binary.chmod(0o755)
     info=dict(CFBundleIdentifier='org.openkaryon.longreach-qt.qt4.'+bundle_run+'.'+name,
         CFBundleExecutable=name,CFBundleName=name,CFBundlePackageType='APPL',CFBundleVersion='1',
-        CFBundleSupportedPlatforms=['iPhoneSimulator'],MinimumOSVersion=version,LSRequiresIPhoneOS=True,
+        CFBundleSupportedPlatforms=['iPhoneOS' if platform=='device' else 'iPhoneSimulator'],MinimumOSVersion=version,LSRequiresIPhoneOS=True,
         UIDeviceFamily=[family],UISupportedInterfaceOrientations=['UIInterfaceOrientationPortrait'])
     (bundle/'Info.plist').write_bytes(plistlib.dumps(info))
     run(['/opt/llvm-21/bin/llvm-readobj','--file-headers','--macho-version-min','--needed-libs',binary],build,output/(name+'-macho.txt'))
     metadata=(output/(name+'-macho.txt')).read_text()
-    assert 'Format: Mach-O 32-bit i386' in metadata and 'Arch: i386' in metadata
+    if architecture=='i386':
+        assert 'Format: Mach-O 32-bit i386' in metadata and 'Arch: i386' in metadata
+    else:
+        subtype='ARM_V6' if architecture=='armv6' else 'ARM_V7'
+        assert 'Format: Mach-O arm' in metadata and 'CPU_SUBTYPE_'+subtype+' ' in metadata
     assert 'MH_NOUNDEFS' in metadata and 'FileType: Executable' in metadata
     macho_version=re.search(r'Cmd: LC_VERSION_MIN_IPHONEOS\s+Size: \d+\s+Version: (\S+)\s+SDK: (\S+)',metadata)
     assert macho_version and macho_version.groups()==(version,version), name
@@ -76,7 +85,8 @@ for name in names:
         arguments=['-platform','UIKit','--qt-checks-only' if name=='qt-selftest' else '--selftest'],native_execution='NOT_RUN'))
     print('Built same shared application:',name,flush=True)
 (output/'build.json').write_text(json.dumps(dict(apps=records,bundle_run=bundle_run,source_base=os.environ['LONGREACH_SOURCE_HEAD'],
-    scope='Fresh installed-SDK common app build; native behavior is qualified separately',compiler_sha256=digest(Path('/opt/llvm-21/bin/clang')),
+    target_platform=platform,architecture=architecture,
+    scope='Fresh installed-SDK common app build; unsigned device preparation or separate Simulator qualification',compiler_sha256=digest(Path('/opt/llvm-21/bin/clang')),
     common_tests_tree=tree_digest(repo/'tests'),
     artifact_helper_sha256=digest(repo/'tests/common/artifacts.h'),
     installed_headers_tree=tree_digest(prefix/'include'),

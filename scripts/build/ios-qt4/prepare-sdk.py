@@ -7,8 +7,28 @@ import hashlib, json, os, plistlib, shutil
 
 version = os.environ.get('IOS_SDK_VERSION', '4.3')
 assert version in ['3.2', '4.0', '4.3']
-sdk = Path('/build/sdk') / ('iPhoneSimulator' + version + '.sdk')
+platform = os.environ.get('IOS_TARGET_PLATFORM', 'simulator')
+assert platform in ['simulator', 'device']
+sdk = Path('/build/sdk') / (('iPhoneOS' if platform == 'device' else 'iPhoneSimulator') + version + '.sdk')
 original = Path('/build/sdk-original') / sdk.name
+if platform == 'device':
+    settings = plistlib.loads((original / 'SDKSettings.plist').read_bytes())
+    assert settings['Version'] == version and settings['CanonicalName'] == 'iphoneos' + version
+    files, links = {}, {}
+    for path in original.rglob('*'):
+        relative = path.relative_to(original).as_posix()
+        copy = sdk / relative
+        if path.is_symlink():
+            assert copy.is_symlink() and os.readlink(path) == os.readlink(copy)
+            links[relative] = os.readlink(path)
+        elif path.is_file():
+            assert hashlib.sha256(path.read_bytes()).digest() == hashlib.sha256(copy.read_bytes()).digest()
+            files[relative] = hashlib.sha256(path.read_bytes()).hexdigest()
+    Path('/build/sdk-provider-resolution.json').write_text(json.dumps({
+        'description': 'Original device SDK only; no Snow host providers or alias rewriting',
+        'target_platform': platform, 'SDK_version': version,
+        'original_sdk_modified': False, 'files': files, 'symlinks': links}, indent=2) + '\n')
+    raise SystemExit(0)
 host = Path('/build/host')
 sha = lambda p: hashlib.sha256(p.read_bytes()).hexdigest()
 report = json.loads(Path('/inputs/snow-host-inputs.json').read_text())

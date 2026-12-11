@@ -18,7 +18,11 @@ finish() {
         done
         # Installed runtime headers/libraries and license copies suffice for
         # clients. The immutable LLVM source is unnecessary in a client stage.
-        if tar -C /build --exclude='./llvm-source' -czf /state/build-state.tar.gz.partial .; then
+        exclusions=()
+        # Preserve the entire compiled LLVM source for new ARM ABI producers.
+        # Existing Simulator client archives retain their previous layout.
+        if [ "${IOS_TARGET_PLATFORM:-simulator}" = simulator ]; then exclusions+=(--exclude='./llvm-source'); fi
+        if tar -C /build "${exclusions[@]}" -czf /state/build-state.tar.gz.partial .; then
             mv /state/build-state.tar.gz.partial /state/build-state.tar.gz
         else
             echo 'Failed to preserve RAM workspace' >&2

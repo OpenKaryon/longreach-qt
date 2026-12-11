@@ -211,7 +211,7 @@ void addMultimedia4Checks(SmokeReporter &r)
         return format.isValid() && format.frameSize() == QSize(320, 240)
             && format.pixelFormat() == QVideoFrame::Format_RGB32
             && format.scanLineDirection() == QVideoSurfaceFormat::TopToBottom
-            && qFuzzyCompare(format.frameRate(), 25.0)
+            && qFuzzyCompare(format.frameRate(), qreal(25.0))
             && format.handleType() == QAbstractVideoBuffer::NoHandle;
     });
 

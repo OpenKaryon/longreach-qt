@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 OpenKaryon
 set -euo pipefail
-export IOS_SDK_VERSION=${IOS_SDK_VERSION:-4.3}
+source /repo/scripts/build/ios-qt4/target.sh
 unset MACOSX_DEPLOYMENT_TARGET CC CXX CFLAGS CXXFLAGS LDFLAGS
 archive=/downloads/qt-everywhere-opensource-src-4.8.7.tar.gz
 echo "e2882295097e47fe089f8ac741a95fef47e0a73a3f3cdf21b56990638f626ea0  $archive" | sha256sum -c -
@@ -46,9 +46,9 @@ text,count=re.subn(r'^QMAKE_IPHONEOS_DEPLOYMENT_TARGET = .+$',
 assert count==1
 p.write_text(text)
 PY
-mkdir -p mkspecs/macx-iossimulator-longreach-llvm
-sed "s/@IOS_SDK_VERSION@/$IOS_SDK_VERSION/g" /repo/scripts/build/ios-qt4/qmake.conf > mkspecs/macx-iossimulator-longreach-llvm/qmake.conf
-printf '#include "../common/ios/qplatformdefs.h"\n' > mkspecs/macx-iossimulator-longreach-llvm/qplatformdefs.h
+mkdir -p mkspecs/$IOS_QT4_SPEC
+sed -e "s/@IOS_SDK_VERSION@/$IOS_SDK_VERSION/g" -e "s/@IOS_SDK_NAME@/$IOS_SDK_NAME/g" /repo/scripts/build/ios-qt4/qmake.conf > mkspecs/$IOS_QT4_SPEC/qmake.conf
+printf '#include "../common/ios/qplatformdefs.h"\n' > mkspecs/$IOS_QT4_SPEC/qplatformdefs.h
 if [ "${1:-}" = prepare ]; then
     echo 'Original Qt4 source prepared with shared patches and the explicit QPA Qt3Support profile change'
     exit 0
@@ -56,7 +56,7 @@ fi
 if [ ! -f .ios4-configured ]; then
     OPENSSL_LIBS='-L/build/tls/lib -lssl -lcrypto -llongreach-atomic' \
     ./configure -v -prefix /build/qt4-complete -opensource -confirm-license -release -static \
-        -platform linux-ios-host-clang -xplatform macx-iossimulator-longreach-llvm -arch i386 -host-arch x86_64 \
+        -platform linux-ios-host-clang -xplatform $IOS_QT4_SPEC -arch "$IOS_TARGET_ARCH" -host-arch x86_64 \
         -qpa UIKit -no-framework -no-dwarf2 -no-pch -no-separate-debug-info \
         -nomake tools -nomake demos -nomake examples -nomake docs -nomake translations -nomake tests \
         -little-endian -host-little-endian \

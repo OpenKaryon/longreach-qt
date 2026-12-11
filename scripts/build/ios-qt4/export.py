@@ -5,8 +5,12 @@
 from pathlib import Path
 import hashlib, importlib.util, json, os, plistlib, shutil, sys, uuid
 source=Path('/apps/build');out=Path(sys.argv[1] if len(sys.argv)>1 else '/apps/export');repo=Path('/repo')
-out.mkdir()
 inputs=json.loads(Path('/build/sdk-inputs.json').read_text())
+if inputs.get('target_platform')=='device':
+    import runpy
+    runpy.run_path(str(Path(__file__).with_name('export-device.py')),run_name='__main__')
+    raise SystemExit(0)
+out.mkdir()
 version=inputs.get('sdk_version','4.3')
 sdk=Path('/build/sdk')/('iPhoneSimulator'+version+'.sdk')
 settings=plistlib.loads((sdk/'SDKSettings.plist').read_bytes())

@@ -6,6 +6,7 @@ from pathlib import Path
 import argparse
 import hashlib
 import json
+import re
 import subprocess
 
 
@@ -51,6 +52,20 @@ def collect(root=Path('/build'), inputs_path=Path('/inputs/build-inputs.json'),
             assert symbol in undefined, 'Missing AudioQueue dependency: '+symbol
         assert 'QAudioInputPrivate::' not in undefined, 'iOS factory selected desktop input'
         features['AudioOutput']='iOS AudioQueue output-only; native streaming qualification is separate'
+    if inputs.get('target_platform') == 'device':
+        architecture=inputs['architecture']
+        assert architecture in ['armv6','armv7']
+        archives=sorted({path for path in paths if path.is_file() and path.suffix=='.a'})
+        metadata=subprocess.check_output([str(compiler.with_name('llvm-readobj')), '--file-headers',
+                                          *map(str,archives)],text=True)
+        assert set(re.findall(r'^Format: (.+)$',metadata,re.M))=={'Mach-O arm'}
+        assert set(re.findall(r'^Arch: (.+)$',metadata,re.M))=={'arm'}
+        subtypes=set(re.findall(r'CpuSubType: (\w+)',metadata))
+        expected='CPU_SUBTYPE_ARM_V6' if architecture=='armv6' else 'CPU_SUBTYPE_ARM_V7'
+        assert expected in subtypes and subtypes <= {expected,'CPU_SUBTYPE_ARM_ALL'}
+        features['TargetABI']={'platform':'device','architecture':architecture,
+                               'archives':len(archives),'objects':len(re.findall(r'^Format:',metadata,re.M)),
+                               'qualification':'Compile/link preparation only; target execution NOT_RUN'}
     return {'inputs':inputs,'compiler_sha256':sha(compiler),
             'features':features,
             'files':{x.relative_to(root).as_posix():sha(x) for x in sorted(paths) if x.is_file()}}

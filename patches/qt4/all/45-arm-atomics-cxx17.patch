@@ -1,0 +1,98 @@
+# SPDX-License-Identifier: LGPL-2.1-only OR GPL-3.0-only
+# Copyright (C) 2026 OpenKaryon
+# C++17 removed the register storage-class hint. These automatic locals are
+# already constrained to registers by the unchanged inline-assembly operands.
+# Remove only the obsolete hints; retain every atomic instruction/constraint.
+
+--- a/src/corelib/arch/qatomic_armv6.h
++++ b/src/corelib/arch/qatomic_armv6.h
+@@ -112,8 +112,8 @@
+ 
+ inline bool QBasicAtomicInt::ref()
+ {
+-    register int newValue;
+-    register int result;
++    int newValue;
++    int result;
+     asm volatile("0:\n"
+                  "ldrex %[newValue], [%[_q_value]]\n"
+                  "add %[newValue], %[newValue], #1\n"
+@@ -130,8 +130,8 @@
+ 
+ inline bool QBasicAtomicInt::deref()
+ {
+-    register int newValue;
+-    register int result;
++    int newValue;
++    int result;
+     asm volatile("0:\n"
+                  "ldrex %[newValue], [%[_q_value]]\n"
+                  "sub %[newValue], %[newValue], #1\n"
+@@ -167,8 +167,8 @@
+ 
+ inline int QBasicAtomicInt::fetchAndStoreRelaxed(int newValue)
+ {
+-    register int originalValue;
+-    register int result;
++    int originalValue;
++    int result;
+     asm volatile("0:\n"
+                  "ldrex %[originalValue], [%[_q_value]]\n"
+                  "strex %[result], %[newValue], [%[_q_value]]\n"
+@@ -185,9 +185,9 @@
+ 
+ inline int QBasicAtomicInt::fetchAndAddRelaxed(int valueToAdd)
+ {
+-    register int originalValue;
+-    register int newValue;
+-    register int result;
++    int originalValue;
++    int newValue;
++    int result;
+     asm volatile("0:\n"
+                  "ldrex %[originalValue], [%[_q_value]]\n"
+                  "add %[newValue], %[originalValue], %[valueToAdd]\n"
+@@ -207,7 +207,7 @@
+ template <typename T>
+ Q_INLINE_TEMPLATE bool QBasicAtomicPointer<T>::testAndSetRelaxed(T *expectedValue, T *newValue)
+ {
+-    register T *result;
++    T *result;
+     asm volatile("0:\n"
+                  "ldrex %[result], [%[_q_value]]\n"
+                  "eors %[result], %[result], %[expectedValue]\n"
+@@ -227,8 +227,8 @@
+ template <typename T>
+ Q_INLINE_TEMPLATE T *QBasicAtomicPointer<T>::fetchAndStoreRelaxed(T *newValue)
+ {
+-    register T *originalValue;
+-    register int result;
++    T *originalValue;
++    int result;
+     asm volatile("0:\n"
+                  "ldrex %[originalValue], [%[_q_value]]\n"
+                  "strex %[result], %[newValue], [%[_q_value]]\n"
+@@ -246,9 +246,9 @@
+ template <typename T>
+ Q_INLINE_TEMPLATE T *QBasicAtomicPointer<T>::fetchAndAddRelaxed(qptrdiff valueToAdd)
+ {
+-    register T *originalValue;
+-    register T *newValue;
+-    register int result;
++    T *originalValue;
++    T *newValue;
++    int result;
+     asm volatile("0:\n"
+                  "ldrex %[originalValue], [%[_q_value]]\n"
+                  "add %[newValue], %[originalValue], %[valueToAdd]\n"
+@@ -288,8 +288,8 @@
+ 
+ inline bool QBasicAtomicInt::ref()
+ {
+-    register int newValue;
+-    register int result;
++    int newValue;
++    int result;
+     retry:
+     __asm {
+         ldrex   newValue, [&_q_value]

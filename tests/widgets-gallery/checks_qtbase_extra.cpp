@@ -255,7 +255,7 @@ void checkGestures(SmokeReporter &r)
         pan.setAcceleration(2.0);
         // Reached through the real base every gesture type derives from.
         QGesture *asGesture = &pan;
-        return qFuzzyCompare(pan.acceleration(), 2.0) && asGesture->state() == Qt::NoGesture
+        return qFuzzyCompare(pan.acceleration(), qreal(2.0)) && asGesture->state() == Qt::NoGesture
             && pinch.totalScaleFactor() == pinch.totalScaleFactor()
             && swipe.swipeAngle() == swipe.swipeAngle() && tap.position() == tap.position()
             && tapHold.position() == tapHold.position();
@@ -558,7 +558,7 @@ void checkGraphicsExtras(SmokeReporter &r)
         anim->setTimeLine(timeline);
         anim->setPosAt(0.0, QPointF(0, 0));
         anim->setPosAt(1.0, QPointF(50, 50));
-        bool ok = qFuzzyCompare(rotation->angle(), 45.0) && qFuzzyCompare(scale->xScale(), 2.0)
+        bool ok = qFuzzyCompare(rotation->angle(), qreal(45.0)) && qFuzzyCompare(scale->xScale(), qreal(2.0))
             && anim->item() == rect;
         delete anim; delete timeline;
         return ok;

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 OpenKaryon
-"""Build pinned Qt4 i386 Simulator SDKs and the same eight common apps offline."""
+"""Build pinned Qt4 Simulator or unsigned legacy ARM SDKs and the same eight common apps offline."""
 from pathlib import Path
 import argparse, hashlib, importlib.util, json, re, shutil, subprocess, uuid
 
@@ -47,6 +47,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--stage', choices=['toolchain', 'sdk', 'examples', 'all'], default='all')
     parser.add_argument('--downloads', type=Path, default=ROOT / 'downloads')
+    parser.add_argument('--target-platform', choices=['simulator', 'device'], default='simulator')
+    parser.add_argument('--architecture', choices=['i386', 'armv6', 'armv7'],
+                        help='Default i386 for Simulator, armv7 for unsigned device preparation')
     parser.add_argument('--sdk-version', choices=['3.2', '4.3'], default='4.3',
                         help='Original SDK and matching deployment target; 3.2 remains research')
     parser.add_argument('--sdk-archive', type=Path)
@@ -67,6 +70,9 @@ def main():
                         help='Apple installer data directory, independent of requested SDK/runtime')
     parser.add_argument('--license-profile', choices=['gpl-enabled'], default='gpl-enabled')
     args = parser.parse_args()
+    architecture = args.architecture or ('armv7' if args.target_platform == 'device' else 'i386')
+    if (args.target_platform == 'simulator') != (architecture == 'i386'):
+        parser.error('Simulator requires i386; unsigned device preparation requires ARMv6/v7')
     memory = args.memory_gb or (28 if args.storage == 'ram' else 10)
     if not 1 <= args.jobs <= 32 or not 8 <= memory <= 128:
         parser.error('Jobs must be 1..32 and memory 8..128 GiB')
@@ -99,17 +105,23 @@ def main():
                 destination / ('build-' + uuid.uuid4().hex + '.log'))
             print('Toolchain ready:', output('docker', 'image', 'inspect', '--format', '{{.Id}}', args.image))
             return 0
-        if not all([args.sdk_archive, args.sdk_sha256, args.host_archive, args.host_manifest]):
-            parser.error('SDK/examples require --sdk-archive --sdk-sha256 --host-archive --host-manifest')
+        if not all([args.sdk_archive, args.sdk_sha256]):
+            parser.error('SDK/examples require --sdk-archive and --sdk-sha256')
+        if args.target_platform == 'simulator' and not all([args.host_archive, args.host_manifest]):
+            parser.error('Simulator requires recorded --host-archive and --host-manifest')
+        if args.target_platform == 'device' and any([args.host_archive, args.host_manifest]):
+            parser.error('Device target uses original ARM SDK providers; omit Snow host inputs')
         if not re.fullmatch('[a-fA-F0-9]{64}', args.sdk_sha256):
             parser.error('Invalid SDK SHA256')
-        sdk, host, host_manifest = [p.resolve() for p in [args.sdk_archive, args.host_archive, args.host_manifest]]
-        host_sha = json.loads(host_manifest.read_text())['archive_sha256']
-        if sha(sdk) != args.sdk_sha256.lower() or sha(host) != host_sha:
+        sdk = args.sdk_archive.resolve()
+        host = args.host_archive.resolve() if args.host_archive else None
+        host_manifest = args.host_manifest.resolve() if args.host_manifest else None
+        host_sha = json.loads(host_manifest.read_text())['archive_sha256'] if host_manifest else None
+        if sha(sdk) != args.sdk_sha256.lower() or (host and sha(host) != host_sha):
             parser.error('Original SDK or host archive hash mismatch')
         destination_base = args.output.resolve() if args.output else ROOT / 'artifacts/ios-qt4'
         for path in [ROOT, downloads, sdk, host, host_manifest, destination_base]:
-            if ',' in str(path):
+            if path is not None and ',' in str(path):
                 parser.error('Docker bind paths must not contain commas')
         expected = [x for x in (ROOT / 'tests/expected-apps.txt').read_text().splitlines()
                     if x and not x.startswith('#') and x != 'smoke-runner']
@@ -131,9 +143,11 @@ def main():
             'patches/llvm/ios-legacy/04-ios32-aligned-allocation.patch']]
         image = output('docker', 'image', 'inspect', '--format', '{{.Id}}', args.image)
         baseline = ledger(recipes)
-        inputs = {'target': 'i386-apple-ios' + args.sdk_version + '-simulator', 'sdk_version': args.sdk_version,
+        target = architecture + '-apple-ios' + args.sdk_version + ('-simulator' if args.target_platform == 'simulator' else '')
+        inputs = {'target': target, 'sdk_version': args.sdk_version,
+                  'target_platform': args.target_platform, 'architecture': architecture,
                   'image_id': image, 'source_archives': SOURCES, 'sdk_sha256': sha(sdk),
-                  'host_archive_sha256': host_sha, 'host_manifest_sha256': sha(host_manifest),
+                  'host_archive_sha256': host_sha, 'host_manifest_sha256': sha(host_manifest) if host_manifest else None,
                   'cache_salt': args.cache_salt, 'files': baseline}
         key = hashlib.sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()
         inputs['fingerprint'] = key
@@ -146,8 +160,9 @@ def main():
             inputs_path.write_text(json.dumps(inputs, indent=2) + '\n')
         volume = 'longreach-ios4-sdk-' + key[:24]
         mounts = [(ROOT, '/repo'), (downloads, '/downloads'), (sdk, '/inputs/iphonesim-sdk.tar.xz'),
-                  (host, '/inputs/snow-host-inputs.tar.bz2'), (host_manifest, '/inputs/snow-host-inputs.json'),
                   (inputs_path, '/inputs/build-inputs.json')]
+        if host:
+            mounts += [(host, '/inputs/snow-host-inputs.tar.bz2'), (host_manifest, '/inputs/snow-host-inputs.json')]
         client_paths = files_below(ROOT / 'tests', ROOT / 'scripts/run/ios-legacy')
         client_baseline = ledger(client_paths)
         for stage in ['sdk', 'examples'] if args.stage == 'all' else [args.stage]:
@@ -157,7 +172,8 @@ def main():
                        '--cpus', str(args.jobs), '--memory', str(memory) + 'g']
             for source, target in mounts:
                 command += ['--mount', f'type=bind,source={source},target={target},readonly']
-            environment = {'IOS_SDK_SHA256': args.sdk_sha256.lower(), 'IOS_HOST_SHA256': host_sha,
+            environment = {'IOS_SDK_SHA256': args.sdk_sha256.lower(), 'IOS_HOST_SHA256': host_sha or '',
+                           'IOS_TARGET_PLATFORM': args.target_platform, 'IOS_TARGET_ARCH': architecture,
                            'IOS_SDK_VERSION': args.sdk_version, 'PARALLEL_JOBS': str(args.jobs),
                            'LONGREACH_SOURCE_HEAD': output('git', '-C', str(ROOT), 'rev-parse', 'HEAD'),
                            'IOS_NATIVE_SDK_PATH': args.native_sdk_path or '/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator' + args.sdk_version + '.sdk',

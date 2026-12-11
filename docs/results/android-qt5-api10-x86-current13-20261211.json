@@ -1,0 +1,245 @@
+{
+  "schema_version": 1,
+  "profile": {
+    "qt": "5.15.19",
+    "LLVM": "21.1.8",
+    "Android": "2.3.7",
+    "API": 10,
+    "ABI": "x86"
+  },
+  "current_source": "87ec6cd3adeda60e9a04ca768b0b671a3fe5fc9f",
+  "native_start_head": "4c35122fcd5262d4dee24736287a52bf9ed52af2",
+  "client_raw_base": "c51854c8e1b402fa5cba9238708e162d7c8d59c1",
+  "source_files": 284,
+  "source_binding_record_sha256": "51046cd8a14c01485a6d4eb8fdcec5a4bcfdc6d2f32ec4da3baf28a5909dae5c",
+  "SDK_image": "sha256:70e8f8b40b2cc76a76a2eb922defdbdf75dd0493af6e1b37f2a63844a3ad8c55",
+  "SDK_original_source": "a39cc396d5aa0eeb2d48802cf46742cb7a373a5e",
+  "SDK_rebuilt": false,
+  "common8_API": [
+    428,
+    0,
+    88
+  ],
+  "selected_cases": 13,
+  "full14_qualification": false,
+  "excluded": {
+    "case": "qt-selftest-extended",
+    "reason": "Standard full runner enables NativeSensorFixture with controlled compass/sensor observations; keep separate directed coverage untouched"
+  },
+  "positive_verifier_sha256": "b015bb4250a65d8ded0f0f063cddd74102e07ec97f02d92eb3b73512966e941a",
+  "batch_receipt_sha256": "0622fa820e2784b7292c0852a9f7c2fec3ef96e7b8e15d012eecb68d39ea813e",
+  "emulator_sha256": "0c37bfe93b3f9d9cfb5ffa829624f9b36dae301eee05926ba4a45837bc0b1986",
+  "cases": [
+    {
+      "name": "atomic-cow",
+      "counts": [
+        3,
+        0,
+        0
+      ],
+      "receipt_sha256": "a1d35b0bbd853e5d554d683858482afd5adbde986bda4a13ff28881fee042dca",
+      "stdout_sha256": "65266796eb8b0ff816fe1716518a57f2cb4b07bf401df35ebf38b105cb3d9b8e",
+      "apk_sha256": "60c6f11813d033b1122dc2e3ef69a11782f391bd368c7bb4f89cb7b33114bce4",
+      "PID": 1313,
+      "main_return": 0,
+      "natural_app_exit": true,
+      "host_tree_exit": true,
+      "emulator_cleanup_forced": true
+    },
+    {
+      "name": "strict-cxx23",
+      "counts": [
+        25,
+        0,
+        0
+      ],
+      "receipt_sha256": "c149cf5a604e8846e6fbb540fb3d80b0cd8fa785dfa00f8ba89244651177983f",
+      "stdout_sha256": "331eb2e43ab799ed5586b47fb31919172a585e92473ca3ed3fe076158517e59d",
+      "apk_sha256": "60c6f11813d033b1122dc2e3ef69a11782f391bd368c7bb4f89cb7b33114bce4",
+      "PID": 1319,
+      "main_return": 0,
+      "natural_app_exit": true,
+      "host_tree_exit": true,
+      "emulator_cleanup_forced": true
+    },
+    {
+      "name": "qt-selftest",
+      "counts": [
+        215,
+        0,
+        61
+      ],
+      "receipt_sha256": "bdf554fef5f9c124f6ba8c4131233003039aecdfbfb9e24260684ea5eb264323",
+      "stdout_sha256": "5b49c03791b4ff8b0223b2fcae55bbb3182b8e5e2c6df824d70334a41ea33c4a",
+      "apk_sha256": "60c6f11813d033b1122dc2e3ef69a11782f391bd368c7bb4f89cb7b33114bce4",
+      "PID": 1312,
+      "main_return": 0,
+      "natural_app_exit": true,
+      "host_tree_exit": true,
+      "emulator_cleanup_forced": true
+    },
+    {
+      "name": "widgets-gallery",
+      "counts": [
+        91,
+        0,
+        5
+      ],
+      "receipt_sha256": "e6560fc8f59b37613f8a686da871044cd06505ca96523f7ef48ba827cb839602",
+      "stdout_sha256": "03ff217ba9d18f58e4019e1461250ea108e0edddfab6f779d764b6564f6e0066",
+      "apk_sha256": "5f4e3ebbe42ce30feebc919ad01384c64d257243e7c2f04e8d34242cf79f06be",
+      "PID": 1312,
+      "main_return": 0,
+      "natural_app_exit": true,
+      "host_tree_exit": true,
+      "emulator_cleanup_forced": true
+    },
+    {
+      "name": "graphics-gallery",
+      "counts": [
+        32,
+        0,
+        0
+      ],
+      "receipt_sha256": "1dcc79e7d62941ae854e83cf88ce7506e7af5d2f200cd5d0ddfa258d6028f0af",
+      "stdout_sha256": "bc98e1555f742e3bddf66529478ca72c593831b6cd3565ab329607e123dc00ca",
+      "apk_sha256": "1fa6c8a36f6d33f327668f691f1594a07d8b94ae01e0a606d50b3f85cb77c83c",
+      "PID": 1309,
+      "main_return": 0,
+      "natural_app_exit": true,
+      "host_tree_exit": true,
+      "emulator_cleanup_forced": true
+    },
+    {
+      "name": "painting-lab",
+      "counts": [
+        17,
+        0,
+        0
+      ],
+      "receipt_sha256": "0d1c79d5be3aae8143fbcb31c5f13b08aa4d68a9fa1f795b2b641139065ad76a",
+      "stdout_sha256": "a39f8d6563c7c43789f1cac3e8e01b3e7372752cf93f6caac75e8bd1b7966225",
+      "apk_sha256": "813634cb097d30059a145924e0980c2451a5f7ebbccc551e044fcbe09f6414e2",
+      "PID": 1314,
+      "main_return": 0,
+      "natural_app_exit": true,
+      "host_tree_exit": true,
+      "emulator_cleanup_forced": true
+    },
+    {
+      "name": "multimedia-lab",
+      "counts": [
+        4,
+        0,
+        0
+      ],
+      "receipt_sha256": "638973c2773a71ac2b359495b0c1ce85dcfaf555c40b04fc64741c58e284bbbc",
+      "stdout_sha256": "1274408e8b39aba43d3581b237f1fc5817e95b3cb893de46710b28bdac098b1f",
+      "apk_sha256": "29e643f26fc65ac76f2834fae0e9b9957d7dc612a7be27a946757139cc73a464",
+      "PID": 1322,
+      "main_return": 0,
+      "natural_app_exit": true,
+      "host_tree_exit": true,
+      "emulator_cleanup_forced": true
+    },
+    {
+      "name": "gl-heavy-gallery",
+      "counts": [
+        38,
+        0,
+        8
+      ],
+      "receipt_sha256": "24c74a1c996a09f130ba4029a346daf14f144731341e9929912857238785c5c2",
+      "stdout_sha256": "add7a39c44a8cd95ceb54e7ec4c07d8e1a8e26d2c707158cce5a5fba0dcacfc9",
+      "apk_sha256": "8e5861cdb51b00dee3c8dbae10ad5dbe6bdf17e0553bfc12473e93b85c61e9a1",
+      "PID": 1312,
+      "main_return": 0,
+      "natural_app_exit": true,
+      "host_tree_exit": true,
+      "emulator_cleanup_forced": true
+    },
+    {
+      "name": "quick-qml-gallery",
+      "counts": [
+        24,
+        0,
+        14
+      ],
+      "receipt_sha256": "89f6ff96e05dbe0e4f1d33b37cc737572c4760d2c96cd10077187b799078585c",
+      "stdout_sha256": "4b83edd48e2df86473b7f8918b2e45fb939d233f94bd15e63d04d25845576c09",
+      "apk_sha256": "81ca9a6a71d7450f71e34634e7759e936cf515910e8ae7d523e36163f96bfcc1",
+      "PID": 1316,
+      "main_return": 0,
+      "natural_app_exit": true,
+      "host_tree_exit": true,
+      "emulator_cleanup_forced": true
+    },
+    {
+      "name": "network-gui",
+      "counts": [
+        7,
+        0,
+        0
+      ],
+      "receipt_sha256": "ec8859cb6f22ed949a3165ad4bdd63bb0a7053d8b12063f50a70789aac508f60",
+      "stdout_sha256": "c49f9dd188d1e0cbb93aa32ca883311afa4db13c077f855aaf63499030c40611",
+      "apk_sha256": "924175fb4cfc3204e86d09b32f3e6e727ca02ade03d0d4f5b30f27b58cb2035a",
+      "PID": 1319,
+      "main_return": 0,
+      "natural_app_exit": true,
+      "host_tree_exit": true,
+      "emulator_cleanup_forced": true
+    },
+    {
+      "name": "strict-cxx23-extended",
+      "counts": [
+        25,
+        0,
+        0
+      ],
+      "receipt_sha256": "730a4ab1b9eb68b6e4cf9899d9dac1bf6eb5b9358c8e7b5c7405fc6b7a8b9aa8",
+      "stdout_sha256": "331eb2e43ab799ed5586b47fb31919172a585e92473ca3ed3fe076158517e59d",
+      "apk_sha256": "281100fdd35c665a0950f6c129a0f254610a3b3eb753ad38c76ad5f1735a031f",
+      "PID": 1318,
+      "main_return": 0,
+      "natural_app_exit": true,
+      "host_tree_exit": true,
+      "emulator_cleanup_forced": true
+    },
+    {
+      "name": "widgets-gallery-render",
+      "counts": [
+        17,
+        0,
+        0
+      ],
+      "receipt_sha256": "7cfaf02f45eb94abb91be9995ff4d350eae99b8729b8bfb1ec43c9afae924974",
+      "stdout_sha256": "6a126e16d2bc70441cc4a9dc6f7f56eb6e5de217a3d8c030755cfe3604efd057",
+      "apk_sha256": "5f4e3ebbe42ce30feebc919ad01384c64d257243e7c2f04e8d34242cf79f06be",
+      "PID": 1320,
+      "main_return": 0,
+      "natural_app_exit": true,
+      "host_tree_exit": true,
+      "emulator_cleanup_forced": true
+    },
+    {
+      "name": "quick-qml-gallery-render",
+      "counts": [
+        47,
+        0,
+        3
+      ],
+      "receipt_sha256": "2d35fc03ba7aa2e85eaf9707c3029cfbaf9573a9828a924ffa0cc83e345ac780",
+      "stdout_sha256": "44ed86b3b462651adfea62e660559efcc7ae423ab4941dbb7c54e645f73ef27f",
+      "apk_sha256": "81ca9a6a71d7450f71e34634e7759e936cf515910e8ae7d523e36163f96bfcc1",
+      "PID": 1323,
+      "main_return": 0,
+      "natural_app_exit": true,
+      "host_tree_exit": true,
+      "emulator_cleanup_forced": true
+    }
+  ],
+  "decoded_application_PNGs": 23,
+  "security_tests": "CI-only",
+  "limits": "Selected32-bit software profile only. No controlled sensor extension, real GLES Qt3D/DataViz, audible output, physical devices or other ABI/profile qualification."
+}

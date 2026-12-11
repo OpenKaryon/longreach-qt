@@ -38,6 +38,11 @@ flat `.app` bundles. The table records tested emulator/Simulator checkpoints.
 | 5.15.19 | [API10 `armeabi-v7a`, `x86`](docs/targets/qt5-android-gingerbread.md); [API21 `arm64-v8a`, `x86_64`](docs/targets/qt5-android-lollipop.md) | 4.0; research | [4.0 and 4.3, `i386`](docs/ios-legacy-examples.md); [17.2, `x86_64`](docs/ios-examples.md) |
 | 6.8.5 | [5/API21 `armeabi-v7a`, `arm64-v8a`, `x86`, `x86_64`](docs/targets/qt6-android-lollipop.md) | 5.0 | [5.0, `i386`](docs/ios-qt6-legacy-gui.md); [17.2, `x86_64`](docs/ios-examples.md) |
 
+The latest [Qt5/API10/x86 selected software checkpoint](docs/results/android-qt5-api10-x86-current13-20261211.md)
+runs all eight common API apps, two strict C++23 modes, atomic COW and two
+render modes. It explicitly excludes the separate controlled sensor case;
+the retained SDK and full14 qualification remain separate.
+
 The iOS backport target for Qt5/Qt6 follows the preceding generation:
 [Qt4.8.7's experimental mkspec sets 4.0](https://github.com/qt/qt/blob/v4.8.7/mkspecs/common/ios/versions.conf),
 and [Qt5.2's mkspec sets 5.0](https://github.com/qt/qtbase/blob/v5.2.0/mkspecs/macx-ios-clang/qmake.conf).

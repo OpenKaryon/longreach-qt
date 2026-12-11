@@ -58,6 +58,23 @@ def plan(repo, major, abi):
 
     api21 = lock('qt6-android-api21-inputs.json')
     vm21 = re.compile(r'^(?:tools_r.*-windows\.zip|emulator-windows.*\.zip|(?:armeabi-v7a|arm64-v8a|x86|x86_64)-21_r\d+\.zip)$')
+    if major == 4:
+        qt4 = lock('qt4-android-api21-inputs.json')
+        platform_name = qt4['platform_lock_by_abi'].get(abi)
+        if not platform_name:
+            raise ValueError('Qt4 API10/API21 does not support ABI: ' + abi)
+        directory = 'downloads/android-gingerbread' if abi == 'x86' else 'downloads/android-lollipop'
+        test_inputs = {'android-2.3.3_r02-linux.zip', 'kernel-qemu-armv7',
+                       'tools_r24.4.1-windows.zip', 'x86-10_r05.zip'}
+        for item in lock(platform_name)['sources']:
+            if item.get('abis') and abi not in item['abis']:
+                continue
+            if item['file'] not in test_inputs and not vm21.fullmatch(item['file']):
+                add(directory, item)
+        for item in qt4['shared_sources']:
+            add('downloads', item)
+        return dict(sorted(files.items()))
+
     if major == 6 or abi in ('arm64-v8a', 'x86_64'):
         for item in api21['sources']:
             if not vm21.fullmatch(item['file']):
@@ -134,7 +151,7 @@ def main():
     parser.add_argument('mode', choices=('create', 'verify'))
     parser.add_argument('--repo', type=Path, required=True)
     parser.add_argument('--directory', type=Path, required=True)
-    parser.add_argument('--qt-major', choices=(5, 6), type=int, required=True)
+    parser.add_argument('--qt-major', choices=(4, 5, 6), type=int, required=True)
     parser.add_argument('--abi', choices=ABIS, required=True)
     args = parser.parse_args()
     receipt = (create if args.mode == 'create' else verify)(

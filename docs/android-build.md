@@ -252,8 +252,10 @@ attestation-bearing image IDs are stable across separate build invocations.
 ## Archived inputs and Windows junctions
 
 Windows can read archives through junctions and file symlinks, while BuildKit
-may omit those entries from its build context. Qt5/Qt6 `sdk` mode accepts
+may omit those entries from its build context. Qt4 API10/API21 and Qt5/Qt6
+SDK modes accept
 `-BuildContextDirectory` to materialize a new context as ordinary files.
+Qt4 API4 retains its separate original-input workflow.
 Choose a disk with room for the selected source archives, set `SDK_WORK_ROOT`
 to a directory there, and use a fresh child path:
 

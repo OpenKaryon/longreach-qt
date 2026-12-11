@@ -3,10 +3,14 @@
 param([ValidateSet('x86','x86_64','arm64-v8a')][string]$Abi='x86_64',
       [ValidateSet('sdk','examples','package','test')][string]$Mode='examples',
       [string]$SdkImage, [string]$OutputDirectory, [string]$AndroidSdk=$env:ANDROID_HOME,
+      [string]$BuildContextDirectory,
       [string]$RunName='sdk-suite', [string[]]$Profiles,
       [ValidateRange(1,256)][int]$ParallelJobs=2,
       [switch]$NoCache, [string]$DockerBuildFlagsJson='[]')
 $ErrorActionPreference='Stop'
+if ($BuildContextDirectory -and $Mode -ne 'sdk') {
+    throw '-BuildContextDirectory requires -Mode sdk.'
+}
 $Abi=$Abi.ToLowerInvariant()
 $repo=(Resolve-Path "$PSScriptRoot/../../..").Path
 . "$repo/scripts/run/android/android-emulator-state.ps1"
@@ -37,8 +41,20 @@ switch ($Mode) {
         $buildFlags=@(Get-AndroidDockerBuildFlags -NoCache:$NoCache -DockerBuildFlagsJson $DockerBuildFlagsJson)
         $jobsFile=New-AndroidBuildJobsFile $ParallelJobs
         & "$repo/scripts/fetch/qt4-android.ps1" -Abi $Abi -Scope sdk -AndroidSdk $AndroidSdk
+        $buildContext=$repo
+        if ($BuildContextDirectory) {
+            $contextInfo=& python "$repo/scripts/build/android-api21/resolved-build-context.py" create --repo $repo --directory $BuildContextDirectory --qt-major 4 --abi $Abi
+            if ($LASTEXITCODE) { throw 'Cannot materialize the pinned Qt4 SDK build context.' }
+            $buildContext=($contextInfo | ConvertFrom-Json).context
+            & python "$repo/scripts/build/android-api21/resolved-build-context.py" verify --repo $repo --directory $buildContext --qt-major 4 --abi $Abi | Out-Null
+            if ($LASTEXITCODE) { throw 'Qt4 SDK build context changed before the build.' }
+        }
         Invoke-DonutCommand docker (@('build') + $buildFlags + @('--platform','linux/amd64','--progress','plain','--target','sdk',
-            '--build-arg',"ANDROID_ABI=$Abi",'--secret',"id=longreach-jobs,src=$jobsFile",'--file',"$repo/docker/qt4/android/Dockerfile",'--tag',$SdkImage,$repo))
+            '--build-arg',"ANDROID_ABI=$Abi",'--secret',"id=longreach-jobs,src=$jobsFile",'--file',"$buildContext/docker/qt4/android/Dockerfile",'--tag',$SdkImage,$buildContext))
+        if ($BuildContextDirectory) {
+            & python "$repo/scripts/build/android-api21/resolved-build-context.py" verify --repo $repo --directory $buildContext --qt-major 4 --abi $Abi | Out-Null
+            if ($LASTEXITCODE) { throw 'Qt4 SDK build context changed during the build.' }
+        }
         Invoke-DonutCommand docker @('image','inspect','--format','{{.Id}}',$SdkImage) | Set-Content "$root/sdk-image-id.txt"
     }
     'examples' {

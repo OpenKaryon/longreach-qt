@@ -6,6 +6,7 @@ import importlib.util
 import json
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -39,6 +40,13 @@ class AndroidSdkContext(unittest.TestCase):
                                      (6, 'qt6-android-api21-inputs.json', api21)]:
             data = dict(sources=inputs, shared_sources=shared + [self.input('downloads', f'qt{major}.tar.xz')])
             (locks / name).write_text(json.dumps(data))
+
+        qt4 = dict(
+            shared_sources=[shared[0], self.input('downloads', 'qt4.tar.xz')],
+            platform_lock_by_abi={'x86': 'qt5-android-api10-inputs.json',
+                                  'x86_64': 'qt6-android-api21-inputs.json',
+                                  'arm64-v8a': 'qt6-android-api21-inputs.json'})
+        (locks / 'qt4-android-api21-inputs.json').write_text(json.dumps(qt4))
 
     def put(self, relative, data):
         path = self.repo / relative
@@ -97,6 +105,45 @@ class AndroidSdkContext(unittest.TestCase):
                         self.assertIn('downloads/android-gingerbread/android-35.jar', files)
                         for item, selected in [('arm', abi == 'armeabi-v7a'), ('x86', abi == 'x86')]:
                             self.assertEqual('downloads/android-gingerbread/aosp-ndk-r7-api9-' + item + '.tar.gz' in files, selected)
+
+    def test_qt4_profiles_use_only_their_own_qt_archives(self):
+        for abi in ('x86', 'x86_64', 'arm64-v8a'):
+            with self.subTest(abi=abi):
+                target = self.root / ('context-qt4-' + abi)
+                receipt = context.create(self.repo, target, 4, abi)
+                self.assertEqual(context.verify(self.repo, target, 4, abi), receipt)
+                archives = {n for n, v in receipt['files'].items() if v['kind'] == 'archive'}
+                platform = 'gingerbread' if abi == 'x86' else 'lollipop'
+                expected = {'downloads/llvm.tar.xz', 'downloads/qt4.tar.xz',
+                            'downloads/android-' + platform + '/android-35.jar'}
+                if abi == 'x86':
+                    expected.update({'downloads/android-gingerbread/aosp-cpufeatures-android-4.0.3-r1.tar.gz',
+                                     'downloads/android-gingerbread/aosp-ndk-r7-api9-x86.tar.gz'})
+                else:
+                    expected.update({'downloads/android-lollipop/android-ndk-r27-linux.zip',
+                                     'downloads/android-lollipop/build-tools_r36_linux.zip'})
+                self.assertEqual(archives, expected)
+
+    def test_qt4_cli_materializes_archived_api10_inputs(self):
+        directory = self.repo / 'downloads/android-gingerbread'
+        outside = self.root / 'archived-api10'
+        directory.rename(outside)
+        directory.symlink_to(outside, target_is_directory=True)
+        archive = self.repo / 'downloads/qt4.tar.xz'
+        archived_qt = self.root / 'archived-qt4.tar.xz'
+        archive.rename(archived_qt)
+        archive.symlink_to(archived_qt)
+        target = self.root / 'qt4-cli-context'
+        helper = ROOT / 'scripts/build/android-api21/resolved-build-context.py'
+        for mode in ('create', 'verify'):
+            result = subprocess.run([sys.executable, str(helper), mode, '--repo', str(self.repo),
+                                     '--directory', str(target), '--qt-major', '4', '--abi', 'x86'],
+                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(json.loads(result.stdout)['archives'], 5)
+        self.assertFalse((target / 'downloads/android-gingerbread').is_symlink())
+        self.assertFalse((target / 'downloads/qt4.tar.xz').is_symlink())
+        self.assertEqual((target / 'downloads/qt4.tar.xz').read_bytes(), archived_qt.read_bytes())
 
     def test_reject_reused_destination(self):
         target = self.root / 'context'

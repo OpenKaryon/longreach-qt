@@ -5,6 +5,7 @@ param(
     [ValidateSet('armeabi','x86','x86_64','arm64-v8a')][string]$Abi='armeabi',
     [ValidateSet('sdk','examples','package','test')][string]$Mode='examples',
     [string]$SdkImage,
+    [string]$BuildContextDirectory,
     [string]$RunName='sdk-suite',
     [string[]]$Profiles,
     [string] $InputDirectory,
@@ -19,6 +20,9 @@ $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 . "$repo/scripts/run/android/android-emulator-state.ps1"
 . "$PSScriptRoot/qt4-android/host.ps1"
+if ($BuildContextDirectory -and ($Abi -eq 'armeabi' -or $Mode -ne 'sdk')) {
+    throw '-BuildContextDirectory requires an API10/API21 ABI and -Mode sdk.'
+}
 
 if ($Abi -ne 'armeabi') {
     if ($InputDirectory) { throw '-InputDirectory is only for the original API4 inputs' }

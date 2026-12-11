@@ -115,6 +115,12 @@ audible-output limits stay explicit. Other Android profiles retain their own
 producer bindings and recorded coverage limits; new iOS builds do not
 refresh Android runtime evidence.
 
+The [Qt5/API21/x86_64 GLES checkpoint](docs/results/android-qt5-api21-x86_64-gles-20261211.md)
+adds a clean SDK, eight rebuilt clients and four actual DataVisualization/Qt3D
+captures with natural application exit after a cached-name lifetime fix.
+It is one selected SwiftShader case with an explicit AM32 helper; the complete
+API suite, native embedding and other profiles retain their separate limits.
+
 ## Quick start
 
 You need Docker, GNU make and Python 3.11 or newer

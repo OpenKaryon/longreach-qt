@@ -22,6 +22,14 @@ Earlier [ARM64](../results/qt5-android-lollipop-arm64-v8a-llvm21-20261119.md) an
 [x86_64](../results/qt5-android-lollipop-x86_64-llvm21-20261120.md) reports retain
 their original generations and limits.
 
+The [2026-12-11 x86_64 GLES checkpoint](../results/android-qt5-api21-x86_64-gles-20261211.md)
+uses a new SDK and eight rebuilt clients. Bars, Scatter, Bars return and Qt3D
+produce four verified renderer captures, and the application exits naturally.
+The original four-frame run crashed during Qt3D cached-name destruction and
+remains a recorded FAIL. This selected SwiftShader/AM32 case is separate from
+the thirteen-case snapshot above. See [optional GLES rendering](../android-build.md#optional-gles-gallery-rendering)
+for the common application's existing gallery mode and its coverage boundaries.
+
 ## Build and run
 
 Use Docker Desktop with Linux containers, PowerShell 7, Python 3.11+, JDK 17/21,

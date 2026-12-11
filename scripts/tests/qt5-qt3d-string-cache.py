@@ -16,10 +16,15 @@ import subprocess
 import urllib.request
 
 ROOT = Path(__file__).resolve().parents[2]
-COMMIT = 'c3892c3ee3c0a2b8a050d0a1532f34806636eade'
-PINS = {
+QT5_COMMIT = 'c3892c3ee3c0a2b8a050d0a1532f34806636eade'
+QT5_PINS = {
     'stringtoint.cpp': 'fdf19d3783c2d041381c9e17909de10f1f2db5f7fa5d3ffe92516be8efded42c',
     'stringtoint_p.h': 'dc9406bd64b153b8a263dba247c67394177bc16133f19f0e4f26f7e98f97e0e8',
+}
+QT6_COMMIT = '3c616e51375fd4d03ca6942e93c2574d74c09480'
+QT6_PINS = {
+    'stringtoint.cpp': '59cacdf3557b1ea82cf46d3d2430845fbf739ea1ff3dbb69adf0c4cb962b5399',
+    'stringtoint_p.h': 'ac874f8c971a31b13acc88fe0ffad70e6655eec33e19454ba80305c80b478b78',
 }
 PROVIDER = r'''
 #include <QString>
@@ -78,21 +83,27 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('output', type=Path)
     parser.add_argument('--source-dir', type=Path, help='offline pristine files, still hash checked')
-    parser.add_argument('--patch', type=Path, default=ROOT / 'patches/qt5/all/30-qt3d-own-interned-strings.patch')
+    parser.add_argument('--qt-major', choices=(5, 6), type=int, default=5)
+    parser.add_argument('--patch', type=Path, help='override selected major version patch')
     parser.add_argument('--cxx', default='g++')
     parser.add_argument('--positive-only', action='store_true')
     args = parser.parse_args()
+    commit, pins = (QT5_COMMIT, QT5_PINS) if args.qt_major == 5 else (QT6_COMMIT, QT6_PINS)
+    if args.patch is None:
+        args.patch = ROOT / f'patches/qt{args.qt_major}/all/30-qt3d-own-interned-strings.patch'
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=False)
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     sources = {}
-    for name, digest in PINS.items():
-        url = f'https://raw.githubusercontent.com/qt/qt3d/{COMMIT}/src/render/backend/{name}'
+    for name, digest in pins.items():
+        url = f'https://raw.githubusercontent.com/qt/qt3d/{commit}/src/render/backend/{name}'
         data = (args.source_dir / name).read_bytes() if args.source_dir else urllib.request.urlopen(url, timeout=30).read()
         if hashlib.sha256(data).hexdigest() != digest:
             raise ValueError('Pinned Qt3D source differs: ' + name)
         sources[name] = data
-    flags = shlex.split(subprocess.check_output(['pkg-config', '--cflags', '--libs', 'Qt5Core'], text=True))
+    core_package = f'Qt{args.qt_major}Core'
+    host_core_version = subprocess.check_output(['pkg-config', '--modversion', core_package], text=True).strip()
+    flags = shlex.split(subprocess.check_output(['pkg-config', '--cflags', '--libs', core_package], text=True))
     common = [args.cxx, '-std=c++17', '-O2', '-fPIC', '-fno-gnu-unique']
     fixture = output / 'fixture.cpp'
     provider = output / 'provider.cpp'
@@ -125,14 +136,15 @@ def main():
             result = command([binary, mode, module], base / (mode + '.log'))
             row = dict(variant=variant, mode=mode, exit=result.returncode)
             rows.append(row)
-            (output / 'result.json').write_text(json.dumps(dict(source_commit=COMMIT, pins=PINS,
+            (output / 'result.json').write_text(json.dumps(dict(qt_major=args.qt_major, host_core_package=core_package,
+                host_core_version=host_core_version, source_commit=commit, pins=pins,
                 patch_sha256=hashlib.sha256(args.patch.read_bytes()).hexdigest(), results=rows,
-                scope='Host Qt3D name ownership only; no native Android/plugin-owner qualification'), indent=2) + '\n')
+                scope='Host Qt3D name ownership only; no native platform/plugin-owner qualification'), indent=2) + '\n')
             if variant == 'patched' and result.returncode != 0:
                 raise ValueError('Patched cache failed: ' + mode)
             if variant == 'pristine' and result.returncode not in (41, 44, -11):
                 raise ValueError('Pristine control failed to expose the lifetime problem: ' + mode)
-    print('Qt3D real cache ownership PASS; borrowed buffers, unmapped module literals and normal cache destruction')
+    print(f'Qt{args.qt_major} real Qt3D cache ownership PASS; borrowed buffers, unmapped module literals and normal cache destruction')
 
 
 if __name__ == '__main__':

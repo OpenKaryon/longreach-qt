@@ -49,7 +49,9 @@ jobs:
           python3 scripts/tests/selftest-report.py "$RUNNER_TEMP/qt5-reporter" --qt Qt5Core
           python3 scripts/tests/selftest-report.py "$RUNNER_TEMP/qt6-reporter" --qt Qt6Core
       - name: Check Qt3D cached parameter name ownership (CI only)
-        run: python3 scripts/tests/qt5-qt3d-string-cache.py "$RUNNER_TEMP/qt5-qt3d-string-cache"
+        run: |
+          python3 scripts/tests/qt5-qt3d-string-cache.py "$RUNNER_TEMP/qt5-qt3d-string-cache"
+          python3 scripts/tests/qt5-qt3d-string-cache.py "$RUNNER_TEMP/qt6-qt3d-string-cache" --qt-major 6
       - name: Check Qt4 TLS certificate and hostname rejection (CI only)
         run: python3 scripts/tests/qt4-tls-security-host.py "$RUNNER_TEMP/qt4-tls-security-host"
       - name: Check Android TTS callback generations

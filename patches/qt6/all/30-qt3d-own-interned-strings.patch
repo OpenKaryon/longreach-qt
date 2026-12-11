@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
+# Copyright (C) 2026 OpenKaryon
+#
+# The process-wide cache can outlive a caller's QStringLiteral module or
+# QString::fromRawData storage. Keep owned UTF-16 data in both cache indexes.
+# Preserve IDs, content lookup and locking; do not retain modules or leak caches.
+
+diff --git a/qt3d/src/render/backend/stringtoint.cpp b/qt3d/src/render/backend/stringtoint.cpp
+--- a/qt3d/src/render/backend/stringtoint.cpp
++++ b/qt3d/src/render/backend/stringtoint.cpp
+@@ -51,8 +51,11 @@ int StringToInt::lookupId(const QString &str)
+         if (idx < 0) {
+             idx = int(cache.reverseMap.size());
+             Q_ASSERT(size_t(cache.map.size()) == cache.reverseMap.size());
+-            cache.map.insert(str, idx);
+-            cache.reverseMap.push_back(str);
++            // A cached name must survive borrowed buffers and module literals.
++            // Both indexes share this owned copy, not the caller's storage.
++            const QString ownedString(str.constData(), str.size());
++            cache.map.insert(ownedString, idx);
++            cache.reverseMap.push_back(ownedString);
+         }
+     }
+     return idx;

@@ -1,0 +1,190 @@
+{
+  "profile": "Qt5 5.15.19 / original iPhoneOS4.0 SDK / ARMv7",
+  "qualification": "compile-link-unsigned-package-original-provider-availability-only",
+  "source_commit": "3e1a33640b16be3d34f4f3cf4e78145cfc5983af",
+  "source_CI": {
+    "run": 48732350284,
+    "conclusion": "success"
+  },
+  "SDK_fingerprint": "bf53a6a121d566f88d57e48b34e70fd11382b8c54e4741cf9e5cf1b2dce81aed",
+  "compiler_image": "sha256:621b8c364d7cdf82b18a63c65996d6ae325c1f9074eebba68a9e83939b1a5329",
+  "original_SDK_sha256": "0517a5f95c72046455db18c89a44ee5c3de6b197147e5f4c47aefdf17c846df3",
+  "original_SDK_files": 2485,
+  "original_SDK_symlinks": 66,
+  "original_SDK_modified": false,
+  "Snow_host_providers": false,
+  "selected_modules": {
+    "qtbase": true,
+    "additional": 23
+  },
+  "Qt_static_archives": 188,
+  "Qt_ARMv7_objects": 5609,
+  "runtime_ARMv7_objects": 78,
+  "regular_installed_files": 8263,
+  "common_apps": [
+    {
+      "name": "qt-selftest",
+      "executable_sha256": "79600cf62c63dc44e35fb95a1603693e646f37c869cb98619a230ed2352c73ea",
+      "strong_imports": 988,
+      "weak_imports": 0,
+      "missing_imports": 0,
+      "minimum_OS": "4.0",
+      "SDK": "4.0",
+      "architecture": "armv7",
+      "device_family": [
+        1,
+        2
+      ],
+      "unsigned": true,
+      "target_execution": "NOT_RUN"
+    },
+    {
+      "name": "widgets-gallery",
+      "executable_sha256": "f4bb7cfe8170eb1730630e80517f80a502fb67db0ee82a98e58875b227da7a00",
+      "strong_imports": 855,
+      "weak_imports": 0,
+      "missing_imports": 0,
+      "minimum_OS": "4.0",
+      "SDK": "4.0",
+      "architecture": "armv7",
+      "device_family": [
+        1,
+        2
+      ],
+      "unsigned": true,
+      "target_execution": "NOT_RUN"
+    },
+    {
+      "name": "graphics-gallery",
+      "executable_sha256": "0548ec476e5d48079df77923287509b31148894bbb1793ebfed75cc16712d321",
+      "strong_imports": 746,
+      "weak_imports": 0,
+      "missing_imports": 0,
+      "minimum_OS": "4.0",
+      "SDK": "4.0",
+      "architecture": "armv7",
+      "device_family": [
+        1,
+        2
+      ],
+      "unsigned": true,
+      "target_execution": "NOT_RUN"
+    },
+    {
+      "name": "painting-lab",
+      "executable_sha256": "b17192ce82293a178a7953772bd77946ebaf029dda3d5364184fb270c3bf503c",
+      "strong_imports": 746,
+      "weak_imports": 0,
+      "missing_imports": 0,
+      "minimum_OS": "4.0",
+      "SDK": "4.0",
+      "architecture": "armv7",
+      "device_family": [
+        1,
+        2
+      ],
+      "unsigned": true,
+      "target_execution": "NOT_RUN"
+    },
+    {
+      "name": "multimedia-lab",
+      "executable_sha256": "fb24bf7c5ba1e646a6b7022e8e2b3ca66ef3d49966b555c20008ebcd752dfe0e",
+      "strong_imports": 877,
+      "weak_imports": 0,
+      "missing_imports": 0,
+      "minimum_OS": "4.0",
+      "SDK": "4.0",
+      "architecture": "armv7",
+      "device_family": [
+        1,
+        2
+      ],
+      "unsigned": true,
+      "target_execution": "NOT_RUN"
+    },
+    {
+      "name": "gl-heavy-gallery",
+      "executable_sha256": "1727e58dc2960bfdf293caffae31ac98b323dcb5836ce696f4146b0c06a97cee",
+      "strong_imports": 827,
+      "weak_imports": 0,
+      "missing_imports": 0,
+      "minimum_OS": "4.0",
+      "SDK": "4.0",
+      "architecture": "armv7",
+      "device_family": [
+        1,
+        2
+      ],
+      "unsigned": true,
+      "target_execution": "NOT_RUN"
+    },
+    {
+      "name": "quick-qml-gallery",
+      "executable_sha256": "a2111d0427f681688f9156c157352895d4d7e69b0c6f3d97de0392355368a3b0",
+      "strong_imports": 824,
+      "weak_imports": 0,
+      "missing_imports": 0,
+      "minimum_OS": "4.0",
+      "SDK": "4.0",
+      "architecture": "armv7",
+      "device_family": [
+        1,
+        2
+      ],
+      "unsigned": true,
+      "target_execution": "NOT_RUN"
+    },
+    {
+      "name": "network-gui",
+      "executable_sha256": "de5375a591fcd786f56712919f82cbe6596c43d7701fb33bcf4aa859b7614428",
+      "strong_imports": 802,
+      "weak_imports": 0,
+      "missing_imports": 0,
+      "minimum_OS": "4.0",
+      "SDK": "4.0",
+      "architecture": "armv7",
+      "device_family": [
+        1,
+        2
+      ],
+      "unsigned": true,
+      "target_execution": "NOT_RUN"
+    }
+  ],
+  "total_strong_imports": 6665,
+  "missing_strong_imports": 0,
+  "weak_imports": 0,
+  "dynamic_lookup_imports": 0,
+  "source_binding": {
+    "total": 310,
+    "literal_Git_blob_matches": 307,
+    "reversible_inherited_line_ending_maps": 3,
+    "original_producer_IDs_preserved": true,
+    "proof_sha256": "3fa6c8396c1e69c84bfa63093f92e9dba99415ab32c178a4c91427a80ce3c3c0"
+  },
+  "proof_sha256": {
+    "packages_and_imports": "3be5b7219abd506c25c1b4e6f81cac9c780bf55d5b8d6ce7f69954a215b25cb4",
+    "target_and_runtime_archives": "2ce7dcea17ea46f54b0fc5ff4385f968661fa4fa5546973b5ce1084e9cb41654",
+    "producer": "86c2ef6b0eab9d90e782987ea5038782cd693b47c712005ddb45e188df7f5517"
+  },
+  "fixes": [
+    "Original Mach thread_info fallback for SDK4 ARM pthread header",
+    "Original LLVM21 IEEE half conversion builtins",
+    "Qt6 Simulator-only SDK5 symlink variable no longer overwrites target profile"
+  ],
+  "controls": {
+    "original_ARMv6_and_ARMv7_half_helpers_compile_link": true,
+    "real_ARM_QML_link": true,
+    "default_Simulator_generated_files_byte_identical_profiles": 3,
+    "positive_SDK5_provider_resolution_fixture": true,
+    "local_security_or_rejection_suites": "NOT_RUN; CI only"
+  },
+  "retained_failures": [
+    "SDK01: original ARM pthread.h has no pthread_threadid_np declaration",
+    "SDK02: real QML link missing __extendhfsf2 and __truncsfhf2"
+  ],
+  "native_API_UI_audio_hardware": "NOT_RUN",
+  "signing_install_device_execution": "NOT_RUN",
+  "other_full_Qt5_ARM_and_all_Qt6_device_profiles": "NOT_QUALIFIED",
+  "raw_artifacts": "Local archive, outside Git"
+}

@@ -79,9 +79,10 @@ The [legacy collector context preflight](docs/results/ios-legacy-runtime-context
 checks the active SpringBoard before each launch. Positive checks on 3.2 and
 4.3 reuse retained Qt4 clients/SDKs; wrong-context rejection fixtures run in CI.
 
-Qt4 now has a selected clean ARMv7/iOS3.2 SDK and eight unsigned common
-application bundles with compile/link/provider-audit evidence. Other complete
-device ABI profiles remain open; this does not add physical-device qualification.
+Selected unsigned ARM package preparation now covers Qt4/iOS3.2 and
+[Qt5/iOS4.0](docs/results/ios-qt5-arm-preparation-20261211.md), both ARMv7:
+clean selected SDKs, the same eight common apps and original-provider audits.
+Other complete device ABI profiles and physical-device qualification remain open.
 
 Modern Simulator playback, Qt4 audio input, interactive CJK/IME/touch/rotation,
 background/resume and complete lifecycle coverage remain open. Captured GUI

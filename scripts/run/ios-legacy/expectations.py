@@ -89,6 +89,15 @@ def profile(generation, sdk_version):
                 'app': 'multimedia-lab', 'check': name, 'from': 'SKIP', 'to': 'PASS',
                 'basis': 'Built-in AudioQueue output requires original public device/construct checks; fresh production SDK/all8/runtime qualification remains required',
             })
+    if generation in {'qt5', 'qt6'}:
+        for name in ['image/tiff', 'image/webp']:
+            if checks['qt-selftest'][name] != 'SKIP':
+                raise ValueError('Historical image-format baseline changed: ' + name)
+            checks['qt-selftest'][name] = 'PASS'
+            changes.append({
+                'app': 'qt-selftest', 'check': name, 'from': 'SKIP', 'to': 'PASS',
+                'basis': 'Recipe-selected bundled static handler; unchanged shared encode/decode/size check requires fresh SDK/all8/native qualification',
+            })
     provenance = {
         'baseline_file_sha256': hashlib.sha256(DATA.read_bytes()).hexdigest(),
         'historical_snapshot_sha256': data['snapshot_sha256'],

@@ -74,11 +74,11 @@ if provider_ledger.exists():
 else:
     provider_ledger.write_text(json.dumps(providers, indent=2) + '\n')
 
-modules = ['qtsvg', 'qtdeclarative']
+modules = ['qtsvg', 'qtimageformats', 'qtdeclarative']
 if generation == 'qt5':
     modules += ['qtquickcontrols2', 'qtgraphicaleffects']
 else:
-    modules = ['qtsvg', 'qtshadertools', 'qtdeclarative', 'qt5compat', 'qtscxml', 'qtpositioning']
+    modules = ['qtsvg', 'qtimageformats', 'qtshadertools', 'qtdeclarative', 'qt5compat', 'qtscxml', 'qtpositioning']
 modules += ['qtmultimedia', 'qtspeech', 'qtlocation', 'qtwebsockets', 'qtwebchannel',
             'qtconnectivity', 'qtsensors', 'qtremoteobjects', 'qtnetworkauth', 'qt3d',
             'qtcharts', 'qtdatavis3d']

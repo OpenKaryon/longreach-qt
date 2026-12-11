@@ -136,11 +136,13 @@ def main():
         else:
             paths += [ROOT / 'patches/qt5/linux-arm64-llvm/02-mapbox-clang21.patch',
                       ROOT / 'patches/qt5/macos-llvm/01-qtscript-use-ceil-helper.patch']
+        paths.append(ROOT / 'scripts/build/ios-imageformats.py')
         inputs = {'generation': args.generation, 'sdk_version': sdk_version,
                   'architecture': 'i386', 'archives': archives, 'sdk43_sha256': args.sdk43_sha256.lower(),
                   'sdk50_sha256': args.sdk50_sha256.lower() if sdk50 else None,
                   'host_archive_sha256': host_sha, 'host_manifest_sha256': sha(host_manifest),
-                  'image_id': image, 'cache_salt': args.cache_salt, 'files': ledger(paths)}
+                  'image_id': image, 'cache_salt': args.cache_salt,
+                  'imageformats': {'tiff': 'bundled', 'webp': 'bundled'}, 'files': ledger(paths)}
         key = fingerprint(inputs)
         inputs['fingerprint'] = key
         destination = (args.output or ROOT / 'artifacts/ios-legacy' / args.generation / key[:24]).resolve()

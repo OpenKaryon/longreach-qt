@@ -83,10 +83,17 @@ while read -r module; do
     build=/work/build-$module
     mkdir -p "$build"
     if [ "$generation" = qt5 ]; then
-        (cd "$build" && run_logged "$build-configure.log" /work/qt5-host/bin/qmake "$source/$module")
+        extra=()
+        if [ "$module" = qtimageformats ]; then extra+=(-- -qt-tiff -qt-webp); fi
+        (cd "$build" && run_logged "$build-configure.log" /work/qt5-host/bin/qmake "$source/$module" "${extra[@]}")
         run_logged "$build-build.log" make -C "$build" -j"$jobs"
         run_logged "$build-install.log" make -C "$build" install
     else
+        extra=()
+        if [ "$module" = qtimageformats ]; then
+            extra+=(-DINPUT_tiff=qt -DINPUT_webp=qt -DFEATURE_tiff=ON -DFEATURE_webp=ON
+                    -DFEATURE_system_tiff=OFF -DFEATURE_system_webp=OFF)
+        fi
         run_logged "$build-configure.log" cmake -S "$source/$module" -B "$build" -G Ninja \
             -DCMAKE_TOOLCHAIN_FILE=/work/legacy.cmake -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_PREFIX_PATH=/work/qt6-sdk -DCMAKE_INSTALL_PREFIX=/work/qt6-sdk \
@@ -94,9 +101,12 @@ while read -r module; do
             -DQT_HOST_PATH=/opt/qt6-host-llvm21 -DQT_BUILD_TESTS=OFF -DQT_BUILD_EXAMPLES=OFF \
             -DBUILD_SHARED_LIBS=OFF -DCMAKE_DISABLE_PRECOMPILE_HEADERS=ON \
             -DQT_CREATE_VERSIONED_HARD_LINK=OFF -DQT_FORCE_WARN_APPLE_SDK_AND_XCODE_CHECK=ON \
-            -DQT_INTERNAL_APPLE_SDK_VERSION=5.0 -DQT_INTERNAL_XCODE_VERSION=4.2.1
+            -DQT_INTERNAL_APPLE_SDK_VERSION=5.0 -DQT_INTERNAL_XCODE_VERSION=4.2.1 "${extra[@]}"
         run_logged "$build-build.log" cmake --build "$build" --parallel "$jobs"
         run_logged "$build-install.log" cmake --install "$build"
+    fi
+    if [ "$module" = qtimageformats ]; then
+        python3 /repo/scripts/build/ios-imageformats.py install-notices "$source/$module" "/work/$generation-sdk/share/licenses/qtimageformats"
     fi
     echo "Built and installed $generation $module"
 done < <(python3 -c 'import json; print("\n".join(json.load(open("/work/sources-prepared.json"))["modules"]))')

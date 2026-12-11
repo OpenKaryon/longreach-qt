@@ -5,6 +5,7 @@
 from pathlib import Path
 import hashlib
 import json
+import runpy
 import sys
 
 mode, generation = sys.argv[1:]
@@ -39,8 +40,14 @@ else:
     core_names = {'libQt' + generation[-1] + 'Core.a', 'QtCore'}
     assert any(Path(name).name in core_names for name in files), 'No installed QtCore library'
     record = {'inputs': inputs, 'compiler_sha256': sha(Path('/opt/llvm-21/bin/clang')),
-              'installed_files': files, 'sdk_providers': providers}
-    path = root / 'sdk-manifest.json'
+              "installed_files": files, "sdk_providers": providers}
+    if inputs.get("imageformats"):
+        assert inputs["imageformats"] == {"tiff": "bundled", "webp": "bundled"}
+        imageformats = runpy.run_path(str(Path(__file__).parents[1] / "ios-imageformats.py"))
+        record["imageformats"] = imageformats["collect"](root / (generation + "-sdk"),
+            root / (generation + "-qtimageformats"), generation, "x86_64",
+            root / (generation + "-modules") / "qtimageformats")
+    path = root / "sdk-manifest.json"
     if mode == 'write':
         with path.open('x') as stream:
             json.dump(record, stream, indent=2)

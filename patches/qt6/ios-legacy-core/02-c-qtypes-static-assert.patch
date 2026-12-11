@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
+# Copyright (C) 2026 OpenKaryon
+# Legacy Apple assert.h predates the C11 static_assert macro. Use the C
+# keyword in this C-only branch, retaining the size invariant and all types.
+diff --git a/qtbase/src/corelib/global/qtypes.h b/qtbase/src/corelib/global/qtypes.h
+--- a/qtbase/src/corelib/global/qtypes.h
++++ b/qtbase/src/corelib/global/qtypes.h
+@@ -178,7 +178,7 @@
+ 
+ #ifndef __cplusplus
+ // In C++ mode, we define below using QIntegerForSize template
+-static_assert(sizeof(ptrdiff_t) == sizeof(size_t), "Weird ptrdiff_t and size_t definitions");
++_Static_assert(sizeof(ptrdiff_t) == sizeof(size_t), "Weird ptrdiff_t and size_t definitions");
+ typedef ptrdiff_t qptrdiff;
+ typedef ptrdiff_t qsizetype;
+ typedef ptrdiff_t qintptr;

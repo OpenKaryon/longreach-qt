@@ -5,6 +5,7 @@
 from pathlib import Path
 import hashlib
 import json
+import runpy
 import sys
 
 mode, generation = sys.argv[1:]
@@ -35,6 +36,11 @@ providers = json.loads((work / 'providers-before-build.json').read_text())
 assert all(files.get(name) == digest for name, digest in providers.items()), 'Original/derived providers changed'
 record = {'inputs': inputs, 'compiler_sha256': sha(Path('/opt/llvm-21/bin/clang')),
           'installed_and_provider_files': files}
+if inputs.get('imageformats'):
+    assert inputs['imageformats'] == {'tiff': 'bundled', 'webp': 'bundled'}
+    imageformats = runpy.run_path(str(Path(__file__).parents[1] / 'ios-imageformats.py'))
+    record['imageformats'] = imageformats['collect'](work / (generation + '-sdk'),
+        work / 'build-qtimageformats', generation, 'i386', work / 'sources/qtimageformats')
 path = work / 'sdk-manifest.json'
 if mode == 'write':
     with path.open('x') as stream:

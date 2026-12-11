@@ -6,10 +6,10 @@ generation=${1:?generation required}
 profile=${2:?SDK profile required}
 jobs=${PARALLEL_JOBS:-3}
 case "$generation:$profile" in
-    qt5:widgets) modules=(qtsvg) ;;
-    qt5:qml|qt5:full) modules=(qtsvg qtdeclarative qtquickcontrols2 qtgraphicaleffects) ;;
-    qt6:widgets) modules=(qtsvg qtscxml) ;;
-    qt6:qml|qt6:full) modules=(qtsvg qtshadertools qtdeclarative qt5compat qtscxml) ;;
+    qt5:widgets) modules=(qtsvg qtimageformats) ;;
+    qt5:qml|qt5:full) modules=(qtsvg qtimageformats qtdeclarative qtquickcontrols2 qtgraphicaleffects) ;;
+    qt6:widgets) modules=(qtsvg qtimageformats qtscxml) ;;
+    qt6:qml|qt6:full) modules=(qtsvg qtimageformats qtshadertools qtdeclarative qt5compat qtscxml) ;;
     *) echo "Unsupported iOS SDK profile" >&2; exit 2 ;;
 esac
 if [ "$profile" = full ]; then
@@ -90,6 +90,10 @@ for module in "${modules[@]}"; do
     mkdir -p "$build"
     if [ "$generation" = qt6 ]; then
         extra=()
+        if [ "$module" = qtimageformats ]; then
+            extra+=(-DINPUT_tiff=qt -DINPUT_webp=qt -DFEATURE_tiff=ON -DFEATURE_webp=ON
+                    -DFEATURE_system_tiff=OFF -DFEATURE_system_webp=OFF)
+        fi
         if [ "$module" = qtmultimedia ]; then extra+=(-DFEATURE_ffmpeg=OFF); fi
         run_logged "$build-configure.log" cmake -S "$source/$module" -B "$build" -G Ninja \
             -DCMAKE_TOOLCHAIN_FILE=/build/ios16.cmake -DCMAKE_BUILD_TYPE=Release \
@@ -101,9 +105,14 @@ for module in "${modules[@]}"; do
         run_logged "$build-build.log" cmake --build "$build" --parallel "$jobs"
         run_logged "$build-install.log" cmake --install "$build"
     else
-        (cd "$build" && run_logged "$build-configure.log" /build/qt5-host/bin/qmake "$source/$module")
+        extra=()
+        if [ "$module" = qtimageformats ]; then extra+=(-- -qt-tiff -qt-webp); fi
+        (cd "$build" && run_logged "$build-configure.log" /build/qt5-host/bin/qmake "$source/$module" "${extra[@]}")
         run_logged "$build-build.log" make -C "$build" -j"$jobs"
         run_logged "$build-install.log" make -C "$build" install
+    fi
+    if [ "$module" = qtimageformats ]; then
+        python3 /repo/scripts/build/ios-imageformats.py install-notices "$source/$module" "/build/$generation-sdk/share/licenses/qtimageformats"
     fi
     printf 'Built and installed %s %s\n' "$generation" "$module"
 done

@@ -83,6 +83,9 @@ for module in ['qtbase', *json.loads(Path('/work/sources-prepared.json').read_te
         elif path.is_dir():
             shutil.copytree(path, licenses / (module + '-' + path.name))
 shutil.copytree('/work/tls/share/licenses/legacy-tls', licenses / 'tls')
+if json.loads(Path('/work/sdk-inputs.json').read_text()).get('imageformats'):
+    shutil.copytree(Path('/work') / (generation + '-sdk/share/licenses/qtimageformats'),
+                    licenses / 'qtimageformats-thirdparty')
 files = {p.relative_to(out).as_posix(): sha(p) for p in sorted(out.rglob('*')) if p.is_file()}
 manifest = {'payload_id': run, 'qt_major': major, 'continue_after_failure': True,
             'scope': 'Fresh common legacy i386 Simulator applications. Native qualification is a separate step.',

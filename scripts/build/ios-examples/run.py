@@ -105,7 +105,8 @@ def main():
                             args.image or ("qt6-ios-i386-llvm21:toolchain" if args.generation == "qt6" else "qt5-macos-amd64-llvm21:latest"))
         sdk_paths = files_below(ROOT / "scripts/build/ios-qtcore", ROOT / f"patches/{args.generation}/all")
         sdk_paths += [ROOT / "scripts/build/ios-examples" / name for name in
-                      ("sdk.sh", "sdk-manifest.py", "write-qt5-toolchain.sh", "build-availability.sh")]
+                      ("run.py", "sdk.sh", "sdk-manifest.py", "write-qt5-toolchain.sh", "build-availability.sh")]
+        sdk_paths.append(ROOT / "scripts/build/ios-imageformats.py")
         if args.generation == "qt5":
             sdk_paths.append(ROOT / "patches/qt5/linux-arm64-llvm/02-mapbox-clang21.patch")
         if args.generation == "qt6":
@@ -118,6 +119,7 @@ def main():
         sdk_inputs = dict(generation=args.generation, profile=args.profile, source_sha256=source_sha,
                           sdk_sha256=sdk_sha, sdk_version="17.2", image_id=image, llvm_source_sha256=LLVM_SOURCE[1],
                           cache_salt=args.cache_salt, legacy_backports=args.legacy_backports,
+                          imageformats={"tiff": "bundled", "webp": "bundled"},
                           files=input_files(sdk_paths))
         sdk_key = digest(sdk_inputs)
         sdk_volume = f"longreach-ios-sdk-{args.generation}-{sdk_key[:24]}"

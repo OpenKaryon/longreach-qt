@@ -90,6 +90,9 @@ for module, root in module_roots:
             shutil.copyfile(path, target)
         elif path.is_dir():
             shutil.copytree(path, target)
+if json.loads(Path("/build/sdk-inputs.json").read_text()).get("imageformats"):
+    shutil.copytree(Path("/build") / (generation + "-sdk/share/licenses/qtimageformats"),
+                    licenses / "qtimageformats-thirdparty")
 for name in ("configure.log", "build.log"):
     shutil.copyfile(Path("/apps") / name, destination / name)
 print("Packaged common examples:", ", ".join(item["name"] for item in items))

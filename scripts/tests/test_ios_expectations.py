@@ -50,9 +50,9 @@ class LegacyNativeExpectationTests(unittest.TestCase):
 
     def test_new_inventory_preserves_routes_and_requires_storage_and_core_xml(self):
         for generation, version, totals, routes in [
-                ('qt5', '4.0', [510, 0, 100], {'input': True, 'output': True}),
-                ('qt5', '4.3', [510, 0, 100], {'input': True, 'output': True}),
-                ('qt6', '5.0', [500, 0, 86], {'input': False, 'output': True})]:
+                ('qt5', '4.0', [512, 0, 98], {'input': True, 'output': True}),
+                ('qt5', '4.3', [512, 0, 98], {'input': True, 'output': True}),
+                ('qt6', '5.0', [502, 0, 84], {'input': False, 'output': True})]:
             with self.subTest(generation=generation, version=version):
                 checks, provenance = expectations.profile(generation, version)
                 self.assertEqual(len(checks), 8)
@@ -62,15 +62,19 @@ class LegacyNativeExpectationTests(unittest.TestCase):
                     self.assertEqual(checks['qt-selftest']['multimedia/audio%s-construct' % direction], 'PASS' if present else 'SKIP')
                 self.assertEqual(provenance['native_route_observations'], routes)
                 changes = provenance['inventory_changes']
-                self.assertEqual(len(changes), 3 if generation == 'qt5' else 0)
-                if changes:
+                self.assertEqual(len(changes), 5 if generation == 'qt5' else 2)
+                if generation == 'qt5':
                     self.assertEqual({key: changes[0][key] for key in ['app', 'check', 'from', 'to']},
                                      {'app': 'qt-selftest', 'check': 'io/storageinfo', 'from': 'SKIP', 'to': 'PASS'})
-                    self.assertEqual({change['check'] for change in changes[1:]},
+                    self.assertEqual({change['check'] for change in changes[1:3]},
                                      {'core5compat/sax-reader-and-handlers', 'core5compat/regexp-codec-linkedlist'})
-                    for change in changes[1:]:
+                    for change in changes[1:3]:
                         self.assertEqual((change['app'], change['from'], change['to']), ('qt-selftest', 'SKIP', 'PASS'))
                         self.assertEqual(checks['qt-selftest'][change['check']], 'PASS')
+                self.assertEqual({change['check'] for change in changes[-2:]}, {'image/tiff', 'image/webp'})
+                for change in changes[-2:]:
+                    self.assertEqual((change['app'], change['from'], change['to']), ('qt-selftest', 'SKIP', 'PASS'))
+                    self.assertEqual(checks['qt-selftest'][change['check']], 'PASS')
 
     def test_all_other_named_outcomes_remain_the_original_contract(self):
         data = json.loads(expectations.DATA.read_text(encoding='utf-8'))
@@ -86,6 +90,9 @@ class LegacyNativeExpectationTests(unittest.TestCase):
                 for name in ['core5compat/sax-reader-and-handlers', 'core5compat/regexp-codec-linkedlist']:
                     self.assertEqual(original['qt-selftest'].pop(name), 'SKIP')
                     self.assertEqual(current['qt-selftest'].pop(name), 'PASS')
+            for name in ['image/tiff', 'image/webp']:
+                self.assertEqual(original['qt-selftest'].pop(name), 'SKIP')
+                self.assertEqual(current['qt-selftest'].pop(name), 'PASS')
             self.assertEqual(current, original)
 
     def test_qt4_tls_contract_keeps_original_witnesses_and_declares_every_delta(self):

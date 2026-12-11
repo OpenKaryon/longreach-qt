@@ -309,6 +309,14 @@ int main(int argc, char **argv)
         extern int runAudioOutputChecks(QApplication &);
         return runAudioOutputChecks(app);
     }
+    if (app.arguments().contains(QStringLiteral("--tts-owners"))) {
+#if defined(Q_OS_ANDROID) && QT_VERSION_MAJOR == 5
+        if (app.arguments().size() == 2)
+            return runAndroidSpeechOwnerChecks();
+#endif
+        std::fprintf(stderr, "tts-owners requires Qt5 Android and exactly one diagnostic argument\n");
+        return 2;
+    }
     if (app.arguments().contains(QStringLiteral("--tts-behavior"))) {
 #if defined(Q_OS_ANDROID) && QT_VERSION_MAJOR >= 5
         if (app.arguments().size() == 2)

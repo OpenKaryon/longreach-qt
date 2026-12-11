@@ -47,6 +47,7 @@
 #include <QCoreApplication>
 #include <QUuid>
 #if SMOKE_QT5 && defined(Q_OS_UNIX)
+#include <sys/socket.h>
 #include <sys/un.h>
 #endif
 #if !SMOKE_QT5 && !defined(QT_NO_SSL) && !defined(QT_NO_OPENSSL)

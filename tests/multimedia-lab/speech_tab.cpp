@@ -359,6 +359,79 @@ public:
 
 } // namespace
 
+#if QT_VERSION_MAJOR == 5
+int runAndroidSpeechOwnerChecks()
+{
+    SmokeReporter r(QStringLiteral("tts-owners"));
+    r.setTrace(true);
+    r.observe(QStringLiteral("owners/contract"), QStringLiteral(
+        "version=1 engines=2 live_requests=3 post_destroy_requests=1"));
+    r.observe(QStringLiteral("owners/scope"), QStringLiteral(
+        "real Android engines; requested volume=0 may be ignored; API10 Speaking=accepted enqueue; "
+        "Ready after Speaking requires completion; no audible output or arbitrarily late callback proof"));
+    AndroidSpeechAttempt first(r);
+    std::unique_ptr<AndroidSpeechAttempt> second;
+    r.check(QStringLiteral("owners/ready"), [&](QString &detail) {
+        first.begin(QStringLiteral("owners/initialize-first"));
+        if (!first.ready()) return false;
+        // Register the second legacy callback only after the first initialized.
+        second.reset(new AndroidSpeechAttempt(r));
+        second->begin(QStringLiteral("owners/initialize-second"));
+        const bool ok = second->ready() && !first.wrongThread.load()
+            && !second->wrongThread.load() && first.speech.state() == QTextToSpeech::Ready;
+        detail = QStringLiteral("first_ready=%1 second_ready=%2 first_voices=%3 second_voices=%4 callback_thread_ok=%5")
+            .arg(first.speech.state() == QTextToSpeech::Ready)
+            .arg(second->speech.state() == QTextToSpeech::Ready)
+            .arg(first.speech.availableVoices().size()).arg(second->speech.availableVoices().size())
+            .arg(!first.wrongThread.load() && !second->wrongThread.load());
+        r.observe(QStringLiteral("owners/ready"), detail);
+        return ok;
+    });
+    if (r.failed()) return r.summary();
+    const auto events = [](const AndroidSpeechAttempt &attempt) {
+        QStringList names;
+        for (QTextToSpeech::State state : attempt.states) names << stateName(state);
+        return names.isEmpty() ? QStringLiteral("none") : names.join(QStringLiteral(","));
+    };
+    const auto complete = [&](const char *name, AndroidSpeechAttempt &active,
+                              const char *owner, AndroidSpeechAttempt *idle, const char *other) {
+        const QString phase = QString::fromLatin1(name);
+        r.check(phase, [&](QString &detail) {
+            active.begin(phase + QStringLiteral("/active"));
+            if (idle) idle->begin(phase + QStringLiteral("/idle"));
+            const bool completed = active.complete(QStringLiteral("Owner completion."));
+            const bool threads = !active.wrongThread.load() && (!idle || !idle->wrongThread.load());
+            const QString activeEvents = events(active);
+            const QString idleEvents = idle ? events(*idle) : QStringLiteral("none");
+            const QString idleState = idle ? stateName(idle->speech.state()) : QStringLiteral("destroyed");
+            detail = QStringLiteral("active=%1 active_events=%2 active_state=%3 idle=%4 idle_events=%5 idle_state=%6 callback_thread_ok=%7")
+                .arg(QString::fromLatin1(owner)).arg(activeEvents).arg(stateName(active.speech.state()))
+                .arg(QString::fromLatin1(other)).arg(idleEvents).arg(idleState).arg(threads);
+            r.observe(phase, detail);
+            return completed && threads && activeEvents == QStringLiteral("Speaking,Ready")
+                && idleEvents == QStringLiteral("none")
+                && (!idle || idle->speech.state() == QTextToSpeech::Ready);
+        });
+        return r.failed() == 0;
+    };
+    // Both initial requests use their respective fresh engines. A package-wide
+    // callback must route by owner as well as that engine's request generation.
+    if (!complete("owners/first", first, "first", second.get(), "second")) return r.summary();
+    if (!complete("owners/second", *second, "second", &first, "first")) return r.summary();
+    if (!complete("owners/first-again", first, "first", second.get(), "second")) return r.summary();
+    QPointer<QTextToSpeech> pointer(&second->speech);
+    second.reset();
+    r.observe(QStringLiteral("owners/after-second-destroy"),
+              QStringLiteral("second_destroyed=%1").arg(pointer.isNull()));
+    if (pointer) {
+        r.check(QStringLiteral("owners/after-second-destroy"), [](QString &) { return false; });
+        return r.summary();
+    }
+    complete("owners/after-second-destroy", first, "first", nullptr, "destroyed");
+    return r.summary();
+}
+#endif
+
 int runAndroidSpeechChecks()
 {
     SmokeReporter r(QStringLiteral("tts-behavior"));

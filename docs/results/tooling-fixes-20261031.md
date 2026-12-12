@@ -1,4 +1,4 @@
-# Tooling review fixes after v0.2.0
+# Tooling fixes after v0.2.0
 
 Validation of local changes based on `205110d791997469a1d47cb08f71901727344d7b`.
 The published `v0.2.0` tag is unchanged. These results do not describe a
@@ -57,7 +57,7 @@ checked with mocks; live guest integration was not rerun.
 Earlier deferred Qt 4 font/SVG bounds and painting-lab process-ownership
 findings are outside these seven fixes and remain open.
 
-Local logs are under `build/review-fixes-20261031/`: `checks/` contains
+Local logs are under `local artifact archive`: `checks/` contains
 compile/link logs, source fingerprint, consumer results and the lightweight
 gate logs; `forward-runtime/qt6-linux-amd64__centos-7/` contains the actual
 per-application runtime output and report.

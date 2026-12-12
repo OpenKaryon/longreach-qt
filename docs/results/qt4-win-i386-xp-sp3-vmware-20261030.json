@@ -5,8 +5,8 @@
   "status": "PASS",
   "image": "qt4-win-i386",
   "guest": {
-    "os": "Microsoft Windows XP [\ufffd\ufffd\ufffd\ufffd\ufffd 5.1.2600]",
-    "system": "Microsoft Windows XP [\ufffd\ufffd\ufffd\ufffd\ufffd 5.1.2600]",
+    "os": "Microsoft Windows XP [����� 5.1.2600]",
+    "system": "Microsoft Windows XP [����� 5.1.2600]",
     "vm": "Windows XP SP3 in VMware",
     "method": "suite copied with vmrun; smoke-runner.exe run in the logged-in session; fresh guest directory; all nine executables copied back and verified by SHA256"
   },

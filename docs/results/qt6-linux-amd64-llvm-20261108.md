@@ -13,7 +13,7 @@ retain their original source hashes and 15-check counts.
 
 ## Build scope
 
-The [experimental recipe](../../docker/qt6/linux/amd64/Dockerfile-llvm)
+The [experimental recipe](https://github.com/OpenKaryon/longreach-qt/blob/8ae54e5f8120975b0bc096ede54989ec232c984e/docker/qt6/linux/amd64/Dockerfile-llvm)
 bootstraps Clang/LLD, compiler-rt, static libc++, libc++abi and libunwind on
 glibc 2.17. LLVM 19.1.6 matches the version used by the current Windows
 LLVM-MinGW targets. Qt uses its own required language level; consumers

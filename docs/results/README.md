@@ -1,6 +1,6 @@
 # Results
 
-The [Android audit follow-up](android-audit-fixes-20261120.md) records the
+The [Android audit follow-up](android-fixes-20261120.md) records the
 pinned source compiler and cache checks, artifact-generation regressions,
 Qt4/5/6 runner validation and the Java repair. Qt5 passed thirteen cases on
 API10 and API21; Qt6 passed eleven on API21. Every strict C++23 profile passed
@@ -52,8 +52,8 @@ records the Clang/libc++ build, C++23 smoke suite and guarded language checks.
 The [Qt 6 Linux amd64 RPM lock validation](qt6-linux-amd64-centos7-rpm-lock-20261104.md)
 records the clean CentOS 7 build and consumer smoke test.
 
-The [post-v0.2.0 tooling validation](tooling-review-fixes-20261031.md)
-records the seven review fixes and their scoped checks.
+The [post-v0.2.0 tooling validation](tooling-fixes-20261031.md)
+records the seven fixes and their scoped checks.
 
 One record per run: what was run, where, and with what result. A runtime
 record (schema 1) has the date, target, image, guest system, a summary,
@@ -117,3 +117,25 @@ The [2026-11-10 modern-C++ follow-up](modern-cpp-behavior-20261110.md) records
 the shared 25-check required C++23 run, six LLVM 21 target builds, Qt SDK
 integration and legacy-standard compatibility. Historical 16-check results
 remain unchanged.
+
+## Historical commit identities
+
+CI runs and result records dated before 2026-12-12 were produced on the commit
+IDs listed in [commit-map-20261212.tsv](commit-map-20261212.tsv). Its two columns
+map the original post-v0.3.0 history to the rewritten source commits. The
+[supplemental source map](source-map-20261212.tsv) resolves two historical
+producers from retired branches: one has identical implementation files on
+main; the other is retained as a provenance parent without changing main's
+implementation. These mappings do not describe new SDK builds or native runs.
+
+Content hashes, original Git tree/blob IDs, image identities and native results
+remain the recorded inputs. A rewritten commit can have a different whole-tree
+ID because its documentation changed; implementation files of every recorded
+producer remain byte-identical. CI head IDs continue to identify the original
+runs, and the maps do not replace their statuses or artifacts.
+
+The [original iOS snapshot](ios-qualification-20261207.json) is a hash-bound
+LF/CRLF baseline consumed by the native-expectation tests. Its bytes and original
+source IDs are intentionally unchanged; use the maps to resolve those IDs.
+The original `docs/ios-examples.md` input hash in the modern libc++ record also
+refers to its historical version, before the final documentation update.

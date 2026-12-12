@@ -16,8 +16,9 @@ def kind(qt_major):
     return 'tts' if qt_major == 5 else 'tts6'
 
 
-def validate(root, name, abi, qt_major=5):
-    return _shared.validate(root, name, abi, kind(qt_major))
+def validate(root, name, abi, qt_major=5, *, historical=False):
+    """Inspect evidence; historical compatibility never publishes a receipt."""
+    return _shared.validate(root, name, abi, kind(qt_major), historical_tts=historical)
 
 
 def collect(root, name, abi, artifact_lease_held=False, qt_major=5):
@@ -31,12 +32,21 @@ def main(argv=None):
     parser.add_argument('--abi', choices=('armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64'), required=True)
     parser.add_argument('--qt-major', type=int, choices=(5, 6), default=5)
     parser.add_argument('--artifact-lease-held', action='store_true')
+    parser.add_argument('--historical', action='store_true',
+                        help='Inspect historical evidence without writing or replacing a receipt')
     args = parser.parse_args(argv)
     try:
-        collect(args.root, args.run, args.abi, args.artifact_lease_held, args.qt_major)
+        if args.historical:
+            with base._artifacts.artifact_lease(args.root, args.artifact_lease_held):
+                validate(args.root, args.run, args.abi, args.qt_major, historical=True)
+        else:
+            collect(args.root, args.run, args.abi, args.artifact_lease_held, args.qt_major)
     except (OSError, ValueError, RuntimeError, KeyError, TypeError, UnicodeError) as error:
         parser.exit(1, 'API21 TTS diagnostic refused: ' + str(error) + '\n')
-    print(f'API21 Qt{args.qt_major} TTS diagnostic: saved evidence verified; qualification=false')
+    if args.historical:
+        print(f'API21 Qt{args.qt_major} historical TTS evidence verified read-only; no new receipt; qualification=false')
+    else:
+        print(f'API21 Qt{args.qt_major} TTS diagnostic: saved evidence verified; qualification=false')
 
 
 if __name__ == '__main__':

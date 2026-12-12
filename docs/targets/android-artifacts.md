@@ -329,9 +329,25 @@ New transcripts identify `input_boundary_contract=2` and both ordered
 validated `input_boundary_evidence`; it is null for historical transcripts
 without the marker, which do not qualify the two boundaries. For a fresh
 boundary qualification, new Qt6 `-SpeechBehavior` runs require this contract
-automatically. Qt5 runs retain their own protocol; reading historical Qt6
-receipts without boundary evidence remains supported. To validate a standalone
-Qt6 transcript, require the new contract explicitly:
+automatically. The collector independently requires the same contract whenever
+it creates or replaces a Qt6 receipt, including direct standalone invocation.
+New receipts record `input_boundary_policy=required-v2`. Qt5 retains its own
+protocol.
+
+Historical Qt6 evidence without both boundaries can be inspected with:
+
+```sh
+python3 scripts/run/android/android-api21-tts.py --root <artifacts> \
+    --run <run> --abi <abi> --qt-major 6 --historical
+```
+
+This mode checks the recorded evidence under the artifact lease
+and leaves existing receipts and case files unchanged. It does not publish a
+new receipt. Versioned boundary observations, when present, are still validated.
+The Python `validate(..., historical=True)` API provides the same inspection;
+`collect()` always applies the current receipt policy.
+
+To validate a standalone Qt6 transcript, require the new contract explicitly:
 
 ```sh
 python3 scripts/tests/android/require-android-tts.py selftest.stdout --require-input-boundaries

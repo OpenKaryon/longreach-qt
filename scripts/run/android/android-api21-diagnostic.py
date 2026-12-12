@@ -75,7 +75,7 @@ def run_path(root, name):
     return root, run
 
 
-def validate(root, name, abi, kind):
+def validate(root, name, abi, kind, *, historical_tts=False):
     spec = SPECS[kind]
     qt = spec.get('qt_major', 5)
     if kind == 'forward' and abi not in ('x86', 'armeabi-v7a'):
@@ -126,7 +126,7 @@ def validate(root, name, abi, kind):
     if kind in ('sound', 'sound6'):
         protocol.validate(text)
     elif kind in ('tts', 'tts6'):
-        tts_protocol.validate(text)
+        tts_protocol.validate(text, require_input_boundaries=(kind == 'tts6' and not historical_tts))
     elif kind == 'extras':
         extras_protocol.validate(text)
     elif kind in ('plugin', 'plugin6'):
@@ -166,6 +166,8 @@ def validate(root, name, abi, kind):
     report.update(final)
     if kind in ('tts', 'tts6'):
         report['TTS_observation_scope'] = {
+            'input_boundary_policy': ('historical-read-only' if historical_tts else
+                                      'required-v2' if kind == 'tts6' else 'qt5-protocol'),
             'Speaking': 'provider onStart callback; audio onset is not measured',
             'stop_pause': 'Qt-facing state stable for at least 250ms; native audio cancellation unproven',
             'arbitrarily_late_callbacks_qualified': False,

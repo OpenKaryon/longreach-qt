@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[3]
 spec = importlib.util.spec_from_file_location('timed_sync_gate', ROOT / 'scripts/run/android/android-baselines.py')
 gate = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(gate)
-TARGETS = {(5, 10, 'x86'): 213, (5, 10, 'armeabi-v7a'): 213,
+TARGETS = {(5, 10, 'x86'): 215, (5, 10, 'armeabi-v7a'): 213,
            (5, 21, 'x86_64'): 212, (5, 21, 'arm64-v8a'): 212,
            (6, 21, 'armeabi-v7a'): 296, (6, 21, 'arm64-v8a'): 296,
            (6, 21, 'x86'): 297, (6, 21, 'x86_64'): 296}
@@ -73,7 +73,7 @@ class TimedSyncEvidence(unittest.TestCase):
         replacement = retry + '\n' + observation(WAKEUP, attempt=2)
         qualified = text.replace(observation(WAKEUP), replacement)
         self.assertEqual(gate.TIMED_SYNC.require(qualified)[WAKEUP], 2)
-        self.assertEqual(gate.require(*target, 'qt-selftest', qualified), (213, 0, 0))
+        self.assertEqual(gate.require(*target, 'qt-selftest', qualified), (215, 0, 0))
         three = text.replace(observation(WAKEUP), retry + '\n' +
                              observation(WAKEUP, attempt=2, verdict='retry', released_before_call=1) + '\n' +
                              observation(WAKEUP, attempt=3))

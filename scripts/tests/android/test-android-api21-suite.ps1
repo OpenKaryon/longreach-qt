@@ -214,7 +214,7 @@ function Invoke-AndroidApi21Adb {
             $templates=if ($global:Api21FixtureTemplateDirectory) { $global:Api21FixtureTemplateDirectory } else { "$global:Api21FixtureHome/templates-$global:Api21FixtureQt" }
             Copy-Item -LiteralPath "$templates/$global:Api21FixtureCase.txt" -Destination "$target/selftest.stdout"
             if ($global:Api21FixtureMutation -eq 'forward-low-count') {
-                $text=[IO.File]::ReadAllText("$target/selftest.stdout").Replace('213 passed','212 passed')
+                $text=[regex]::Replace([IO.File]::ReadAllText("$target/selftest.stdout"), '(?<=: )\d+(?= passed)', { param($match) ([int]$match.Value-1).ToString() })
                 [IO.File]::WriteAllText("$target/selftest.stdout",$text)
             }
             if ($global:Api21FixtureMutation -eq 'forward-missing-timing') {

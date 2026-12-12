@@ -682,13 +682,15 @@
         "max_skip": 0
       },
       "qt-selftest": {
-        "min_pass": 213,
-        "max_skip": 63,
+        "min_pass": 215,
+        "max_skip": 61,
         "required_pass": [
           "sync/mutex-timed-wakeup",
           "sync/mutex-timed-timeout",
           "sync/semaphore-timed-wakeup",
-          "sync/semaphore-timed-timeout"
+          "sync/semaphore-timed-timeout",
+          "core5compat/regexp-codec-linkedlist",
+          "core5compat/sax-reader-and-handlers"
         ],
         "require_timed_sync_evidence": true
       },

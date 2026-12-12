@@ -31,7 +31,8 @@ class ForwardDiagnostic(unittest.TestCase):
                 self.assertTrue(report['all_observed_exits_clean'])
                 self.assertEqual(report['cases'][0]['apk_relative'], 'apk/qt-selftest.apk')
                 self.assertEqual(report['coverage_policy_sha256'], fixture.data.digest(forward.base._baselines.BASELINES))
-                self.assertEqual(report['cases'][0]['summary'], ['---- fixture: 213 passed, 0 failed, 0 skipped ----'])
+                minimum = 215 if abi == 'x86' else 213
+                self.assertEqual(report['cases'][0]['summary'], [f'---- fixture: {minimum} passed, 0 failed, 0 skipped ----'])
                 self.assertFalse((root / 'final-results.json').exists())
                 self.assertFalse((run / 'sound-cache-result.json').exists())
 
@@ -42,7 +43,7 @@ class ForwardDiagnostic(unittest.TestCase):
                 path = run / 'api10-selftest/files/selftest.stdout'
                 text = path.read_text()
                 if fault == 'count':
-                    text = text.replace('213 passed', '212 passed')
+                    text = text.replace('215 passed', '214 passed')
                 elif fault == 'required':
                     text = text.replace('PASS: sync/mutex-timed-wakeup', 'PASS: fixture/substitute-check')
                 elif fault == 'timing':

@@ -7,6 +7,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+import android_result_fixtures as fixtures
+
 ROOT = Path(__file__).resolve().parents[3]
 spec = importlib.util.spec_from_file_location('baselines', ROOT / 'scripts/run/android/android-baselines.py')
 gate = importlib.util.module_from_spec(spec)
@@ -362,6 +364,31 @@ class CoverageTests(unittest.TestCase):
                 with self.subTest(extra=extra), patch.object(gate, 'BASELINES', path):
                     with self.assertRaisesRegex(ValueError, 'Invalid named'):
                         gate.policy(4, 4, 'armeabi', 'selftest')
+
+    def core_xml_report(self):
+        text = fixtures.stdout(5, 10, 'x86', 'qt-selftest')
+        skips = ''.join(f'SKIP: fixture/unavailable-{i} - unavailable\n' for i in range(61))
+        return text.replace('---- fixture:', skips + '---- fixture:').replace('0 skipped', '61 skipped')
+
+    def test_qt5_x86_requires_the_qualified_core_xml_outcomes(self):
+        rule = gate.policy(5, 10, 'x86', 'qt-selftest')
+        self.assertEqual((rule['min_pass'], rule['max_skip']), (215, 61))
+        self.assertTrue({'core5compat/regexp-codec-linkedlist', 'core5compat/sax-reader-and-handlers'} <= set(rule['required_pass']))
+        self.assertEqual(gate.require(5, 10, 'x86', 'qt-selftest', self.core_xml_report()), (215, 0, 61))
+        self.assertEqual(gate.policy(5, 10, 'armeabi-v7a', 'qt-selftest')['min_pass'], 213)
+        self.assertNotIn('core5compat/sax-reader-and-handlers', gate.policy(5, 10, 'armeabi-v7a', 'qt-selftest')['required_pass'])
+
+    def test_qt5_x86_core_xml_cannot_regress_or_be_replaced_by_another_pass(self):
+        text = self.core_xml_report()
+        for check in ('core5compat/regexp-codec-linkedlist', 'core5compat/sax-reader-and-handlers'):
+            changed = text.replace('PASS: '+check, 'PASS: fixture/compensating-check')
+            with self.subTest(check=check), self.assertRaisesRegex(ValueError, 'missing required PASS'):
+                gate.require(5, 10, 'x86', 'qt-selftest', changed)
+        fewer = text.replace('PASS: fixture/check-0\n', '').replace('215 passed', '214 passed')
+        extra_skip = text.replace('---- fixture:', 'SKIP: fixture/additional-loss\n---- fixture:').replace('61 skipped', '62 skipped')
+        for changed in (fewer, extra_skip):
+            with self.assertRaisesRegex(ValueError, 'coverage'):
+                gate.require(5, 10, 'x86', 'qt-selftest', changed)
 
 
 if __name__ == '__main__':

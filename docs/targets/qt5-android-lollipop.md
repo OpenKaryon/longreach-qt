@@ -139,6 +139,8 @@ GUI examples retain normal lifecycle handling. A bounded ARM64 metadata A/B
 pair observed real pause/stop/resume, 83 versus zero background ticks and one
 queued UI callback after resume with identical native/DEX inputs. This does not
 justify removing the workaround or promise arbitrary background behavior.
+AndroidExtras uses the core selftest APK and retains this metadata too; its
+activity-result evidence does not qualify ordinary Activity suspension.
 
 The shared speech generation guard also covers API21 callbacks. A late
 onDone/onError from a replaced utterance and an onStart after stop are ignored;

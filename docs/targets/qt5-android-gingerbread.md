@@ -193,7 +193,9 @@ selection; the SDK's module set and strict C++23 checks are unchanged.
 Console selftests retain `android.app.background_running=true`, a workaround
 for historical suspension stalls. It disables dispatcher suspension and does
 not qualify Activity pause/resume or establish the cause of those stalls.
-GUI examples keep normal lifecycle handling.
+GUI examples keep normal lifecycle handling. The AndroidExtras diagnostic
+uses the core selftest APK, so its activity-result evidence retains this
+workaround and does not qualify ordinary Activity suspension.
 
 The x86 futex stub uses a kernel WAIT/WAKE trap with libc error semantics.
 Patch28 uses the condition variable's matching clock. Patch29 retains sensor

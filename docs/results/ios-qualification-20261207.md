@@ -19,7 +19,7 @@ It does not qualify the current shared HEAD or a future SDK rebuild.
 | 6.8.5 | 17.2 / 21C62 | x86_64 |485/0/99 | Separate fresh modern SDK |
 
 Qt5/Qt6 each retain separate rendered QML 50/0/0 and GL 4/0/0 observations.
-The final Qt5/4.0 control also passed silent PCM WAV playback12/0/0.
+The final Qt5/4.0 control also passed silent PCM WAV playback 12/0/0.
 Running its identical min4.0 executable on runtime4.3 passed 12/0/0 separately;
 this is not a rebuild or qualification of the SDK4.3 API branch. The snapshot
 binds that control to the same executable SHA256 as the final4.0 application.

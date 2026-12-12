@@ -85,7 +85,7 @@ witnesses and declare every new TLS outcome explicitly. Certificate and hostname
 rejection are named CI-only SKIP outcomes in the local lab; the dedicated
 [CI helper regression](tls-loopback-fixture.md#qt4-certificate-and-hostname-rejection)
 executes those checks separately. No system trust-store or device claim follows.
-The historical359/0/135 results below used no SSL and remain unchanged.
+The historical 359/0/135 results below used no SSL and remain unchanged.
 
 ## Research floor 3.2 and 4.3 regression
 

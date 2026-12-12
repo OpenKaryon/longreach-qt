@@ -53,7 +53,7 @@ Retained SDK identities and historical checkpoints below stay unchanged.
 
 ## Clean recipe qualification — 2026-12-05
 
-Fresh Qt5/Qt6 SDK17.2 builds with the same legacy backports repeated API 492/0/116 and485/0/99, separate QML 50/0/0 and GL 4/0/0 each, negative identity and eight ordinary GUI scenes each.
+Fresh Qt5/Qt6 SDK17.2 builds with the same legacy backports repeated API 492/0/116 and 485/0/99, separate QML 50/0/0 and GL 4/0/0 each, negative identity and eight ordinary GUI scenes each.
 See the [clean SDK/client recipes and scope](ios-legacy-build.md).
 Earlier checkpoints below refer to their original binaries and retain their
 coverage limits. This does not qualify device ARM/signing, hardware, earlier
@@ -261,10 +261,10 @@ the remaining Android/iOS native qualification gates.
 
 The [clean Qt5/iOS4.0 checkpoint](results/ios-qt5-ios40-clean-20261207.md)
 now confirms a complete final SDK build, eight new shared apps and native
-API 507/0/103, QML 50/0/0, GL 4/0/0 and WAV12/0/0 with exact producer bindings.
+API 507/0/103, QML 50/0/0, GL 4/0/0 and WAV 12/0/0 with exact producer bindings.
 
 The [separate clean Qt5/SDK4.3 branch](results/ios-qt5-ios43-clean-20261207.md)
-now passes API 507/0/103, QML 50/0/0, GL 4/0/0 and WAV12/0/0 with new SDK/client
+now passes API 507/0/103, QML 50/0/0, GL 4/0/0 and WAV 12/0/0 with new SDK/client
 identities; this is distinct from forwarding the SDK4.0 binary to runtime4.3.
 
 The [clean Qt6/iOS5.0 checkpoint](results/ios-qt6-ios50-clean-20261207.md)

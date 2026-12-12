@@ -18,7 +18,7 @@ native receipts; full evidence remains local.
 | Qt5/iOS4.0 | 508/0/102 | 510/0/100 | Two Core/Xml SKIP → PASS |
 | Qt5/iOS4.3 | 508/0/102 | 510/0/100 | Two Core/Xml SKIP → PASS |
 | Qt5/iOS17.2 | 508/0/101 | 510/0/99 | Two Core/Xml SKIP → PASS |
-| Qt6/iOS17.2 | 500/0/85 | 500/0/85 | Unchanged Qt6 regression |
+| Qt6/iOS17.2 | 500/0/85 | 500/0/85 | Unchanged Qt6 control |
 
 The five affected profiles have exactly ten SKIP-to-PASS occurrences. Every
 other named result is unchanged. The retained Qt6/iOS5.0 producer remains

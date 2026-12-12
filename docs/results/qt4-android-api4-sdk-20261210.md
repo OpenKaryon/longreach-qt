@@ -26,7 +26,7 @@ paired ARM outputs, exported-qmake proof and eight compiled profiles. Source
 witnesses match the containing commit blobs, with lossless EOL restoration.
 Raw artifacts and earlier failed controls remain local.
 
-This checkpoint is compile/link only. The original SDK and its185/0/124
+This checkpoint is compile/link only. The original SDK and its 185/0/124
 native result retain their own producer identities. No emulator was built or
 started, no additional visual/transport qualification was performed, and no new guest,
 APK, hardware or audible qualification follows.

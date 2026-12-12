@@ -74,6 +74,26 @@ Current runtime recipes place LLVM's generic atomic provider once in
 Export metadata does not qualify cross-DSO contention or static client links.
 Historical SDKs lacking current reports are not backfilled automatically.
 
+## Host inputs and build timestamps
+
+The standard Android LLVM tools image is produced by
+`docker/qt4/android/Dockerfile`, which applies the default apt snapshot
+`20261019T000000Z`. Qt5/Qt6 `host-dependencies` stages inherit that image's
+apt sources through `compiler-base`; their later `apt-get update/install`
+uses the inherited snapshot. `APT_SNAPSHOT=none` explicitly selects live
+sources when producing the tools image. A custom tools image must be checked
+separately. Producer image identities and package inventories still describe
+the actual inputs; a snapshot date alone is not a complete binary build seal.
+
+The shared OpenSSL helper used by Qt5 Android, and Qt6 Android's separate
+OpenSSL helper, default `SOURCE_DATE_EPOCH` to the extracted source archive's
+`Configure` timestamp. A caller-supplied nonnegative integer is preserved,
+including zero; invalid values stop before Configure. OpenSSL uses this value
+for its embedded build date. This removes that wall-clock timestamp input;
+it does not establish bit-for-bit reproducibility of the complete SDK or
+change historical producer hashes. Existing SDKs require an explicit rebuild
+to incorporate the helper changes.
+
 ## Qt5 SDK native build logs
 
 New Qt5 SDK producers preserve complete Qt configure, QtBase build/install
@@ -138,7 +158,9 @@ Qt5/6 also require the four timed mutex/semaphore results and observations:
 wakeups wait at least 100ms, timeouts at least 150ms, each below 4500ms, with
 an unavailable resource before arming and a joined worker. At most three
 fast-path setup retries are allowed. These observations do not trace syscalls.
-The core selftest floors are Qt5 API10=213, Qt5 API21=212 and Qt6=296 (x86=297).
+The core selftest floors are Qt5 API10 ARMv7=213, Qt5 API10 x86=215,
+Qt5 API21=212 and Qt6=296 (x86=297). Qt5 API10 x86 additionally requires the
+named Core/Xml compatibility results and permits at most 61 SKIPs.
 Changing those native checks requires examples mode, not merely repackaging.
 
 Guest CPU receipts bind `/proc/cpuinfo` and the baseline decision. Every x86
@@ -360,7 +382,10 @@ Host transcript checks do not qualify a rebuilt SDK/APK or an Android guest.
 Build the current core `qt-selftest` APK before running this explicit diagnostic.
 Its normal smoke counters stay separate. The core APK includes AndroidExtras,
 a result Activity and a QtService in the `:longreach_extras` process; the
-extended APK does not provide this diagnostic.
+extended APK does not provide this diagnostic. The core APK retains
+`android.app.background_running=true`; its activity-result observations
+therefore include that suspension workaround. They do not qualify the same
+callback/lifecycle behavior with ordinary Activity suspension enabled.
 
 For API10, use the ordinary `qt5-android-gingerbread.ps1` guest/media arguments,
 the generation-bound `apk/qt-selftest.apk`, and package

@@ -10,7 +10,7 @@ SDK5.0/i386. Their native checkpoints are documented in
 On 2026-12-05, fresh complete selected SDKs and all eight installed clients passed
 for Qt4/4.3, Qt5/4.3 and Qt6/5.0, plus modern Qt5/Qt6 SDK17.2 profiles with the
 legacy backports enabled. New native legacy payloads repeated API 359/0/135,
-506/0/103 and499/0/86; Qt5/Qt6 separately passed QML 50/0/0 and GL 4/0/0.
+506/0/103 and 499/0/86; Qt5/Qt6 separately passed QML 50/0/0 and GL 4/0/0.
 Negative Qt identity, original framework/SpringBoard identities and23 ordinary
 GUI scenes were checked. Fresh modern17.2 native regression repeated
 Qt5 API 492/0/116 and Qt6 API 485/0/99, separate QML 50/0/0 and GL 4/0/0 each,
@@ -208,7 +208,7 @@ the legacy series disabled. The Make options are `IOS_LEGACY_BACKPORTS=1`
 and `IOS_CACHE_SALT=<fresh-id>`.
 
 The [separate clean Qt5/SDK4.3 branch](results/ios-qt5-ios43-clean-20261207.md)
-now passes API 507/0/103, QML 50/0/0, GL 4/0/0 and WAV12/0/0 with new SDK/client
+now passes API 507/0/103, QML 50/0/0, GL 4/0/0 and WAV 12/0/0 with new SDK/client
 identities; this is distinct from forwarding the SDK4.0 binary to runtime4.3.
 
 The [clean Qt6/iOS5.0 checkpoint](results/ios-qt6-ios50-clean-20261207.md)
@@ -244,7 +244,7 @@ The common iOS check now fails an invalid temporary-volume result. New Qt5
 legacy payloads independently require `io/storageinfo` PASS and API 508/0/102;
 the original saved baseline stays unchanged. The [fresh two-profile regression](results/ios-qt5-storageinfo-20261210.md)
 now qualifies complete new SDK4.0 and4.3 builds with the same eight applications:
-each passes API 508/0/102, QML 50/0/0, GL 4/0/0 and WAV12/0/0 on its original
+each passes API 508/0/102, QML 50/0/0, GL 4/0/0 and WAV 12/0/0 on its original
 Simulator runtime. The compact record binds SDK/compiler/source/app/native
 identities, full phase logs and image review. Physical-device, audible,
 application OS exit-code and full interactive UI/lifecycle coverage remain open.

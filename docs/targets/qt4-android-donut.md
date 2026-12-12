@@ -17,7 +17,8 @@ The host PNG exporter and ordinary fixture/source CI checks pass at `172676c`.
 The first fresh runtime verification passed bootstrap but stopped on strict
 readiness (`pm path android`, ADB timeout 5 seconds) before native execution.
 Quick and PNG export were not reached; the original eight-diagnostic result
-above is unchanged and does not acquire new visual evidence.
+above is unchanged and does not acquire new visual evidence. The latest
+installed-SDK compile/link checkpoint is not a fresh API4 runtime qualification.
 
 The [make interface](../android-build.md) exposes this original combined recipe
 as `qt4-android-arm-legacy`. It remains separate from installed-SDK batch targets.

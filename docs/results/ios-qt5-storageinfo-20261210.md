@@ -13,7 +13,7 @@ before and after client compilation.
 | Qt5.15.19 / Simulator4.3 |508/0/102 |50/0/0 |4/0/0 |12/0/0 |
 
 `io/storageinfo` now passes with actual volume information. Its independently
-declared SKIP-to-PASS change is the only API inventory delta; the old507/0/103
+declared SKIP-to-PASS change is the only API inventory delta; the old 507/0/103
 results and original baseline remain unchanged. Each profile has 11 independently
 verified native cases, requested original framework/SpringBoard identities,
 main0/PID correspondence and natural process exit. Application OS exit status

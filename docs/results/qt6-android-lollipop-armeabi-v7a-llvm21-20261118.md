@@ -199,7 +199,7 @@ Artifact root: `artifacts/qt6-android-lollipop-probe/` (Git-ignored).
 - `sdk-api21-elf.json`, `sdk-modules.txt`, `sdk-qmake-query.txt`,
   `sdk-compiler-version.txt`, `platform-input-provenance.json` and
   `qt-sdk-config.summary`: installed SDK and toolchain evidence.
-- `strict-run/` and `core-run/`: earlier standalone25/0/0 and QtCore launch.
+- `strict-run/` and `core-run/`: earlier standalone 25/0/0 and QtCore launch.
   QtCore passed QString UTF-8, Unicode QFile round-trip, QCoreApplication and
   a QTimer event loop with the real Qt6 Android class-loader/JNI context.
 - `gui-widget-run-5/`: early normal launcher/QWidget diagnostic, 1/0/0.

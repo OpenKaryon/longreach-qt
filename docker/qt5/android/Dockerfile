@@ -106,26 +106,26 @@ COPY scripts/build/qt5-android/build-qt.sh scripts/build/qt5-android/apply-qt-pa
      scripts/build/qt5-android/record-sdk-attempt.sh /repo/scripts/build/qt5-android/
 COPY scripts/build/qt5-android/mkspec /repo/scripts/build/qt5-android/mkspec
 RUN --network=none \
-    --mount=type=secret,id=longreach-sdk-log-id \
+    --mount=type=secret,id=longreach-sdk-log-id,required=true \
     --mount=type=cache,id=longreach-qt5-sdk-${ANDROID_ABI},target=/longreach-sdk-log,sharing=locked \
     --mount=type=secret,id=longreach-jobs \
     --mount=type=bind,source=downloads/qt-everywhere-opensource-src-5.15.19.tar.xz,target=/repo/downloads/qt-everywhere-opensource-src-5.15.19.tar.xz \
     --mount=type=bind,source=downloads/android-gingerbread/android-35.jar,target=/work/android-sdk/platforms/android-35/android.jar \
     export PARALLEL_JOBS="$(cat /run/secrets/longreach-jobs 2>/dev/null || echo 2)" && \
     echo '4566663c3876e022b4fa4ced8c8697c4ab1688267f090114fd92d027b32e619b  /work/android-sdk/platforms/android-35/android.jar' | sha256sum -c - \
-    && log_attempt="$(cat /run/secrets/longreach-sdk-log-id 2>/dev/null || echo manual)" && \
+    && log_attempt="$(cat /run/secrets/longreach-sdk-log-id)" && \
     bash /repo/scripts/build/qt5-android/record-sdk-attempt.sh "/longreach-sdk-log/$log_attempt" base /out \
         bash /repo/scripts/build/qt5-android/build-qt.sh base
 
 FROM qtbase AS qt-build
 RUN --network=none \
-    --mount=type=secret,id=longreach-sdk-log-id \
+    --mount=type=secret,id=longreach-sdk-log-id,required=true \
     --mount=type=cache,id=longreach-qt5-sdk-${ANDROID_ABI},target=/longreach-sdk-log,sharing=locked \
     --mount=type=secret,id=longreach-jobs \
     --mount=type=bind,source=downloads/qt-everywhere-opensource-src-5.15.19.tar.xz,target=/repo/downloads/qt-everywhere-opensource-src-5.15.19.tar.xz \
     --mount=type=bind,source=downloads/android-gingerbread/android-35.jar,target=/work/android-sdk/platforms/android-35/android.jar \
     export PARALLEL_JOBS="$(cat /run/secrets/longreach-jobs 2>/dev/null || echo 2)" && \
-    log_attempt="$(cat /run/secrets/longreach-sdk-log-id 2>/dev/null || echo manual)" && \
+    log_attempt="$(cat /run/secrets/longreach-sdk-log-id)" && \
     bash /repo/scripts/build/qt5-android/record-sdk-attempt.sh "/longreach-sdk-log/$log_attempt" modules /out \
         bash /repo/scripts/build/qt5-android/build-qt.sh all
 
@@ -143,10 +143,10 @@ COPY scripts/build/qt6-android/validate-api21-elf.py \
      scripts/build/qt6-android/input-provenance.py /repo/scripts/build/qt6-android/
 COPY scripts/fetch/locks/qt6-android-api21-inputs.json /repo/scripts/fetch/locks/
 RUN --network=none \
-    --mount=type=secret,id=longreach-sdk-log-id \
+    --mount=type=secret,id=longreach-sdk-log-id,required=true \
     --mount=type=cache,id=longreach-qt5-sdk-${ANDROID_ABI},target=/longreach-sdk-log,sharing=locked \
     --mount=type=bind,source=downloads/android-lollipop/android-ndk-r27-linux.zip,target=/inputs/android-ndk-r27-linux.zip \
-    log_attempt="$(cat /run/secrets/longreach-sdk-log-id 2>/dev/null || echo manual)" && \
+    log_attempt="$(cat /run/secrets/longreach-sdk-log-id)" && \
     bash /repo/scripts/build/qt5-android/record-sdk-attempt.sh "/longreach-sdk-log/$log_attempt" validation /out \
         bash /repo/scripts/build/qt5-android/finish-sdk.sh
 

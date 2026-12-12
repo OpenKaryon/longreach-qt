@@ -7,18 +7,23 @@ phase=$2
 output=$3
 shift 3
 case "$phase" in
-    base) inherited=() ;;
-    modules) inherited=(base) ;;
-    validation) inherited=(base modules) ;;
+    base) inherited=(); pending=(base modules validation) ;;
+    modules) inherited=(base); pending=(modules validation) ;;
+    validation) inherited=(base modules); pending=(validation) ;;
     *) echo "Unknown Qt5 SDK phase: $phase" >&2; exit 2 ;;
 esac
 mkdir -p "$directory" "$output/qt5-sdk-native-attempt"
+# The selected build layers own inherited logs. A reused attempt directory
+# must never substitute an older success or failure for those sealed bytes.
+rm -f -- "$directory/reused-phases.txt" "$directory/qt-sdk-build.log"
+for name in "${pending[@]}"; do
+    rm -f -- "$directory/$name.log" "$directory/$name.exit-code"
+    rm -f -- "$output/qt5-sdk-native-attempt/$name.log" "$output/qt5-sdk-native-attempt/$name.exit-code"
+done
 for previous in "${inherited[@]}"; do
-    if [[ ! -f "$directory/$previous.log" ]]; then
-        cp "$output/qt5-sdk-native-attempt/$previous.log" "$directory/$previous.log"
-        cp "$output/qt5-sdk-native-attempt/$previous.exit-code" "$directory/$previous.exit-code"
-        printf '%s layer reused; original log retained.\n' "$previous" >>"$directory/reused-phases.txt"
-    fi
+    cp "$output/qt5-sdk-native-attempt/$previous.log" "$directory/$previous.log"
+    cp "$output/qt5-sdk-native-attempt/$previous.exit-code" "$directory/$previous.exit-code"
+    printf '%s layer reused; original log retained.\n' "$previous" >>"$directory/reused-phases.txt"
     test "$(cat "$directory/$previous.exit-code")" = 0
 done
 combine_native_logs() {

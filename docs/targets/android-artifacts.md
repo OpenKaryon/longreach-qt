@@ -89,6 +89,22 @@ target, without replaying native compilation or propagating `--no-cache`.
 The original build error remains authoritative if log export also fails.
 A failure before the Qt stages may have no native log to export.
 
+Direct Docker builds must also supply `--secret id=longreach-sdk-log-id,src=<file>`
+with a fresh attempt ID for each invocation; the Qt build stages require this
+secret. For failure export, pass that same ID as `QT_BUILD_LOG_ID` to the
+`sdk-failure-reports` target. There is no shared `manual` producer fallback.
+Inherited logs and exit codes always come from the selected cached build layers;
+an old attempt directory cannot override their bytes. Restarted phases discard
+only their own and later phase bookkeeping before recording new output.
+
+Attempt directories in `longreach-qt5-sdk-<ABI>` are retained deliberately,
+including failed attempts, and have no automatic size limit or expiry. Each
+actual build attempt can add several MiB. Successful images seal the native
+transcript in their producer reports; failed attempts require the independent
+export above. Archive exported logs and verify their hashes before manually
+removing a specific attempt. Do not clear the whole builder cache to manage
+these logs, or remove a failed attempt before its export is confirmed.
+
 Successful SDK images seal the nonempty combined log in schema2 producer
 reports; examples mode exports it with the other SDK reports. Original schema1
 SDKs remain readable. Missing historical compiler output cannot be reconstructed

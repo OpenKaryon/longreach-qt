@@ -62,6 +62,49 @@ class Qt5SdkLogs(unittest.TestCase):
                 self.assertEqual((cache / 'validation.log').read_bytes(), result.stdout)
                 self.assertIn('modules layer reused', (cache / 'reused-phases.txt').read_text())
 
+    def test_reused_attempt_replaces_failed_cache_with_selected_successful_layers(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            cache, old = root / 'manual', root / 'old output'
+            self.assertEqual(self.invoke(cache, old, 'base', 'print("OLD-base")').returncode, 0)
+            self.assertEqual(self.invoke(cache, old, 'modules',
+                'import sys; print("OLD-modules-fail"); sys.exit(5)').returncode, 5)
+            output = root / 'selected output'
+            self.assertEqual(self.invoke(root / 'selected base', output, 'base', 'print("NEW-base")').returncode, 0)
+            self.assertEqual(self.invoke(root / 'selected modules', output, 'modules', 'print("NEW-modules")').returncode, 0)
+            result = self.invoke(cache, output, 'validation', 'print("validation")')
+            self.assertEqual(result.returncode, 0, result.stdout)
+            self.assertEqual((cache / 'qt-sdk-build.log').read_bytes(), b'NEW-base\nNEW-modules\n')
+            self.assertEqual((cache / 'modules.exit-code').read_text(), '0\n')
+
+    def test_reused_successful_cache_cannot_supply_another_layers_log(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            cache = root / 'shared attempt'
+            for name in ('old', 'selected'):
+                output = root / name
+                self.assertEqual(self.invoke(cache if name == 'old' else root / 'fresh base', output,
+                    'base', f'print("{name}-base")').returncode, 0)
+                self.assertEqual(self.invoke(cache if name == 'old' else root / 'fresh modules', output,
+                    'modules', f'print("{name}-modules")').returncode, 0)
+            result = self.invoke(cache, root / 'selected', 'validation', 'print("validation")')
+            self.assertEqual(result.returncode, 0, result.stdout)
+            self.assertEqual((cache / 'qt-sdk-build.log').read_bytes(), b'selected-base\nselected-modules\n')
+
+    def test_restarted_base_does_not_export_stale_later_phase_logs(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            cache, output = root / 'manual', root / 'out'
+            self.assertEqual(self.invoke(cache, output, 'base', 'print("old-base")').returncode, 0)
+            self.assertEqual(self.invoke(cache, output, 'modules', 'print("old-modules")').returncode, 0)
+            self.assertEqual(self.invoke(cache, output, 'validation', 'print("old-validation")').returncode, 0)
+            result = self.invoke(cache, output, 'base', 'import sys; print("new-base"); sys.exit(7)')
+            self.assertEqual(result.returncode, 7, result.stdout)
+            self.assertEqual((cache / 'qt-sdk-build.log').read_bytes(), b'new-base\n')
+            for name in ('modules.log', 'modules.exit-code', 'validation.log', 'validation.exit-code'):
+                self.assertFalse((cache / name).exists())
+                self.assertFalse((output / 'qt5-sdk-native-attempt' / name).exists())
+
 
 if __name__ == '__main__':
     unittest.main()

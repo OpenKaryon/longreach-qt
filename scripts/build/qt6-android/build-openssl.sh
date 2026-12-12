@@ -16,6 +16,14 @@ export RANLIB=/usr/bin/llvm-ranlib-21
 export ANDROID_NDK_ROOT=/opt/longreach-android-api21/ndk
 export PATH="$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin:$PATH"
 cd "$source"
+# OpenSSL embeds its build timestamp. Derive a stable default from the pinned
+# archive's Configure entry rather than the wall clock; keep explicit callers.
+SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH-$(stat -c %Y Configure)}
+case "$SOURCE_DATE_EPOCH" in
+    ''|*[!0-9]*) echo 'SOURCE_DATE_EPOCH must be a nonnegative integer' >&2; exit 2 ;;
+esac
+export SOURCE_DATE_EPOCH
+
 ./Configure "$openssl_target" no-async no-shared no-tests no-module no-apps \
     -D__ANDROID_API__=21 -fPIC --prefix="$prefix" --libdir=lib
 make -j"${PARALLEL_JOBS:-2}"

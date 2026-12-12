@@ -28,6 +28,7 @@ jobs:
         run: |
           python3 -m unittest discover -s scripts/tests -p test_tooling.py
           python3 -m unittest discover -s scripts/tests -p test_dockerfile_markers.py
+          python3 -m unittest discover -s scripts/tests -p test_ios_yield_patches.py
           python3 -m unittest discover -s scripts/tests -p test_ios_expectations.py
           python3 -m unittest discover -s scripts/tests -p test_ios_simulator_fixture.py
           python3 -m unittest discover -s scripts/tests -p test_ios_simulator_report_contract.py

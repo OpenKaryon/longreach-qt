@@ -36,7 +36,7 @@ def profile(generation, sdk_version):
                 'basis':'TLS-enabled SDK requires native positive exchange/cipher/certificate/key checks; explicit rejection tests are CI-only',
                 'original_contract_recovery_sha256':'dcb74e31c7f5f329b562d0bd140090fcd8ef400834bb0317f7dfc639795c8b4d'})
     else:
-        # I-5: preserve the independent original route observations for Qt5/6.
+        # Preserve the independent original route observations for Qt5/6.
         audio = checks['qt-selftest']
         prior = 'PASS' if all(routes.values()) else 'SKIP'
         if audio.pop('multimedia/audioinput-output-construct') != prior:
@@ -103,7 +103,7 @@ def profile(generation, sdk_version):
         'historical_snapshot_sha256': data['snapshot_sha256'],
         'native_witnesses': data['profiles'][generation]['native_witnesses'],
         'native_route_observations': routes,
-        'inventory_change': ('Qt4 enables TLS with mandatory positive checks and explicit CI-only rejection SKIP outcomes' if generation == 'qt4' else 'I-5 splits the aggregate audio check; additional named changes are declared separately, all remaining original outcomes unchanged'),
+        'inventory_change': ('Qt4 enables TLS with mandatory positive checks and explicit CI-only rejection SKIP outcomes' if generation == 'qt4' else 'Split the aggregate audio check; additional named changes are declared separately, all remaining original outcomes unchanged'),
         'inventory_changes': changes,
         'scope': 'Independent expected outcomes; new SDK/app/runtime qualification remains required',
     }

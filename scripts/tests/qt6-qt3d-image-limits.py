@@ -16,9 +16,13 @@ import subprocess
 import urllib.request
 
 ROOT = Path(__file__).resolve().parents[2]
-COMMIT = '3c616e51375fd4d03ca6942e93c2574d74c09480'
+PROFILES = {
+    5: ('c3892c3ee3c0a2b8a050d0a1532f34806636eade',
+        '0807b1f2f7593e184dd02dc329c738c54592318230fbeeb596fb83b7a16eb89c'),
+    6: ('3c616e51375fd4d03ca6942e93c2574d74c09480',
+        'd00e78ff3f829f522862ecf99652985b3439e87063699583fdad7e801e6321a9'),
+}
 RELATIVE = 'qt3d/src/plugins/renderers/opengl/graphicshelpers/graphicscontext.cpp'
-PIN = 'd00e78ff3f829f522862ecf99652985b3439e87063699583fdad7e801e6321a9'
 FIXTURE = r'''
 #include <QByteArray>
 #include <QSet>
@@ -117,18 +121,23 @@ int main(int argc, char **argv) {
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('output', type=Path)
+    parser.add_argument('--qt-major', type=int, choices=(5, 6), default=6)
     args = parser.parse_args()
+    commit, pin = PROFILES[args.qt_major]
+    qt = f'Qt{args.qt_major}'
     if os.environ.get('GITHUB_ACTIONS') != 'true':
         parser.error('This control, including its pristine invalid-query variant, runs in CI only')
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=False)
-    url = f'https://raw.githubusercontent.com/qt/qt3d/{COMMIT}/{RELATIVE.removeprefix("qt3d/")}'
+    url = f'https://raw.githubusercontent.com/qt/qt3d/{commit}/{RELATIVE.removeprefix("qt3d/")}'
     original = urllib.request.urlopen(url, timeout=30).read()
-    if hashlib.sha256(original).hexdigest() != PIN:
+    if hashlib.sha256(original).hexdigest() != pin:
         raise ValueError('Pinned original GraphicsContext differs')
-    flags = shlex.split(subprocess.check_output(['pkg-config','--cflags','--libs','Qt6Core','Qt6Gui'],text=True))
-    version = subprocess.check_output(['pkg-config','--modversion','Qt6Core'],text=True).strip()
-    patch = ROOT / 'patches/qt6/all/31-qt3d-image-unit-capability.patch'
+    flags = shlex.split(subprocess.check_output(['pkg-config','--cflags','--libs',qt+'Core',qt+'Gui'],text=True))
+    version = subprocess.check_output(['pkg-config','--modversion',qt+'Core'],text=True).strip()
+    patch = ROOT / f'patches/qt{args.qt_major}/all/31-qt3d-image-unit-capability.patch'
+    if f'diff --git a/{RELATIVE}' not in patch.read_text():
+        raise ValueError('Common module patch must be selected by the iOS recipe')
     results = []
     for variant in ('pristine', 'patched'):
         base = output / variant
@@ -156,12 +165,12 @@ def main():
             result = subprocess.run([str(binary),variant],stdout=log,stderr=subprocess.STDOUT,timeout=30)
         results.append(dict(variant=variant,exit=result.returncode,controls=45,
                             exact_function_sha256=hashlib.sha256(function.encode()).hexdigest()))
-        (output/'result.json').write_text(json.dumps(dict(source_commit=COMMIT,source_sha256=PIN,
-            patch_sha256=hashlib.sha256(patch.read_bytes()).hexdigest(),host_Qt6Core_version=version,
+        (output/'result.json').write_text(json.dumps(dict(qt_major=args.qt_major,source_commit=commit,source_sha256=pin,
+            patch_sha256=hashlib.sha256(patch.read_bytes()).hexdigest(),host_QtCore_version=version,
             results=results,scope='Exact Qt3D initialization function with recording provider only; no target SDK/driver/renderer/native qualification'),indent=2)+'\n')
         if result.returncode:
             raise ValueError(f'{variant} query dispatch control failed')
-    print('Qt6 pinned Qt3D image-unit dispatch PASS: 45 pristine +45 patched controls; no GPU or large allocation')
+    print(f'{qt} pinned Qt3D image-unit dispatch PASS: 45 pristine +45 patched controls; no GPU or large allocation')
 
 
 if __name__ == '__main__':

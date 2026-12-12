@@ -5,6 +5,7 @@
 # An API21 ES2 translator returned garbage plus GL_INVALID_ENUM; the renderer
 # uses this limit to size its image-unit array. Preserve valid supported limits.
 
+diff --git a/qt3d/src/plugins/renderers/opengl/graphicshelpers/graphicscontext.cpp b/qt3d/src/plugins/renderers/opengl/graphicshelpers/graphicscontext.cpp
 --- a/qt3d/src/plugins/renderers/opengl/graphicshelpers/graphicscontext.cpp
 +++ b/qt3d/src/plugins/renderers/opengl/graphicshelpers/graphicscontext.cpp
 @@ -129,7 +129,17 @@

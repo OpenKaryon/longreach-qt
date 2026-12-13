@@ -13,7 +13,7 @@ import re
 
 ROOT = Path(__file__).resolve().parents[2]
 CONFLICT = re.compile(r'^\s*(?:<{7,}|>{7,}|={7,}|\|{7,})(?:\s.*)?$')
-PREFIX = re.compile(r'^\s*[+-][ \t]')
+PREFIX = re.compile(r'^\s*(?:\+\S|[+-][ \t])')
 INSTRUCTION_PREFIX = re.compile(r'^\s*[+-][A-Za-z]')
 
 
@@ -63,7 +63,8 @@ def check(text):
                 escape = directive[1]
             continue
         # Continued shell commands may start with options such as -D or -I.
-        # Compact diff prefixes are unambiguous at a Dockerfile instruction boundary.
+        # Compact '+' prefixes are also rejected inside continuations.
+        # Compact '-' prefixes are unambiguous at an instruction boundary.
         if PREFIX.match(line) or (not logical and INSTRUCTION_PREFIX.match(line)):
             problems.append((number, 'stray unified-diff prefix'))
         tail = line.rstrip()

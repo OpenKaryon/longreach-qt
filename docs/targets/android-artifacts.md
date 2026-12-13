@@ -229,6 +229,26 @@ AM64 and general AM32 reliability are unqualified. Intel `on` and `mesa`
 both use SwiftShader GLES, but the nondefault request keeps its diagnostic
 classification. API10's software Qt Quick baseline remains ordinary there.
 
+### Aggregate result fields
+
+A completed Qt5/Qt6 API21 `final-results.json` separates passing the required
+checks from qualifying the recorded launch mode:
+
+| Field | Meaning |
+| --- | --- |
+| `all_required_passed` | Every required case passed the collector's checks for the current APKs, evidence and baseline. Permitted named SKIPs may remain; this field alone does not establish qualification. |
+| `qualification` | The successfully collected run qualifies for its recorded launch profile. Consumers must require `true` for a qualification claim and preserve any explicit `qualification_conditions`. This does not qualify physical hardware behavior. |
+| `diagnostic_reasons` | Reasons the launch is classified as diagnostic instead of qualifying. A qualifying aggregate has an empty list; a diagnostic aggregate records the applicable reasons. |
+
+`all_required_passed: true` together with `qualification: false` and nonempty
+`diagnostic_reasons` is a normal result for a fully passing diagnostic run.
+It means the required checks passed in that diagnostic mode; it is not a
+qualification of the ordinary launch profile. Consumers must not substitute
+`all_required_passed` or collector exit code zero for `qualification`.
+Missing or failed collections do not constitute a completed passing aggregate.
+Other Android collectors and historical report schemas have their own scope;
+absence of these fields must not be interpreted as implicit qualification.
+
 `emulator-media.json` and `emulator-identity.json` bind pinned archives,
 prepared frontend/backend dependencies, kernel, ramdisk, system, initial
 userdata, argv and CPU configuration. QEMU2 AVD inputs are snapshotted before

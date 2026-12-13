@@ -17,7 +17,7 @@ class DockerfileMarkers(unittest.TestCase):
         text = ('# syntax=docker/dockerfile:1\nFROM scratch\n'
                 'RUN echo "<<FAKE" && echo \\hi \\\n    && true\n'
                 'RUN ["echo", "<<FAKE"]\n'
-                "RUN cat <<'PATCH' && cat <<-SECOND\n+ added\n- removed\n+RUN echo patch data\n-COPY a b\nPATCH\n\t+ data\n\tSECOND\n"
+                "RUN cat <<'PATCH' && cat <<-SECOND\n+ added\n- removed\n+RUN echo patch data\n+make\n+&& patch data\n+-DFOO\n+# comment\n-COPY a b\nPATCH\n\t+ data\n\tSECOND\n"
                 'COPY <<FILE /file\n- contents\nFILE\n')
         self.assertEqual(guard.check(text), [])
 
@@ -28,6 +28,12 @@ class DockerfileMarkers(unittest.TestCase):
     def test_stray_prefixes_are_rejected_after_heredoc_and_in_continuations(self):
         text = 'FROM scratch\nRUN cat <<EOF\n+ data\nEOF\n+ RUN wrong\nRUN true \\\n- && wrong\n'
         self.assertEqual(guard.check(text), [(5, 'stray unified-diff prefix'), (7, 'stray unified-diff prefix')])
+
+    def test_compact_plus_prefixes_are_rejected_in_continuations(self):
+        for line in ('+make', '    +&& b', '\t+-DFOO', '+# comment'):
+            with self.subTest(line=line):
+                text = 'FROM scratch\nRUN true \\\n' + line + '\n'
+                self.assertEqual(guard.check(text), [(3, 'stray unified-diff prefix')])
 
     def test_instruction_prefixes_without_spaces_are_rejected(self):
         for line in ('+RUN echo wrong', '-COPY a b', '+FROM scratch', '    -run true'):

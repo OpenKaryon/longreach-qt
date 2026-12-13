@@ -17,7 +17,7 @@ class DockerfileMarkers(unittest.TestCase):
         text = ('# syntax=docker/dockerfile:1\nFROM scratch\n'
                 'RUN echo "<<FAKE" && echo \\hi \\\n    && true\n'
                 'RUN ["echo", "<<FAKE"]\n'
-                "RUN cat <<'PATCH' && cat <<-SECOND\n+ added\n- removed\nPATCH\n\t+ data\n\tSECOND\n"
+                "RUN cat <<'PATCH' && cat <<-SECOND\n+ added\n- removed\n+RUN echo patch data\n-COPY a b\nPATCH\n\t+ data\n\tSECOND\n"
                 'COPY <<FILE /file\n- contents\nFILE\n')
         self.assertEqual(guard.check(text), [])
 
@@ -29,6 +29,33 @@ class DockerfileMarkers(unittest.TestCase):
         text = 'FROM scratch\nRUN cat <<EOF\n+ data\nEOF\n+ RUN wrong\nRUN true \\\n- && wrong\n'
         self.assertEqual(guard.check(text), [(5, 'stray unified-diff prefix'), (7, 'stray unified-diff prefix')])
 
+    def test_instruction_prefixes_without_spaces_are_rejected(self):
+        for line in ('+RUN echo wrong', '-COPY a b', '+FROM scratch', '    -run true'):
+            with self.subTest(line=line):
+                self.assertEqual(guard.check('FROM scratch\n' + line + '\n'),
+                                 [(2, 'stray unified-diff prefix')])
+
+    def test_buildkit_mount_options_are_allowed_with_and_without_indentation(self):
+        text = ('FROM scratch\nRUN \\\n'
+                '--mount=type=cache,target=/cache \\\n'
+                '    --mount=type=bind,target=/src \\\n'
+                '    true\n')
+        self.assertEqual(guard.check(text), [])
+
+    def test_continued_shell_short_options_are_allowed(self):
+        text = ('FROM scratch\nRUN cmake \\\n'
+                '    -DCMAKE_BUILD_TYPE=Release \\\n'
+                '    -GNinja\n'
+                'RUN configure \\\n'
+                '    -opensource \\\n'
+                '    -I/include \\\n'
+                '    -L/lib\n')
+        self.assertEqual(guard.check(text), [])
+
+    def test_compact_prefix_is_rejected_after_heredoc(self):
+        text = 'FROM scratch\nRUN cat <<EOF\n+RUN patch data\nEOF\n-RUN wrong\n'
+        self.assertEqual(guard.check(text), [(5, 'stray unified-diff prefix')])
+
     def test_conflict_markers_are_rejected_even_inside_heredocs(self):
         for marker in ('<<<<<<< branch', '=======', '>>>>>>> branch', '||||||| base'):
             with self.subTest(marker=marker):
@@ -38,12 +65,13 @@ class DockerfileMarkers(unittest.TestCase):
         self.assertIn('unterminated heredoc', guard.check('RUN cat <<EOF\n+ body\n')[-1][1])
 
     def test_cli_fails_on_nested_dockerfile_variants(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            path = root / 'docker/qt5/android/Dockerfile-debug'
-            path.parent.mkdir(parents=True)
-            path.write_text('FROM scratch\n+ RUN wrong\n')
-            self.assertEqual(guard.main(['--root', str(root)]), 1)
+        for prefix in ('+ RUN wrong', '+RUN wrong', '-COPY a b', '+FROM scratch'):
+            with self.subTest(prefix=prefix), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                path = root / 'docker/qt5/android/Dockerfile-debug'
+                path.parent.mkdir(parents=True)
+                path.write_text('FROM scratch\n' + prefix + '\n')
+                self.assertEqual(guard.main(['--root', str(root)]), 1)
 
 
 if __name__ == '__main__':

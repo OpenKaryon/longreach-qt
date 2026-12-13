@@ -315,5 +315,7 @@ modes/CaseNames are exclusive; a single direction does not qualify all five.
 
 This route has source/host fixture checks only. The older five-direction results
 used local orchestration and retain their original identities. No new guest
-attempt was made and the compass qualification remains incomplete. This command has not received new native qualification. Physical accuracy,
+attempt was made, and this command has not received new native qualification.
+Compass behavior is not qualified on hardware: no physical device is available.
+Controlled emulator inputs exercise software delivery only. Physical accuracy,
 calibration, raw-angle range and timestamp/rate behavior remain unqualified.

@@ -432,3 +432,17 @@ above retains its local orchestration and original SDK/APK/runner identities;
 it was not executed through this later route. Existing correction/observer caps
 remain in force, including the deferred ARMv7 control. No live-TLS unload,
 arbitrary concurrency, OS unmapping or physical behavior is newly qualified.
+
+## Release scope: stock Pico64 TTS
+
+The stock API21 x86_64 emulator's `com.svox.pico` service crashes during
+`libttspico.so` shutdown. This is a limitation of that emulator provider
+profile; the recorded crash is in the system service, not in Qt or the
+Longreach patches. The fresh Qt6 state/input protocol records eight PASS,
+zero FAIL and zero SKIP, including both input-length boundaries and recovery.
+The complete TTS diagnostic remains FAILED with `qualification=false` because
+the provider crashes during teardown. Native result zero precedes shutdown
+and cannot qualify the complete run. The global fatal gate remains enabled;
+Pico is not excluded. Audible output is not qualified.
+
+See the [next release scope](../releases/next.md#scope-and-limits).

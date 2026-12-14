@@ -177,3 +177,14 @@ the next profile. A successful host-bound final-log capture and unchanged case
 hashes are also required by full and selected runs. See
 [resident Qt4 cleanup evidence](android-artifacts.md#resident-qt4-case-release-and-final-capture).
 These source/fixture changes do not requalify the historical target results.
+
+## Release scope: CJK fonts
+
+CJK font fallback is outside this release's Qt4 Android coverage. On the
+measured API21 x86_64 profile, `painting/cjk-font-fallback` is an expected
+named SKIP: the font metrics do not find the tested glyphs. The sixteen
+ordinary painting checks remain required. This does not establish that the
+guest has no CJK font files. Other Qt4 ABIs retain their existing gates;
+additional omissions require their own measured evidence.
+
+See the [next release scope](../releases/next.md#scope-and-limits).

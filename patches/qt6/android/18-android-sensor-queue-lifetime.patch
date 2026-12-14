@@ -1,5 +1,8 @@
 # SPDX-License-Identifier: LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
 # Keep Android sensor callbacks independent of retiring backend objects.
+# Compass event rates use microseconds per reading (1000000 / dataRate).
+# Deliver compass readings per accelerometer/magnetic event, rather than per
+# batch; skipDuplicates remains available to suppress unchanged readings.
 
 diff --git a/qtsensors/src/plugins/sensors/android/sensormanager.h b/qtsensors/src/plugins/sensors/android/sensormanager.h
 --- a/qtsensors/src/plugins/sensors/android/sensormanager.h

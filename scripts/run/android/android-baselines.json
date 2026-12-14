@@ -82,7 +82,7 @@
         ]
       },
       "widgets": {
-        "min_pass": 135,
+        "min_pass": 136,
         "named_profile": "qt4-widgets"
       },
       "graphics": {

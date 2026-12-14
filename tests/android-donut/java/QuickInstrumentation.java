@@ -57,11 +57,15 @@ public class QuickInstrumentation extends Instrumentation {
     private void tapAt(final QuickActivity app, final float x, final float y, final int control) {
         final CountDownLatch ready = new CountDownLatch(1);
         final int[] point = new int[2];
+        final int[] beforeReveal = new int[1];
         final String[] observation = { "no pre-draw event" };
         final ViewTreeObserver.OnPreDrawListener[] listener = new ViewTreeObserver.OnPreDrawListener[1];
         runOnMainSync(new Runnable() {
             public void run() {
                 final View view = app.display();
+                beforeReveal[0] = app.frames;
+                if (control >= 0)
+                    app.revealControl(control);
                 listener[0] = new ViewTreeObserver.OnPreDrawListener() {
                     public boolean onPreDraw() {
                         if (ready.getCount() == 0)
@@ -80,6 +84,7 @@ public class QuickInstrumentation extends Instrumentation {
                                 || (app.getWindow().getAttributes().flags & WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE) != 0
                                 || view.getWidth() <= 0 || view.getHeight() <= 0
                                 || app.drawnWidth != view.getWidth() || app.drawnHeight != view.getHeight()
+                                || (control >= 0 && app.frames <= beforeReveal[0])
                                 || (landscape && (app.getResources().getConfiguration().orientation != Configuration.ORIENTATION_LANDSCAPE
                                     || view.getWidth() <= view.getHeight())))
                             return true;

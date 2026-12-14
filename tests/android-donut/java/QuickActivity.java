@@ -69,6 +69,7 @@ public class QuickActivity extends Activity {
         focused = hasFocus;
     }
 
+    native void revealControl(int index);
     native int[] controlCenter(int index);
 
     View display() {

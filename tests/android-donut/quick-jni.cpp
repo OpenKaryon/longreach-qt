@@ -13,6 +13,7 @@
 #include <QtGui/QGraphicsSceneMouseEvent>
 #include <QtGui/QGraphicsProxyWidget>
 #include <QtGui/QCheckBox>
+#include <QtGui/QScrollArea>
 #include <QtGui/QTabBar>
 #include <QtGui/QTabWidget>
 #include "../widgets-gallery/gallery.h"
@@ -167,6 +168,18 @@ Java_org_longreachqt_donut_quick_QuickActivity_pointer(JNIEnv *, jobject, jint x
     lastPosition = position;
     QApplication::sendEvent(graphics, &event);
     return view && view->rootObject()->property("checked").toBool();
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_org_longreachqt_donut_quick_QuickActivity_revealControl(JNIEnv *, jobject, jint index)
+{
+    if (sceneMode != WidgetsGallery || !tabs || !checkBox || index != 0)
+        return;
+    // Reveal the shared scroll-page child before targeting it with Android input.
+    // This changes the viewport only; the checkbox still requires a real click.
+    QScrollArea *page = qobject_cast<QScrollArea *>(tabs->currentWidget());
+    if (page)
+        page->ensureWidgetVisible(checkBox);
 }
 
 extern "C" JNIEXPORT jintArray JNICALL

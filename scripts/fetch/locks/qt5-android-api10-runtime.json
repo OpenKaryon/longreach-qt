@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "abi": "x86",
+  "api": 10,
+  "archive": "x86-10_r05.zip",
+  "archive_sha256": "1c0ecc0c76e64aa011e9f3739ab72b41537f4f7c5ffde0d59da23e9939665666",
+  "members": {
+    "system.img": {
+      "sha256": "de1b4b8c54f266ebd4b85e362452ce9e14eef8db8e65697766b0c8f9db939588",
+      "bytes": 576716800
+    },
+    "userdata.img": {
+      "sha256": "4af6c43eb964366fdbb1dcf864f5efb37cd2c454785462cd8e5d1a096221937b",
+      "bytes": 2147483648
+    },
+    "kernel-qemu": {
+      "sha256": "56572d446b3ca92ba85c07dd586fe65522b5b713e7d5ca1bd65f24c831ff3119",
+      "bytes": 3607632
+    },
+    "ramdisk.img": {
+      "sha256": "04be204ce6eb78aa1162d3569dcb46312478c3e0037425f0d0e30a4f75631f30",
+      "bytes": 215557
+    }
+  }
+}

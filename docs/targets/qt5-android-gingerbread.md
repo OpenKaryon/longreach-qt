@@ -357,3 +357,14 @@ versions. It preserves a local content-specific input tag and uses the same
 provider for failed-build log export. `-NoCache` rebuilds the Android runtime,
 OpenSSL and Qt while keeping the matched compiler. New SDK provenance records
 the actual host inputs. Reuse does not qualify SDK libraries, APKs or a guest run.
+
+## Pinned x86 API10 runtime
+
+The x86 suite uses official `x86-10_r05.zip`, pinned by archive SHA-256 in
+`qt5-android-api10-inputs.json`. The separate
+`qt5-android-api10-runtime.json` lock records the extracted system, userdata,
+kernel and ramdisk member sizes and hashes. The standard suite verifies the
+selected members before and after its batch, records `runtime-inputs.json`,
+and binds that receipt's hash into the batch identity shared by its cases.
+A changed selected member fails verification. This boundary covers these four
+files; it is not an assertion that all guest state is immutable during execution.

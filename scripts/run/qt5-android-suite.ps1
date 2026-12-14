@@ -82,9 +82,16 @@ if (Test-Path -LiteralPath $batchPath) {
     if ($item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'Invalid existing API10 batch receipt' }
     Copy-Item -LiteralPath $batchPath -Destination (Join-Path $runRoot ('previous-batch-'+[guid]::NewGuid().ToString('N')+'.json'))
 }
+if ($Abi -eq 'x86') {
+    $runtimeProof=Join-Path $runRoot 'runtime-inputs.json'
+    $runtimeCheck=@("$repo/scripts/build/qt5-android/verify-runtime.py",'--system',$guest.SystemDirectory,'--kernel',$guest.Kernel,'--ramdisk',$guest.Ramdisk,'--output',$runtimeProof)
+    Invoke-AndroidSuiteTool python $runtimeCheck
+    $runtimeProofSha=(Get-FileHash -LiteralPath $runtimeProof).Hash.ToLowerInvariant()
+}
 $batch=@{schema_version=1;batch_id=[guid]::NewGuid().ToString('N');run=$RunName;abi=$Abi;api=10;
     sdk_image_id=$guest.SdkImageId;apk_manifest_sha256=(Get-FileHash "$output/apk-manifest.json").Hash.ToLowerInvariant();
     emulator_sha256=(Get-FileHash -LiteralPath $guest.Emulator).Hash.ToLowerInvariant();started_utc=[DateTime]::UtcNow.ToString('o')}
+if ($Abi -eq 'x86') { $batch.runtime_inputs_sha256=$runtimeProofSha }
 $temporary=$batchPath+'.'+[guid]::NewGuid().ToString('N')+'.tmp'
 try {
     $batch | ConvertTo-Json | Set-Content -LiteralPath $temporary -Encoding utf8
@@ -119,6 +126,12 @@ foreach ($app in @('widgets-gallery', 'quick-qml-gallery')) {
         -Package ("org.longreachqt.examples." + $app.Replace('-', '')) -OutputDirectory "$output/$RunName/$app-render"
 }
 
+if ($Abi -eq 'x86') {
+    $before=(Get-FileHash -LiteralPath $runtimeProof).Hash.ToLowerInvariant()
+    if ($before -cne $runtimeProofSha) { throw 'Pinned runtime receipt changed during the suite' }
+    Invoke-AndroidSuiteTool python $runtimeCheck
+    if ((Get-FileHash -LiteralPath $runtimeProof).Hash.ToLowerInvariant() -cne $runtimeProofSha) { throw 'Pinned runtime changed during the suite' }
+}
 Invoke-AndroidSuiteTool python @("$repo/scripts/build/qt5-android/collect-legacy-results.py", '--artifact-lease-held', '--root', $output, '--run', $RunName, '--abi', $Abi)
 
 } finally { if ($artifactLock) { $artifactLock.Dispose() } }

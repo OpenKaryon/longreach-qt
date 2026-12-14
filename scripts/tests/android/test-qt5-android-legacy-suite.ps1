@@ -15,6 +15,10 @@ function python {
         $global:Qt5LegacyCalls.Add(@{kind='manifest'})
     } elseif($Arguments[0] -like '*collect-legacy-results.py'){
         $global:Qt5LegacyCalls.Add(@{kind='collect'})
+    } elseif($Arguments[0] -like '*verify-runtime.py'){
+        $global:Qt5LegacyCalls.Add(@{kind='pin-runtime'})
+        $target=$Arguments[[Array]::IndexOf($Arguments,'--output')+1]
+        [IO.File]::WriteAllText($target,'{"synthetic":"recorded runtime boundary"}')
     } elseif($Arguments[0] -like '*prepare-emulator.py'){
         $global:Qt5LegacyCalls.Add(@{kind='prepare'})
     } else { throw 'Unexpected Python work' }
@@ -67,6 +71,9 @@ if($CaseName -eq 'atomic-cow' -and $global:Qt5LegacyFailCow){throw 'fixture COW 
     Assert-Legacy (@($guests | Where-Object { $_.emulator -ne $emulator -or !$_.classic }).Count -eq 0) 'Explicit classic emulator was not retained for every case'
     Assert-Legacy (@($global:Qt5LegacyCalls | Where-Object { $_.kind -eq 'extract' -and $_.archive -like 'tools_*' }).Count -eq 0) 'SDK tools overwrote the supplied emulator'
     Assert-Legacy ($global:Qt5LegacyCalls[-1].kind -eq 'collect') 'Full suite did not finalize results'
+    $pinCalls=@($global:Qt5LegacyCalls | Where-Object { $_.kind -eq 'pin-runtime' })
+    $pinnedBatch=Get-Content "$fixture/output/fixture/batch-receipt.json" -Raw | ConvertFrom-Json
+    Assert-Legacy ($pinCalls.Count -eq 2 -and $pinnedBatch.runtime_inputs_sha256 -ceq (Get-FileHash "$fixture/output/fixture/runtime-inputs.json").Hash.ToLowerInvariant()) 'Selected runtime was not pinned before and after the batch'
     $firstBatch=$guests[0].batch
     Assert-Legacy ($firstBatch -cmatch '^[0-9a-f]{32}$' -and @($guests | Where-Object { $_.batch -cne $firstBatch -or $_.batchSha -cne $guests[0].batchSha }).Count -eq 0) 'Cases were not bound to one batch receipt'
     $global:Qt5LegacyCalls.Clear()

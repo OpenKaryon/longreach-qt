@@ -105,6 +105,8 @@ $outcomes=[Collections.Generic.List[object]]::new()
 $emulatorIdentitySha=$null
 $emulatorMediaSha=$null
 $hostTree=$null
+$runFailure=$null
+$cleanupFailure=$null
 try {
     if ($api -eq 21) {
         $emulatorIdentitySha=(Get-FileHash "$run/emulator-identity.json").Hash.ToLowerInvariant()
@@ -243,11 +245,30 @@ try {
         $completion=if ($profile -eq 'quick') { 'instrumentation code -1' } else { "native return $expected" }
         Write-Output "$profile PASS: $passed passed, 0 failed, $skipped skipped; $completion"
     }
+} catch {
+    $runFailure=$_
+    throw
 } finally {
     try {
         $hostTree=& "$PSScriptRoot/android/android-api21-cleanup.ps1" -Adb $adb -Serial $serial -RunDirectory $run -EmulatorPid $emulatorOwner.Owner.frontend_pid -RequireFinalLog
+    } catch {
+        $cleanupFailure=$_
+        if (!$runFailure) { throw }
+        # Keep the original ErrorRecord and its invocation/stack information.
+        $runFailure.Exception.Data['AndroidCleanupError']=$cleanupFailure.ToString()
+        try { $cleanupFailure | Out-String | Set-Content -LiteralPath "$run/cleanup-error.log" }
+        catch { $runFailure.Exception.Data['AndroidCleanupLogError']=$_.ToString() }
     } finally {
-        if ($emulatorOwner.Process -and !$hostTree) { $hostTree=Stop-AndroidOwnedProcess $emulatorOwner }
+        if ($emulatorOwner.Process -and !$hostTree) {
+            try { $hostTree=Stop-AndroidOwnedProcess $emulatorOwner }
+            catch {
+                $primary=if ($runFailure) { $runFailure } else { $cleanupFailure }
+                if (!$primary) { throw }
+                $primary.Exception.Data['AndroidOwnedStopError']=$_.ToString()
+                try { $_ | Out-String | Add-Content -LiteralPath "$run/cleanup-error.log" }
+                catch { $primary.Exception.Data['AndroidCleanupLogError']=$_.ToString() }
+            }
+        }
     }
 }
 

@@ -176,7 +176,11 @@ function Invoke-AndroidApi21Adb {
     if ($Parameters[0] -eq 'logcat' -and $Parameters -ccontains '-g') {
         return 'main: ring buffer is 16Mb (0b consumed), max entry is 5120b, max payload is 4076b'
     }
-    if ($Parameters[0] -eq 'logcat') { return @(Get-FixtureExitLog | Select-Object -First 2) }
+    if ($Parameters[0] -eq 'logcat') {
+        $lines=@(Get-FixtureExitLog | Select-Object -First 2)
+        if ($global:Api21FixtureMutation -like 'pending-lifecycle*') { $lines+='F/libc( 1234): Fatal signal 11 (SIGSEGV)' }
+        return $lines
+    }
     if ($Parameters[0] -eq 'pull') {
         if ($Parameters[1] -eq '/system/bin/app_process32') {
             $helper=[byte[]]::new(52);$helper[0]=127;$helper[1]=69;$helper[2]=76;$helper[3]=70;$helper[4]=1;$helper[5]=1;$helper[6]=1;$helper[18]=3
@@ -184,7 +188,7 @@ function Invoke-AndroidApi21Adb {
             [IO.File]::WriteAllBytes($Parameters[-1],$helper)
             return 'helper pulled'
         }
-        if ($global:Api21FixtureMutation -in @('pull-failure','native-return-pull-failure','exit-observation-pull-failure')) { throw 'ADB report pull failed: fixture' }
+        if ($global:Api21FixtureMutation -in @('pull-failure','native-return-pull-failure','exit-observation-pull-failure','pending-lifecycle-pull-failure')) { throw 'ADB report pull failed: fixture' }
         $target=$Parameters[-1]
         New-Item -ItemType Directory -Force $target | Out-Null
         if ($global:Api21FixtureCase -eq 'sound-cache-teardown') {
@@ -440,6 +444,20 @@ $proof
                     [IO.File]::ReadAllText("$root/$mutation/network-gui/files/selftest-result.txt") -ceq '1') 'Nonzero result reports were not copied before shutdown'
             } else {
                 Assert-Suite ([IO.File]::ReadAllText("$root/$mutation/network-gui/failure-pull.log") -match 'ADB report pull failed') 'Failed report pull replaced the native failure or lost diagnostics'
+            }
+        }
+        foreach ($mutation in @('pending-lifecycle','pending-lifecycle-pull-failure')) {
+            $global:Api21FixtureMutation=$mutation;$global:Api21FixtureStopped=$false
+            $entry.RunName=$mutation;$entry.CaseNames=@('network-gui')
+            Expect-SuiteFailure { & $runner @entry | Out-Null } 'Fatal cleanup error:.*Fatal signal'
+            $case="$root/$mutation/network-gui"
+            Assert-Suite ($global:Api21FixtureStopped -and !(Test-Path "$root/final-results.json")) 'Pending lifecycle fatal bypassed cleanup or published success'
+            Assert-Suite (Test-Path "$case/logcat-pending-failure-raw.log") 'Lifecycle fatal lost its pending raw log'
+            Assert-Suite (Test-Path "$case/failure-pull.log") 'Lifecycle fatal skipped app file pull before cleanup'
+            if ($mutation -eq 'pending-lifecycle') {
+                Assert-Suite (Test-Path "$case/files/selftest.stdout") 'Lifecycle fatal did not retain available native reports'
+            } else {
+                Assert-Suite ((Get-Content "$case/failure-pull.log" -Raw) -match 'ADB report pull failed') 'Pull failure replaced lifecycle fatal or lost secondary diagnostics'
             }
         }
         foreach ($mutation in @('exit-observation-failure','exit-observation-pull-failure')) {

@@ -246,6 +246,7 @@ try {
                 $pendingRaw = @(Invoke-Adb @('logcat','-d','-v','brief'))
                 try {
                     $pendingLog = @(Get-AndroidApi21CaseLog -RawLog $pendingRaw -Marker $logMarker)
+                    $lifecycle=Get-AndroidApplicationLifecycle $pendingLog $package
                 } catch {
                     $pendingError=$_
                     $pendingRaw | Set-Content -LiteralPath "$destination/logcat-pending-failure-raw.log"
@@ -259,7 +260,6 @@ try {
                     }
                     throw $pendingError
                 }
-                $lifecycle=Get-AndroidApplicationLifecycle $pendingLog $package
                 if ($lifecycle) {
                     $applicationPid=$lifecycle.process_id
                     $applicationPid | Set-Content "$destination/process-id.txt"
@@ -403,10 +403,11 @@ try {
         $hostTree=& "$PSScriptRoot/android/android-api21-cleanup.ps1" -Adb $adb -Serial $serial -RunDirectory $run -EmulatorPid $emulatorOwner.Owner.frontend_pid -RequireFinalLog
     } catch {
         if ($caseError) {
-            $errors=[Exception[]]@($caseError.Exception,$_.Exception)
-            throw [AggregateException]::new('Android case failed and cleanup also failed',$errors)
-        }
-        throw
+            $cleanupError=$_
+            $caseError.Exception.Data['AndroidCleanupError']=$cleanupError.ToString()
+            try { $cleanupError | Out-String | Set-Content -LiteralPath "$run/cleanup-error.log" }
+            catch { $caseError.Exception.Data['AndroidCleanupLogError']=$_.ToString() }
+        } else { throw }
     }
 }
 

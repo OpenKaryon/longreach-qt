@@ -177,6 +177,7 @@ function Invoke-AndroidApi21Adb {
     @'
 function Wait-AndroidBoot {
     param($Adb,$Serial,$RunDirectory,$EmulatorPid,$TimeoutSeconds,$EmulatorProcess)
+    if ($global:Qt4RunnerFixtureMutation -eq 'boot-and-cleanup') { throw 'Recorded primary Qt4 boot failure' }
     if ($global:Qt4RunnerFixtureMutation -eq 'apk-at-boot') { [IO.File]::AppendAllText("$global:Qt4RunnerFixtureRoot/network.apk",'changed at boot') }
 }
 '@ | Set-Content "$fixture/scripts/run/android/android-wait-boot.ps1"
@@ -201,6 +202,7 @@ if ($global:Qt4RunnerFixtureMutation -eq 'late-identity') { [IO.File]::AppendAll
 . "$($global:AndroidOwnedFixture.Repo)/scripts/tests/android/android-owned-process-mock.ps1"
 $control=Get-AndroidOwnedProcess $RunDirectory
 try {
+    if ($global:Qt4RunnerFixtureMutation -eq 'boot-and-cleanup') { throw 'Recorded secondary Qt4 cleanup failure' }
     if ($global:Qt4RunnerFixtureMutation -eq 'cleanup-final-query') { throw 'Recorded Qt4 final log capture query failed' }
     $last="$RunDirectory/$global:Qt4RunnerFixtureProfile/logcat-after-cleanup-raw.log"
     $lines=if (Test-Path $last) { @(Get-Content $last) } else { @("I/LongreachCase( 111): $global:Qt4RunnerFixtureMarker",'I/Probe( 222): QtCore 4.8.7 PASS') }
@@ -254,6 +256,14 @@ $result
         [IO.File]::WriteAllBytes($rawPath,$rawBytes);[IO.File]::WriteAllBytes($logPath,$logBytes)
         $saved=@{}
         foreach ($name in @('network.apk','graphics.apk','native/graphics.so','apk-packages.json','apk-manifest.json','examples-manifest.json','sdk-image-id.txt')) { $saved[$name]=[IO.File]::ReadAllBytes((Join-Path $root $name)) }
+        $global:Qt4RunnerFixtureMutation='boot-and-cleanup'
+        $entry.RunName='failure-boot-and-cleanup';$entry.Profiles=@('network')
+        $caught=$null
+        try { & $runner @entry | Out-Null } catch { $caught=$_ }
+        Assert-Qt4Fixture ($null -ne $caught -and $caught.Exception.Message -eq 'Recorded primary Qt4 boot failure') 'Cleanup replaced the original Qt4 setup exception'
+        Assert-Qt4Fixture ($caught.Exception.Data['AndroidCleanupError'] -match 'Recorded secondary Qt4 cleanup failure') 'Original Qt4 error lost its cleanup diagnostic'
+        Assert-Qt4Fixture ((Get-Content "$root/failure-boot-and-cleanup/cleanup-error.log" -Raw) -match 'Recorded secondary Qt4 cleanup failure') 'Secondary cleanup receipt was not retained'
+        Assert-Qt4Fixture ($global:Qt4RunnerFixtureStopped -and !(Test-Path "$root/final-results.json")) 'Combined failure skipped owned stop or published success'
         $mutations=@('apk-at-boot','apk-during-install','packages-after-install','generation-after-marker','late-apk','late-unused-apk','late-unused-native','late-packages','late-generation','late-native-generation','late-sdk','late-cpu','install-failure','pull-failure','debuggerd','install-timeout','cleanup-case-crash','cleanup-case-lost','cleanup-case-query','cleanup-final-query','cleanup-final-empty','cleanup-final-crash','cleanup-final-marker','cleanup-capture-owner')
         if ($abi -ne 'x86') { $mutations += 'late-identity' }
         foreach ($mutation in $mutations) {

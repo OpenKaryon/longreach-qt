@@ -17,6 +17,7 @@
 
 #include <QApplication>
 #include <QMainWindow>
+#include <QLoggingCategory>
 #include <QTabWidget>
 #include <QStatusBar>
 #include <QEventLoop>
@@ -99,6 +100,13 @@ int main(int argc, char *argv[])
 
     if (app.arguments().contains("--selftest"))
         return runSelfTest();
+
+    if (app.arguments().contains("--gallery-selftest")) {
+        // Record the renderer's actual cached limits in this opt-in diagnostic.
+        QLoggingCategory::setFilterRules(QStringLiteral(
+            "Qt3D.Renderer.Backend.debug=true\n"
+            "Qt3D.Renderer.OpenGL.Backend.debug=true"));
+    }
 
     // A log of what a driver did is not worth much without naming the driver,
     // and the caps probe is the same one the tabs use to decide what they can

@@ -111,6 +111,10 @@ these are software renderer results, not physical GPU qualification. Use
 `-ActivityManagerAbi x86` only when required by the existing x86_64 guest's
 Activity Manager helper; the application and APK ABI remain x86_64.
 
+The shared gallery's opt-in selftest enables Qt3D backend capability logs,
+including the renderer's cached image-unit limit. Ordinary API selftests and
+interactive gallery launches retain their default logging.
+
 The collector requires exactly four named PASS results, no FAIL or SKIP, and
 four complete PNGs with independently decoded dimensions and coloured geometry.
 Ordinary SmokeReporter PASS lines contain only check names; optional native

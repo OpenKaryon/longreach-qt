@@ -484,32 +484,41 @@ void checkDeclarative1Pages(SmokeReporter &r)
             && popupBounds.width() >= 200 && rootBounds.contains(popupBounds)
             && viewport->property("contentWidth").toReal() <= viewport->property("width").toReal()
             && viewport->property("contentHeight").toReal() > viewport->property("height").toReal();
-        QEventLoop frameLoop;
-        QTimer::singleShot(80, &frameLoop, SLOT(quit()));
-        frameLoop.exec();
-        view.viewport()->repaint();
-        QImage frame;
-        if (shaders) {
-            QGLWidget *glViewport = static_cast<QGLWidget *>(view.viewport());
-            glViewport->makeCurrent();
-            frame = glViewport->grabFrameBuffer();
-        } else {
-            frame = QImage(view.viewport()->size(), QImage::Format_RGB32);
-            frame.fill(0xffff00ff);
-            QPainter painter(&frame);
-            view.render(&painter);
-        }
-        d = smokeArtifactDirectory().filePath("qml-gallery-compact.png");
-        const bool saved = !frame.isNull() && frame.save(d, "PNG");
-        // Sample an empty interior corner of the actual common popup. A
-        // saved image alone does not detect missing GLES stencil painting.
+        // Resizing the native GL surface can complete after the first paint.
+        // Keep the exact popup pixel assertion and wait only for a bounded
+        // sequence of real event-driven paints, as for the page render sweep.
         const QPoint sample = view.mapFromScene(panel->mapToScene(QPointF(20, 20)));
         const QColor expected = panel->property("color").value<QColor>();
-        const QColor actual = frame.rect().contains(sample) ? QColor(frame.pixel(sample)) : QColor();
-        const bool backgroundPainted = expected.isValid() && actual.isValid()
-            && qAbs(actual.red() - expected.red()) <= 8
-            && qAbs(actual.green() - expected.green()) <= 8
-            && qAbs(actual.blue() - expected.blue()) <= 8;
+        QElapsedTimer deadline;
+        deadline.start();
+        QImage frame;
+        QColor actual;
+        bool backgroundPainted = false;
+        do {
+            QEventLoop frameLoop;
+            QTimer::singleShot(80, &frameLoop, SLOT(quit()));
+            frameLoop.exec();
+            view.viewport()->repaint();
+            QApplication::processEvents();
+            if (shaders) {
+                QGLWidget *glViewport = static_cast<QGLWidget *>(view.viewport());
+                glViewport->makeCurrent();
+                frame = glViewport->grabFrameBuffer();
+            } else {
+                frame = QImage(view.viewport()->size(), QImage::Format_RGB32);
+                frame.fill(0xffff00ff);
+                QPainter painter(&frame);
+                view.render(&painter);
+            }
+            // A saved image alone does not detect missing GLES stencil painting.
+            actual = frame.rect().contains(sample) ? QColor(frame.pixel(sample)) : QColor();
+            backgroundPainted = expected.isValid() && actual.isValid()
+                && qAbs(actual.red() - expected.red()) <= 8
+                && qAbs(actual.green() - expected.green()) <= 8
+                && qAbs(actual.blue() - expected.blue()) <= 8;
+        } while (!backgroundPainted && deadline.elapsed() < 2000);
+        d = smokeArtifactDirectory().filePath("qml-gallery-compact.png");
+        const bool saved = !frame.isNull() && frame.save(d, "PNG");
         d += QStringLiteral(" popup-background=%1 expected=%2 sample=%3,%4")
             .arg(actual.name()).arg(expected.name()).arg(sample.x()).arg(sample.y());
         page->setProperty("open", false);

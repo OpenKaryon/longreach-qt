@@ -26,6 +26,8 @@ public class QuickActivity extends Activity {
     volatile boolean checked;
     volatile int frameColor;
     volatile int frames;
+    volatile int drawnWidth;
+    volatile int drawnHeight;
     volatile int visibleSection;
     volatile int pauses;
     volatile int resumes;
@@ -96,6 +98,8 @@ public class QuickActivity extends Activity {
             } else {
                 frameColor = result;
             }
+            drawnWidth = getWidth();
+            drawnHeight = getHeight();
             frames++;
         }
 

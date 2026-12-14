@@ -6,11 +6,18 @@ import android.graphics.Canvas;
 import android.app.Instrumentation;
 import android.content.Intent;
 import android.content.Context;
+import android.content.pm.ActivityInfo;
+import android.content.res.Configuration;
+import android.graphics.Rect;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.util.Log;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewTreeObserver;
+import android.view.WindowManager;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.io.FileOutputStream;
 
 public class QuickInstrumentation extends Instrumentation {
@@ -48,28 +55,75 @@ public class QuickInstrumentation extends Instrumentation {
     }
 
     private void tapAt(final QuickActivity app, final float x, final float y, final int control) {
-        long deadline = SystemClock.uptimeMillis() + 8000;
-        while (!app.focused && SystemClock.uptimeMillis() < deadline)
-            SystemClock.sleep(50);
-        if (!app.focused)
-            throw new IllegalStateException("Quick activity did not receive window focus");
+        final CountDownLatch ready = new CountDownLatch(1);
         final int[] point = new int[2];
+        final String[] observation = { "no pre-draw event" };
+        final ViewTreeObserver.OnPreDrawListener[] listener = new ViewTreeObserver.OnPreDrawListener[1];
         runOnMainSync(new Runnable() {
             public void run() {
-                View view = app.display();
-                view.getLocationOnScreen(point);
-                if (control < 0) {
-                    point[0] += (int) (view.getWidth() * x);
-                    point[1] += (int) (view.getHeight() * y);
-                } else {
-                    int[] center = app.controlCenter(control);
-                    if (center == null)
-                        throw new IllegalStateException("Gallery control is missing");
-                    point[0] += (int) ((center[0] + 0.5f) * view.getWidth() / app.frameWidth);
-                    point[1] += (int) ((center[1] + 0.5f) * view.getHeight() / app.frameHeight);
-                }
+                final View view = app.display();
+                listener[0] = new ViewTreeObserver.OnPreDrawListener() {
+                    public boolean onPreDraw() {
+                        if (ready.getCount() == 0)
+                            return true;
+                        Rect visible = new Rect();
+                        Rect window = new Rect();
+                        view.getWindowVisibleDisplayFrame(window);
+                        boolean shown = view.getGlobalVisibleRect(visible);
+                        boolean landscape = app.getRequestedOrientation() == ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE;
+                        observation[0] = "activity=" + app.getClass().getSimpleName()
+                            + " focus=" + view.hasWindowFocus() + " view=" + view.getWidth() + "x" + view.getHeight()
+                            + " drawn=" + app.drawnWidth + "x" + app.drawnHeight
+                            + " visible=" + visible + " window=" + window;
+                        if (app.isFinishing() || !app.focused || !view.hasWindowFocus()
+                                || !view.isShown() || !shown || view.getWindowToken() == null
+                                || (app.getWindow().getAttributes().flags & WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE) != 0
+                                || view.getWidth() <= 0 || view.getHeight() <= 0
+                                || app.drawnWidth != view.getWidth() || app.drawnHeight != view.getHeight()
+                                || (landscape && (app.getResources().getConfiguration().orientation != Configuration.ORIENTATION_LANDSCAPE
+                                    || view.getWidth() <= view.getHeight())))
+                            return true;
+                        view.getLocationOnScreen(point);
+                        if (control < 0) {
+                            point[0] += (int) (view.getWidth() * x);
+                            point[1] += (int) (view.getHeight() * y);
+                        } else {
+                            int[] center = app.controlCenter(control);
+                            if (center == null) {
+                                observation[0] += " missing control=" + control;
+                                return true;
+                            }
+                            point[0] += (int) ((center[0] + 0.5f) * view.getWidth() / app.frameWidth);
+                            point[1] += (int) ((center[1] + 0.5f) * view.getHeight() / app.frameHeight);
+                        }
+                        if (!visible.contains(point[0], point[1]) || !window.contains(point[0], point[1])) {
+                            observation[0] += " control outside visible window at " + point[0] + "," + point[1];
+                            return true;
+                        }
+                        ready.countDown();
+                        return true;
+                    }
+                };
+                view.getViewTreeObserver().addOnPreDrawListener(listener[0]);
+                view.invalidate();
             }
         });
+        try {
+            if (!ready.await(8, TimeUnit.SECONDS))
+                throw new IllegalStateException("Android input window was not ready: " + observation[0]);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted waiting for Android input window", interrupted);
+        } finally {
+            runOnMainSync(new Runnable() {
+                public void run() {
+                    ViewTreeObserver observer = app.display().getViewTreeObserver();
+                    if (observer.isAlive())
+                        observer.removeOnPreDrawListener(listener[0]);
+                }
+            });
+        }
+        Log.i(TAG, "Android input ready: " + observation[0] + " target=" + point[0] + "," + point[1]);
         long now = SystemClock.uptimeMillis();
         MotionEvent down = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, point[0], point[1], 0);
         MotionEvent up = MotionEvent.obtain(now, now + 40, MotionEvent.ACTION_UP, point[0], point[1], 0);

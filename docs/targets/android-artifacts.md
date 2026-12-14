@@ -435,3 +435,32 @@ The shared observer/evidence verifier lives under `scripts/run/android/`.
 API21 publishes `android-extras-result.json` inside the run. Both entry points
 keep `qualification=false`; full suites, controlled Activity metadata A/B,
 permissions, physical devices and hardware behavior are separate qualifications.
+
+## Explicit history retention
+
+Android packaging keeps earlier APKs until an explicit maintenance command is
+run. Preview APK history retention for an existing SDK/client artifact root:
+
+```powershell
+./scripts/build/android-api21/cleanup-history.ps1 -OutputDirectory $root -Keep 2
+```
+
+Add `-Apply` to remove the listed older entries. Retention is per application;
+current APK contents remain protected. The command holds the artifact lease,
+keeps manifests/current APKs/SDKs and leaves unrecognised files alone. It handles
+content-hash directories and legacy UUID-named APKs in the known history folders.
+
+For retained Qt4 API10/API21 legacy source backups in the BuildKit SDK cache:
+
+```powershell
+./scripts/build/android-api21/cleanup-history.ps1 -OutputDirectory $root `
+  -Qt4CacheAbi x86_64 -Keep 2
+```
+
+This previews only matching `.legacy-<uuid>` Qt4 trees. It uses the SDK's exact
+cache ID with `sharing=locked`, so it waits for an active producer rather than
+removing its files. Referenced legacy backups remain protected. Add `-Apply`
+after inspecting the list. The cache and its installed/current build trees are
+retained; no image or volume pruning occurs. `-ToolsImage` selects the existing
+Android LLVM host-tools image. API4 source directories are outside this cache
+maintenance command's scope.

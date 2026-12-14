@@ -159,6 +159,13 @@ for measured x86_64 counts and limitations. The
 records its independent qualification.
 
 
+The API21 x86_64 selftest gate requires the observed Core5Compat regular-expression,
+codec/linked-list and SAX checks: at least 116 PASS and at most 118 named SKIPs.
+Other Qt4 ABI floors retain their previous coverage policy. Painting keeps all
+sixteen ordinary checks mandatory; its CJK glyph-availability check may report
+one explicitly named SKIP. That omission records unqualified font fallback,
+with the actual native counters retained in the report.
+
 See [Android artifact generations and coverage](android-artifacts.md) for phase
 ownership, packaging receipts, ABI preflight, per-target coverage limits and
 the private ADB environment used in local reproduction.

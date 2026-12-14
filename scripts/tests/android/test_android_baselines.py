@@ -344,8 +344,8 @@ class CoverageTests(unittest.TestCase):
     def test_donut_extension_does_not_allow_xmlpatterns_skips_on_installed_abis(self):
         for target in ((4, 10, 'x86'), (4, 21, 'x86_64'), (4, 21, 'arm64-v8a')):
             policy = gate.policy(*target, 'selftest')
-            self.assertEqual(policy['min_pass'], 114)
-            self.assertEqual(policy['max_skip'], 120)
+            expected = (116, 118) if target == (4, 21, 'x86_64') else (114, 120)
+            self.assertEqual((policy['min_pass'], policy['max_skip']), expected)
             self.assertIn('xmlpatterns/xquery-eval', policy['required_pass'])
             self.assertNotIn('xmlpatterns/xquery-eval', policy['allowed_skip'])
             text = self.qt4_report(target, 'selftest')
@@ -389,6 +389,46 @@ class CoverageTests(unittest.TestCase):
         for changed in (fewer, extra_skip):
             with self.assertRaisesRegex(ValueError, 'coverage'):
                 gate.require(5, 10, 'x86', 'qt-selftest', changed)
+
+
+    def observed_qt4_report(self, case):
+        path = ROOT / 'scripts/tests/android/fixtures/qt4-api21-x86_64' / (case + '.stdout')
+        return path.read_text(encoding='utf-8-sig')
+
+    def test_qt4_api21_x64_observed_core_xml_and_font_coverage(self):
+        self.assertEqual(gate.require(4, 21, 'x86_64', 'selftest', self.observed_qt4_report('selftest')), (116, 0, 118))
+        self.assertEqual(gate.require(4, 21, 'x86_64', 'painting', self.observed_qt4_report('painting')), (16, 0, 1))
+        for api, abi in ((10, 'x86'), (21, 'arm64-v8a')):
+            rule = gate.policy(4, api, abi, 'selftest')
+            self.assertEqual((rule['min_pass'], rule['max_skip']), (114, 120))
+            self.assertIn('core5compat/sax-reader-and-handlers', rule['allowed_skip'])
+            self.assertEqual(gate.policy(4, api, abi, 'painting')['max_skip'], 0)
+
+    def test_qt4_api21_x64_core_xml_cannot_be_replaced_or_demoted(self):
+        text = self.observed_qt4_report('selftest')
+        for check in ('core5compat/regexp-codec-linkedlist', 'core5compat/sax-reader-and-handlers'):
+            replaced = text.replace('PASS: ' + check, 'PASS: fixture/compensating-check')
+            with self.subTest(check=check), self.assertRaisesRegex(ValueError, 'missing required PASS'):
+                gate.require(4, 21, 'x86_64', 'selftest', replaced)
+            demoted = text.replace('PASS: ' + check, 'SKIP: ' + check)
+            demoted = demoted.replace('116 passed', '115 passed').replace('118 skipped', '119 skipped')
+            with self.subTest(check=check), self.assertRaises(ValueError):
+                gate.require(4, 21, 'x86_64', 'selftest', demoted)
+
+    def test_qt4_api21_x64_font_omission_cannot_hide_ordinary_painting_loss(self):
+        text = self.observed_qt4_report('painting')
+        changed = text.replace('PASS: painting/png-roundtrip', 'SKIP: painting/png-roundtrip')
+        changed = changed.replace('SKIP: painting/cjk-font-fallback - installed fonts have no CJK glyphs',
+                                  'PASS: painting/cjk-font-fallback')
+        with self.assertRaisesRegex(ValueError, 'unexpected SKIP'):
+            gate.require(4, 21, 'x86_64', 'painting', changed)
+        changed = text.replace('PASS: painting/png-roundtrip', 'PASS: fixture/replacement')
+        with self.assertRaisesRegex(ValueError, 'missing required PASS'):
+            gate.require(4, 21, 'x86_64', 'painting', changed)
+        available = text.replace('SKIP: painting/cjk-font-fallback - installed fonts have no CJK glyphs',
+                                 'PASS: painting/cjk-font-fallback')
+        available = available.replace('16 passed', '17 passed').replace('1 skipped', '0 skipped')
+        self.assertEqual(gate.require(4, 21, 'x86_64', 'painting', available), (17, 0, 0))
 
 
 if __name__ == '__main__':

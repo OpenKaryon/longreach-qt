@@ -1,0 +1,236 @@
+OBSERVE: runtime/qt-version - compiled=4.8.7 runtime=4.8.7
+PASS: core/string+unicode
+PASS: core/latin1+char
+PASS: core/stringlist
+PASS: core/bytearray+bitarray
+PASS: core/containers
+PASS: core/queue+stack
+PASS: core/pair
+PASS: core/variant
+PASS: core/datastream
+SKIP: core/regularexpression - QRegularExpression arrived in Qt 5; QRegExp is checked separately
+PASS: core/regexp-legacy
+PASS: core/crypto+hmac
+PASS: core/uuid
+SKIP: core/versionnumber - QVersionNumber arrived in Qt 5
+SKIP: core/commandlineparser - QCommandLineParser arrived in Qt 5
+PASS: core/textboundaryfinder
+PASS: core/metaobject+enum+invoke
+SKIP: core/debug-message-helpers - QDebugStateSaver and QMessageLogger arrived in Qt 5
+PASS: core/metatype
+SKIP: core/property-signal - Qt 4 has no functor QObject::connect overload
+PASS: time/date
+PASS: time/time
+PASS: time/datetime-iso
+SKIP: time/timezone - QTimeZone arrived in Qt 5
+PASS: time/elapsedtimer
+SKIP: time/deadlinetimer - QDeadlineTimer arrived in Qt 5
+PASS: locale/format-number
+PASS: locale/date-parse
+SKIP: collator/sort - QCollator arrived in Qt 5
+PASS: easingcurve
+PASS: io/file+fileinfo
+SKIP: io/savefile-atomic - QSaveFile arrived in Qt 5
+PASS: io/dir+iterator
+PASS: io/temporaryfile
+PASS: io/settings-ini
+SKIP: io/standardpaths - QStandardPaths arrived in Qt 5
+PASS: io/textstream-fields+codec
+SKIP: io/mimedatabase - QMimeDatabase arrived in Qt 5
+SKIP: io/storageinfo - QStorageInfo arrived in Qt 5
+SKIP: io/fileselector - QFileSelector arrived in Qt 5
+SKIP: io/lockfile - QLockFile arrived in Qt 5
+SKIP: json/roundtrip - Qt JSON classes arrived in Qt 5
+PASS: xml/stream-write-read
+PASS: xml/dom
+SKIP: cbor/value-roundtrip - CBOR support arrived in Qt 5
+PASS: image/formats-available
+PASS: image/png
+PASS: image/jpg
+PASS: image/bmp
+PASS: image/ppm
+PASS: image/xpm
+PASS: image/xbm
+SKIP: image/ico - plugin not built
+PASS: image/tiff
+SKIP: image/webp - plugin not built
+SKIP: image/svg - decode-only (no encoder)
+SKIP: image/gif - Qt 4 GIF handler is decoder-only despite advertising write support
+PASS: geom/point-size-rect
+PASS: geom/line+margins
+PASS: geom/polygon+region
+PASS: color/spaces
+PASS: transform/map
+PASS: math/vectors
+PASS: math/matrix4x4+quaternion
+PASS: paint/image-draw
+PASS: paint/gradients
+PASS: gui/pixmap+bitmap+icon
+PASS: font/metrics
+PASS: font/default-ascii-glyphs
+PASS: font/database
+PASS: model/standarditemmodel
+PASS: model/stringlistmodel
+PASS: model/sortfilterproxy
+PASS: model/identityproxy
+PASS: model/selection
+SKIP: model/persistent-transpose - QTransposeProxyModel arrived in Qt 5
+PASS: text/document+cursor
+PASS: text/list
+PASS: text/table
+PASS: text/html-fragment
+PASS: text/find
+PASS: thread/qthread
+PASS: thread/threadpool+runnable
+PASS: sync/mutex-readwrite-semaphore
+PASS: concurrent/run
+PASS: process/env
+SKIP: process/run - Qt runs in the Android Activity process
+PASS: net/tcp-loopback
+PASS: net/udp-datagram
+PASS: net/interfaces
+PASS: net/hostaddress
+PASS: net/url+query
+PASS: net/cookie+proxy
+SKIP: net/tls-loopback-handshake - Qt 4 SDK was built without SSL
+PASS: qtbase/matchers-crypto-sysinfo
+PASS: qtbase/library-pluginloader-translator-resource
+PASS: qtbase/ipc-primitives-construct
+PASS: qtbase/filesystemwatcher-iconprovider-desktopservices
+PASS: dom/create-node-catalogue
+PASS: xml/stream-value-catalogue
+PASS: network/diskcache-http-multipart
+PASS: network/ipv6-address-proxy
+PASS: network/authenticator-cache-proxyfactory
+SKIP: network/ssl-value-types - Qt 4 SDK was built without SSL
+PASS: qtbase/factory-interface-pixmap-cache
+PASS: qtbase/statemachine-tail
+PASS: sql/driver-available
+PASS: sql/crud+prepared
+PASS: sql/querymodel
+PASS: sql/tablemodel
+PASS: sql/relation-index-plugin-result
+PASS: script/engine-eval
+PASS: script/value-object-props
+PASS: script/function-call-context
+PASS: xmlpatterns/xquery-eval
+PASS: xmlpatterns/xquery-string-join
+PASS: xmlpatterns/name-pool-and-source-location
+PASS: xmlpatterns/schema-validator-construct
+PASS: svg/renderer-loads-and-paints
+PASS: svg/generator-writes
+SKIP: websocket/module - QtWebSockets has no Qt 4 module
+SKIP: webchannel/module - QtWebChannel has no Qt 4 module
+SKIP: networkauth/module - QtNetworkAuth has no Qt 4 module
+SKIP: serialport/module - QtSerialPort has no Qt 4 module
+SKIP: serialbus/canbus - QtSerialBus has no Qt 4 module
+SKIP: serialbus/modbus - QtSerialBus has no Qt 4 module
+SKIP: scxml/module - QtScxml has no Qt 4 module
+SKIP: remoteobjects/module - QtRemoteObjects has no Qt 4 module
+SKIP: shadertools/bake-valid-and-invalid - QtShaderTools is not in this SDK
+PASS: script/program-and-syntaxcheck
+PASS: script/context-info-and-stringhandle
+PASS: script/custom-class-and-iterator
+PASS: script/engine-agent
+SKIP: script/engine-debugger - this SDK was built without QtScriptTools
+PASS: script/extension-plugin-interface
+PASS: xmlpatterns/message-handler-and-uri-resolver
+PASS: xmlpatterns/result-items-and-xmlitem
+PASS: xmlpatterns/serializer-and-formatter
+PASS: xmlpatterns/nodemodelindex-value-type
+PASS: xmlpatterns/custom-node-model
+PASS: xmlpatterns/custom-receiver
+PASS: xmlpatterns/custom-simple-node-model
+PASS: textdoc/frame-table-block-format
+PASS: textdoc/frameformat-imageformat-length
+PASS: textdoc/layout-line-option
+PASS: textdoc/codec-decoder-encoder
+PASS: textdoc/document-writer
+PASS: validators/int-double-regexp-regularexpression
+SKIP: regex/match-and-iterator - QRegularExpression match/iterator arrived in Qt 5
+SKIP: opcua/x509-key-csr-and-gds - QtOpcUa security and GDS headers are not in this SDK
+SKIP: opcua/scalar-value-types - QtOpcUa is not in this SDK (it has no Qt 5 counterpart)
+SKIP: opcua/node-management-items - QtOpcUa is not in this SDK
+SKIP: opcua/read-write-and-browse-requests - QtOpcUa is not in this SDK
+SKIP: opcua/event-filter-operands - QtOpcUa is not in this SDK
+SKIP: opcua/data-history-and-encoding - QtOpcUa is not in this SDK
+SKIP: opcua/application-and-security-descriptions - QtOpcUa is not in this SDK
+SKIP: opcua/provider-client-and-node - QtOpcUa is not in this SDK
+SKIP: opcua/history-response-and-struct-handler - QtOpcUa is not in this SDK
+SKIP: grpc/module-available - QtGrpc is Qt 6 and later and not in this SDK
+SKIP: wayland/module-available - QtWaylandCompositor is Linux-only and not in this SDK
+SKIP: wayland/shells-module-available - QtWaylandCompositor is Linux-only and not in this SDK
+SKIP: wayland/live-client-and-shells - requires WaylandClient and WaylandCompositor on Linux
+SKIP: mqtt/topic-name-and-filter - QtMqtt is not in this SDK (it has no Qt 5 counterpart)
+SKIP: mqtt/message-and-properties - QtMqtt is not in this SDK
+SKIP: mqtt/client-configuration - QtMqtt is not in this SDK
+SKIP: coap/request-message-and-options - QtCoap is not in this SDK (it has no Qt 5 counterpart)
+SKIP: coap/client-replies-and-security - QtCoap is not in this SDK
+SKIP: httpserver/routing-without-listening - QtHttpServer is not in this SDK (it has no Qt 5 counterpart)
+SKIP: core/bindable-property-system - the bindable property system is Qt 6 only
+SKIP: core/container-metatypes - the container metatypes are Qt 6 only
+SKIP: core/bytearrayview-recursivemutex-chronotimer - QByteArrayView and QRecursiveMutex are Qt 6 only
+SKIP: net/rest-access-manager-and-ssl-server - QRestAccessManager and QSslServer are Qt 6 only
+SKIP: net/network-information-backend - QNetworkInformation is Qt 6 only
+PASS: core5compat/sax-reader-and-handlers
+PASS: core5compat/regexp-codec-linkedlist
+SKIP: dbus/value-types-and-message - QtDBus is not in this SDK
+SKIP: dbus/argument-marshalling - QtDBus is not in this SDK
+SKIP: dbus/connection-and-interfaces - QtDBus is not in this SDK
+SKIP: dbus/pending-call-and-reply - QtDBus is not in this SDK
+SKIP: platform/native-extras - the X11/Vulkan platform sweep starts with Qt 5
+SKIP: rhi/null-backend-resources - QRhi is Qt 6 only
+SKIP: rhi/pipeline-and-render-target - QRhi is Qt 6 only
+SKIP: rhi/offscreen-frame-and-updates - QRhi is Qt 6 only
+SKIP: rhi/backend-init-params-and-native-handles - QRhi is Qt 6 only
+SKIP: rhi/vulkan-native-frame - Qt was built without Vulkan headers/backend
+SKIP: rhi/metal-native-frame - Metal is available only in Apple Qt builds
+SKIP: rhi/shader-value-types - QShader is Qt 6 only
+SKIP: serialbus/modbus-pdu-types - the Modbus PDU types are Qt 6 only
+SKIP: serialbus/modbus-rtu-serial-endpoints - QModbusRtuSerialClient/Server are the Qt 6 names
+SKIP: net/handshake-options-nmea-satellites-oauth-uri - these classes are Qt 6 only
+SKIP: core/mutable-container-iterators - the container iterators are Qt 6 only
+SKIP: gui/page-ranges-pdf-intent-and-pointer-events - these classes are Qt 6 only
+SKIP: net/diffie-hellman-parameters - QSslDiffieHellmanParameters is covered on Qt 6 with SSL
+SKIP: opengl/version-functions-factory - QtOpenGL is not in this SDK
+SKIP: platform/native-mime-and-application-interfaces - no native application interface on this platform
+SKIP: virtualkeyboard/input-context-engine-and-dictionaries - no QtVirtualKeyboard with the Qt 6 class names here
+SKIP: core/variant-const-pointer-and-type-coercer - QVariantConstPointer/QVariantTypeCoercer are Qt 6 only
+SKIP: core/property-observer-and-binding-location - the bindable property system is Qt 6 only
+SKIP: core/property-binding-data-and-writing-systems - these are reached on Qt 6 here
+SKIP: core/internal-callback-registry - QInternal's callback registry is checked on Qt 6
+SKIP: core/event-dispatcher-v2 - QAbstractEventDispatcherV2 is Qt 6 only
+SKIP: gui/abstract-undo-item - QAbstractUndoItem is reached on Qt 6 here
+SKIP: gui/accessibility-attribute-hyperlink-selection-interfaces - these accessibility interfaces are Qt 6 only
+SKIP: gui/child-window-event - QChildWindowEvent is Qt 6 only
+SKIP: gui/session-manager - QSessionManager is reached on Qt 6 here
+SKIP: qml/managed-value - QJSManagedValue is Qt 6 only
+SKIP: location/module - QtLocation has no Qt 4 module in this SDK
+SKIP: multimedia/audio-value-types - Qt 4 multimedia value types are covered by multimedia-lab
+SKIP: multimedia/sound-effects - Qt 4 multimedia value types are covered by multimedia-lab
+SKIP: multimedia/player-playlist - Qt 4 multimedia value types are covered by multimedia-lab
+SKIP: multimedia/camera-value-types - Qt 4 multimedia value types are covered by multimedia-lab
+SKIP: multimedia/radio - Qt 4 multimedia value types are covered by multimedia-lab
+SKIP: multimedia/video-surface-filter - Qt 4 multimedia value types are covered by multimedia-lab
+SKIP: sensors/module - QtSensors has no Qt 4 module in this SDK
+SKIP: connectivity/bluetooth-classic - QtBluetooth and QtNfc have no Qt 4 modules in this SDK
+SKIP: connectivity/bluetooth-low-energy - QtBluetooth and QtNfc have no Qt 4 modules in this SDK
+SKIP: connectivity/nfc - QtBluetooth and QtNfc have no Qt 4 modules in this SDK
+SKIP: gamepad/module - QtGamepad is not in this Qt 4 SDK
+SKIP: texttospeech/module - QtTextToSpeech has no Qt 4 module
+SKIP: purchasing/in-app-store - QtPurchasing is not in this SDK (Qt 6 dropped it)
+SKIP: platform/animation-driver-ndef - the animation driver and QtNfc sweep starts with Qt 5
+SKIP: multimedia/format-metadata-and-camera-format - QMediaFormat and QMediaMetaData are Qt 6 only
+SKIP: multimedia/capture-sources-and-frame-io - these capture classes are Qt 6 only
+SKIP: spatialaudio/engine-listener-room-and-sounds - QtSpatialAudio is not in this SDK
+SKIP: location/service-chain - QtLocation has no Qt 4 module in this SDK
+SKIP: qml/declarative-core - Qt 4 QtQuick 1 is covered by quick-qml-gallery
+SKIP: multimedia/value-types2 - the Qt 5 multimedia service/control API has no Qt 4 counterpart here
+SKIP: multimedia/abstract-audio-backend - the Qt 5 multimedia service/control API has no Qt 4 counterpart here
+SKIP: multimedia/audio-selector-role-controls - the Qt 5 multimedia service/control API has no Qt 4 counterpart here
+SKIP: multimedia/camera-control-suite - the Qt 5 multimedia service/control API has no Qt 4 counterpart here
+SKIP: multimedia/playback-recording-controls - the Qt 5 multimedia service/control API has no Qt 4 counterpart here
+SKIP: multimedia/radio-control-suite - the Qt 5 multimedia service/control API has no Qt 4 counterpart here
+SKIP: multimedia/video-control-suite - the Qt 5 multimedia service/control API has no Qt 4 counterpart here
+SKIP: multimedia/service-provider-interfaces - the Qt 5 multimedia service/control API has no Qt 4 counterpart here
+---- qt-selftest: 116 passed, 0 failed, 118 skipped ----

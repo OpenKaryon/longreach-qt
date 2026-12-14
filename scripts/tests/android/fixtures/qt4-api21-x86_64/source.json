@@ -1,0 +1,10 @@
+{
+  "scope": "Native API21 x86_64 case observations from a partial suite; no complete suite or font/hardware qualification",
+  "sdk_image_id": "sha256:5277aa06c21a5a84e02ddb7db525ab6b668b99169e1241f9ed2c183966629a7a",
+  "consumer_source_commit": "e3db32f10404db13a4153f0dacf90caf59b76248",
+  "android_release": "5.0.2",
+  "files": {
+    "selftest.stdout": "b3e562f2a0036dc5bdab65659ec5e003a708d0bc3f006a5efd2fe6f7c9baa254",
+    "painting.stdout": "9f2c7b81dbe9056275789916b1320c8af9d9a9c80df2723bd25b94fd644044aa"
+  }
+}

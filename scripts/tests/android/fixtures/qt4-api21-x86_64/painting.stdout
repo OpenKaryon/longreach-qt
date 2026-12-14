@@ -1,0 +1,38 @@
+OBSERVE: runtime/qt-version - compiled=4.8.7 runtime=4.8.7
+RUN: painting/image-alpha-text
+PASS: painting/image-alpha-text
+RUN: painting/svg-renderer
+PASS: painting/svg-renderer
+RUN: painting/png-roundtrip
+PASS: painting/png-roundtrip
+RUN: painting/unicode-text-document
+PASS: painting/unicode-text-document
+RUN: painting/cjk-font-fallback
+SKIP: painting/cjk-font-fallback - installed fonts have no CJK glyphs
+RUN: painting/printer-construct
+PASS: painting/printer-construct
+RUN: painting/printer-render
+PASS: painting/printer-render
+RUN: painting/preview-dialog
+PASS: painting/preview-dialog
+RUN: painting/printer-discovery
+PASS: painting/printer-discovery
+RUN: painting/preview-pages
+PASS: painting/preview-pages
+RUN: painting/font-selection
+PASS: painting/font-selection
+RUN: painting/page-render-Painter
+PASS: painting/page-render-Painter
+RUN: painting/page-render-Text
+PASS: painting/page-render-Text
+RUN: painting/page-render-Images/SVG
+PASS: painting/page-render-Images/SVG
+RUN: painting/page-render-Print Preview
+PASS: painting/page-render-Print Preview
+RUN: painting/page-contact-sheet
+PASS: painting/page-contact-sheet
+RUN: painting/event-loop-timer
+PASS: painting/event-loop-timer
+---- painting-lab: 16 passed, 0 failed, 1 skipped ----
+Painting selftest returned 0; destroying QApplication
+QApplication destroyed; returning 0 from main

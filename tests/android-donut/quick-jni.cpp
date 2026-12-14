@@ -119,6 +119,11 @@ Java_org_longreachqt_donut_quick_QuickActivity_renderScene(JNIEnv *env, jobject,
     if (!scene || (view && !view->rootObject()) || env->GetArrayLength(pixels) != pixelCount)
         return 0;
     QApplication::processEvents();
+    if (widgetScene && tabs && tabs->graphicsProxyWidget()) {
+        // The shared pages can enlarge the proxy beyond the requested canvas.
+        // Render its full laid-out bounds, as for the scaled QML gallery.
+        widgetScene->setSceneRect(tabs->graphicsProxyWidget()->sceneBoundingRect());
+    }
     QImage frame(frameSize, QImage::Format_ARGB32);
     frame.fill(0);
     {
@@ -144,8 +149,8 @@ Java_org_longreachqt_donut_quick_QuickActivity_pointer(JNIEnv *, jobject, jint x
     const bool press = action == 0;
     const bool release = action == 1;
     const QRectF scene = graphics->sceneRect();
-    const QPointF position(x * scene.width() / frameSize.width(),
-                           y * scene.height() / frameSize.height());
+    const QPointF position(scene.left() + x * scene.width() / frameSize.width(),
+                           scene.top() + y * scene.height() / frameSize.height());
     if (press)
         lastPosition = pressedPosition = position;
     QGraphicsSceneMouseEvent event(press ? QEvent::GraphicsSceneMousePress
@@ -167,7 +172,7 @@ Java_org_longreachqt_donut_quick_QuickActivity_pointer(JNIEnv *, jobject, jint x
 extern "C" JNIEXPORT jintArray JNICALL
 Java_org_longreachqt_donut_quick_QuickActivity_controlCenter(JNIEnv *env, jobject, jint index)
 {
-    QPoint center;
+    QPointF center;
     if (sceneMode == QmlGallery && view) {
         const QString name = QLatin1String("navigationRow") + QString::number(index);
         QGraphicsItem *row = 0;
@@ -180,10 +185,7 @@ Java_org_longreachqt_donut_quick_QuickActivity_controlCenter(JNIEnv *env, jobjec
         }
         if (!row)
             return 0;
-        const QPointF position = row->mapToScene(row->boundingRect().center());
-        const QRectF bounds = view->scene()->sceneRect();
-        center = QPoint(qRound(position.x() * frameSize.width() / bounds.width()),
-                        qRound(position.y() * frameSize.height() / bounds.height()));
+        center = row->mapToScene(row->boundingRect().center());
     } else if (tabs && checkBox && index == 0) {
         center = checkBox->mapTo(tabs, QPoint(8, checkBox->height() / 2));
     } else if (tabs && index == 1) {
@@ -194,7 +196,13 @@ Java_org_longreachqt_donut_quick_QuickActivity_controlCenter(JNIEnv *env, jobjec
     } else {
         return 0;
     }
-    const jint coords[] = {center.x(), center.y()};
+    if (widgetScene && tabs && tabs->graphicsProxyWidget())
+        center = tabs->graphicsProxyWidget()->mapToScene(center);
+    const QRectF bounds = currentScene()->sceneRect();
+    const jint coords[] = {
+        qRound((center.x() - bounds.left()) * frameSize.width() / bounds.width()),
+        qRound((center.y() - bounds.top()) * frameSize.height() / bounds.height())
+    };
     jintArray point = env->NewIntArray(2);
     if (point)
         env->SetIntArrayRegion(point, 0, 2, coords);

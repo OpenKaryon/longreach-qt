@@ -54,6 +54,21 @@ ALLOW_LINES = {
     ('scripts/tests/android/fixtures/qt5-service-connection/qandroidserviceconnection.cpp',
      'e-mail', '** Copyright (C) 2017 BogDan Vatra <bogdan@kde.org>'):
         'unmodified Qt upstream copyright attribution',
+    ('scripts/tests/android/fixtures/qt6-sensors/androidcompass.cpp',
+     'e-mail', '// Copyright (C) 2019 BogDan Vatra <bogdan@kde.org>'):
+        'unmodified hash-pinned Qt upstream copyright attribution',
+    ('scripts/tests/android/fixtures/qt6-sensors/androidcompass.h',
+     'e-mail', '// Copyright (C) 2019 BogDan Vatra <bogdan@kde.org>'):
+        'unmodified hash-pinned Qt upstream copyright attribution',
+    ('scripts/tests/android/fixtures/qt6-sensors/sensoreventqueue.h',
+     'e-mail', '// Copyright (C) 2019 BogDan Vatra <bogdan@kde.org>'):
+        'unmodified hash-pinned Qt upstream copyright attribution',
+    ('scripts/tests/android/fixtures/qt6-sensors/sensormanager.cpp',
+     'e-mail', '// Copyright (C) 2019 BogDan Vatra <bogdan@kde.org>'):
+        'unmodified hash-pinned Qt upstream copyright attribution',
+    ('scripts/tests/android/fixtures/qt6-sensors/sensormanager.h',
+     'e-mail', '// Copyright (C) 2019 BogDan Vatra <bogdan@kde.org>'):
+        'unmodified hash-pinned Qt upstream copyright attribution',
 }
 
 TEXT_SUFFIXES = {'', '.c', '.cc', '.cpp', '.h', '.hpp', '.m', '.mm', '.qml', '.js', '.py', '.sh', '.ps1',

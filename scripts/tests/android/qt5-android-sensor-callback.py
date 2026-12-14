@@ -14,6 +14,7 @@ parser = argparse.ArgumentParser()
 parser.add_argument('source', type=Path)
 parser.add_argument('output', type=Path)
 parser.add_argument('--manager', type=Path)
+parser.add_argument('--compiler', default='clang++-21')
 args = parser.parse_args()
 source = args.source.read_text()
 begin = source.index('    static int looperCallback(')
@@ -129,7 +130,7 @@ int main() {
 program = args.output / 'sensor-callback.cpp'
 program.write_text(f'#define QUEUE_CONTEXT_PROFILE {int("QueueContext" in function)}\n' + prefix + function + suffix)
 binary = args.output / 'sensor-callback'
-subprocess.run(['clang++-21', '-std=c++17', '-O2', str(program), '-o', str(binary)], check=True)
+subprocess.run([args.compiler, '-std=c++17', '-O2', str(program), '-o', str(binary)], check=True)
 result = subprocess.run([str(binary)], capture_output=True, text=True, timeout=5)
 print(result.stdout, end='', flush=True)
 if result.returncode:
@@ -202,7 +203,7 @@ int main() {
     program = args.output / 'sensor-retirement.cpp'
     program.write_text(declarations + manager[start:finish] + retirement)
     binary = args.output / 'sensor-retirement'
-    subprocess.run(['clang++-21', '-std=c++17', '-pthread', '-O2', str(program), '-o', str(binary)], check=True)
+    subprocess.run([args.compiler, '-std=c++17', '-pthread', '-O2', str(program), '-o', str(binary)], check=True)
     result = subprocess.run([str(binary)], capture_output=True, text=True, timeout=5)
     print(result.stdout, end='', flush=True)
     raise SystemExit(result.returncode)

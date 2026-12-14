@@ -1,0 +1,12 @@
+{
+  "source_archive": "qt-everywhere-src-6.8.5.tar.xz",
+  "archive_sha256": "c0537548bb3871cbb3cac85fb55813430d45ac4d5d4daa64bdf41f3c2ae65ff9",
+  "archive_directory": "qtsensors/src/plugins/sensors/android",
+  "files": {
+    "sensormanager.h": "5b16173169251a76053fda7e6aa7f69e6952c89241e581bc1bcf3aed4c1934f3",
+    "sensormanager.cpp": "273c808227ecea48cd7d193b5e61140a28bd8508b4f7ff208f76d879f7eddccd",
+    "sensoreventqueue.h": "80501ca4d6d823c493830ddc01db4f82c088f942e7f58aac7c8170b248664e7c",
+    "androidcompass.h": "878dbc4d08448b81eb3e3da1429c72a1ed202934e581cc5b7d58bbabd913f8d5",
+    "androidcompass.cpp": "59198a202968758b5adf88a487c0c618feeaaa1cb02280be5cf407e4a2f28bb5"
+  }
+}

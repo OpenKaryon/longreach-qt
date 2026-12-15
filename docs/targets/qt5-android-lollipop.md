@@ -182,6 +182,9 @@ See the [shared result snapshot](../results/android-qualification-20261127.md).
 
 `scripts/run/android-api21-suite.ps1 -QtMajor 5 -SoundCacheTeardown` requires
 an explicit ready `-OutputDirectory` and selects its extended selftest APK.
+Use a rebuilt SDK with patch 34 and a protocol v2 APK. This runs the
+[Qt5 cancellation and playback checks](qt5-android-gingerbread.md#wav-cancellation-and-teardown)
+once and checks the application PID for OpenSL ES shutdown errors.
 It writes a separate diagnostic with `qualification=false`. ARMv7/x86 use
 their API10 APKs on API21; 64-bit profiles use API21 APKs. The four-ABI source
 route has recording coverage; real WAV guest behavior remains unqualified.

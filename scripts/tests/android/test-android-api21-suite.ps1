@@ -149,6 +149,9 @@ else:
         templates.mkdir()
         phases = ['SOUND_CACHE: protocol=1','SOUND_CACHE: wav=pcm-s16le-8000-mono',
                   'SOUND_CACHE: ready=1','SOUND_CACHE: playing=1','SOUND_CACHE: destroyed=1','SOUND_CACHE: return=0']
+        if qt == 5:
+            phases[0] = 'SOUND_CACHE: protocol=2'
+            phases.insert(2, 'SOUND_CACHE: cancelled-null=1')
         (templates / 'sound-cache-teardown.txt').write_text('\n'.join(phases))
     elif action == 'start':
         fixtures.media_fixtures.launch(root, sys.argv[6], sys.argv[5], profile=sys.argv[7])

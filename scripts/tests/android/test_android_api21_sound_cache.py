@@ -37,6 +37,15 @@ class Api21Sound(unittest.TestCase):
                 self.assertEqual(len(histories), 1)
                 self.assertEqual(histories[0].read_bytes(), prior)
 
+    def test_final_engine_refusal_after_success_rejects_qt5_sound(self):
+        with self.ready() as (root, run, record):
+            with (run / 'final-logcat.log').open('a') as log:
+                log.write(f"E/libOpenSLES( {record['process_id']}): Object::Destroy(0x8) for engine ignored; 2 total active objects\n")
+            fixture.rebind_final(run, record)
+            fixture.save(run, record)
+            with self.assertRaisesRegex(ValueError, 'OpenSL ES'):
+                sound.collect(root, run.name, 'x86_64')
+
     def test_qt6_four_abis_use_own_core_apk_and_explicit_matching_version(self):
         for abi in ('armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64'):
             with self.subTest(abi=abi), self.ready(abi, qt=6) as (root, run, record):

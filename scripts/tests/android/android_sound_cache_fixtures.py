@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[3]
 spec = importlib.util.spec_from_file_location('fixture_sound_series', ROOT / 'scripts/run/android/android-sound-cache-series.py')
 series = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(series)
-PHASES = ('SOUND_CACHE: protocol=1', 'SOUND_CACHE: wav=pcm-s16le-8000-mono',
+PHASES = ('SOUND_CACHE: protocol=2', 'SOUND_CACHE: wav=pcm-s16le-8000-mono', 'SOUND_CACHE: cancelled-null=1',
           'SOUND_CACHE: ready=1', 'SOUND_CACHE: playing=1', 'SOUND_CACHE: destroyed=1', 'SOUND_CACHE: return=0')
 
 

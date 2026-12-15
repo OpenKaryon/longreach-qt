@@ -124,7 +124,7 @@ def validate(root, name, abi, kind, *, historical_tts=False):
         raise ValueError('API21 diagnostic stdout or native return changed')
     text = stdout.read_text(encoding='utf-8-sig')
     if kind in ('sound', 'sound6'):
-        protocol.validate(text)
+        protocol.validate(text, qt)
     elif kind in ('tts', 'tts6'):
         tts_protocol.validate(text, require_input_boundaries=(kind == 'tts6' and not historical_tts))
     elif kind == 'extras':
@@ -148,6 +148,12 @@ def validate(root, name, abi, kind, *, historical_tts=False):
         if any(launch['launch_options'].get(key) != value for key, value in expected.items()):
             raise ValueError('Forward diagnostic source coverage policy changed')
     final = base._exit_evidence.validate(root, run, qt, abi, records, host_evidence=host)
+    if kind == 'sound':
+        for filename in ('logcat.log', 'logcat-after-cleanup.log'):
+            protocol.validate_shutdown((case / filename).read_text(encoding='utf-8-sig').splitlines(),
+                                       record['process_id'])
+        lines = (run / 'final-logcat.log').read_text(encoding='utf-8-sig').splitlines()
+        protocol.validate_shutdown(base._process_exit.scoped(lines, record['log_marker']), record['process_id'])
     report = {'schema_version': 1, 'diagnostic': spec['diagnostic'], 'scope': 'single-case',
               'completed': True, 'qualification': False, 'qt_major': qt, 'api': 21, 'abi': abi, 'run': name,
               'sdk_image_id': manifest['sdk_image_id'], 'generation': manifest['generation'],

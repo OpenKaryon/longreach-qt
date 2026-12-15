@@ -229,8 +229,11 @@ def validate_case(value, inputs_sha, index):
     final = case / 'final-logcat.log'
     if digest(final) != receipt.get('final_logcat_sha256'):
         raise ValueError('Final sound cleanup log changed')
-    observed = legacy.process_exit.lifecycle(legacy.process_exit.scoped(
-        final.read_text(encoding='utf-8-sig').splitlines(), receipt['log_marker']), PACKAGE)
+    scoped = legacy.process_exit.scoped(final.read_text(encoding='utf-8-sig').splitlines(), receipt['log_marker'])
+    observed = legacy.process_exit.lifecycle(scoped, PACKAGE)
+    protocol.validate_shutdown((case / 'logcat.log').read_text(encoding='utf-8-sig').splitlines(),
+                               exit_proof['process_id'])
+    protocol.validate_shutdown(scoped, exit_proof['process_id'])
     if observed != {k: exit_proof[k] for k in ('process_id', 'start_line', 'death_line')}:
         raise ValueError('Final sound cleanup lost the same process exit')
     host = legacy.owned.validate_emulator(case, bindings=receipt, program_sha256=value['file_sha256']['emulator'],

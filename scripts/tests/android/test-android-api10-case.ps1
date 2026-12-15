@@ -276,7 +276,7 @@ function Invoke-AndroidExitQuery {
     $diagnostic=Get-Content "$($probe.OutputDirectory)/input-receipt.json" -Raw | ConvertFrom-Json
     Assert-Runner ($diagnostic.completed -and !$diagnostic.apk_manifest_bound -and !$diagnostic.qualification -and $diagnostic.termination_policy -eq 'jni-return') 'RuntimeProbe compatibility/classification changed'
     # Independent synthetic pre-exit data, passed through the actual new CLI.
-    $soundPhases=@('SOUND_CACHE: protocol=1','SOUND_CACHE: wav=pcm-s16le-8000-mono',
+    $soundPhases=@('SOUND_CACHE: protocol=2','SOUND_CACHE: wav=pcm-s16le-8000-mono', 'SOUND_CACHE: cancelled-null=1',
         'SOUND_CACHE: ready=1','SOUND_CACHE: playing=1','SOUND_CACHE: destroyed=1','SOUND_CACHE: return=0')
     $sound=@{}+$entry
     foreach ($name in @('StrictCxx23','CaseName','BatchReceipt')) { $sound.Remove($name) }
@@ -301,7 +301,7 @@ function Invoke-AndroidExitQuery {
             'missing-destroy' { $soundPhases | Where-Object { $_ -cne 'SOUND_CACHE: destroyed=1' } }
             'duplicate-return' { $soundPhases; 'SOUND_CACHE: return=0' }
             'wrong-ready' { $soundPhases -creplace 'ready=1','ready=0' }
-            'wrong-order' { $soundPhases[5..0] }
+            'wrong-order' { $soundPhases[6..0] }
             'explicit-failure' { $soundPhases; 'FAIL: local sample did not become Ready' }
             'old-selftest' { '---- qt-selftest: 106 passed, 0 failed, 4 skipped ----' }
         }

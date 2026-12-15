@@ -39,7 +39,8 @@ def prepare(root, abi='x86_64', name='fixture-run', *, kind='sound', heading='45
     case = run / profile
     case.mkdir()
     (case / 'files').mkdir()
-    text = '\n'.join(PHASES) + '\n'
+    phases = ('SOUND_CACHE: protocol=2', PHASES[1], 'SOUND_CACHE: cancelled-null=1', *PHASES[2:]) if qt == 5 else PHASES
+    text = '\n'.join(phases) + '\n'
     if kind in ('tts', 'tts6'):
         from test_android_tts_protocol import fixture
         text = fixture()

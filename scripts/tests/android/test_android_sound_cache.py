@@ -13,10 +13,11 @@ spec = importlib.util.spec_from_file_location('sound_cache_output', CLI)
 gate = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(gate)
 
-# Independent protocol expectations: do not obtain the fixture from gate.EXPECTED.
+# Independent protocol expectations: do not obtain the fixture from the validator.
 PHASES = (
-    'SOUND_CACHE: protocol=1',
+    'SOUND_CACHE: protocol=2',
     'SOUND_CACHE: wav=pcm-s16le-8000-mono',
+    'SOUND_CACHE: cancelled-null=1',
     'SOUND_CACHE: ready=1',
     'SOUND_CACHE: playing=1',
     'SOUND_CACHE: destroyed=1',
@@ -27,6 +28,20 @@ PHASES = (
 class SoundCacheOutput(unittest.TestCase):
     def test_current_phases_accept_unrelated_qt_diagnostics_and_crlf(self):
         gate.validate('Qt: fixture note\r\n' + '\r\n'.join(PHASES) + '\r\n')
+
+    def test_qt6_retains_its_separate_protocol(self):
+        old = '\n'.join(('SOUND_CACHE: protocol=1', PHASES[1], *PHASES[3:]))
+        gate.validate(old, 6)
+        with self.assertRaises(ValueError):
+            gate.validate(old, 5)
+        with self.assertRaises(ValueError):
+            gate.validate('\n'.join(PHASES), 6)
+
+    def test_engine_shutdown_is_bound_to_the_application_pid(self):
+        error = 'E/libOpenSLES( 1312): Object::Destroy(0x9f4fa08) for engine ignored; 2 total active objects'
+        gate.validate_shutdown([error], 312)
+        with self.assertRaisesRegex(ValueError, 'OpenSL ES'):
+            gate.validate_shutdown([error], 1312)
 
     def test_every_missing_duplicate_and_wrong_phase_is_refused(self):
         for index in range(len(PHASES)):

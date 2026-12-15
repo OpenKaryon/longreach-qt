@@ -88,6 +88,17 @@ class SoundSeries(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, '[Ff]atal'):
             series.record(self.directory, 1)
 
+    def test_refused_engine_teardown_after_native_return_fails_series(self):
+        self.begin()
+        case, record = fixture.case(self.directory, 1)
+        final = case / 'final-logcat.log'
+        with final.open('a') as log:
+            log.write('E/libOpenSLES( 1234): Object::Destroy(0x8) for engine ignored; 2 total active objects\n')
+        record['final_logcat_sha256'] = series.digest(final)
+        (case / 'input-receipt.json').write_text(json.dumps(record))
+        with self.assertRaisesRegex(ValueError, 'OpenSL ES'):
+            series.record(self.directory, 1)
+
     def test_separate_process_attempt_and_frontend_identities_are_required(self):
         self.begin()
         first, first_record = fixture.case(self.directory, 1)

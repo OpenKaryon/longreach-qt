@@ -308,7 +308,7 @@ try {
         $report = Get-Content -LiteralPath $stdout
         if ($SoundCacheTeardown) {
             $soundStdoutHash=$stdoutSha
-            & python "$repo/scripts/tests/android/require-android-sound-cache.py" $stdout
+            & python "$repo/scripts/tests/android/require-android-sound-cache.py" $stdout --qt-major $QtMajor
             if ($LASTEXITCODE) { throw 'Sound-cache pre-exit protocol failed' }
             Get-AndroidVerifiedHash $stdout $soundStdoutHash | Out-Null
         } elseif ($SpeechBehavior) {

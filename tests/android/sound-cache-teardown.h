@@ -45,7 +45,11 @@ bool waitFor(Predicate done, int milliseconds)
 inline int run()
 {
     QTextStream out(stdout);
+#if QT_VERSION_MAJOR == 5
+    out << "SOUND_CACHE: protocol=2\n";
+#else
     out << "SOUND_CACHE: protocol=1\n";
+#endif
     out.flush();
 
     const QString cache = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
@@ -83,6 +87,31 @@ inline int run()
         QSoundEffect effect;
         effect.setVolume(0.0);
         effect.setLoopCount(1);
+#if QT_VERSION_MAJOR == 5
+        // Keep the receiver alive. A late decoder callback used to change
+        // Null back to Ready even with an empty source. Use a distinct URL
+        // for playback so that the second request cannot hit the same sample.
+        const QString cancelled = temporary.filePath(QStringLiteral("cancelled.wav"));
+        if (!QFile::copy(path, cancelled))
+            return fail(out, "cannot create cancellation sample");
+        effect.setSource(QUrl::fromLocalFile(cancelled));
+        if (effect.status() != QSoundEffect::Loading)
+            return fail(out, "did not observe a pending WAV load");
+        effect.setSource(QUrl());
+        const auto cleared = [&] {
+            return effect.source().isEmpty() && effect.status() == QSoundEffect::Null
+                   && !effect.isLoaded() && !effect.isPlaying();
+        };
+        bool changed = false;
+        const auto observer = QObject::connect(&effect, &QSoundEffect::statusChanged,
+                                                &effect, [&] { changed = true; });
+        const bool stale = waitFor([&] { return changed || !cleared(); }, 750);
+        QObject::disconnect(observer);
+        if (stale)
+            return fail(out, "cancelled WAV changed state after source reset");
+        out << "SOUND_CACHE: cancelled-null=1\n";
+        out.flush();
+#endif
         effect.setSource(QUrl::fromLocalFile(path));
         if (!waitFor([&] { return effect.status() == QSoundEffect::Ready
                                  || effect.status() == QSoundEffect::Error; }, 5000)

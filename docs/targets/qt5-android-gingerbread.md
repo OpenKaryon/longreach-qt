@@ -241,10 +241,39 @@ with its source API10 policy and writes a separate compatibility diagnostic.
 It cannot be combined with `-CaseNames` or the WAV mode. See the
 [shared diagnostic contract](android-artifacts.md#focused-diagnostics-and-script-layout).
 
-The separate `scripts/run/qt5-android-sound-cache.ps1` driver records twenty
-API10 WAV teardown attempts. Its source/recording coverage does not establish
-real WAV teardown behavior or fix qualification. It has no Make alias and
-requires ready APK/media inputs; no emulator build is performed.
+## WAV cancellation and teardown
+
+Patch 34 retires the previous sample on every source change, including an
+empty URL. Queued notifications belong to the request that registered them.
+The Android audio output resets its OpenSL ES player and output mix before
+deferring QObject deletion. The x86 cache shutdown patch remains separate.
+
+Use a rebuilt SDK and extended selftest APK for the Qt5 protocol v2. Each of
+the twenty fresh guests clears a pending WAV, keeps the effect alive for
+750 ms and requires an empty source, Null status and no playback. The same
+effect must then load and play a second local WAV. The series checks natural
+exit and rejects an ignored OpenSL ES engine destruction for the application
+PID, including messages after the native return. Qt6 keeps protocol v1.
+
+For x86, point `$root` at the packaged generation, `$system` at the extracted
+x86 r05 image directory and `$emulator` at the legacy emulator executable.
+
+```powershell
+./scripts/run/qt5-android-sound-cache.ps1 -Abi x86 -ArtifactRoot $root `
+    -AndroidSdk $env:ANDROID_HOME -Emulator $emulator -SystemDirectory $system `
+    -Kernel "$system/kernel-qemu" -Ramdisk "$system/ramdisk.img"
+```
+
+The driver writes `diagnostics/<run>/series-result.json`. This silent PCM
+diagnostic checks state and termination only. It keeps `qualification=false`
+and does not establish audible output or leak freedom.
+
+On 2026-12-15, the API10 x86 r05 emulator passed all 20 protocol v2 runs
+with SDK `9f8d13e66d4f` and extended APK `3e3af44d43de` (SHA256 prefixes).
+The application exited naturally each time. The OpenSL ES engine refused
+destruction in all 20 earlier runs and in none of the new runs. The separate
+extended selftest recorded 110 passes, 0 failures and 4 skips. These results
+cover Android 2.3.7 x86 only.
 
 ## Thread stack allocation
 

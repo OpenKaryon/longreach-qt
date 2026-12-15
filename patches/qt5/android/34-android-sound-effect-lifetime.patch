@@ -1,0 +1,187 @@
+# SPDX-License-Identifier: LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
+# Copyright (C) 2026 OpenKaryon
+# Retire Qt5 Android sound effects on source changes and destruction.
+# Drop stale decoder callbacks and reset native OpenSL ES resources even
+# when the application returns before deferred QObject deletion.
+
+--- a/qtmultimedia/src/multimedia/audio/qsoundeffect_qaudio_p.h
++++ b/qtmultimedia/src/multimedia/audio/qsoundeffect_qaudio_p.h
+@@ -78,6 +78,8 @@
+     void stateChanged(QAudio::State);
+ 
+ private:
++    void retireSource();
++    quint64 m_generation = 0;
+     QUrl m_url;
+     int m_loopCount = 1;
+     int m_runningCount = 0;
+--- a/qtmultimedia/src/multimedia/audio/qsoundeffect_qaudio_p.cpp
++++ b/qtmultimedia/src/multimedia/audio/qsoundeffect_qaudio_p.cpp
+@@ -52,6 +52,7 @@
+ 
+ #include <QtCore/qcoreapplication.h>
+ #include <QtCore/qiodevice.h>
++#include <QtCore/qsharedpointer.h>
+ 
+ //#include <QDebug>
+ //#define QT_QAUDIO_DEBUG 1
+@@ -76,14 +77,47 @@
+ {
+ }
+ 
++void PrivateSoundSource::retireSource()
++{
++    ++m_generation;
++    m_sampleReady = false;
++    if (m_audioOutput) {
++        disconnect(m_audioOutput, nullptr, this, nullptr);
++        // OpenSL ES stop() keeps the player and output mix for reuse.
++        // reset() destroys both while the engine and source still exist.
++        m_audioOutput->reset();
++        m_audioOutput->deleteLater();
++        m_audioOutput = nullptr;
++    }
++
++    QSample *sample = m_sample;
++    if (!sample)
++        return;
++    m_sample = nullptr;
++    disconnect(sample, nullptr, this, nullptr);
++
++    // Releasing the last reference joins the shared loader. Never block
++    // cancellation on an unfinished request. The cache owns the sample
++    // through shutdown even if the application stops dispatching events.
++    QSampleCache *cache = sampleCache();
++    if (!cache->isLoading()) {
++        sample->release();
++        return;
++    }
++    const auto connection = QSharedPointer<QMetaObject::Connection>::create();
++    *connection = connect(cache, &QSampleCache::isLoadingChanged, cache,
++                          [cache, sample, connection] {
++        if (!cache->isLoading()) {
++            QObject::disconnect(*connection);
++            sample->release();
++        }
++    });
++}
++
+ void QSoundEffectPrivate::release()
+ {
+     stop();
+-    if (d->m_audioOutput) {
+-        d->m_audioOutput->stop();
+-        d->m_audioOutput->deleteLater();
+-        d->m_sample->release();
+-    }
++    d->retireSource();
+     delete d;
+     this->deleteLater();
+ }
+@@ -115,9 +149,8 @@
+ 
+     stop();
+ 
++    d->retireSource();
+     d->m_url = url;
+-
+-    d->m_sampleReady = false;
+ 
+     if (url.isEmpty()) {
+         setStatus(QSoundEffect::Null);
+@@ -129,26 +162,21 @@
+         return;
+     }
+ 
+-    if (d->m_sample) {
+-        if (!d->m_sampleReady) {
+-            disconnect(d->m_sample, &QSample::error, d, &PrivateSoundSource::decoderError);
+-            disconnect(d->m_sample, &QSample::ready, d, &PrivateSoundSource::sampleReady);
+-        }
+-        d->m_sample->release();
+-        d->m_sample = nullptr;
+-    }
+-
+-    if (d->m_audioOutput) {
+-        disconnect(d->m_audioOutput, &QAudioOutput::stateChanged, d, &PrivateSoundSource::stateChanged);
+-        d->m_audioOutput->stop();
+-        d->m_audioOutput->deleteLater();
+-        d->m_audioOutput = nullptr;
+-    }
+-
++    const quint64 generation = d->m_generation;
+     setStatus(QSoundEffect::Loading);
++    if (generation != d->m_generation)
++        return; // A status observer replaced the source.
+     d->m_sample = sampleCache()->requestSample(url);
+-    connect(d->m_sample, &QSample::error, d, &PrivateSoundSource::decoderError);
+-    connect(d->m_sample, &QSample::ready, d, &PrivateSoundSource::sampleReady);
++    // Disconnect alone cannot revoke deliveries already queued to this
++    // receiver. A cache hit can even reuse the same QSample address.
++    connect(d->m_sample, &QSample::ready, d, [source = d, generation] {
++        if (source->m_generation == generation && source->m_status == QSoundEffect::Loading)
++            source->sampleReady();
++    });
++    connect(d->m_sample, &QSample::error, d, [source = d, generation] {
++        if (source->m_generation == generation && source->m_status == QSoundEffect::Loading)
++            source->decoderError();
++    });
+ 
+     switch (d->m_sample->state()) {
+     case QSample::Ready:
+@@ -332,14 +360,17 @@
+ #ifdef QT_QAUDIO_DEBUG
+     qDebug() << this << "sampleReady "<<m_playing;
+ #endif
+-    disconnect(m_sample, &QSample::error, this, &PrivateSoundSource::decoderError);
+-    disconnect(m_sample, &QSample::ready, this, &PrivateSoundSource::sampleReady);
++    disconnect(m_sample, nullptr, this, nullptr);
+     if (!m_audioOutput) {
+         if (m_audioDevice.isNull())
+             m_audioOutput = new QAudioOutput(m_sample->format());
+         else
+             m_audioOutput = new QAudioOutput(m_audioDevice, m_sample->format());
+-        connect(m_audioOutput, &QAudioOutput::stateChanged, this, &PrivateSoundSource::stateChanged);
++        connect(m_audioOutput, &QAudioOutput::stateChanged, this,
++                [this, generation = m_generation](QAudio::State state) {
++            if (generation == m_generation)
++                stateChanged(state);
++        });
+         if (!m_muted)
+             m_audioOutput->setVolume(m_volume);
+         else
+@@ -348,15 +379,14 @@
+     m_sampleReady = true;
+     soundeffect->setStatus(QSoundEffect::Ready);
+ 
+-    if (m_playing && m_audioOutput->state() == QAudio::StoppedState)
++    if (m_playing && m_audioOutput && m_audioOutput->state() == QAudio::StoppedState)
+         m_audioOutput->start(this);
+ }
+ 
+ void PrivateSoundSource::decoderError()
+ {
+     qWarning("QSoundEffect(qaudio): Error decoding source %ls", qUtf16Printable(m_url.toString()));
+-    disconnect(m_sample, &QSample::ready, this, &PrivateSoundSource::sampleReady);
+-    disconnect(m_sample, &QSample::error, this, &PrivateSoundSource::decoderError);
++    disconnect(m_sample, nullptr, this, nullptr);
+     m_playing = false;
+     soundeffect->setStatus(QSoundEffect::Error);
+ }
+--- a/qtmultimedia/src/multimedia/audio/qsamplecache_p.cpp
++++ b/qtmultimedia/src/multimedia/audio/qsamplecache_p.cpp
+@@ -166,8 +166,13 @@
+ {
+     //lock and add first to make sure live loadingThread will not be killed during this function call
+     m_loadingMutex.lock();
+-    m_loadingRefCount++;
++    const bool restart = m_loadingRefCount++ == 0;
+     m_loadingMutex.unlock();
++
++    // The last loadingRelease() asked the worker to exit. Do not post a
++    // replacement request to that event loop while it is winding down.
++    if (restart && m_loadingThread.isRunning())
++        m_loadingThread.wait();
+ 
+     if (!m_loadingThread.isRunning())
+         m_loadingThread.start();

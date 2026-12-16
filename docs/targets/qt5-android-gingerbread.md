@@ -245,6 +245,9 @@ It cannot be combined with `-CaseNames` or the WAV mode. See the
 
 Patch 34 retires the previous sample on every source change, including an
 empty URL. Queued notifications belong to the request that registered them.
+The cache subscribes to loading changes before checking whether the loader
+is idle. Both paths release the reference on the cache thread. Disconnecting
+the handler marks the release as complete for already queued deliveries.
 The Android audio output resets its OpenSL ES player and output mix before
 deferring QObject deletion. The x86 cache shutdown patch remains separate.
 

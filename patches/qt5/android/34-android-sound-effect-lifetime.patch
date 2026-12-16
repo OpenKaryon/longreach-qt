@@ -25,7 +25,7 @@
  
  //#include <QDebug>
  //#define QT_QAUDIO_DEBUG 1
-@@ -76,14 +77,47 @@
+@@ -76,14 +77,50 @@
  {
  }
  
@@ -52,17 +52,20 @@
 +    // cancellation on an unfinished request. The cache owns the sample
 +    // through shutdown even if the application stops dispatching events.
 +    QSampleCache *cache = sampleCache();
-+    if (!cache->isLoading()) {
-+        sample->release();
-+        return;
-+    }
-+    const auto connection = QSharedPointer<QMetaObject::Connection>::create();
-+    *connection = connect(cache, &QSampleCache::isLoadingChanged, cache,
-+                          [cache, sample, connection] {
-+        if (!cache->isLoading()) {
++    // Install and check on the cache thread so the idle transition
++    // cannot slip between observation and subscription. A signal already
++    // queued before disconnect must not release the same reference twice.
++    QMetaObject::invokeMethod(cache, [cache, sample] {
++        const auto connection = QSharedPointer<QMetaObject::Connection>::create();
++        const auto releaseWhenIdle = [cache, sample, connection] {
++            if (!*connection || cache->isLoading())
++                return;
 +            QObject::disconnect(*connection);
 +            sample->release();
-+        }
++        };
++        *connection = QObject::connect(cache, &QSampleCache::isLoadingChanged,
++                                       cache, releaseWhenIdle);
++        releaseWhenIdle();
 +    });
 +}
 +
@@ -78,7 +81,7 @@
      delete d;
      this->deleteLater();
  }
-@@ -115,9 +149,8 @@
+@@ -115,9 +152,8 @@
  
      stop();
  
@@ -89,7 +92,7 @@
  
      if (url.isEmpty()) {
          setStatus(QSoundEffect::Null);
-@@ -129,26 +162,21 @@
+@@ -129,26 +165,21 @@
          return;
      }
  
@@ -129,7 +132,7 @@
  
      switch (d->m_sample->state()) {
      case QSample::Ready:
-@@ -332,14 +360,17 @@
+@@ -332,14 +363,17 @@
  #ifdef QT_QAUDIO_DEBUG
      qDebug() << this << "sampleReady "<<m_playing;
  #endif
@@ -150,7 +153,7 @@
          if (!m_muted)
              m_audioOutput->setVolume(m_volume);
          else
-@@ -348,15 +379,14 @@
+@@ -348,15 +382,14 @@
      m_sampleReady = true;
      soundeffect->setStatus(QSoundEffect::Ready);
  

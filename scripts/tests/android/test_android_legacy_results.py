@@ -182,6 +182,10 @@ class LegacyResultsTests(unittest.TestCase):
         batch = {'schema_version': 1, 'batch_id': 'e' * 32, 'run': 'run', 'abi': abi, 'api': 10,
                  'sdk_image_id': sdk, 'emulator_sha256': emulator_sha,
                  'apk_manifest_sha256': sha((root / 'apk-manifest.json').read_bytes())}
+        if abi == 'x86':
+            proof = root / 'run/runtime-inputs.json'
+            proof.write_bytes(legacy.runtime_proof.LOCK.read_bytes())
+            batch['runtime_inputs_sha256'] = sha(proof.read_bytes())
         batch_path = root / 'run/batch-receipt.json'
         batch_path.write_text(json.dumps(batch))
         for index, (name, baseline) in enumerate(targets.items()):
@@ -223,6 +227,27 @@ class LegacyResultsTests(unittest.TestCase):
             receipt['emulator_arguments'] = arguments
             receipt.update(fixtures.host_fixtures.capture(case, program, arguments, artifact_root=root))
             (case / 'input-receipt.json').write_text(json.dumps(receipt))
+
+    def test_runtime_evidence_is_required_on_recollection(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(legacy.artifacts, 'check_apks'), patch.object(legacy.subprocess, 'run'), patch('builtins.print'):
+            root = Path(tmp)
+            self.fixture(root)
+            record = root / 'run/runtime-inputs.json'
+            batch = root / 'run/batch-receipt.json'
+            receipt = json.loads(batch.read_bytes())
+            self.assertEqual(legacy.collect(root, 'run', 'x86')['runtime_inputs_sha256'], sha(record.read_bytes()))
+            record.unlink()
+            with self.assertRaisesRegex(ValueError, 'Missing API10 x86 runtime'):
+                legacy.collect(root, 'run', 'x86')
+            self.assertFalse((root / 'final-results.json').exists())
+            record.write_text('{}')
+            with self.assertRaisesRegex(ValueError, 'differs from batch'):
+                legacy.collect(root, 'run', 'x86')
+            receipt['runtime_inputs_sha256'] = sha(record.read_bytes())
+            batch.write_text(json.dumps(receipt))
+            with self.assertRaisesRegex(ValueError, 'differs from lock'):
+                legacy.collect(root, 'run', 'x86')
+            self.assertFalse((root / 'final-results.json').exists())
 
     def test_complete_and_changed_launch_inputs(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(legacy.artifacts, 'check_apks'), patch.object(legacy.subprocess, 'run'), patch('builtins.print'):

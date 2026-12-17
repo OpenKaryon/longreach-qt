@@ -8,7 +8,7 @@ from pathlib import Path
 import re
 import shutil
 import struct
-import subprocess
+import runpy
 import sys
 
 SDK = '/opt/qt4-android-armeabi-llvm'
@@ -23,6 +23,14 @@ LIBRARIES = ('libc++.a', 'libc++abi.a', 'libc++experimental.a', 'libunwind.a',
              'libclang_rt.builtins-arm-android.a')
 OBJECTS = ('crt-donut.o', 'armv5-compat.o', 'tmpfile-donut.o')
 QT_ARCHIVE = 'e2882295097e47fe089f8ac741a95fef47e0a73a3f3cdf21b56990638f626ea0'
+
+
+SDK_INPUTS = {'docker/qt4/android/Dockerfile', 'scripts/build/apt-snapshot.sh',
+              'scripts/build/qt6-llvm-probes/build-compiler.sh'}
+SDK_INPUTS.update('scripts/build/qt4-android/' + name for name in
+             ('sdk-provenance.py', 'api4-sdk.py', 'api4-logs.py', 'api4-build-logs.sh', 'install-api4-sdk.sh', 'api4-clang-wrapper.sh', 'build-native.sh',
+              'build-qtcore.sh', 'target-config.sh', 'prepare-source.py', 'patch-qtcore.py',
+              'export-mkspecs.py', 'armv5-compat.c', 'crt-donut.c', 'tmpfile-donut.c'))
 
 
 def load(name):
@@ -156,11 +164,7 @@ def seal(prefix, runtime, repo, source, archive, compiler=None):
     compiler = Path(selected).resolve(strict=True)
     object_header(compiler, 64, 62, (2, 3))
     prepared = provenance.source_helper.verify_prepared(repo, archive, source, 'quick', 4)
-    files = [repo / 'scripts/build/qt4-android' / name for name in
-             ('api4-sdk.py', 'api4-logs.py', 'api4-build-logs.sh', 'install-api4-sdk.sh', 'api4-clang-wrapper.sh', 'build-native.sh',
-              'build-qtcore.sh', 'target-config.sh', 'prepare-source.py', 'patch-qtcore.py',
-              'export-mkspecs.py', 'armv5-compat.c', 'crt-donut.c', 'tmpfile-donut.c')]
-    files.append(repo / 'docker/qt4/android/Dockerfile')
+    files = [repo / name for name in sorted(SDK_INPUTS)]
     files += sorted((repo / 'patches/android/donut').glob('*.patch'))
     record = {'schema_version': 1, 'qt': '4.8.7', 'llvm': '21.1.8', 'api': 4, 'abi': 'armeabi',
               'runtime_linkage': 'static', 'sdk_prefix': SDK, 'runtime_prefix': RUNTIME,
@@ -184,8 +188,8 @@ def source_inputs(repo, directory):
     # source capture only: no native build, packaging tool or guest executes.
     donor = load('donut-artifacts')
     result = {'inputs': donor.inputs(repo, directory)}
-    head = subprocess.run(['git', 'rev-parse', 'HEAD'], cwd=repo, capture_output=True, text=True)
-    result['git_head'] = head.stdout.strip() if head.returncode == 0 else None
+    identity = runpy.run_path(str(Path(__file__).resolve().parents[1] / 'source_identity.py'))['source_identity'](repo)
+    result.update(git_head=identity['commit'], source=identity)
     return result
 
 
@@ -195,8 +199,9 @@ def check_source_binding(manifest, snapshot):
         raise ValueError('SDK producer source binding has the wrong identity or scope')
     sources = snapshot['inputs']['sources']
     recipe = manifest.get('recipe_inputs', {})
-    if not recipe:
-        raise ValueError('SDK producer has no recipe input identities')
+    required = SDK_INPUTS | {p for p in sources if p.startswith('patches/android/donut/') and p.endswith('.patch')}
+    if not required.issubset(recipe):
+        raise ValueError('Incomplete SDK recipe inputs: ' + ', '.join(sorted(required - recipe.keys())))
     selected = dict(recipe)
     for name, sha in manifest['prepared_source_recipe'].get('files', {}).items():
         if name in selected and selected[name] != sha:

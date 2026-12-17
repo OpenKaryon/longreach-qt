@@ -36,7 +36,8 @@ function tar.exe {
     }
 }
 try {
-    foreach($relative in @('scripts/run/qt5-android-suite.ps1','scripts/build/android-api21/artifact-lock.ps1','tests/expected-apps.txt')){
+    foreach($relative in @('scripts/run/qt5-android-suite.ps1','scripts/run/android/android-case-state.ps1',
+            'scripts/run/android/android-adb.ps1','scripts/run/android/android-adb-endpoint.ps1','scripts/build/android-api21/artifact-lock.ps1','tests/expected-apps.txt')){
         $destination=Join-Path $fixture $relative
         New-Item -ItemType Directory -Force (Split-Path $destination) | Out-Null
         Copy-Item -LiteralPath (Join-Path $RepoRoot $relative) -Destination $destination
@@ -63,6 +64,17 @@ $global:Qt5LegacyCalls.Add(@{kind='guest';case=$CaseName;emulator=$Emulator;
     batchSha=(Get-FileHash -LiteralPath $BatchReceipt).Hash.ToLowerInvariant();abi=$Abi})
 if($CaseName -eq 'atomic-cow' -and $global:Qt5LegacyFailCow){throw 'fixture COW failure'}
 '@ | Set-Content "$fixture/scripts/run/qt5-android-gingerbread.ps1"
+    foreach ($name in @('deployment','deployment-extended','apk','sdk','inputs','native','foreign')) {
+        $source=New-Item -ItemType Directory -Force "$fixture/output/$name/qt-selftest/libs"
+        $sentinel=Join-Path $source.FullName 'sentinel'
+        [IO.File]::WriteAllText($sentinel,'preserve')
+        try {
+            & "$fixture/scripts/run/qt5-android-suite.ps1" -Abi x86 -AndroidSdk "$fixture/sdk" -OutputDirectory "$fixture/output" -RunName $name
+            throw 'Expected refusal before starting the suite'
+        } catch { if ($_.Exception.Message -notmatch 'API10 output') { throw } }
+        Assert-Legacy (!$global:Qt5LegacyCalls.Count -and !(Test-Path "$fixture/output/$name/batch-receipt.json") -and
+            [IO.File]::ReadAllText($sentinel) -ceq 'preserve') 'Run entered an unrelated directory'
+    }
     $entry=@{Abi='x86';AndroidSdk="$fixture/sdk";OutputDirectory="$fixture/output";RunName='fixture'}
     & "$fixture/scripts/run/qt5-android-suite.ps1" @entry -Emulator $emulator
     $guests=@($global:Qt5LegacyCalls | Where-Object { $_.kind -eq 'guest' })

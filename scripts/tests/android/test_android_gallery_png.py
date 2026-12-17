@@ -1,5 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Decode capture pixels and reject incomplete images, independently of stored hashes."""
+from pathlib import Path
+import runpy
+import tempfile
 import struct
 import unittest
 import zlib
@@ -29,6 +32,22 @@ class GalleryPng(unittest.TestCase):
         for method, raw in enumerate(encoded):
             with self.subTest(filter=method):
                 self.assertEqual(state.decode_gallery_png(image(bytes(raw))), (2, 2, bytes(range(1, 13))))
+
+    def test_api10_and_api21_gallery_receipt(self):
+        captures = runpy.run_path(str(Path(state.__file__).with_name('android-gallery.py')))['captures']
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            data = image((b'\0' + bytes(600)) * 200, 200, 200)
+            for name in ('qml-gallery.png', 'widgets-gallery.png'):
+                (directory / name).write_bytes(data)
+            hashes = {row['name']: row['sha256'] for row in captures(directory)}
+            path = directory / 'widgets-gallery.png'
+            path.write_bytes(data[:24])
+            with self.assertRaisesRegex(ValueError, 'gallery PNG'):
+                captures(directory, hashes)
+            path.write_bytes(image((b'\0' + bytes([1])*600)*200, 200, 200))
+            with self.assertRaisesRegex(ValueError, 'differs from run receipt'):
+                captures(directory, hashes)
 
     def test_rgba_capture_preserves_alpha(self):
         self.assertEqual(state.decode_gallery_png(image(b'\x00\x01\x02\x03\x04', 1, 1, 6)),

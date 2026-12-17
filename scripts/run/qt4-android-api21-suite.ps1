@@ -214,6 +214,9 @@ try {
             $stdout=Get-Content "$case/files/quick-smoke.txt"
             foreach ($check in $quickChecks) { if ($check -notin $stdout.Trim()) { throw "Missing gallery check: $check" } }
             foreach ($png in @('qml-gallery.png','widgets-gallery.png')) { if (!(Test-Path "$case/files/$png")) { throw "Missing rendered gallery frame: $png" } }
+            $galleryJson=@(& python "$repo/scripts/run/android/android-gallery.py" "$case/files")
+            if ($LASTEXITCODE) { throw 'Invalid rendered gallery frame' }
+            $galleryHashes=($galleryJson -join [Environment]::NewLine) | ConvertFrom-Json
             $passed=$quickChecks.Count
         }
         Get-AndroidVerifiedHash $apk $installedApkSha | Out-Null
@@ -238,6 +241,7 @@ try {
         Assert-Qt4RunGeneration
         $outcomes.Add([pscustomobject]@{case_cleanup_raw_logcat_sha256=$caseCleanup.case_cleanup_raw_logcat_sha256;case_cleanup_logcat_sha256=$caseCleanup.case_cleanup_logcat_sha256;host_process_owner_sha256=$emulatorOwner.OwnerSha;host_process_request_sha256=$emulatorOwner.RequestSha;guest_cpuinfo_sha256=$guestCpu.guest_cpuinfo_sha256;guest_cpu_baseline_sha256=$guestCpu.guest_cpu_baseline_sha256;emulator_identity_sha256=$emulatorIdentitySha;emulator_media_sha256=$emulatorMediaSha;profile=$profile;native_return=$(if ($profile -ne 'quick') { [int]$expected } else { $null });
             instrumentation_code=$(if ($profile -eq 'quick') { -1 } else { $null });log_marker=$marker;
+            gallery_sha256=$(if ($profile -eq 'quick') { $galleryHashes } else { $null });
             passed=$passed;failed=0;skipped=$skipped;summary=$summary;sdk_image_id=$sdkId;
             apk_sha256=$installedApkSha;apk_manifest_sha256=$apkManifestSha;
             apk_generation_manifest_sha256=$apkGenerationSha;examples_manifest_sha256=$examplesManifestSha})

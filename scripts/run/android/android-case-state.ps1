@@ -23,6 +23,47 @@ function Test-AndroidCasePathWithin([string]$Child,[string]$Parent) {
     return !$relative.StartsWith('..'+[IO.Path]::DirectorySeparatorChar) -and $relative -ne '..' -and ![IO.Path]::IsPathRooted($relative)
 }
 
+# Packaging and emulator inputs share the artifact root with named runs.
+# Check every existing component below the root before opening any output.
+function Assert-AndroidApi10Output([string]$Root,[string]$Directory,[switch]$Batch) {
+    if (Test-AndroidCasePathWithin $Directory $Root) {
+        $relative=[IO.Path]::GetRelativePath($Root,$Directory)
+        $parts=$relative.Split([IO.Path]::DirectorySeparatorChar)
+        if ($parts[0] -in @('.','apk','sdk','native','deployment','deployment-extended','inputs') -or
+                ($Batch -and $parts[0] -eq 'diagnostics')) {
+            throw 'API10 output overlaps a reserved artifact directory'
+        }
+        $current=$Root
+        foreach ($part in $parts) {
+            $current=Join-Path $current $part
+            if (Test-Path -LiteralPath $current) {
+                $item=Get-Item -LiteralPath $current -Force
+                if (!$item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+                    throw 'API10 output must be an ordinary directory below the artifact root'
+                }
+            }
+        }
+    }
+    if (!(Test-Path -LiteralPath $Directory -PathType Container)) { return }
+    $entries=@(Get-ChildItem -LiteralPath $Directory -Force | Where-Object { $_.Name -ne '.longreach-artifacts.lock' })
+    if (!$entries.Count) { return }
+    $receiptName=if ($Batch) { 'batch-receipt.json' } else { 'input-receipt.json' }
+    foreach ($entry in $entries) {
+        if ($entry.PSIsContainer -or ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint)) { continue }
+        if ($entry.Name -ceq $receiptName) {
+            $receipt=Get-Content -LiteralPath $entry.FullName -Raw | ConvertFrom-Json
+            if ($receipt.api -ne 10) { continue }
+            if ($Batch -and $receipt.run -ceq [IO.Path]::GetFileName($Directory) -and $receipt.batch_id -cmatch '^[0-9a-f]{32}$') { return }
+            if (!$Batch -and $receipt.case_attempt_id -cmatch '^[0-9a-f]{32}$') { return }
+        }
+        if (!$Batch -and $entry.Name -cmatch '^attempt-([0-9a-f]{32})\.pending\.json$') {
+            $attempt=Get-Content -LiteralPath $entry.FullName -Raw | ConvertFrom-Json
+            if ($attempt.attempt_id -ceq $Matches[1]) { return }
+        }
+    }
+    throw 'API10 output is not empty and has no matching run or attempt receipt'
+}
+
 function Get-AndroidApi10CaseRoots([string]$Apk,[string]$Directory,[string]$ArtifactRoot,[string]$BatchReceipt,[string]$CaseName) {
     $apkPath=Get-AndroidCaseFullPath $Apk
     $casePath=Get-AndroidCaseFullPath $Directory
@@ -53,6 +94,7 @@ function Get-AndroidApi10CaseRoots([string]$Apk,[string]$Directory,[string]$Arti
         $item=Get-Item -LiteralPath $casePath -Force
         if (!$item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'Case output must be an ordinary directory' }
     }
+    Assert-AndroidApi10Output $ArtifactRoot $casePath
     return [pscustomobject]@{Root=$ArtifactRoot;Directory=$casePath;Apk=$apkPath}
 }
 

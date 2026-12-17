@@ -21,6 +21,7 @@ def module(name, path):
     return result
 
 
+runtime_proof = module('android_runtime', Path(__file__).with_name('verify-runtime.py'))
 coverage = module('android_baselines', REPO / 'scripts/run/android/android-baselines.py')
 artifacts = module('android_artifacts', REPO / 'scripts/build/android-api21/artifact-manifest.py')
 native = module('android_native_abi', REPO / 'scripts/build/android-api21/native-abi.py')
@@ -57,6 +58,8 @@ def _collect(root, run_name, abi):
             batch.get('sdk_image_id') != sdk or batch.get('apk_manifest_sha256') != apk_manifest_sha or
             not re.fullmatch(r'[0-9a-f]{64}', batch.get('emulator_sha256', ''))):
         raise ValueError('Missing or mismatched API10 batch receipt')
+    if abi == 'x86':
+        proof_sha = runtime_proof.validate_receipt(batch_path.with_name('runtime-inputs.json'), batch)
     runtime = digest(root / 'native/libc++_shared.so')
     apps = artifacts.APPS
     cases = [(app, 'apk/' + app + '.apk') for app in apps]
@@ -168,6 +171,8 @@ def _collect(root, run_name, abi):
               'batch_id': batch['batch_id'], 'batch_receipt_sha256': batch_sha, 'apk_manifest_sha256': apk_manifest_sha,
               'required_cases': len(cases), 'all_required_passed': True, 'all_process_exits_confirmed': True, 'cases': records,
               'emulator_sha256': emulator_identity}
+    if abi == 'x86':
+        report['runtime_inputs_sha256'] = proof_sha
     report['all_host_process_trees_exited'] = True
     report['required_guest_cpu_flags'] = list(cpu.REQUIRED.get(abi, ()))
     artifacts.write_json(root / 'apk-native-abi-check.json', proof)

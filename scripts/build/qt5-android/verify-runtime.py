@@ -27,6 +27,21 @@ def verify(system, kernel, ramdisk, lock=None):
             'archive_sha256':lock['archive_sha256'],'members':records}
 
 
+def validate_receipt(path, batch):
+    if not path.is_file():
+        raise ValueError('Missing API10 x86 runtime receipt')
+    data = path.read_bytes()
+    digest = hashlib.sha256(data).hexdigest()
+    if digest != batch.get('runtime_inputs_sha256'):
+        raise ValueError('API10 x86 runtime receipt differs from batch')
+    lock = json.loads(LOCK.read_bytes())
+    proof = json.loads(data)
+    if (proof != lock or lock.get('schema_version') != 1 or lock.get('api') != 10 or
+            lock.get('abi') != 'x86' or set(lock['members']) != {'system.img', 'userdata.img', 'kernel-qemu', 'ramdisk.img'}):
+        raise ValueError('API10 x86 runtime receipt differs from lock')
+    return digest
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--system',type=Path,required=True)

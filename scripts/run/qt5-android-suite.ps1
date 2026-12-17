@@ -22,7 +22,7 @@ if ($Abi -notin @('armeabi-v7a','x86')) {
     return
 }
 if ($CaseNames -or $DebugQtPlugins) { throw 'Partial selection and plugin diagnostics require the API21 suite' }
-if ($RunName -notmatch '^[a-z0-9-]+$') { throw 'Invalid run name' }
+if ($RunName -cnotmatch '^[a-z0-9-]+\z') { throw 'Invalid run name' }
 
 $repo = (Resolve-Path "$PSScriptRoot/../..").Path
 function Invoke-AndroidSuiteTool([string] $Program, [string[]] $Arguments) {
@@ -37,8 +37,13 @@ if (!$OutputDirectory) {
 }
 $output = (Resolve-Path -LiteralPath $OutputDirectory).Path
 . "$repo/scripts/build/android-api21/artifact-lock.ps1"
+. "$PSScriptRoot/android/android-case-state.ps1"
+$runRoot=Join-Path $output $RunName
+Assert-AndroidApi10Output $output $runRoot -Batch
+Assert-AndroidCaseInputsSeparate $runRoot @($AndroidSdk,$Emulator,$PSScriptRoot,"$repo/tests")
 $artifactLock=Enter-AndroidArtifactLock $output
 try {
+Assert-AndroidApi10Output $output $runRoot -Batch
 # A failed new run must not leave an earlier batch advertised as complete.
 Clear-AndroidResultAggregates $output
 & python "$repo/scripts/build/android-api21/artifact-manifest.py" check-apks --root $output --qt-major 5 --abi $Abi --artifact-lease-held
@@ -75,7 +80,7 @@ if ($Abi -eq 'x86') {
     }
 }
 $guest.SdkImageId=(Get-Content -LiteralPath "$output/sdk-image-id.txt" -Raw).Trim()
-$runRoot=(New-Item -ItemType Directory -Force -Path "$output/$RunName").FullName
+$runRoot=[IO.Directory]::CreateDirectory($runRoot).FullName
 $batchPath=Join-Path $runRoot 'batch-receipt.json'
 if (Test-Path -LiteralPath $batchPath) {
     $item=Get-Item -LiteralPath $batchPath

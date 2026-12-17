@@ -301,7 +301,10 @@ def qt4(root, abi='x86_64'):
             passed, native_return = 5, None
         else:
             passed = 1
-        records.append({'profile': name, 'sdk_image_id': SDK, 'apk_sha256': digest(root / f'{name}.apk'), **cpu_evidence,
+        records.append({'profile': name,
+                        'gallery_sha256': {f: digest(root / f'fixture-run/quick/files/{f}') for f in
+                                           ('qml-gallery.png', 'widgets-gallery.png')} if name == 'quick' else None,
+                        'sdk_image_id': SDK, 'apk_sha256': digest(root / f'{name}.apk'), **cpu_evidence,
                         'apk_manifest_sha256': manifest, 'apk_generation_manifest_sha256': apk_generation,
                         'examples_manifest_sha256': native_generation, 'log_marker': marker, 'native_return': native_return,
                         'instrumentation_code': -1 if name == 'quick' else None,

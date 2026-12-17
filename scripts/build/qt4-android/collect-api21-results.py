@@ -6,12 +6,13 @@ import importlib.util
 import json
 from pathlib import Path
 import re
-import struct
+import runpy
 import subprocess
 import sys
 import zipfile
 
 
+_captures = runpy.run_path(str(Path(__file__).resolve().parents[2] / 'run/android/android-gallery.py'))['captures']
 _spec = importlib.util.spec_from_file_location('android_baselines', Path(__file__).resolve().parents[2] / 'run/android/android-baselines.py')
 _baselines = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_baselines)
@@ -141,16 +142,12 @@ def _collect(args):
             if not all(check in stdout for check in checks):
                 raise RuntimeError('Incomplete input/lifecycle/gallery checks')
             counts = (5, 0, 0)
-            for png in ('qml-gallery.png', 'widgets-gallery.png'):
-                path = case / 'files' / png
-                data = path.read_bytes()
-                if data[:8] != b'\x89PNG\r\n\x1a\n':
-                    raise RuntimeError('Invalid gallery PNG')
-                width, height = struct.unpack('>II', data[16:24])
-                if width < 200 or height < 200:
-                    raise RuntimeError('Gallery PNG is too small')
-                shots.append({'path': str(path.relative_to(root)), 'width': width, 'height': height,
-                              'sha256': hashlib.sha256(data).hexdigest()})
+            hashes = record.get('gallery_sha256')
+            if not isinstance(hashes, dict):
+                raise ValueError('Missing gallery PNG receipt')
+            for frame in _captures(case / 'files', hashes):
+                path = case / 'files' / frame.pop('name')
+                shots.append(dict(path=str(path.relative_to(root)), **frame))
         elif name in labels:
             stdout = (case / 'files/suite.log').read_text(encoding='utf-8-sig')
             summaries = [line for line in stdout.splitlines() if re.search(r'passed,.*failed,.*skipped', line)]

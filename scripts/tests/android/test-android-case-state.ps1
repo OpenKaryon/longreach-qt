@@ -27,6 +27,9 @@ try {
     Expect-CaseFailure { Get-AndroidApi10CaseRoots -Apk $apk -Directory $case -BatchReceipt $batch -CaseName strict-cxx23 -ArtifactRoot $fixture } 'differs'
     [IO.File]::WriteAllText("$fixture/not-a-directory",'preserved input')
     Expect-CaseFailure { Get-AndroidApi10CaseRoots -Apk $apk -Directory "$fixture/not-a-directory" } 'ordinary directory'
+    foreach ($name in @('deployment','DEPLOYMENT','deployment-extended','sdk','native','apk','inputs')) {
+        Expect-CaseFailure { Get-AndroidApi10CaseRoots -Apk $apk -Directory "$assets/$name/qt-selftest" } 'reserved'
+    }
     Assert-AndroidCaseInputsSeparate $case @('')
     Expect-CaseFailure { Assert-AndroidCaseInputsSeparate $case @("$case/source.apk") } 'protected'
     $caseLock=Enter-AndroidArtifactLock $case

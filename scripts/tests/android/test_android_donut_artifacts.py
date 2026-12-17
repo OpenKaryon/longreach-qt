@@ -17,6 +17,9 @@ ROOT = Path(__file__).resolve().parents[3]
 spec = importlib.util.spec_from_file_location('donut_test', ROOT / 'scripts/build/qt4-android/donut-artifacts.py')
 donut = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(donut)
+spec_sdk = importlib.util.spec_from_file_location('fixture_sdk', ROOT / 'scripts/build/qt4-android/api4-sdk.py')
+sdk_recipe = importlib.util.module_from_spec(spec_sdk)
+spec_sdk.loader.exec_module(sdk_recipe)
 IMAGE = 'sha256:' + 'd' * 64
 
 
@@ -32,7 +35,7 @@ class DonutArtifacts(unittest.TestCase):
             path = self.repo / relative / 'fixture.txt'
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(relative)
-        for relative in (*donut.SOURCE_FILES, 'scripts/build/qt4-android/package.ps1',
+        for relative in (*donut.SOURCE_FILES, *sdk_recipe.SDK_INPUTS, 'scripts/build/qt4-android/package.ps1',
                          'scripts/build/qt4-android/host.ps1', 'scripts/build/qt4-android/donut-artifacts.py',
                          'scripts/build/android-api21/packaging-host.ps1', 'scripts/build/android-api21/host-tools.py',
                          'scripts/build/android-api21/artifact-manifest.py', 'scripts/build/android-api21/native-abi.py',
@@ -103,10 +106,11 @@ class DonutArtifacts(unittest.TestCase):
 
     def seed_installed_sdk(self):
         captured = donut.inputs(self.repo, self.inputs)
-        name, sha = next(iter(captured['sources'].items()))
+        name = 'scripts/build/qt4-android/sdk-provenance.py'
         manifest = dict(schema_version=1, qt='4.8.7', llvm='21.1.8', api=4, abi='armeabi',
                         runtime_linkage='static', guest_qualification=False,
-                        recipe_inputs={name: sha}, prepared_source_recipe={'files': {}},
+                        recipe_inputs={p: captured['sources'][p] for p in sdk_recipe.SDK_INPUTS},
+                        prepared_source_recipe={'files': {}},
                         qt_archive_sha256=captured['archives']['downloads/qt-everywhere-opensource-src-4.8.7.tar.gz'],
                         runtime_source_archives={n: captured['archives'][k] for n, k in (
                             ('llvm-project-21.1.8.src.tar.xz', 'downloads/llvm-project-21.1.8.src.tar.xz'),
@@ -127,12 +131,25 @@ class DonutArtifacts(unittest.TestCase):
         helper = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(helper)
         current = {'inputs': donut.inputs(self.repo, self.inputs), 'git_head': 'new-client-commit'}
-        current['inputs']['sources']['tests/client-only.cpp'] = 'a' * 64
+        current['inputs']['sources']['tests/android-donut/java/ProbeActivity.java'] = 'a' * 64
         before = {p.name: p.read_bytes() for p in self.root.iterdir() if p.is_file()}
         with patch.object(helper, 'load', return_value=donut):
             binding = helper.check_generation(self.root, current, IMAGE)
         self.assertEqual(binding['sdk_image_id'], IMAGE)
         self.assertEqual(before, {p.name: p.read_bytes() for p in self.root.iterdir() if p.is_file()})
+
+    def test_sdk_reuse_requires_all_compiler_and_provenance_inputs(self):
+        self.seed_installed_sdk()
+        for name in ('scripts/build/apt-snapshot.sh', 'scripts/build/qt6-llvm-probes/build-compiler.sh',
+                     'scripts/build/qt4-android/sdk-provenance.py'):
+            inputs = donut.inputs(self.repo, self.inputs)
+            inputs['sources'][name] = 'a' * 64
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, 'differs from captured'):
+                donut.installed_sdk_binding(self.root, IMAGE, inputs)
+        manifest = donut.common.read_json(self.root / 'sdk-manifest.json')
+        del manifest['recipe_inputs'][name]
+        with self.assertRaisesRegex(ValueError, 'Incomplete SDK recipe'):
+            sdk_recipe.check_source_binding(manifest, {'inputs': inputs})
 
     def test_sdk_reuse_rejects_pending_producer_drift_wrong_image_and_changed_receipt(self):
         source = self.seed_installed_sdk()

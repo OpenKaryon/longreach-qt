@@ -28,100 +28,23 @@ Ubuntu 10.04 / Mac OS X 10.4 for Qt 4.8, Windows 7 / Ubuntu 18.04 / macOS
 
 ## Experimental Android and iOS profiles
 
-The mobile profiles build the same eight common `tests/` applications.
-Android uses static Qt4 and shared Qt5/Qt6 with QtActivity; iOS uses static,
-flat `.app` bundles. The table records tested emulator/Simulator checkpoints.
+The 12 Android and eight iOS profiles use the same eight common applications.
+Android uses static Qt4 and shared Qt5/Qt6 with QtActivity. iOS uses static
+Qt and flat `.app` bundles.
 
-| Qt | Android recorded floors and ABIs | iOS target floor | Tested iOS Simulators |
+| Qt | Android minimum API by ABI | iOS Simulator checkpoints | Unsigned device preparation |
 | --- | --- | --- | --- |
-| 4.8.7 | [1.6/API4 `armeabi`](docs/targets/qt4-android-donut.md); [2.3/API10 `x86`](docs/targets/qt4-android-gingerbread.md); [5/API21 `arm64-v8a`, `x86_64`](docs/targets/qt4-android-lollipop.md) | 3.2; research | [3.2 and 4.3, `i386`](docs/ios-qt4.md) |
-| 5.15.19 | [API10 `armeabi-v7a`, `x86`](docs/targets/qt5-android-gingerbread.md); [API21 `arm64-v8a`, `x86_64`](docs/targets/qt5-android-lollipop.md) | 4.0; research | [4.0 and 4.3, `i386`](docs/ios-legacy-examples.md); [17.2, `x86_64`](docs/ios-examples.md) |
-| 6.8.5 | [5/API21 `armeabi-v7a`, `arm64-v8a`, `x86`, `x86_64`](docs/targets/qt6-android-lollipop.md) | 5.0 | [5.0, `i386`](docs/ios-qt6-legacy-gui.md); [17.2, `x86_64`](docs/ios-examples.md) |
+| 4.8.7 | API4 `armeabi` (resident diagnostics), API10 `x86`, API21 `arm64-v8a` and `x86_64` | 3.2 i386 (research) | 3.2 ARMv7 |
+| 5.15.19 | API10 `armeabi-v7a` and `x86`, API21 `arm64-v8a` and `x86_64` | 4.0 i386 (research), 17.2 x86_64 | 4.0 ARMv7 |
+| 6.8.5 | API21 `armeabi-v7a`, `x86`, `arm64-v8a` and `x86_64` | 5.0 i386, 17.2 x86_64 | 5.0 ARMv7 |
 
-The [Android release matrix](docs/releases/next.md#android-release-matrix)
-lists the SDK and full suite results for each tested profile. The latest
-Qt5 API10 x86 run passed all 14 cases, including the controlled sensor
-case omitted from the [earlier selection](docs/results/android-qt5-api10-x86-current13-20261211.md).
-
-The iOS backport target for Qt5/Qt6 follows the preceding generation:
-[Qt4.8.7's experimental mkspec sets 4.0](https://github.com/qt/qt/blob/v4.8.7/mkspecs/common/ios/versions.conf),
-and [Qt5.2's mkspec sets 5.0](https://github.com/qt/qtbase/blob/v5.2.0/mkspecs/macx-ios-clang/qmake.conf).
-These source settings guide the target; runtime qualification is recorded
-separately. Qt4's 3.2 research profile passed fresh SDK/client builds and native
-checks, with a 4.3 regression from the same public recipes. Qt5's 4.0 research
-profile also passed a fresh SDK/client build and native API/GUI checks. Its
-separate common WAV playback check now passes **12/0/0** on Simulator4.0,
-including duration, EndOfMedia, cancellation/replacement and error recovery. Device
-ARM/signing, physical hardware and full lifecycle coverage remain open.
-
-Qualification belongs to a named source/SDK/client/runtime producer. The
-profile table records retained boundaries; each linked result states its
-coverage and source binding. The latest iOS checkpoints are:
-
-| Profile | Eight-app API PASS/FAIL/SKIP | Separately qualified modes |
-| --- | --- | --- |
-| Qt4 / 3.2 and 4.3 | 370/0/129 each | [Current API regression and unsigned ARMv7 preparation](docs/results/ios-qt4-arm-preparation-20261211.md); [silent AudioQueue checks (8/0/0)](docs/results/ios-qt4-audioqueue-20261210.md); earlier [ICO API check](docs/results/ios-qt4-ico-20261210.md); [Core/Xml checks](docs/results/ios-core-xml-20261210.md); earlier [TLS 3.2](docs/results/ios-qt4-tls32-20261210.md), [TLS 4.3 and captured scenes](docs/results/ios-qt4-tls43-20261210.md) |
-| Qt5 / 4.0 and 4.3 | 512/0/98 each | [Current bundled TIFF/WebP API](docs/results/ios-bundled-imageformats-20261211.md); [Current Core/Xml API checks](docs/results/ios-core-xml-20261210.md); earlier [QML 50/0/0, GL 4/0/0, WAV 12/0/0 and volume information](docs/results/ios-qt5-storageinfo-20261210.md) |
-| Qt6 / 5.0 | 502/0/84 | [Current bundled TIFF/WebP API](docs/results/ios-bundled-imageformats-20261211.md); [QML 50/0/0 and GL 4/0/0](docs/results/ios-qt6-ios50-clean-20261207.md); playback open |
-| Qt5 / 17.2 | 512/0/97 | [Current bundled TIFF/WebP API](docs/results/ios-bundled-imageformats-20261211.md); [Current Core/Xml API-only regression](docs/results/ios-core-xml-20261210.md), retained [libc++21 SDK](docs/results/ios-modern-libcxx21-20261210.md) |
-| Qt6 / 17.2 | 502/0/83 | [Current bundled TIFF/WebP API](docs/results/ios-bundled-imageformats-20261211.md); [Current Core/Xml API-only regression](docs/results/ios-core-xml-20261210.md), retained [libc++21 SDK](docs/results/ios-modern-libcxx21-20261210.md) |
-
-The modern runtime checkpoint passes all 25 shared C++ checks. It independently
-binds complete isolated reports, exact named outcomes and installed executable
-hashes. QML, OpenGL, playback, ordinary UI and lifecycle retain their separate
-producers. The later Qt5 gray-particle result remains a QML failure
-(49/1/0, one cyan pixel); its cause is open. The separate Qt6 QML 50/0/0 and
-GL 4/0/0 checkpoint is retained. The [local IPC](docs/results/ios-modern-local-ipc-20261210.md)
-and [isolated report](docs/results/ios-isolated-reports-20261210.md) records
-explain their exact changes and preserve earlier failures.
-
-The [legacy collector context preflight](docs/results/ios-legacy-runtime-context-20261211.md)
-checks the active SpringBoard before each launch. Positive checks on 3.2 and
-4.3 reuse retained Qt4 clients/SDKs; wrong-context rejection fixtures run in CI.
-
-Selected unsigned ARMv7 package preparation covers
-[Qt4/iOS3.2](docs/results/ios-qt4-arm-preparation-20261211.md),
-[Qt5/iOS4.0](docs/results/ios-qt5-arm-preparation-20261211.md) and
-[Qt6/iOS5.0](docs/results/ios-qt6-arm-preparation-20261211.md): clean selected
-SDKs, the same eight common apps and original-provider audits. Other complete
-device ABI profiles and physical-device qualification remain open.
-
-Modern Simulator playback, Qt4 audio input, interactive CJK/IME/touch/rotation,
-background/resume and complete lifecycle coverage remain open. Captured GUI
-scenes and pixel probes establish their stated scopes. Device ABI preparation,
-signing/install, physical hardware and audible output remain separate; no
-physical-device qualification is claimed. Controlled emulator sensor inputs
-can exercise software delivery and queue teardown; they do not establish
-physical sensor accuracy, calibration or real-device coverage. Historical
-producer reports and raw local artifacts are retained.
-
-[Modern iOS recipes](docs/ios-examples.md), [Qt4 legacy recipes](docs/ios-qt4.md)
-and [legacy Qt5/Qt6 recipes](docs/ios-legacy-build.md) keep SDK and installed-client
-stages separate. The iOS targets remain outside `build-all`. Apple SDKs and
-runtimes are supplied by the owner from licensed installations.
-
-The [Android make/build-all interface](docs/android-build.md) exposes the twelve
-installed-SDK profiles and `-examples` targets producing ready APKs. Packaging
-uses Windows and PowerShell7; Android runners launch the saved APKs. LLVM21.1.8
-builds the target libraries/applications in both mobile families.
-
-The [Android qualification snapshot](docs/results/android-qualification-20261127.md)
-binds all twelve recorded profiles to their SDK/client/runner identities and
-named checks. API4 retains limited resident diagnostics and open screenshot
-coverage. Separate audio/provider, TTS, forward-lifecycle and physical-device
-limits remain open; the 64-bit TTS failures are preserved. Strict C++23 has its
-separate 25/25 requirement. The newer [Qt6/API21/x86 checkpoint](docs/results/android-qt6-api21-x86-20261210.md)
-has a fresh target SDK, eight clients, all eleven native cases passing, API 543/0/53,
-QML 50/0/0 and a separate boundary-v2 TTS diagnostic. Its qualification and
-audible-output limits stay explicit. Other Android profiles retain their own
-producer bindings and recorded coverage limits; new iOS builds do not
-refresh Android runtime evidence.
-
-The [Qt5/API21/x86_64 GLES checkpoint](docs/results/android-qt5-api21-x86_64-gles-20261211.md)
-adds a clean SDK, eight rebuilt clients and four actual DataVisualization/Qt3D
-captures with natural application exit after a cached-name lifetime fix.
-It is one selected SwiftShader case with an explicit AM32 helper; the complete
-API suite, native embedding and other profiles retain their separate limits.
+See the [release matrix and known limits](docs/releases/next.md) for evidence,
+including the open Qt5 QML pixel failure on iOS 17.2. The APKs use legacy
+target API levels and local debug signatures. Current Android installation,
+store distribution, physical devices, audible output and signed iOS packages
+remain unqualified. See [Android builds](docs/android-build.md),
+[Qt4 iOS](docs/ios-qt4.md), [legacy iOS](docs/ios-legacy-build.md) and
+[modern Simulator](docs/ios-examples.md) for the recipes.
 
 ## Quick start
 
@@ -133,10 +56,14 @@ make qt5-win-amd64            # the SDK: toolchain and static Qt
 make qt5-win-amd64-examples   # the SDK if needed, then the test applications
 ```
 
-Desktop `<target>-examples` builds the eight test applications against the
-SDK and copies them to `artifacts/tests-<image>/` on this machine; copy that
-directory to the target system and run `smoke-runner`, or let
-`scripts/run/run.py` do it ([testing](docs/testing.md)).
+Desktop `<target>-examples` exports the suite to `artifacts/tests-<image>/`.
+The command above writes `artifacts/tests-qt5-win-amd64-llvm21/`. Supply
+the [64-bit Visual C++ 2010 runtime](docs/targets/qt5-windows.md#amd64-with-llvm-2118)
+(`msvcr100.dll`) on the guest before running `smoke-runner.exe`.
+The matching 32-bit runtime is required for Qt 5 Windows i386.
+The default suite includes eight applications. Linux Qt 5 and 6 builds
+with `LICENSE_PROFILE=lgpl-friendly` omit `gl-heavy-gallery`.
+See [testing](docs/testing.md) for the automated runner.
 
 Desktop targets, one per Qt version, OS and architecture, each from its floor:
 
@@ -195,17 +122,16 @@ it never runs APKs. `--list` is read-only on every host.
 
 ## Licence
 
-Longreach Qt is GPL-3.0-or-later, Copyright (C) 2026 OpenKaryon. What becomes
-part of Qt - the patches, mkspecs and runtime objects - keeps Qt's own terms,
-so applications can still be built under the LGPL
-([licensing](docs/licensing.md)). Qt itself, OpenSSL and the other components
-keep theirs. Apple's SDKs are fetched for you and never redistributed.
+Longreach Qt is GPL-3.0-or-later, Copyright (C) 2026 OpenKaryon.
+Qt, OpenSSL and other inputs carry their respective terms. A module profile
+alone cannot establish which runtime objects an application links. Review
+[licensing and link inputs](docs/licensing.md) before distribution.
+Apple SDKs are supplied locally and excluded from releases.
 
 ## Status
 
-Version 0.3.0 is being prepared as a source-only pre-release with the
-LLVM 21.1.8 migration. The latest tag is `v0.2.2`, which preserves the
-previous default GCC and MinGW recipes. See the
-[0.3.0 release notes](docs/releases/0.3.0.md),
-[changelog](CHANGELOG.md) and [release process](docs/releasing.md).
-Contributions: [CONTRIBUTING.md](CONTRIBUTING.md).
+The latest tag is [v0.3.0](docs/releases/0.3.0.md), a source-only
+pre-release published on 2026-11-16. The `v0.2.2` tag preserves the earlier
+GCC and MinGW recipes. Work since v0.3.0 is [unreleased](CHANGELOG.md#unreleased).
+See the [next release matrix](docs/releases/next.md),
+[release process](docs/releasing.md) and [contribution guide](CONTRIBUTING.md).

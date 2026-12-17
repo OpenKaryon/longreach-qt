@@ -1,15 +1,26 @@
 # Changelog
 
-## 0.3.0 (candidate)
+## Unreleased
 
-Source-only pre-release candidate. See the [release notes](docs/releases/0.3.0.md)
+- Added 12 installed Android SDK profiles and separate application packaging
+  targets. The Windows batch coordinator runs Android jobs serially. The
+  original combined Qt4 ARM build remains available separately. API4
+  resident diagnostics remain required.
+- Added iOS recipes for the shared applications, including Qt4 TLS, the
+  legacy Simulator backports, modern Simulator regression checks and
+  unsigned ARMv7 packages. Added provider, executable and result checks.
+- Updated the Qt5 and Qt6 Qt3D backports and the Qt5 Lucid XInput
+  compatibility library. Fixed legacy AVFoundation loading and Android
+  WAV playback teardown. Expanded the Android sensor and lifecycle tests.
+- Tightened Qt6 source verification and stage isolation. Desktop exports
+  use a fresh directory, per-file hashes and separate retry logs.
+  See [qualification and known limits](docs/releases/next.md) before
+  using results from an earlier build.
+
+## 0.3.0 - 2026-11-16
+
+Source-only pre-release. See the [release notes](docs/releases/0.3.0.md)
 and [migration results](docs/releases/0.3.0-migration.md).
-
-- Android's eleven installed-SDK profiles have a pair of make targets: SDK
-  and ready-APK examples, integrated with build-all. Existing scripts retain
-  individual phases; Android runners launch saved APKs. Batch jobs run alone.
-  The original Qt 4 API4 ARM recipe remains an explicitly named legacy
-  combined build.
 
 - Default builds for 17 Qt 4.8.7, 5.15.19 and 6.8.5 SDKs use upstream
   LLVM 21.1.8 with canonical Dockerfiles. `v0.2.2` preserves the GCC and

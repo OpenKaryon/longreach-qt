@@ -20,7 +20,8 @@ The standalone `qt4-sarge-<arch>-inputs` image contains the sysroot and
 host utilities for the ELF audit and QEMU initramfs.
 
 ```sh
-make -j2 qt4-linux-i386-examples qt4-linux-amd64-examples PARALLEL_JOBS=3
+make qt4-linux-i386-examples PARALLEL_JOBS=3
+make qt4-linux-amd64-examples PARALLEL_JOBS=3
 make qt4-linux-i386-qemu
 make qt4-linux-amd64-qemu
 ```

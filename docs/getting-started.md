@@ -24,9 +24,10 @@ an archive, excluding local build/download outputs and cache files.
 make qt5-linux-amd64
 ```
 
-builds the image `qt5-linux-amd64`: the toolchain and the
-static Qt installed under `/usr/local/Qt-5.15`, plus the test suite built
-against it under `/opt/qt-smoke-bin`. The names of every target are on the
+builds `qt5-linux-amd64-llvm21` with the compiler and static Qt under
+`/opt/qt5-linux-amd64-llvm`. Run `make qt5-linux-amd64-examples` to build
+and export the examples to `artifacts/tests-qt5-linux-amd64-llvm21/`.
+The names of every target are on the
 [target pages](targets/); `make -n <target>` shows what it would do. The
 Makefile holds the shared settings; each generation's inputs, images and
 targets are in `mk/qt4.mk`, `mk/qt5.mk` and `mk/qt6.mk`.
@@ -78,8 +79,9 @@ Existing SDK tags and output paths are kept.
 | Variable | Default | |
 |----------|---------|---|
 | `PARALLEL_JOBS` | 6 | compiler jobs inside the build |
-| `LICENSE_PROFILE` | `gpl-enabled` | `lgpl-friendly` leaves out the GPL-only Qt modules, on the Linux Qt 5/6 targets ([licensing](licensing.md)); another profile is added to the image name (`qt5-linux-amd64-lgpl-friendly`) |
-| `QT4_VERSION`, `QT5_VERSION`, `QT6_VERSION` | 4.8.7, 5.15.19, 6.8.5 | another version also needs its `*_SHA256` (and patches that apply to it) |
+| `LICENSE_PROFILE` | `gpl-enabled` | `lgpl-friendly` leaves out the GPL-only Qt modules, on the Linux Qt 5/6 targets ([licensing](licensing.md)); another profile is added to the image name (`qt5-linux-amd64-llvm21-lgpl-friendly`) |
+| `QT4_VERSION` | 4.8.7 | fixed by the Qt 4 SDK recipes |
+| `QT5_VERSION`, `QT6_VERSION` | 5.15.19, 6.8.5 | another version also needs its `*_SHA256` (and patches that apply to it) |
 | `QT5_MACOS_TARGET_AMD64` | 10.6 | a higher Qt 5 macOS deployment target leaves out the static OpenSSL and libc++ the old systems need |
 | `QT6_SOURCE` | | a Qt 6 source archive of your own, for LTS releases not yet public |
 
@@ -88,14 +90,14 @@ Existing SDK tags and output paths are kept.
 Run your build inside the image, with your sources mounted:
 
 ```sh
-docker run --rm -v "$PWD:/src" -w /src qt5-win-i386 \
+make qt5-win-i386
+docker run --rm -v "$PWD:/src" -w /src qt5-win-i386-llvm21 \
     'mkdir -p build && cd build && qmake ../app.pro && make -j8'
 ```
 
-The Qt 5 images and the Qt 4 macOS and win-amd64 ones take the command as
-one argument (their entrypoint is `bash -l -c`). The Qt 4 Linux images start
-`bash`, so write `-c '...'`; with qt4-win-i386 and the Qt 6 images write
-`bash -c '...'`.
+The Qt 5 Windows x86 and x64 images use `bash -c`. Pass the shell command
+as one argument. To use the same invocation across SDKs, select the shell
+explicitly with `docker run --rm --entrypoint /bin/bash … IMAGE -c '…'`.
 
 Qt 4 and Qt 5 SDKs carry qmake (configured for the target: `qmake` in the
 image cross-compiles); Qt 5 and Qt 6 SDKs work with CMake through the
@@ -105,28 +107,24 @@ preparation and the application build. Linux executables and macOS
 bundles are exported from nested CMake directories as well as the
 root; no application output or duplicate export names are errors.
 
-Everything is static, so the application links the Qt modules it uses and
-nothing has to be shipped beside it except the plugins Qt needs at run time
-(already linked in) and, on Linux, the system libraries a desktop has. Two
-link flags are worth adding for size: `-Wl,--gc-sections` on Linux and
-Windows, `-Wl,-dead_strip` on macOS (Qt's own objects are compiled with one
-section per function, so the linker can drop what you never call; measured
-12% on Linux, under 1% on Windows, where the compiler already does most of
-it). The Qt 4 mkspecs already pass them.
+Qt libraries and the selected plugins are linked statically. Applications
+still depend on the target system libraries. The [Qt 5 Windows SDKs](targets/qt5-windows.md)
+for i386 and amd64 require the matching 32-bit or 64-bit Visual C++ 2010
+runtime (`msvcr100.dll`). The [Qt 4 Windows x64 SDK](targets/qt4-windows.md#windows-xp-x64-sp2)
+also requires the 64-bit runtime. The example archives do not include it.
+Provide the matching runtime on the guest before launching the tests.
 
-Windows binaries built with the Qt 5 and Qt 4 SDKs need no MinGW runtime DLLs
-(`-static-runtime` and the Qt 4 mkspec patch). On Linux, link
-`-static-libgcc -static-libstdc++` if your application must start on the
-floor: a newer libstdc++ than the floor's would otherwise be required. The
-Qt 4 and Lucid mkspecs do that already.
+For smaller binaries, consider `-Wl,--gc-sections` on Linux and Windows
+and `-Wl,-dead_strip` on macOS. Check the resulting dependencies against
+the target's minimum system.
 
 ## Images and tags
 
-Images are built locally and tagged `qt<N>-<os>-<arch>` (`qt5-macos-i386`,
-`qt4-win-i386`); a `LICENSE_PROFILE` other than the default adds itself
-(`qt5-linux-i386-lgpl-friendly`). Qt 4 images carry no profile: every Qt 4
-module is under the LGPL. No prebuilt images are published for
-0.1.0, and the planned 0.2.0 pre-release is source-only too.
+Image tags can differ from make targets. For example, `make qt4-win-i386`
+produces `qt4-win-i386-llvm21`. A non-default license profile on Linux
+can add a further suffix, as in `qt5-linux-i386-llvm21-lgpl-friendly`.
+Use `python scripts/build/build-all.py --list` to see the output directories.
+The published 0.3.0 pre-release contains source only.
 [releasing.md](releasing.md) describes the scope of future SDK publication.
 
 ## Cleaning up

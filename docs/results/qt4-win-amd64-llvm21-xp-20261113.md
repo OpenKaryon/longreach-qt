@@ -51,4 +51,4 @@ Windows x64 CRT. The QtGui widget style helper uses the same narrow
 Clang optimization workaround as Sarge. The ordinary suite exercised
 QtScript's debugger and both affected GUI galleries.
 
-See the [build instructions](../targets/qt4-windows.md#windows-amd64-with-llvm-2118).
+See the [build instructions](../targets/qt4-windows.md#windows-xp-x64-sp2).

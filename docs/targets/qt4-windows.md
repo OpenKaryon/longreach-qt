@@ -10,7 +10,8 @@ Make prepares the compiler and the pinned Bionic MinGW-w64 v5 input
 layers before building the SDKs and examples.
 
 ```sh
-make -j2 qt4-win-i386-examples qt4-win-amd64-examples PARALLEL_JOBS=3
+make qt4-win-i386-examples PARALLEL_JOBS=3
+make qt4-win-amd64-examples PARALLEL_JOBS=3
 ```
 
 The toolchain commands assemble the MinGW-w64 headers, CRT and runtime

@@ -32,4 +32,4 @@ The repository build used a local Debian 12 host tools image. The
 results cover the emulated Sarge kernel and Xvfb, with hardware
 acceleration outside the test scope. The [JSON record](qt4-linux-amd64-sarge-llvm21-20261113.json)
 includes executable hashes and individual test counts. See the
-[build instructions](../targets/qt4-linux.md#amd64-with-llvm-2118).
+[build instructions](../targets/qt4-linux.md#build-and-test).

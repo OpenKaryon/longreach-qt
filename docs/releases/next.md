@@ -1,16 +1,97 @@
 # Next Longreach Qt release (unreleased)
 
-These notes describe release preparation after the published 0.3.0
-pre-release. They do not change the historical validation of 0.3.0.
+The published [v0.3.0](0.3.0.md) source pre-release and the measurements
+below are historical references. The next version has not been selected.
+
+## Qualification matrix
+
+The [41-profile matrix](matrix.csv) tracks the new build. All profiles start at
+**NOT RUN**. A row is a target configuration. The evidence link must preserve
+the individual runs for each guest, including failures and earlier attempts.
+
+| Family | Profiles | Required evidence |
+| --- | ---: | --- |
+| [Desktop](../platforms.md) | 21 | SDK, binary audit, eight common applications and separate strict C++23 check on the floor and a current OS where available |
+| [Android](../android-build.md) | 12 | Installed SDK, ABI and APK audit, complete ABI-specific suite including resident diagnostics on API4 |
+| iOS Simulator | 5 | SDK and provider audit, eight application bundles, installed identity, API, separate rendering and lifecycle evidence |
+| iOS device preparation | 3 | Unsigned ARMv7 bundles and original-provider audits only |
+
+Use `python3 scripts/build/release_matrix.py` to check the CSV against
+the desktop and Android inventories and selected iOS routes. The optional
+`--blank` prints a fresh template to stdout. This checks structure only.
+`build-all.py --list` lists the 33 desktop and Android targets. Android
+requires a Windows host. iOS uses separate coordinators.
+
+### Recording results
+
+- `build`, `audit`, `runtime` and `current_os` are independent. Runtime
+  means the named OS or Simulator checkpoint. Keep absent runs at
+  `NOT RUN`. Explain each failure or limitation under `exceptions`.
+- Record the full clean Git SHA, immutable SDK image ID including
+  `sha256:`, suite SHA256, exact guest and evidence path relative to
+  this document. For iOS record the toolchain image ID and include
+  the installed SDK manifest digest and Apple input hashes in the report.
+  A mutable image tag in `route` identifies the recipe only.
+- Record application pass/fail and check pass/fail/skip counts separately
+  for the checkpoint. The linked report must distinguish extra cases,
+  current-system results and unavailable checks. Keep a separate C++23
+  verdict for each run. For full coverage use `8/0` for the applications
+  (resident cases on API4), and `25/25` for strict C++23. Record extra
+  cases separately. An unavailable mobile C++23 probe requires `NOT RUN`
+  and an explicit exception. A strict pass requires every named check exactly
+  once, with no failures or skips. Never infer it from an application pass.
+- Downloaded sources, binary link maps, captures and verbose logs stay
+  local. Link the compact record under `docs/results/`. A build receipt
+  alone does not establish runtime coverage.
+
+### Desktop
+
+The previous [migration runs](0.3.0-migration.md#validation-complete)
+predate the latest TLS, Qt3D and XInput changes. The four Qt5/Qt6
+Windows and macOS ARM64 rows are build and audit only until runtime
+evidence exists. Identify QEMU user-mode Linux tests and their host
+kernel explicitly. Keep unavailable hardware graphics and OS-specific
+omissions visible.
+
+### iOS
+
+Select [Qt4](../ios-qt4.md) 3.2 and [Qt5/Qt6](../ios-legacy-build.md)
+4.0/5.0 explicitly for the i386 Simulators. These lower checkpoints
+replace separate 4.3 qualification rows. Earlier 4.3 runs remain in
+[the historical results](../results/ios-qualification-20261207.json).
+Qt6 Simulator 5.0 still needs the 4.3 compilation input.
+Use [modern Simulator](../ios-examples.md) 17.2 x86_64 with legacy
+backports enabled for Qt5 and Qt6. A Simulator SDK version and an
+application's deployment target are separate fields.
+
+The other three rows cover unsigned device SDK and package preparation
+only. Earlier [Qt4 3.2](../results/ios-qt4-arm-preparation-20261211.md),
+[Qt5 4.0](../results/ios-qt5-arm-preparation-20261211.md) and
+[Qt6 5.0](../results/ios-qt6-arm-preparation-20261211.md) records retain
+their original scope. Keep ARMv7 runtime columns at `NOT RUN`.
 
 ## Android release matrix
 
-Each row identifies a tested SDK by its Docker image ID prefix. Counts
-include the extra compiler and GUI profiles. Dates refer to suite completion
-or the dated historical snapshot. All runs used emulators. The five current
-profiles cover Qt 4.8.7, Qt 5.15.19 and Qt 6.8.5 with LLVM 21.1.8.
+The [matrix](matrix.csv) records the minimum and target APIs separately.
+The local debug APKs use v1 signatures. The recipes set
+`targetSdkVersion` equal to `minSdkVersion` (4, 10 or 21). Keep API4
+`armeabi` mandatory for all eight resident diagnostics. It has no
+natural process-exit requirement. The other Qt4 profiles also use
+resident JNI. Qt5 and Qt6 require natural application exit.
 
-### Current emulator results
+### Current Android
+
+For each generation, check the unchanged API21 x86_64 APKs on an API35+
+x86_64 emulator. Record an ordinary installation and launch first.
+Keep an installation refusal and its exact error. Any diagnostic override
+requires a separate record and cannot satisfy the ordinary-install gate.
+All three checks are **NOT RUN**. No current Android or Play distribution
+compatibility is claimed.
+
+### Historical emulator results from December 14–16
+
+These are earlier SDK ID prefixes and UTC completion dates. Cases include
+extra compiler and GUI profiles. None qualifies the next build.
 
 | Qt | ABI | API | SDK SHA256 | Date (UTC) | Cases | Pass / fail / skip | Scope |
 |---|---|---:|---|---|---:|---:|---|
@@ -32,7 +113,7 @@ played a second silent sample and exited without an ignored OpenSL ES
 engine destruction. This diagnostic is outside the profile totals.
 Audible output and physical devices remain unverified.
 
-### Stale results
+### Earlier emulator measurements
 
 These earlier measurements preserve the last recorded coverage for older
 images. They cannot qualify a newer SDK for release.
@@ -57,6 +138,20 @@ omitted one required case. The [Qt6 x86 run](../results/android-qt6-api21-x86-20
 predates the sensor lifetime change.
 
 ## Scope and limits
+
+### Known failures and limits
+
+- The [Qt5 QML gray-particle failure](../results/ios-isolated-reports-20261210.md)
+  on iOS 17.2 remains open (49 passed, one failed, zero skipped).
+  API-only checks do not resolve a pixel failure. Keep the rendering
+  threshold unchanged. Modern playback, Qt4 audio input, CJK/IME,
+  touch, rotation and background/resume need separate evidence.
+- Physical sensors, compass accuracy, audible output, signed iOS
+  packages and device execution remain unqualified. A captured scene
+  establishes only what its pixel checks cover.
+- The Qt5/Qt6 API21 x86_64 results use AM32. Default AM64 remains
+  unverified. Qt5 API10 x86 used a corrected classic emulator for atomic
+  COW. Only the separate WAV series used the stock emulator.
 
 - Qt4 Android CJK font fallback is outside this release's coverage. The
   measured API21 x86_64 painting profile permits only the named

@@ -50,4 +50,4 @@ including the runner, plus the strict selftest.
 - The runtime evidence covers Sarge under QEMU with Xvfb. It does not
   establish behavior on a physical machine or with hardware acceleration.
 
-See the [build instructions](../targets/qt4-linux.md#i386-with-llvm-2118).
+See the [build instructions](../targets/qt4-linux.md#build-and-test).

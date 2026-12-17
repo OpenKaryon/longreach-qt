@@ -4,6 +4,9 @@
 # deliberately wrong expected runtime identity. Python2.6, same network app.
 from __future__ import print_function
 import copy, glob, hashlib, json, os, shutil, subprocess, sys, uuid
+if not __debug__:
+    raise SystemExit('iOS validation requires Python assertions enabled')
+
 root=os.path.abspath(os.path.dirname(__file__))
 original=json.load(open(os.path.join(root,'payload.json')))
 item=copy.deepcopy(next(x for x in original['apps'] if x['name']=='network-gui'))

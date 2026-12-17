@@ -1,12 +1,17 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 OpenKaryon
 """Functional legacy payload inventory regressions; no builds, guests or security scans."""
+import ast
 import hashlib
 import importlib.util
 import json
+import os
 from pathlib import Path
+import re
+import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 spec = importlib.util.spec_from_file_location('ios_expectations', ROOT / 'scripts/run/ios-legacy/expectations.py')
@@ -16,6 +21,61 @@ spec.loader.exec_module(expectations)
 
 def canonical(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(',', ':'), ensure_ascii=False).encode()).hexdigest()
+
+
+class IosRecipeTests(unittest.TestCase):
+    def test_examples_receive_the_coordinator_job_count(self):
+        path = ROOT / 'scripts/build/ios-qt4/build-apps.py'
+        tree = ast.parse(path.read_text(encoding='utf-8'))
+        function = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == 'make_command')
+        scope = {'os': os, 're': re}
+        exec(compile(ast.Module(body=[function], type_ignores=[]), str(path), 'exec'), scope)
+        for jobs in ('1', '6', '32', '0', '-1', '33', 'invalid'):
+            with patch.dict(os.environ, PARALLEL_JOBS=jobs):
+                if jobs in ('1', '6', '32'):
+                    self.assertEqual(scope['make_command'](), ['make', '-j' + jobs])
+                else:
+                    with self.assertRaises(ValueError):
+                        scope['make_command']()
+
+    def test_avfoundation_current_item_and_replacement(self):
+        path = 'qtmultimedia/src/plugins/avfoundation-legacy/mediaplayer/avfmediaplayersession.mm'
+        with tempfile.TemporaryDirectory() as work:
+            for patch in sorted((ROOT / 'patches/qt5/ios-legacy-modules').glob('*.patch')):
+                subprocess.run(['git', 'apply', '--include=' + path, str(patch)], cwd=work, env=os.environ.copy(), check=True)
+            source = (Path(work) / path).read_text(encoding='utf-8')
+        self.assertIn('audioAvailableChanged(m_audioAvailable = false)', source)
+        self.assertIn('videoAvailableChanged(m_videoAvailable = false)', source)
+        self.assertEqual(source.count('applyLegacyGain(m_playerItem, m_session, setFileGain)'), 1)
+        self.assertEqual(source.count('applyLegacyGain([(AVFMediaPlayerSessionObserver*)m_observer playerItem], this, setFileGain)'), 2)
+        self.assertIn('[item setAudioMix:mix]', source)
+
+    def test_qt5_legacy_module_plan_includes_unified_diffs(self):
+        path = ROOT / 'scripts/build/ios-examples/sdk.sh'
+        self.assertIn('git apply --numstat --include="$module/*"', path.read_text())
+        patches = sorted((ROOT / 'patches/qt5/ios-legacy-modules').glob('*.patch'))
+        self.assertEqual([int(p.name[:2]) for p in patches], list(range(1, len(patches) + 1)))
+        with tempfile.TemporaryDirectory() as source:
+            for module, expected in [('qtmultimedia', [1, 2, 4, 5, 8, 9]), ('qtlocation', [2, 6]), ('qtsensors', [2, 7])]:
+                selected = []
+                for item in patches:
+                    files = subprocess.check_output(['git', 'apply', '--numstat', '--include=' + module + '/*',
+                                                     str(item)], cwd=source, env=os.environ.copy())
+                    if files:
+                        selected.append(int(item.name[:2]))
+                self.assertEqual(selected, expected)
+
+    def test_optimized_python_must_not_bypass_required_checks(self):
+        candidates = [p for folder in (ROOT / 'scripts/build', ROOT / 'scripts/run')
+                      for pattern in ('ios*/**/*.py', 'ios-*.py') for p in folder.glob(pattern)]
+        for path in candidates:
+            tree = ast.parse(path.read_text(encoding='utf-8'))
+            if not any(isinstance(node, ast.Assert) for node in ast.walk(tree)):
+                continue
+            guard = next(node for node in tree.body if isinstance(node, ast.If))
+            code = compile(ast.Module(body=[guard], type_ignores=[]), str(path), 'exec', optimize=1)
+            with self.assertRaisesRegex(SystemExit, 'assertions enabled'):
+                exec(code, {})
 
 
 class LegacyNativeExpectationTests(unittest.TestCase):
@@ -136,6 +196,13 @@ class LegacyNativeExpectationTests(unittest.TestCase):
                 files['qt4-complete/lib/libQtFixture%d.a'%index]='fixture Qt archive %d'%index
             for name, value in files.items():
                 path=root/name;path.parent.mkdir(parents=True,exist_ok=True);path.write_text(value)
+            providers = ('sdk/Simulator.sdk/usr/lib/crt1.o', 'sdk/Simulator.sdk/usr/include/Test.h',
+                         'sdk-original/Simulator.sdk/usr/include/Test.h', 'host/usr/lib/fixture.dylib',
+                         'sdk-provider-resolution.json')
+            for name in providers:
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(b'fixture')
             compiler=root/'compiler';compiler.write_bytes(b'fixture compiler')
             record=manifest.collect(root,root/'sdk-inputs.json',compiler)
             self.assertEqual(record,manifest.collect(root,root/'sdk-inputs.json',compiler))
@@ -144,6 +211,20 @@ class LegacyNativeExpectationTests(unittest.TestCase):
                     self.assertEqual(record['files'][name],hashlib.sha256((root/name).read_bytes()).hexdigest())
             self.assertEqual(record['compiler_sha256'],hashlib.sha256(compiler.read_bytes()).hexdigest())
             self.assertIn('native positive exchange not yet qualified',record['features']['TLS'])
+            for name in providers:
+                path = root / name
+                path.write_bytes(b'changed')
+                self.assertNotEqual(record, manifest.collect(root, root/'sdk-inputs.json', compiler), name)
+                path.write_bytes(b'fixture')
+            alias = root/'sdk/Simulator.sdk/Header'
+            try:
+                alias.symlink_to('usr/include/Test.h')
+            except OSError:
+                return  # Some Windows hosts disallow symlinks. CI checks the alias case.
+            original = manifest.provider_ledger(root)
+            alias.unlink()
+            alias.symlink_to('usr/lib/crt1.o')
+            self.assertNotEqual(original, manifest.provider_ledger(root))
 
     def test_unknown_sdk_profiles_have_no_fallback(self):
         for generation, version in [('qt4', '4.0'), ('qt5', '5.0'), ('qt6', '4.0'), ('qt6', '17.2')]:

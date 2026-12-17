@@ -3,9 +3,15 @@
 # Copyright (C) 2026 OpenKaryon
 """Build pinned Qt4 Simulator or unsigned legacy ARM SDKs and the same eight common apps offline."""
 from pathlib import Path
+import runpy
 import argparse, hashlib, importlib.util, json, re, shutil, subprocess, uuid
 
+if not __debug__:
+    raise SystemExit('iOS validation requires Python assertions enabled')
+
 ROOT = Path(__file__).resolve().parents[3]
+fresh = runpy.run_path(str(ROOT / 'scripts/build/fresh_run.py'))
+source_identity = runpy.run_path(str(ROOT / 'scripts/build/source_identity.py'))['source_identity']
 LABEL = 'org.openkaryon.longreach-qt.ios-examples'
 IOS_LLVM_TARGETS = 'X86;ARM;AArch64'
 SOURCES = {
@@ -70,6 +76,7 @@ def main():
                         help='Apple installer data directory, independent of requested SDK/runtime')
     parser.add_argument('--license-profile', choices=['gpl-enabled'], default='gpl-enabled')
     args = parser.parse_args()
+    args.cache_salt = fresh['stage_salt'](args.cache_salt)
     architecture = args.architecture or ('armv7' if args.target_platform == 'device' else 'i386')
     if (args.target_platform == 'simulator') != (architecture == 'i386'):
         parser.error('Simulator requires i386; unsigned device preparation requires ARMv6/v7')
@@ -89,7 +96,11 @@ def main():
         if output('docker', 'ps', '--filter', 'label=' + LABEL, '--format', '{{.Names}}'):
             parser.error('Another iOS build is active')
         if args.stage == 'toolchain':
-            base = output('docker', 'image', 'inspect', '--format', '{{.Id}}', 'longreach-llvm:21.1.8-compiler')
+            def parents():
+                return {tag: output('docker', 'image', 'inspect', '--format', '{{.Id}}', tag)
+                        for tag in ('longreach-llvm:21.1.8-compiler', 'qt4-macos-i386-llvm21:latest')}
+            inputs = parents()
+            base = json.dumps(inputs, sort_keys=True) + args.cache_salt
             compiler_files = [ROOT / p for p in [
                 'patches/llvm/macos-snow-leopard/02-clang-emulated-tls.patch',
                 'patches/llvm/ios-legacy/02-clang-emulated-tls.patch',
@@ -98,12 +109,17 @@ def main():
             key = hashlib.sha256(base.encode() + IOS_LLVM_TARGETS.encode() + b''.join(p.read_bytes() for p in compiler_files)).hexdigest()
             destination = (args.output or ROOT / 'artifacts/ios-qt4/toolchain').resolve()
             destination.mkdir(parents=True, exist_ok=True)
-            run(['docker', 'build', '--network', 'none', '--build-context', 'archives=' + str(downloads),
+            run(['docker', 'build', *fresh['build_flags'](), '--network', 'none', '--build-context', 'archives=' + str(downloads),
                  '--build-arg', 'IOS_COMPILER_KEY=' + key, '--build-arg', 'IOS_LLVM_TARGETS=' + IOS_LLVM_TARGETS,
                  '--build-arg', 'PARALLEL_JOBS=' + str(args.jobs),
                  '--target', 'toolchain', '-f', str(ROOT / 'docker/qt4/ios/Dockerfile'), '-t', args.image, str(ROOT)],
                 destination / ('build-' + uuid.uuid4().hex + '.log'))
-            print('Toolchain ready:', output('docker', 'image', 'inspect', '--format', '{{.Id}}', args.image))
+            if parents() != inputs:
+                raise RuntimeError('Qt4 iOS toolchain parent image changed during build')
+            built = output('docker', 'image', 'inspect', '--format', '{{.Id}}', args.image)
+            receipt = dict(image_id=built, base_images=inputs, cache_salt=args.cache_salt, compiler_key=key)
+            (destination / ('inputs-' + uuid.uuid4().hex + '.json')).write_text(json.dumps(receipt, indent=2) + '\n')
+            print('Toolchain ready:', built)
             return 0
         if not all([args.sdk_archive, args.sdk_sha256]):
             parser.error('SDK/examples require --sdk-archive and --sdk-sha256')
@@ -141,12 +157,13 @@ def main():
             'patches/llvm/ios-legacy/01-legacy-darwin-runtime.patch',
             'patches/llvm/ios-legacy/03-clang-ios32-empty-vtable.patch',
             'patches/llvm/ios-legacy/04-ios32-aligned-allocation.patch']]
+        source = source_identity(ROOT)
         image = output('docker', 'image', 'inspect', '--format', '{{.Id}}', args.image)
         baseline = ledger(recipes)
         target = architecture + '-apple-ios' + args.sdk_version + ('-simulator' if args.target_platform == 'simulator' else '')
         inputs = {'target': target, 'sdk_version': args.sdk_version,
                   'target_platform': args.target_platform, 'architecture': architecture,
-                  'image_id': image, 'source_archives': SOURCES, 'sdk_sha256': sha(sdk),
+                  'image_id': image, 'source': source, 'source_archives': SOURCES, 'sdk_sha256': sha(sdk),
                   'host_archive_sha256': host_sha, 'host_manifest_sha256': sha(host_manifest) if host_manifest else None,
                   'cache_salt': args.cache_salt, 'files': baseline}
         key = hashlib.sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()
@@ -170,12 +187,12 @@ def main():
             export = destination / (stage + '-' + tag); export.mkdir()
             command = ['docker', 'run', '--name', name, '--label', LABEL + '=1', '--network', 'none',
                        '--cpus', str(args.jobs), '--memory', str(memory) + 'g']
-            for source, target in mounts:
-                command += ['--mount', f'type=bind,source={source},target={target},readonly']
+            for mount_source, target in mounts:
+                command += ['--mount', f'type=bind,source={mount_source},target={target},readonly']
             environment = {'IOS_SDK_SHA256': args.sdk_sha256.lower(), 'IOS_HOST_SHA256': host_sha or '',
                            'IOS_TARGET_PLATFORM': args.target_platform, 'IOS_TARGET_ARCH': architecture,
                            'IOS_SDK_VERSION': args.sdk_version, 'PARALLEL_JOBS': str(args.jobs),
-                           'LONGREACH_SOURCE_HEAD': output('git', '-C', str(ROOT), 'rev-parse', 'HEAD'),
+                           'LONGREACH_SOURCE_HEAD': source['commit'] or 'unknown',
                            'IOS_NATIVE_SDK_PATH': args.native_sdk_path or '/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator' + args.sdk_version + '.sdk',
                            'IOS_NATIVE_DEVELOPER_DIRECTORY': args.native_developer_directory,
                            'IOS_APPLICATION_DATA_VERSION': args.application_data_version}
@@ -196,12 +213,14 @@ def main():
                 workspace = destination / ('apps-' + tag); workspace.mkdir()
                 command += ['--mount', f'type=bind,source={workspace},target=/apps']
                 (export / 'client-inputs.json').write_text(json.dumps({'SDK_fingerprint': key,
-                    'apps': apps, 'files': client_baseline, 'source_head': environment['LONGREACH_SOURCE_HEAD']}, indent=2) + '\n')
+                    'apps': apps, 'files': client_baseline, 'source_head': source['commit'], 'source': source}, indent=2) + '\n')
                 arguments += apps
             for name_env, value in environment.items():
                 command += ['--env', name_env + '=' + value]
             command += ['--entrypoint', '/bin/bash', image, '/repo/scripts/build/ios-qt4/' + script, *arguments]
             run(command, destination / (stage + '-' + tag + '.log'))
+            if source_identity(ROOT) != source:
+                raise RuntimeError('Checkout changed during iOS build')
             assert ledger(recipes) == baseline, 'SDK recipes changed during build'
             assert ledger(client_paths) == client_baseline, 'Common app/collector sources changed during build'
             if stage == 'sdk':

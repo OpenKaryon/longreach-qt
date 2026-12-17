@@ -8,6 +8,10 @@ import json
 import runpy
 import sys
 
+if not __debug__:
+    raise SystemExit('iOS validation requires Python assertions enabled')
+
+
 mode, generation = sys.argv[1:]
 root = Path('/build')
 def sha(path):

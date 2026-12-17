@@ -15,6 +15,9 @@ import subprocess
 import sys
 import uuid
 
+if not __debug__:
+    raise SystemExit('iOS validation requires Python assertions enabled')
+
 generation, names = sys.argv[1:]
 version, sdk_version, major = {'qt5': ('5.15.19', '4.3', 5), 'qt6': ('6.8.5', '5.0', 6)}[generation]
 inputs = json.loads(Path('/work/sdk-inputs.json').read_text())

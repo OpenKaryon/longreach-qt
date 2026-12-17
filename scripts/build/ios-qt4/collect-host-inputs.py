@@ -3,6 +3,9 @@
 # Python 2.6; run on the licensed Snow Leopard/Xcode3.2.6 host. OS inputs only.
 import hashlib, json, os, plistlib, subprocess, sys, tarfile
 
+if not __debug__:
+    raise SystemExit('iOS validation requires Python assertions enabled')
+
 assert len(sys.argv) == 2, 'usage: collect-host-inputs.py FRESH_OUTPUT_DIRECTORY'
 root = os.path.abspath(sys.argv[1])
 assert not os.path.exists(root)

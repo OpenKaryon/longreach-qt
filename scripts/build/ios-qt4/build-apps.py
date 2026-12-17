@@ -5,6 +5,18 @@
 from pathlib import Path
 import hashlib, json, os, plistlib, re, subprocess, sys, uuid
 
+if not __debug__:
+    raise SystemExit('iOS validation requires Python assertions enabled')
+
+
+def make_command():
+    jobs = os.environ.get('PARALLEL_JOBS', '3')
+    if not re.fullmatch(r'[1-9][0-9]?', jobs) or int(jobs) > 32:
+        raise ValueError('PARALLEL_JOBS must be between 1 and 32')
+    return ['make', '-j' + jobs]
+
+
+make = make_command()
 repo=Path('/repo')
 inputs=json.loads(Path('/build/sdk-inputs.json').read_text())
 version=inputs.get('sdk_version','4.3')
@@ -59,7 +71,7 @@ for name in names:
         'LIBS+= '+str(prefix/'plugins/platforms/libquikit.a')+' '+str(prefix/'plugins/imageformats/libqsvg.a')+' '+str(prefix/'plugins/imageformats/libqico.a')+
         ' -framework CoreText -framework OpenGLES -framework UIKit -framework QuartzCore -framework CoreGraphics -framework Foundation -framework CoreFoundation -framework Security -lobjc']
     run(arguments,build,build/'qmake.log')
-    run(['make','-j3'],build,build/'build.log')
+    run(make,build,build/'build.log')
     binary=bundle/name
     binary.write_bytes((build/name).read_bytes())
     binary.chmod(0o755)

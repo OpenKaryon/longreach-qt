@@ -80,7 +80,11 @@ for module in "${modules[@]}"; do
     fi
     if [ "${IOS_APPLY_LEGACY_BACKPORTS:-0}" = 1 ]; then
         for patch in /repo/patches/"$generation"/ios-legacy-modules/*.patch; do
-            grep -q "^diff --git a/$module/" "$patch" || continue
+            # git understands both unified diffs and git-format patches.
+            # A malformed patch must stop the build even when it has no git headers.
+            changes=$(cd "$source" && git apply --numstat --include="$module/*" "$patch")
+            [ -n "$changes" ] || continue
+            printf 'Legacy patch %s for %s\n' "${patch##*/}" "$module"
             if ! (cd "$source" && git apply --include="$module/*" --reverse --check "$patch") 2>/dev/null; then
                 (cd "$source" && git apply --include="$module/*" "$patch")
             fi

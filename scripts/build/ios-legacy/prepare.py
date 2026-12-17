@@ -12,6 +12,9 @@ import shutil
 import subprocess
 import sys
 
+if not __debug__:
+    raise SystemExit('iOS validation requires Python assertions enabled')
+
 generation = sys.argv[1]
 inputs = json.loads(Path('/inputs/build-inputs.json').read_text())
 select_profile = runpy.run_path(str(Path(__file__).with_name('target.py')))['select_profile']

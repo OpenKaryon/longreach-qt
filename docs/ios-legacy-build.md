@@ -248,3 +248,13 @@ each passes API 508/0/102, QML 50/0/0, GL 4/0/0 and WAV 12/0/0 on its original
 Simulator runtime. The compact record binds SDK/compiler/source/app/native
 identities, full phase logs and image review. Physical-device, audible,
 application OS exit-code and full interactive UI/lifecycle coverage remain open.
+
+## Qt 5 file audio on iOS 4
+
+The legacy AVFoundation backend applies gain to the audio tracks of each
+local file using AVAudioMix. The [Apple playback note](https://developer.apple.com/library/archive/qa/qa1716/_index.html)
+describes the older item-level approach. The system volume and streamed
+media are outside this feature. The playback probe checks the availability
+signals on WAV, clear and reload, and the reported controls. Its silent PCM
+fixture cannot verify audible gain. Run a non-silent local clip separately
+on hardware before making audio-output claims.

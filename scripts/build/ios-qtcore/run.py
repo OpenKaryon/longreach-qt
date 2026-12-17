@@ -9,11 +9,13 @@ import hashlib
 import importlib.util
 import json
 import re
+import runpy
 import subprocess
 import uuid
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
+fresh = runpy.run_path(str(ROOT / 'scripts/build/fresh_run.py'))
 DEFAULT_SDK = "apple-ios/apple-xcode15.2-iPhoneSimulator17.2-sdk-resolved.tar.xz"
 DEFAULT_SDK_SHA = "f07e891fe382bc139d6480b16dc48b85c18d0644da38a43fb4b32e9a20e404c2"
 SOURCES = {
@@ -91,7 +93,7 @@ def main() -> int:
         files += [ROOT / "scripts/build/ios-examples/build-availability.sh"]
         inputs = {str(path.relative_to(ROOT)).replace("\\", "/"): sha256(path)
                   for path in files if path.is_file()}
-        manifest = dict(generation=args.generation, image_id=image_id,
+        manifest = dict(generation=args.generation, image_id=image_id, cache_salt=fresh['stage_salt'](),
                         llvm_source_sha256=LLVM_SOURCE[1],
                         sdk_sha256=sdk_sha, sdk_version="17.2", source_sha256=source_sha,
                         architecture="x86_64", files=inputs)

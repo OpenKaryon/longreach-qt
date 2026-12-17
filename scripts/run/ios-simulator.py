@@ -104,6 +104,28 @@ def local_socket_scope(environment):
             info["cleanup"] = "removed"
 
 
+def installed_identity(device, item, executable):
+    lookup = run(["xcrun", "simctl", "get_app_container", device, item["bundle_id"], "app"], 30)
+    identity = dict(lookup=lookup, verified=False)
+    if lookup["exit_code"] != 0:
+        return identity
+    app = Path(lookup["output"].strip())
+    if not app.is_absolute() or app.suffix != ".app":
+        identity["error"] = "Expected an absolute app container path"
+        return identity
+    try:
+        info = plistlib.loads((app / "Info.plist").read_bytes())
+        if (not isinstance(info, dict) or info.get("CFBundleIdentifier") != item["bundle_id"]
+                or info.get("CFBundleExecutable") != executable):
+            identity["error"] = "Installed bundle identity mismatch"
+            return identity
+        identity["sha256"] = sha256(app / executable)
+        identity["verified"] = identity["sha256"] == item["executable_sha256"]
+    except (OSError, ValueError, plistlib.InvalidFileException) as error:
+        identity["error"] = str(error)
+    return identity
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", type=Path, required=True)
@@ -145,7 +167,7 @@ def main():
             parser.error("Bundle executable SHA256 mismatch")
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", item["name"]):
             parser.error("Invalid example name")
-        prepared.append((item, app))
+        prepared.append((item, app, executable))
     environment = os.environ.copy()
     for setting in args.env:
         key, separator, value = setting.partition("=")
@@ -159,7 +181,7 @@ def main():
                   environment=args.env, probes=[], passed=False,
                   boot=run(["xcrun", "simctl", "bootstatus", args.device, "-b"], 300))
     if report["boot"]["exit_code"] == 0:
-        for item, app in prepared:
+        for item, app, executable in prepared:
             run_id = uuid.uuid4().hex
             with local_socket_scope(environment) as (child_environment, socket_directory):
                 child_environment["SIMCTL_CHILD_LONGREACH_ARTIFACT_RUN"] = run_id
@@ -172,6 +194,8 @@ def main():
                              install=run(["xcrun", "simctl", "install", args.device, str(app)], 90),
                              passed=False)
                 if entry["install"]["exit_code"] == 0:
+                    entry["installed"] = installed_identity(args.device, item, executable)
+                if entry.get("installed", {}).get("verified"):
                     socket_directory["retain_reason"] = "Application launch outcome is unknown"
                     launch = run(["xcrun", "simctl", "launch", "--console", "--terminate-running-process",
                                   args.device, item["bundle_id"], *item.get("arguments", ["--selftest"])],
@@ -225,14 +249,25 @@ def main():
     report["passed"] = len(report["probes"]) == len(prepared) and all(
         entry["passed"] for entry in report["probes"])
     if args.open_after:
-        item = next(item for item, _ in prepared if item["name"] == args.open_after)
-        environment["SIMCTL_CHILD_LONGREACH_ARTIFACT_RUN"] = uuid.uuid4().hex
-        with local_socket_scope(environment) as (visual_environment, socket_directory):
-            report["opened_for_visual_local_socket_directory"] = socket_directory
-            socket_directory["retain_reason"] = "Visual application may still be running"
-            report["opened_for_visual_check"] = run(
-                ["xcrun", "simctl", "launch", "--terminate-running-process", args.device,
-                 item["bundle_id"]], 30, visual_environment)
+        item, _, executable = next(row for row in prepared if row[0]["name"] == args.open_after)
+        probe = next((p for p in report["probes"] if p["name"] == args.open_after), None)
+        visual = dict(verified=False, error="No verified install in this run")
+        if probe and probe.get("installed", {}).get("verified"):
+            # Another install can replace the app while the rest of the suite runs.
+            visual = installed_identity(args.device, item, executable)
+        report["visual_install"] = visual
+        if visual["verified"]:
+            environment["SIMCTL_CHILD_LONGREACH_ARTIFACT_RUN"] = uuid.uuid4().hex
+            with local_socket_scope(environment) as (visual_environment, socket_directory):
+                report["opened_for_visual_local_socket_directory"] = socket_directory
+                socket_directory["retain_reason"] = "Visual application may still be running"
+                report["opened_for_visual_check"] = run(
+                    ["xcrun", "simctl", "launch", "--terminate-running-process", args.device,
+                     item["bundle_id"]], 30, visual_environment)
+            if report["opened_for_visual_check"]["exit_code"] != 0:
+                report["passed"] = False
+        else:
+            report["passed"] = False
     write_json(args.output / "results.json", report)
     print("Native example results:", report["passed"], flush=True)
     return 0 if report["passed"] else 1

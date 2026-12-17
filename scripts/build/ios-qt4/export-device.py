@@ -4,6 +4,9 @@
 """Package the existing common apps for ARM ABI preparation, never installation."""
 from pathlib import Path
 import hashlib,json,plistlib,shutil,sys
+if not __debug__:
+    raise SystemExit('iOS validation requires Python assertions enabled')
+
 repo=Path('/repo');source=Path('/apps/build');out=Path(sys.argv[1] if len(sys.argv)>1 else '/apps/export')
 inputs=json.loads(Path('/build/sdk-inputs.json').read_text());build=json.loads((source/'build.json').read_text())
 assert inputs['target_platform']=='device' and inputs['architecture'] in ['armv6','armv7']

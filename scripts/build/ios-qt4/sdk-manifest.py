@@ -10,8 +10,36 @@ import re
 import subprocess
 
 
+if not __debug__:
+    raise SystemExit('iOS validation requires Python assertions enabled')
+
+
 def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def provider_ledger(root):
+    """Cover both SDK copies and Snow Leopard providers without following Apple aliases."""
+    files, links = {}, {}
+    for name in ('sdk', 'sdk-original', 'host'):
+        tree = root / name
+        if not tree.is_dir() or tree.is_symlink():
+            raise ValueError('Missing or redirected provider tree: ' + name)
+        for path in sorted(tree.rglob('*')):
+            key = path.relative_to(root).as_posix()
+            if path.is_symlink():
+                links[key] = path.readlink().as_posix()
+            elif path.is_file():
+                files[key] = sha(path)
+            elif not path.is_dir():
+                raise ValueError('Unexpected provider entry: ' + key)
+        if name != 'host' and not any(key.startswith(name + '/') for key in files):
+            raise ValueError('Empty provider tree: ' + name)
+    receipt = root / 'sdk-provider-resolution.json'
+    if receipt.is_symlink() or not receipt.is_file():
+        raise ValueError('Missing or redirected provider resolution')
+    files[receipt.name] = sha(receipt)
+    return {'files': files, 'symlinks': links}
 
 
 def collect(root=Path('/build'), inputs_path=Path('/inputs/build-inputs.json'),
@@ -67,7 +95,7 @@ def collect(root=Path('/build'), inputs_path=Path('/inputs/build-inputs.json'),
                                'archives':len(archives),'objects':len(re.findall(r'^Format:',metadata,re.M)),
                                'qualification':'Compile/link preparation only; target execution NOT_RUN'}
     return {'inputs':inputs,'compiler_sha256':sha(compiler),
-            'features':features,
+            'features':features,'providers':provider_ledger(root),
             'files':{x.relative_to(root).as_posix():sha(x) for x in sorted(paths) if x.is_file()}}
 
 
@@ -81,7 +109,8 @@ def main():
         with path.open('x') as stream:
             json.dump(record,stream,indent=2);stream.write('\n')
     else:
-        assert json.loads(path.read_text())==record, 'SDK contents changed'
+        if json.loads(path.read_text()) != record:
+            raise ValueError('SDK contents changed')
     print('Installed Qt4/iOS SDK files, TLS and input identity verified')
 
 

@@ -16,6 +16,10 @@ import time
 import tempfile
 import uuid
 
+if not __debug__:
+    raise SystemExit('iOS validation requires Python assertions enabled')
+
+
 root = os.path.abspath(os.path.dirname(__file__))
 manifest = json.load(open(os.path.join(root, sys.argv[1] if len(sys.argv) == 2 else 'payload.json')))
 assert manifest['apps'] and len(set(item['name'] for item in manifest['apps'])) == len(manifest['apps'])

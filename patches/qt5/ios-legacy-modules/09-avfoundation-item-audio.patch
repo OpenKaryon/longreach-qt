@@ -1,0 +1,102 @@
+# SPDX-License-Identifier: LGPL-2.1-only OR GPL-3.0-only
+# Copyright (C) 2026 OpenKaryon
+# Reset media availability on replacement and implement item-local WAV gain.
+--- a/qtmultimedia/src/plugins/avfoundation-legacy/mediaplayer/avfmediaplayersession.mm
++++ b/qtmultimedia/src/plugins/avfoundation-legacy/mediaplayer/avfmediaplayersession.mm
+@@ -65,6 +65,37 @@
+ static void *AVFMediaPlayerSessionObserverStatusObservationContext = &AVFMediaPlayerSessionObserverStatusObservationContext;
+ static void *AVFMediaPlayerSessionObserverCurrentItemObservationContext = &AVFMediaPlayerSessionObserverCurrentItemObservationContext;
+ 
++#if defined(Q_OS_IOS)
++// AVPlayer has no per-player volume/mute on this SDK. The mix belongs to a
++// file-backed item, so it must also be installed when the item is replaced.
++static void applyLegacyGain(AVPlayerItem *item, const AVFMediaPlayerSession *session,
++                            void (*writeGain)(AVPlayerItem *, float))
++{
++    if (item && session)
++        writeGain(item, session->isMuted() ? 0.0f : session->volume() / 100.0f);
++}
++
++static void setFileGain(AVPlayerItem *item, float gain)
++{
++    AVAsset *asset = [item asset];
++    if (![asset isKindOfClass:[AVURLAsset class]] || ![[(AVURLAsset *)asset URL] isFileURL])
++        return;
++    NSArray *tracks = [asset tracksWithMediaType:AVMediaTypeAudio];
++    if (![tracks count])
++        return;
++    NSMutableArray *parameters = [NSMutableArray arrayWithCapacity:[tracks count]];
++    for (AVAssetTrack *track in tracks) {
++        AVMutableAudioMixInputParameters *input =
++            [AVMutableAudioMixInputParameters audioMixInputParametersWithTrack:track];
++        [input setVolume:gain atTime:kCMTimeZero];
++        [parameters addObject:input];
++    }
++    AVMutableAudioMix *mix = [AVMutableAudioMix audioMix];
++    [mix setInputParameters:parameters];
++    [item setAudioMix:mix];
++}
++#endif
++
+ @interface AVFMediaPlayerSessionObserver : NSObject
+ {
+ @private
+@@ -150,6 +181,8 @@
+ - (void) unloadMedia
+ {
+     ++m_loadGeneration; // Invalidate queued completions before releasing objects.
++    m_audioAvailable = false;
++    m_videoAvailable = false;
+     [m_player setRate:0.0];
+     [m_playerItem removeObserver:self forKeyPath:AVF_STATUS_KEY];
+ 
+@@ -225,6 +258,9 @@
+ 
+     //Create a new instance of AVPlayerItem from the now successfully loaded AVAsset.
+     m_playerItem = [AVPlayerItem playerItemWithAsset:asset];
++#if defined(Q_OS_IOS)
++    applyLegacyGain(m_playerItem, m_session, setFileGain);
++#endif
+ 
+     //Observe the player item "status" key to determine when it is ready to play.
+     [m_playerItem addObserver:self
+@@ -508,8 +544,16 @@
+ 
+     QMediaPlayer::MediaStatus oldMediaStatus = m_mediaStatus;
+ 
++    // Clear the observer and the last signalled values together on removal
++    // and replacement. A subsequent WAV must emit a fresh availability edge.
++    [(AVFMediaPlayerSessionObserver*)m_observer setURL:nil];
++    if (m_audioAvailable)
++        Q_EMIT audioAvailableChanged(m_audioAvailable = false);
++    if (m_videoAvailable)
++        Q_EMIT videoAvailableChanged(m_videoAvailable = false);
++    if (m_duration)
++        Q_EMIT durationChanged(m_duration = 0);
+     if (content.isNull() || content.canonicalUrl().isEmpty()) {
+-        [(AVFMediaPlayerSessionObserver*)m_observer setURL:nil];
+         m_mediaStatus = QMediaPlayer::NoMedia;
+         if (m_state != QMediaPlayer::StoppedState)
+             Q_EMIT stateChanged(m_state = QMediaPlayer::StoppedState);
+@@ -752,7 +796,9 @@
+ 
+     m_volume = volume;
+ 
+-#if defined(Q_OS_OSX)
++#if defined(Q_OS_IOS)
++    applyLegacyGain([(AVFMediaPlayerSessionObserver*)m_observer playerItem], this, setFileGain);
++#elif defined(Q_OS_OSX)
+     AVPlayer *player = [(AVFMediaPlayerSessionObserver*)m_observer player];
+     if (player) {
+         [[(AVFMediaPlayerSessionObserver*)m_observer player] setVolume:m_volume / 100.0f];
+@@ -771,7 +817,9 @@
+         return;
+ 
+     m_muted = muted;
+-#if defined(Q_OS_OSX)
++#if defined(Q_OS_IOS)
++    applyLegacyGain([(AVFMediaPlayerSessionObserver*)m_observer playerItem], this, setFileGain);
++#elif defined(Q_OS_OSX)
+     [[(AVFMediaPlayerSessionObserver*)m_observer player] setMuted:m_muted];
+ #endif
+     Q_EMIT mutedChanged(muted);

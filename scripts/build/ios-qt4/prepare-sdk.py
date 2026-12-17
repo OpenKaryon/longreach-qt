@@ -5,6 +5,10 @@
 from pathlib import Path
 import hashlib, json, os, plistlib, shutil
 
+if not __debug__:
+    raise SystemExit('iOS validation requires Python assertions enabled')
+
+
 version = os.environ.get('IOS_SDK_VERSION', '4.3')
 platform = os.environ.get('IOS_TARGET_PLATFORM', 'simulator')
 assert platform in ['simulator', 'device']

@@ -51,6 +51,8 @@ class IsolatedReportContractTests(unittest.TestCase):
                             folder.mkdir(parents=True)
                             (folder / runner.RESULT_ARTIFACT).write_text(text.replace('PASS:', 'FAIL:').replace(
                                 '1 passed, 0 failed', '0 passed, 1 failed'), encoding='utf-8')
+                    elif args[2] == 'get_app_container' and args[-1] == 'app':
+                        return dict(command=args, exit_code=0, output=str(root / 'fixture.app'))
                     elif args[2] == 'get_app_container':
                         output = str(root / 'data')
                     return dict(command=args, exit_code=0, output=output)
@@ -92,6 +94,8 @@ class IsolatedReportContractTests(unittest.TestCase):
                         result.update(exit_code=None, timed_out=True)
                     elif args[2] == 'terminate' and mode == 'termination-unconfirmed':
                         result['exit_code'] = 1
+                    elif args[2] == 'get_app_container' and args[-1] == 'app':
+                        return dict(command=args, exit_code=0, output=str(root / 'fixture.app'))
                     elif args[2] == 'get_app_container':
                         result['exit_code'] = 1
                     return result
@@ -127,6 +131,8 @@ class IsolatedReportContractTests(unittest.TestCase):
                 return child, info
 
             def command(args, timeout, environment=None):
+                if args[2] == 'get_app_container' and args[-1] == 'app':
+                    return dict(command=args, exit_code=0, output=str(root / 'fixture.app'))
                 if args[2] == 'get_app_container':
                     raise OSError('CI collection failure after console launch returned')
                 return dict(command=args, exit_code=0, output='')

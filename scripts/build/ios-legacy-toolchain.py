@@ -7,6 +7,7 @@ import argparse
 import hashlib
 import importlib.util
 import json
+import runpy
 import subprocess
 import uuid
 
@@ -35,6 +36,9 @@ def main():
     parser.add_argument('--image', default='qt6-ios-i386-llvm21:toolchain')
     parser.add_argument('--output', type=Path, default=ROOT / 'artifacts/ios-legacy/toolchain')
     args = parser.parse_args()
+    fresh = runpy.run_path(str(ROOT / 'scripts/build/fresh_run.py'))
+    if fresh['stage_salt']() and args.ready_host_image:
+        parser.error('Fresh builds require the normal compiler and host-tool composition')
     try:
         plan = build_plan(args)
     except ValueError as error:
@@ -50,7 +54,7 @@ def main():
         dockerfile_sha = hashlib.sha256(dockerfile.read_bytes()).hexdigest()
         destination = args.output.resolve() / uuid.uuid4().hex[:12]
         destination.mkdir(parents=True)
-        command = ['docker', 'build', '--network', plan['network']]
+        command = ['docker', 'build', *fresh['build_flags'](), '--network', plan['network']]
         for name, value in plan['arguments']:
             command += ['--build-arg', name + '=' + value]
         command += ['-f', str(dockerfile), '-t', args.image, str(plan['context'])]
@@ -58,9 +62,11 @@ def main():
             result = subprocess.run(command, stdout=stream, stderr=subprocess.STDOUT)
         if result.returncode:
             raise SystemExit('Toolchain failed; log retained: ' + str(destination))
-        assert inputs == {name: identity(name) for name in inputs}, 'Base image changed during build'
-        assert hashlib.sha256(dockerfile.read_bytes()).hexdigest() == dockerfile_sha
-        record = {'composition': plan['composition'], 'network': plan['network'], 'base_images': inputs, 'dockerfile_sha256': dockerfile_sha, 'image_id': identity(args.image)}
+        if inputs != {name: identity(name) for name in inputs}:
+            raise RuntimeError('Base image changed during build')
+        if hashlib.sha256(dockerfile.read_bytes()).hexdigest() != dockerfile_sha:
+            raise RuntimeError('Dockerfile changed during build')
+        record = {'cache_salt': fresh['stage_salt'](), 'composition': plan['composition'], 'network': plan['network'], 'base_images': inputs, 'dockerfile_sha256': dockerfile_sha, 'image_id': identity(args.image)}
         (destination / 'inputs.json').write_text(json.dumps(record, indent=2) + '\n')
         print('Toolchain ready:', record['image_id'], '; provenance:', destination)
     return 0

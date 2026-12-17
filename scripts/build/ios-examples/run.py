@@ -10,10 +10,12 @@ import importlib.util
 import json
 from pathlib import Path
 import re
+import runpy
 import subprocess
 import uuid
 
 ROOT = Path(__file__).resolve().parents[3]
+fresh = runpy.run_path(str(ROOT / 'scripts/build/fresh_run.py'))
 
 
 def module(name, path):
@@ -75,6 +77,7 @@ def main():
     parser.add_argument("--cache-salt", default="", help="Fresh SDK/app cache namespace; preserve between stages")
     parser.add_argument("--legacy-backports", action="store_true", help="Compile the legacy patch series against the modern SDK for regression")
     args = parser.parse_args()
+    args.cache_salt = fresh['stage_salt'](args.cache_salt)
     if not 1 <= args.jobs <= 32:
         parser.error("--jobs must be between 1 and 32")
     if args.sdk_archive and not args.sdk_sha256:
@@ -116,7 +119,9 @@ def main():
                 sdk_paths += files_below(ROOT / "patches" / args.generation / series)
         if args.generation == "qt5":
             sdk_paths.append(ROOT / "patches/qt5/macos-llvm/01-qtscript-use-ceil-helper.patch")
-        sdk_inputs = dict(generation=args.generation, profile=args.profile, source_sha256=source_sha,
+        identity = runpy.run_path(str(ROOT / 'scripts/build/source_identity.py'))['source_identity']
+        source = identity(ROOT)
+        sdk_inputs = dict(source=source, generation=args.generation, profile=args.profile, source_sha256=source_sha,
                           sdk_sha256=sdk_sha, sdk_version="17.2", image_id=image, llvm_source_sha256=LLVM_SOURCE[1],
                           cache_salt=args.cache_salt, legacy_backports=args.legacy_backports,
                           imageformats={"tiff": "bundled", "webp": "bundled"},
@@ -141,7 +146,7 @@ def main():
                 f"type=bind,source={sdk},target=/inputs/iphonesim-sdk.tar.xz,readonly"], environment,
                 ["/repo/scripts/build/ios-examples/sdk.sh", args.generation, args.profile],
                 state / (name + ".log"))
-            if input_files(sdk_paths) != sdk_inputs["files"]:
+            if identity(ROOT) != source or input_files(sdk_paths) != sdk_inputs["files"]:
                 raise SystemExit("SDK recipes changed during the build; retained container " + name)
             sdk_manifest.write_text(json.dumps(sdk_inputs, indent=2) + "\n")
             subprocess.run(["docker", "cp", str(sdk_manifest), name + ":/build/sdk-inputs.json"], check=True)
@@ -167,7 +172,7 @@ def main():
             f"type=volume,source={app_volume},target=/apps"], environment,
             ["/repo/scripts/build/ios-examples/examples.sh", args.generation, ";".join(apps)],
             destination / (name + ".log"))
-        if input_files(example_paths) != example_inputs["files"]:
+        if identity(ROOT) != source or input_files(example_paths) != example_inputs["files"]:
             raise SystemExit("Example sources changed during the build; retained container " + name)
         subprocess.run(["docker", "cp", name + ":/apps/examples-" + name + ".tar",
                         str(destination / "examples.tar")], check=True)

@@ -9,6 +9,9 @@ import subprocess
 import sys
 
 
+if not __debug__:
+    raise SystemExit('iOS validation requires Python assertions enabled')
+
 def notice_files(source):
     source = Path(source) / 'src/3rdparty'
     files = {}

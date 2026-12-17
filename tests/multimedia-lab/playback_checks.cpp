@@ -31,6 +31,10 @@ class PlaybackChecks : public QObject
                  ReplaceStable, Recover, Destroy, Play, End } phase = Load;
     int errors = 0, expectedErrors = 0;
     qint64 maxPosition = 0;
+#if defined(Q_OS_IOS) && QT_VERSION_MAJOR == 5
+    QByteArray audioEdges;
+    bool cleared = false;
+#endif
 
     void check(const char *name, bool ok)
     {
@@ -116,13 +120,27 @@ class PlaybackChecks : public QObject
             if (elapsed.elapsed() > 500) {
                 check("obsolete-load-discarded", player.mediaStatus() == QMediaPlayer::InvalidMedia);
                 expectedErrors = errors;
+#if defined(Q_OS_IOS) && QT_VERSION_MAJOR == 5
+                audioEdges.clear();
+                player.setVolume(35);
+                player.setMuted(true);
+#endif
                 source(goodUrl); next(Recover);
             }
             break;
         case Recover:
             if (terminal()) {
+#if defined(Q_OS_IOS) && QT_VERSION_MAJOR == 5
+                check("reload-after-error", valid() && player.isAudioAvailable()
+                      && player.isMuted() && player.volume() == 35);
+                player.setVolume(60);
+                source(QUrl());
+                cleared = !player.isAudioAvailable() && !player.isVideoAvailable()
+                    && player.mediaStatus() == QMediaPlayer::NoMedia && player.duration() == 0;
+#else
                 check("reload-after-error", valid());
                 source(QUrl());
+#endif
                 for (int i = 0; i < 20; ++i) {
                     QMediaPlayer *pending = new QMediaPlayer;
 #if QT_VERSION_MAJOR < 6
@@ -144,7 +162,14 @@ class PlaybackChecks : public QObject
             break;
         case Play:
             if (terminal()) {
+#if defined(Q_OS_IOS) && QT_VERSION_MAJOR == 5
+                player.setMuted(false);
+                check("play-ready", valid() && cleared && player.isAudioAvailable()
+                      && audioEdges == "101" && !player.isMuted() && player.volume() == 60);
+                player.setVolume(100);
+#else
                 check("play-ready", valid());
+#endif
                 player.play(); next(End);
             }
             break;
@@ -172,6 +197,10 @@ public:
                          this, [this](QMediaPlayer::Error error) {
                              if (error != QMediaPlayer::NoError) ++errors;
                          });
+#endif
+#if defined(Q_OS_IOS) && QT_VERSION_MAJOR == 5
+        QObject::connect(&player, &QMediaPlayer::audioAvailableChanged, this,
+                         [this](bool available) { audioEdges.append(available ? '1' : '0'); });
 #endif
         QObject::connect(&timer, &QTimer::timeout, this, [this] { tick(); });
     }

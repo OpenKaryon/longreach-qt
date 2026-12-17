@@ -13,7 +13,12 @@ import shutil
 import subprocess
 import uuid
 
+if not __debug__:
+    raise SystemExit('iOS validation requires Python assertions enabled')
+
 ROOT = Path(__file__).resolve().parents[3]
+fresh = runpy.run_path(str(ROOT / 'scripts/build/fresh_run.py'))
+source_identity = runpy.run_path(str(ROOT / 'scripts/build/source_identity.py'))['source_identity']
 LABEL = 'org.openkaryon.longreach-qt.ios-examples'
 select_profile = runpy.run_path(str(Path(__file__).with_name('target.py')))['select_profile']
 SOURCES = {
@@ -75,6 +80,7 @@ def main():
                         help='Defaults to 28 for RAM, 10 for volumes; RAM state is saved to --output')
     parser.add_argument('--license-profile', choices=['gpl-enabled'], default='gpl-enabled')
     args = parser.parse_args()
+    args.cache_salt = fresh['stage_salt'](args.cache_salt)
     memory = args.memory_gb or (28 if args.storage == 'ram' else 10)
     minimum_memory = 12 if args.storage == 'ram' else 8
     if not 1 <= args.jobs <= 32 or not minimum_memory <= memory <= 128:
@@ -128,6 +134,7 @@ def main():
             parser.error('Original SDK or host archive hash mismatch')
         if sdk50 and sha(sdk50) != args.sdk50_sha256.lower():
             parser.error('Original SDK5.0 hash mismatch')
+        source = source_identity(ROOT)
         image = output('docker', 'image', 'inspect', '--format', '{{.Id}}', args.image or
                        ('qt4-ios-i386-llvm21:toolchain' if args.generation == 'qt5' else 'qt6-ios-i386-llvm21:toolchain'))
         paths = files_below(ROOT / 'patches/llvm/macos-tiger', ROOT / f'patches/{args.generation}/all',
@@ -156,7 +163,7 @@ def main():
                   'architecture': 'i386', 'archives': archives, 'sdk43_sha256': args.sdk43_sha256.lower(),
                   'sdk50_sha256': args.sdk50_sha256.lower() if sdk50 else None,
                   'host_archive_sha256': host_sha, 'host_manifest_sha256': sha(host_manifest) if host_manifest else None,
-                  'image_id': image, 'cache_salt': args.cache_salt,
+                  'image_id': image, 'source': source, 'cache_salt': args.cache_salt,
                   'imageformats': {'tiff': 'bundled', 'webp': 'bundled'}, 'files': ledger(paths)}
         if device:
             # Keep historical Simulator fields and IDs distinct from the
@@ -228,7 +235,7 @@ def main():
                                  f'type=volume,source={sdk_volume},target=/work' + (',readonly' if stage == 'examples' else '')]
             if stage == 'examples':
                 client_path = destination / (name + '-client-inputs.json')
-                client_inputs = {'generation': args.generation, 'sdk_fingerprint': key,
+                client_inputs = {'generation': args.generation, 'sdk_fingerprint': key, 'source': source,
                                  'apps': apps, 'files': app_recipe_baseline,
                                  'native_sdk_path': args.native_sdk_path,
                                  'native_developer_directory': args.native_developer_directory,
@@ -247,7 +254,7 @@ def main():
                 command += ['--mount', mount]
             environment = {'PARALLEL_JOBS': str(args.jobs), 'IOS_SDK_SHA256': args.sdk43_sha256.lower(),
                            'IOS_HOST_SHA256': host_sha or '', 'IOS_SDK_VERSION': sdk_version if device or args.generation == 'qt5' else '4.3',
-                           'LONGREACH_SOURCE_HEAD': output('git', '-C', str(ROOT), 'rev-parse', 'HEAD'), **state_environment}
+                           'LONGREACH_SOURCE_HEAD': source['commit'] or 'unknown', **state_environment}
             if device:
                 environment.update(IOS_TARGET_PLATFORM='device', IOS_TARGET_ARCH=target['architecture'],
                                    IOS_SDK_ARCHIVE='/inputs/target-sdk.tar.xz')
@@ -271,6 +278,8 @@ def main():
                 result = subprocess.run(command, stdout=stream, stderr=subprocess.STDOUT)
             if result.returncode:
                 raise SystemExit('Build failed; retained container, workspace, state and log: ' + str(log))
+            if source_identity(ROOT) != source:
+                raise RuntimeError('Checkout changed during iOS build')
             if ledger(paths) != sdk_recipe_baseline:
                 raise SystemExit('SDK recipes changed during build; retained evidence: ' + name)
             if stage == 'examples' and ledger(app_paths) != app_recipe_baseline:

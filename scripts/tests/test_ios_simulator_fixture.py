@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 OpenKaryon
-"""Positive multi-app runner flow; no guests, scans or rejection tests."""
+"""Simulator launch and installation receipts using local fixture bundles."""
 import contextlib
 import hashlib
 import importlib.util
@@ -21,6 +21,52 @@ spec.loader.exec_module(runner)
 
 
 class SimulatorFixtureTests(unittest.TestCase):
+    def test_visual_launch_requires_current_install(self):
+        for fault in ('bootstatus', 'install', 'mismatch', 'replacement'):
+            with self.subTest(fault=fault), tempfile.TemporaryDirectory() as work:
+                root = Path(work)
+                app = root / 'fixture.app'
+                app.mkdir()
+                bundle_id = 'org.openkaryon.longreach-qt.fixture'
+                (app / 'Info.plist').write_bytes(plistlib.dumps(dict(CFBundleExecutable='demo',
+                                                                    CFBundleIdentifier=bundle_id)))
+                binary = app / 'demo'
+                binary.write_bytes(b'current')
+                item = dict(name='demo', bundle=app.name, bundle_id=bundle_id, qt_version='5.15.19',
+                            executable_sha256=runner.sha256(binary))
+                manifest = root / 'apps.json'
+                manifest.write_text(json.dumps(dict(apps=[item])))
+                launches = []
+
+                def command(args, timeout, environment=None):
+                    operation = args[2]
+                    result = dict(exit_code=int(operation == fault), output='')
+                    if operation == 'get_app_container':
+                        if args[-1] == 'data':
+                            result['exit_code'] = 1
+                        else:
+                            result['output'] = str(app)
+                            if fault == 'mismatch' or (fault == 'replacement' and launches):
+                                binary.write_bytes(b'other')
+                    if operation == 'launch':
+                        launches.append(args)
+                        result['output'] = ('OBSERVE: runtime/qt-version - compiled=5.15.19 runtime=5.15.19\n'
+                                            'PASS: demo\n---- demo: 1 passed, 0 failed, 0 skipped ----\n')
+                    return result
+
+                args = ['ios-simulator.py', '--manifest', str(manifest), '--device', 'demo',
+                        '--output', str(root / 'result'), '--open-after', 'demo']
+                with patch.object(sys, 'argv', args), patch.object(runner, 'run', side_effect=command), \
+                        patch.object(runner, 'local_socket_scope', side_effect=lambda e: contextlib.nullcontext((dict(e), {}))), \
+                        contextlib.redirect_stdout(io.StringIO()):
+                    self.assertEqual(runner.main(), 1)
+                result = json.loads((root / 'result/results.json').read_text())
+                self.assertFalse(result['visual_install']['verified'])
+                self.assertNotIn('opened_for_visual_check', result)
+                self.assertEqual(len(launches), int(fault == 'replacement'))
+                if launches:
+                    self.assertIn('--console', launches[0])
+
     def test_multi_app_and_visual_launch_have_independent_owned_socket_directories(self):
         directories = []
         try:
@@ -62,6 +108,8 @@ class SimulatorFixtureTests(unittest.TestCase):
                             source.mkdir(parents=True)
                             (source / runner.RESULT_ARTIFACT).write_text(output, encoding='utf-8')
                             output = output.replace('PASS: positive-fixture', 'PASwarning from stderr\nS: positive-fixture')
+                    elif args[2] == 'get_app_container' and args[-1] == 'app':
+                        output = str(root / (args[-2].split('.')[-1] + '.app'))
                     elif args[2] == 'get_app_container':
                         output = str(root / 'data')
                     return dict(command=args, exit_code=0, output=output)

@@ -4,6 +4,9 @@
 """Export existing common app bundles with the legacy native collector."""
 from pathlib import Path
 import hashlib, importlib.util, json, os, plistlib, shutil, sys, uuid
+if not __debug__:
+    raise SystemExit('iOS validation requires Python assertions enabled')
+
 source=Path('/apps/build');out=Path(sys.argv[1] if len(sys.argv)>1 else '/apps/export');repo=Path('/repo')
 inputs=json.loads(Path('/build/sdk-inputs.json').read_text())
 if inputs.get('target_platform')=='device':

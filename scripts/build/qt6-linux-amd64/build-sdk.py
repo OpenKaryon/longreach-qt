@@ -10,11 +10,14 @@ import hashlib
 import importlib.util
 import json
 from pathlib import Path
+import runpy
 import subprocess
 import sys
 import time
 
 ROOT = Path(__file__).resolve().parents[3]
+sources = runpy.run_path(str(ROOT / 'scripts/build/source_identity.py'))
+fresh = runpy.run_path(str(ROOT / 'scripts/build/fresh_run.py'))
 COMPILER_IMAGE = "longreach-llvm:21.1.8-compiler"
 TOOLCHAIN_IMAGE = "qt6-linux-amd64:llvm21-toolchain"
 SDK_IMAGE = "qt6-linux-amd64:llvm21"
@@ -38,6 +41,10 @@ def build_stage(stage: str, suite: Path) -> dict:
     base_id = docker("image", "inspect", "--format", "{{.Id}}", base)
     helper = "prepare-toolchain.sh" if stage == "toolchain" else "build-qt.sh"
     volume = "longreach-llvm21-probes-build" if stage == "toolchain" else "longreach-qt6-linux-amd64-llvm21-build"
+    identity = sources["source_identity"](ROOT)
+    salt = fresh["stage_salt"]()
+    if salt:
+        volume += "-" + salt
     destination = "/work" if stage == "toolchain" else "/opt/qt-build-llvm"
     command = ["create", "--pull", "never", "--name", name,
                "--cpus", "4", "--memory", "8g", "--network", "none", "--entrypoint", "/bin/bash",
@@ -69,6 +76,9 @@ def build_stage(stage: str, suite: Path) -> dict:
     if stage == "qt":
         command = ["sh", "-c", "clang-cxx --version | head -1; /opt/qt6-linux-amd64-llvm/bin/qtpaths --qt-version"]
     changes.extend(["--change", "ENTRYPOINT []", "--change", "CMD " + json.dumps(command)])
+    if sources["source_identity"](ROOT) != identity:
+        raise RuntimeError("Checkout changed during build")
+    changes.extend(["--change", "LABEL org.opencontainers.image.revision=" + sources["revision"](identity)])
     image_id = docker("commit", *changes, name, image)
     result = dict(stage=stage, status="PASS", base_image=base,
                   base_image_id=base_id,
@@ -112,11 +122,8 @@ def main() -> int:
     build_tools = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = build_tools
     spec.loader.exec_module(build_tools)
-    source_base = None
-    source_dirty = None
-    if (ROOT / ".git").exists():
-        source_base = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
-        source_dirty = bool(subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT, text=True))
+    identity = sources["source_identity"](ROOT)
+    source_base, source_dirty = identity["commit"], identity["dirty"]
     record = {"llvm":"21.1.8", "qt":"6.8.5", "stages":[],
               "source_base":source_base, "source_dirty":source_dirty,
               "source_sha256":{str(p.relative_to(ROOT)).replace("\\", "/"):hashlib.sha256(p.read_bytes()).hexdigest()

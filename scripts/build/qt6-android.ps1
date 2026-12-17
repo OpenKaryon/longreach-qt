@@ -107,13 +107,13 @@ switch ($Mode) {
                     wrapper_sha256=(Get-FileHash "$buildContext/scripts/build/qt6-android/record-sdk-attempt.sh").Hash.ToLowerInvariant()} |
                     ConvertTo-Json -Depth 10 | Set-Content -LiteralPath "$failure/build-attempt.json"
                 try {
-                    # Only preserve an explicitly selected builder. NoCache and
+                    # Preserve the selected builder and cache namespace. NoCache and
                     # arbitrary native build flags must not replay compilation.
                     $builderFlags=@()
                     for ($i=0; $i -lt $buildFlags.Count; $i++) {
                         if ($buildFlags[$i] -eq '--builder' -and $i+1 -lt $buildFlags.Count) {
                             $builderFlags+=@($buildFlags[$i],$buildFlags[++$i])
-                        } elseif ($buildFlags[$i].StartsWith('--builder=')) { $builderFlags+=$buildFlags[$i] }
+                        } elseif ($buildFlags[$i].StartsWith('--builder=') -or $buildFlags[$i] -cmatch '^--build-arg=BUILDKIT_CACHE_MOUNT_NS=[a-f0-9]{32}$') { $builderFlags+=$buildFlags[$i] }
                     }
                     if ($hostDependencies) { Assert-AndroidHostDependencyBindings $hostDependencies }
                     Invoke-Qt6AndroidTool docker (@('build') + $builderFlags + $dependencyBuildArgs + @('--platform','linux/amd64','--progress','plain',

@@ -6,7 +6,7 @@ function Get-Api4LogRecoveryBuilderFlags([string[]]$BuildFlags) {
     for ($i=0; $i -lt $BuildFlags.Count; $i++) {
         if ($BuildFlags[$i] -eq '--builder' -and $i+1 -lt $BuildFlags.Count) {
             $result+=@($BuildFlags[$i],$BuildFlags[++$i])
-        } elseif ($BuildFlags[$i].StartsWith('--builder=')) { $result+=$BuildFlags[$i] }
+        } elseif ($BuildFlags[$i].StartsWith('--builder=') -or $buildFlags[$i] -cmatch '^--build-arg=BUILDKIT_CACHE_MOUNT_NS=[a-f0-9]{32}$') { $result+=$BuildFlags[$i] }
     }
     return $result
 }

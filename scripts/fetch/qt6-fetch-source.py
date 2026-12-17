@@ -208,8 +208,7 @@ def place(src, dest):
     if not os.path.exists(dest):
         put(src, dest)
         return
-    # Each make of a build runs this again (QT6_SOURCE makes the archive
-    # phony): an archive already in place stays as it is.
+    # Every invocation checks the selected source. Leave matching files in place.
     if same_content(src, dest):
         print("%s is already %s" % (dest, src))
         return

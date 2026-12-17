@@ -36,6 +36,8 @@ ARG QT_ARCHIVE
 # anywhere in the repository a new cache key for the Qt build below.
 ARG DOWNLOAD_DIR="downloads"
 COPY ${DOWNLOAD_DIR}/${QT_ARCHIVE} /tmp/qt-src.tar.xz
+ARG QT_SHA256=c0537548bb3871cbb3cac85fb55813430d45ac4d5d4daa64bdf41f3c2ae65ff9
+RUN if [ -n "$QT_SHA256" ]; then echo "$QT_SHA256  /tmp/qt-src.tar.xz" | sha256sum -c -; fi
 
 # ---------------------------------------------------------------------------
 # builder: Qt for the host with all tools

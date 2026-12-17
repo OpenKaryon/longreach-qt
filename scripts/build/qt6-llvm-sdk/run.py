@@ -8,13 +8,17 @@ from datetime import datetime, timezone
 import hashlib
 import importlib.util
 import json
+import re
 from pathlib import Path
+import runpy
 import subprocess
 import sys
 import time
 from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[3]
+fresh = runpy.run_path(str(ROOT / 'scripts/build/fresh_run.py'))
+source_identity = runpy.run_path(str(ROOT / 'scripts/build/source_identity.py'))['source_identity']
 TOOLCHAIN_INPUTS_LABEL = "org.longreach.qt6-llvm-sdk.toolchain-inputs"
 QT_INPUTS_LABEL = "org.longreach.qt6-llvm-sdk.qt-inputs"
 PROFILES = {"linux-arm64": {"image": "qt6-linux-arm64", "dockerfile": "docker/qt6/linux/arm64/Dockerfile",
@@ -65,6 +69,9 @@ def native_runtime(target: str, suite: Path, toolchain: bool) -> dict:
 
 def input_key(base: str, files: list[Path]) -> str:
     digest = hashlib.sha256(base.encode("utf-8"))
+    salt = fresh['stage_salt']()
+    if salt:
+        digest.update(b'fresh:' + salt.encode('ascii'))
     for path in sorted(files):
         digest.update(path.relative_to(ROOT).as_posix().encode("utf-8"))
         digest.update(b"\0")
@@ -82,7 +89,11 @@ def build_input_key(target: str, phase: str, base_id: str) -> str:
     sdk = ROOT / "scripts/build/qt6-llvm-sdk"
     if phase == "qt":
         labels = json.loads(docker("image", "inspect", "--format", "{{json .Config.Labels}}", base_id)) or {}
-        toolchain_key = labels.get(TOOLCHAIN_INPUTS_LABEL, base_id)
+        toolchain_key = labels.get(TOOLCHAIN_INPUTS_LABEL)
+        # Older images could carry an environment variable name instead of a hash.
+        # Only the immutable image ID then identifies this particular toolchain.
+        if not isinstance(toolchain_key, str) or not re.fullmatch(r"[a-f0-9]{64}", toolchain_key):
+            toolchain_key = base_id
         return input_key(toolchain_key, [sdk / "build-qt.sh", sdk.parent / "license-configure-args.sh", *qt_patches(target)])
 
     probes = ROOT / "scripts/build/qt6-llvm-probes"
@@ -143,7 +154,7 @@ def stage(target: str, phase: str, suite: Path, wait: bool, resume: bool) -> dic
     started = time.monotonic()
     result = dict(target=target, phase=phase, cpus=4, memory="8g", network="none", log=log.name)
     if phase == "inputs":
-        arguments = ["docker", "build", "--network=none", "--pull=false", "--progress=plain", "--target", "inputs",
+        arguments = ["docker", "build", *fresh["build_flags"](), "--network=none", "--pull=false", "--progress=plain", "--target", "inputs",
                      "-f", profile["dockerfile"], "-t", tag + "-inputs"]
         for argument, image in profile.get("input_images", {}).items():
             docker("image", "inspect", image)
@@ -179,28 +190,31 @@ def stage(target: str, phase: str, suite: Path, wait: bool, resume: bool) -> dic
         helper = "prepare.sh" if phase == "toolchain" else "build-qt.sh"
         destination = "/work" if phase == "toolchain" else "/build"
         command = [f"/src/scripts/build/qt6-llvm-sdk/{helper}", target]
+        identity = source_identity(ROOT)
+        revision = identity["commit"] if identity["dirty"] is False else "unknown"
+        revision_label = "org.opencontainers.image.revision"
+        stage_key = build_input_key(target, phase, base_id)
+        label = TOOLCHAIN_INPUTS_LABEL if phase == "toolchain" else QT_INPUTS_LABEL
+        volume = f"{name}-build-{stage_key}"
         if resume:
             state = json.loads(docker("inspect", name))[0]
             if state["Image"] != base_id:
                 raise RuntimeError("Cannot resume a container from a different base image")
-            volume = retained_build(state, command, suite, destination)
-            key = build_input_key(target, phase, base_id)
+            retained = retained_build(state, command, suite, destination)
             labels = state["Config"].get("Labels") or {}
-            if phase == "qt" and labels.get(QT_INPUTS_LABEL, key) != key:
-                raise RuntimeError("Qt build inputs changed; run this stage again without --resume")
+            if labels.get(revision_label) != revision:
+                raise RuntimeError(f"{phase} revision changed, restart without --resume")
+            if labels.get(label) != stage_key or retained != volume:
+                raise RuntimeError(f"{phase} build inputs or volume changed; run this stage again without --resume")
             container_id = state["Id"]
         else:
-            key = build_input_key(target, phase, base_id)
-            volume = ("longreach-llvm21-probes-build" if phase == "toolchain"
-                      else f"{name}-build-{key}")
             arguments = ["create", "--pull", "never", "--name", name, "--cpus", "4", "--memory", "8g",
                          "--network", "none", "--entrypoint", "/bin/bash", "--env", "PARALLEL_JOBS=4",
                          "--env", "LLVM_ROOT=/opt/llvm-21",
                          "--mount", f"type=bind,source={ROOT},target=/src,readonly",
                          "--mount", f"type=bind,source={suite},target=/out",
                          "--mount", f"type=volume,source={volume},target={destination}", base_id, *command]
-            if phase == "qt":
-                arguments[1:1] = ["--label", f"{QT_INPUTS_LABEL}={key}"]
+            arguments[1:1] = ["--label", f"{label}={stage_key}", "--label", f"{revision_label}={revision}"]
             container_id = create_build(name, arguments, command, suite, destination)
         print(f"{target} {phase}: running; {log.name}", flush=True)
         mode = "ab" if resume else "wb"
@@ -219,14 +233,17 @@ def stage(target: str, phase: str, suite: Path, wait: bool, resume: bool) -> dic
         if phase == "qt":
             env["QT_INSTALL_DIR"] = profile["prefix"]
         changes = []
-        for key, value in env.items():
-            changes += ["--change", f"ENV {key}={value}"]
+        for env_key, value in env.items():
+            changes += ["--change", f"ENV {env_key}={value}"]
         changes += ["--change", "ENTRYPOINT []", "--change", 'CMD ["/opt/llvm-21/bin/clang", "--version"]']
-        if phase == "toolchain":
-            changes += ["--change", f"LABEL {TOOLCHAIN_INPUTS_LABEL}={key}"]
+        if build_input_key(target, phase, base_id) != stage_key:
+            raise RuntimeError(f"{phase} inputs changed while building; refusing to publish this image")
+        if source_identity(ROOT) != identity:
+            raise RuntimeError(f"{phase} checkout identity changed during build")
+        changes += ["--change", f"LABEL {label}={stage_key}", "--change", f"LABEL {revision_label}={revision}"]
         image_id = docker("commit", *changes, container_id, output)
         result.update(status="PASS", image=output, image_id=image_id, base_image=base, base_image_id=base_id,
-                      volume=volume, state={key:state["State"][key] for key in ["StartedAt","FinishedAt","ExitCode","OOMKilled"]})
+                      volume=volume, inputs_sha256=stage_key, state={key:state["State"][key] for key in ["StartedAt","FinishedAt","ExitCode","OOMKilled"]})
     result["seconds"] = round(time.monotonic()-started, 3)
     print(f"{target} {phase}: {result['status']}", flush=True)
     return result
@@ -255,12 +272,9 @@ def main() -> int:
     os_family = args.target.split("-", 1)[0]
     sources.extend((ROOT/"patches/qt6/all").glob("*.patch"))
     sources.extend((ROOT/f"patches/qt6/{os_family}").glob("*.patch"))
-    source_base, source_dirty = None, None
-    if (ROOT/".git").exists():
-        source_base = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
-        source_dirty = bool(subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT, text=True))
-    record = dict(target=args.target, source_base=source_base,
-                  source_dirty=source_dirty, llvm="21.1.8", qt="6.8.5", stages=[],
+    source = source_identity(ROOT)
+    record = dict(target=args.target, source_base=source['commit'],
+                  source_dirty=source['dirty'], llvm="21.1.8", qt="6.8.5", stages=[],
                   source_sha256={str(p.relative_to(ROOT)).replace("\\","/"):hashlib.sha256(p.read_bytes()).hexdigest() for p in sources})
     try:
         with module.build_lock():

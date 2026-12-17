@@ -81,6 +81,9 @@ DOCKER_CACHE_FLAG :=
 endif
 
 # Extra Docker build options, for example --resource=memory=8g.
+ifneq ($(LONGREACH_FRESH_RUN),)
+DOCKER_CACHE_FLAG += --build-arg=BUILDKIT_CACHE_MOUNT_NS=$(LONGREACH_FRESH_RUN)
+endif
 DOCKER_BUILD_FLAGS ?=
 
 # Where the base images (pinned by digest) are pulled from: the OpenKaryonLab

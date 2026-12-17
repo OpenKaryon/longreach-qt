@@ -27,6 +27,7 @@ import json
 import os
 import re
 import shlex
+import runpy
 import subprocess
 import sys
 import time
@@ -35,6 +36,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 LABEL = "org.openkaryon.longreach-qt.input-sha256"
+REVISION = "org.opencontainers.image.revision"
+SDK_BASE = "org.openkaryon.longreach-qt.sdk-image-id"
+source_info = runpy.run_path(str(ROOT / 'scripts/build/source_identity.py'))
 # Build arguments that set how fast, not what, is built.
 SPEED_ARGS = {"PARALLEL_JOBS", "JOBS"}
 # Build arguments that say where pinned inputs come from (a digest, a commit,
@@ -442,6 +446,14 @@ def target_inputs(make: str, target: str, needs: list[str], hashes: Hashes) -> t
         context = (ROOT / build["context"]).resolve()
         dockerfile = context / build["dockerfile"] if not Path(build["dockerfile"]).is_absolute() \
             else Path(build["dockerfile"])
+        # Recheck under the target lock. An explicit source override in
+        # another make could have replaced the archive since the prerequisite.
+        pin = build["args"].get("QT_SHA256")
+        archive = build["args"].get("QT_ARCHIVE")
+        if pin and archive and target.startswith("qt6-"):
+            source = context / build["args"].get("DOWNLOAD_DIR", "downloads") / archive
+            if source.is_file() and hashes.of(source) != pin.lower():
+                raise SystemExit(f"{source}: Qt source SHA256 differs from the requested pin")
         declared = declared_args(dockerfile)
         args = {k: v for k, v in build["args"].items() if k in declared and k not in SPEED_ARGS | SOURCE_ARGS}
         options = json.dumps({"dockerfile": dockerfile.relative_to(ROOT).as_posix(), "args": args,
@@ -481,9 +493,10 @@ def changed_inputs(before: dict[str, str], after: dict[str, str]) -> list[str]:
     return sorted(changed)
 
 
-def relabel(image: str, value: str) -> None:
+def relabel(image: str, value: str, invalidate: bool = False) -> None:
     """Put a new input label on an image that is already built."""
-    subprocess.run(["docker", "build", "-q", "--label", f"{LABEL}={value}", "-t", image, "-"],
+    extra = ["--label", f"{REVISION}=unknown"] if invalidate else []
+    subprocess.run(["docker", "build", "-q", "--label", f"{LABEL}={value}", *extra, "-t", image, "-"],
                    input=f"FROM {image}\n", text=True, check=True, capture_output=True)
 
 
@@ -536,7 +549,7 @@ def main() -> int:
     args = parser.parse_args()
 
     # A nested build inherits the outer image's label in DOCKER_BUILD_FLAGS.
-    flags = " ".join(f for f in args.docker_build_flags.split() if not f.startswith(f"--label={LABEL}="))
+    flags = " ".join(f for f in args.docker_build_flags.split() if not f.startswith(tuple(f"--label={key}=" for key in (LABEL, REVISION, SDK_BASE))))
     force = args.force and os.environ.get(NESTED) != "1"
     if args.print:
         hashes = Hashes()
@@ -564,6 +577,9 @@ def main() -> int:
 def build_and_examples(args, flags, expected, complete, inputs, hashes, current) -> int:
     """Under the target and build locks: build the image unless it is current,
     then the -examples target if one is given."""
+    source = source_info["source_identity"](ROOT)
+    revision = source_info["revision"](source)
+    flags = f"{flags} --label={REVISION}={revision}".strip()
     if current:
         print(f"{args.image}: image is current ({expected[:12]})", flush=True)
     else:
@@ -580,11 +596,13 @@ def build_and_examples(args, flags, expected, complete, inputs, hashes, current)
         built, _, after = target_inputs(args.make, args.target, args.needs, hashes)
         hashes.save()
         changed = changed_inputs(inputs, after)
+        if source_info["source_identity"](ROOT) != source:
+            changed.append("Git checkout identity")
         if changed:
             # Something the build reads changed while it ran (BuildKit reads
             # the context step by step): the image may hold old and new, and
             # the label would name inputs it was not built from.
-            relabel(args.image, "inputs-changed-during-build")
+            relabel(args.image, "inputs-changed-during-build", invalidate=True)
             print(f"{args.image}: changed while it was built: {', '.join(changed[:5])}"
                   f"{' ...' if len(changed) > 5 else ''}; build it again", file=sys.stderr)
             return 1
@@ -596,10 +614,15 @@ def build_and_examples(args, flags, expected, complete, inputs, hashes, current)
             print(f"{args.image}: built image has no matching input label", file=sys.stderr)
             return 1
     if args.examples_target:
+        sdk_id = subprocess.check_output(["docker", "image", "inspect", "--format", "{{.Id}}", args.image],
+                                         text=True).strip()
+        if not re.fullmatch(r"sha256:[a-f0-9]{64}", sdk_id):
+            raise ValueError(f"{args.image}: invalid SDK image identity")
         return subprocess.run(
             [args.make, "--no-print-directory", "-j1", args.examples_target,
+             f"DOCKER_BUILD_FLAGS={flags} --label={SDK_BASE}={sdk_id}",
              *args.examples_args.split()], cwd=ROOT, check=False,
-            env=dict(os.environ, **{NESTED: "1"})
+            env=dict(os.environ, **{NESTED: "1", "LONGREACH_EXPORT_BASE": sdk_id})
         ).returncode
     return 0
 

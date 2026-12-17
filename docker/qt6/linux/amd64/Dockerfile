@@ -77,6 +77,8 @@ RUN WAYLAND_LIBDIR=/usr/lib64 WAYLAND_EGL=/usr/lib64/libwayland-egl.so.1 \
 ENV PKG_CONFIG_PATH=/opt/wayland-dlopen/lib/pkgconfig
 
 COPY downloads/${QT_ARCHIVE} /tmp/qt-src.tar.xz
+ARG QT_SHA256=c0537548bb3871cbb3cac85fb55813430d45ac4d5d4daa64bdf41f3c2ae65ff9
+RUN if [ -n "$QT_SHA256" ]; then echo "$QT_SHA256  /tmp/qt-src.tar.xz" | sha256sum -c -; fi
 RUN tar -xJf /tmp/qt-src.tar.xz -C /opt && rm /tmp/qt-src.tar.xz
 
 COPY patches/qt6/all /tmp/patches-qt6-all

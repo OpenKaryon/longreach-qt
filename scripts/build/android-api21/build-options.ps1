@@ -6,6 +6,10 @@ function Get-AndroidDockerBuildFlags {
     if ($flags -isnot [array] -or @($flags | Where-Object { $_ -isnot [string] }).Count) {
         throw 'DockerBuildFlagsJson must be an array of strings'
     }
+    if ($env:LONGREACH_FRESH_RUN) {
+        if ($env:LONGREACH_FRESH_RUN -cnotmatch '^[a-f0-9]{32}$') { throw 'Invalid fresh run namespace' }
+        "--build-arg=BUILDKIT_CACHE_MOUNT_NS=$env:LONGREACH_FRESH_RUN"
+    }
     if ($NoCache) { '--no-cache' }
     $flags
 }

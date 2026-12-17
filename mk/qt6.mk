@@ -96,10 +96,9 @@ $(QT6_OS_VERSION_CHECK_PATH):
 
 download-qt6: $(QT6_ARCHIVE_PATH)
 
-# QT6_SOURCE replaces the archive even when one is already in downloads/.
-ifneq ($(QT6_SOURCE),)
+# Revalidate even an existing archive. A previous invocation may have
+# intentionally installed an unpinned QT6_SOURCE under the canonical name.
 .PHONY: $(QT6_ARCHIVE_PATH)
-endif
 
 $(QT6_ARCHIVE_PATH):
 	$(if $(or $(QT6_ARCHIVE_SHA256),$(QT6_SOURCE)),,$(error Qt $(QT6_VERSION) has no pinned SHA256: give QT6_ARCHIVE_SHA256=<sha256> (from the Qt release), or QT6_SOURCE=<archive> you trust))
@@ -107,7 +106,7 @@ $(QT6_ARCHIVE_PATH):
 	$(if $(and $(QT6_ARCHIVE_SHA256),$(if $(QT6_SOURCE),,1)),$(PYTHON) scripts/fetch/fetch.py --check "$@" "$(QT6_ARCHIVE_SHA256)")
 
 QT6_SOURCE_SHA256 = $(if $(QT6_SOURCE),,$(QT6_ARCHIVE_SHA256))
-QT6_BUILD_ARGS = --build-arg QT_VERSION=$(QT6_VERSION) --build-arg QT_ARCHIVE=$(QT6_ARCHIVE) --build-arg DOWNLOAD_DIR=$(DOWNLOAD_DIR) --build-arg PARALLEL_JOBS=$(PARALLEL_JOBS) --build-arg LICENSE_PROFILE=$(LICENSE_PROFILE)
+QT6_BUILD_ARGS = --build-arg QT_SHA256=$(QT6_SOURCE_SHA256) --build-arg QT_VERSION=$(QT6_VERSION) --build-arg QT_ARCHIVE=$(QT6_ARCHIVE) --build-arg DOWNLOAD_DIR=$(DOWNLOAD_DIR) --build-arg PARALLEL_JOBS=$(PARALLEL_JOBS) --build-arg LICENSE_PROFILE=$(LICENSE_PROFILE)
 
 # Host Qt tools (moc, rcc, ...), which every cross target copies from this image.
 qt6-host: $(QT6_ARCHIVE_PATH)
@@ -128,7 +127,7 @@ qt6-llvm-cross-host:
 qt6-win-amd64: $(QT6_ARCHIVE_PATH) $(DOWNLOAD_DIR)/llvm-project-21.1.8.src.tar.xz $(QT6_MINGW_CRT_PATH) build-qt6-linux-amd64 qt6-llvm-cross-host
 	$(ONE_BUILD_CHECK)
 	$(call LICENSE_ENFORCED_ONLY_ON_LINUX,$@)
-	docker build $(DOCKER_CACHE_FLAG) $(DOCKER_BUILD_FLAGS) $(QT6_BUILD_ARGS) --build-arg LLVM_COMPILER_IMAGE=$(QT6_LLVM_COMPILER_IMAGE) --build-arg QT_HOST_IMAGE=$(QT6_LINUX_AMD64_IMAGE) --build-arg QT_SHA256=$(QT6_SOURCE_SHA256) -f docker/qt6/windows/amd64/Dockerfile -t $(QT6_WIN_AMD64_IMAGE) -t qt6-win-amd64:llvm21 .
+	docker build $(DOCKER_CACHE_FLAG) $(DOCKER_BUILD_FLAGS) $(QT6_BUILD_ARGS) --build-arg LLVM_COMPILER_IMAGE=$(QT6_LLVM_COMPILER_IMAGE) --build-arg QT_HOST_IMAGE=$(QT6_LINUX_AMD64_IMAGE) -f docker/qt6/windows/amd64/Dockerfile -t $(QT6_WIN_AMD64_IMAGE) -t qt6-win-amd64:llvm21 .
 
 qt6-win-arm64: $(QT6_ARCHIVE_PATH) $(LLVM_MINGW_PATH) build-qt6-host
 	$(ONE_BUILD_CHECK)
@@ -159,7 +158,7 @@ $(DOWNLOAD_DIR)/llvm-project-21.1.8.src.tar.xz:
 	$(PYTHON) scripts/fetch/fetch.py "https://github.com/llvm/llvm-project/releases/download/llvmorg-21.1.8/llvm-project-21.1.8.src.tar.xz" "$@" "4633a23617fa31a3ea51242586ea7fb1da7140e426bd62fc164261fe036aa142"
 
 # The native SDK also supplies the LLVM host Qt tools for cross-builds.
-qt6-linux-amd64: build-qt6-llvm-compiler
+qt6-linux-amd64: $(QT6_ARCHIVE_PATH) build-qt6-llvm-compiler
 	$(ONE_BUILD_CHECK)
 	docker image inspect --format "{{.Id}}" $(QT6_LLVM_COMPILER_IMAGE)
 	docker build $(DOCKER_CACHE_FLAG) $(DOCKER_BUILD_FLAGS) $(QT6_BUILD_ARGS) --build-arg LLVM_COMPILER_IMAGE=$(QT6_LLVM_COMPILER_IMAGE) --target qt -f docker/qt6/linux/amd64/Dockerfile -t $(QT6_LINUX_AMD64_IMAGE) $(if $(filter gpl-enabled,$(LICENSE_PROFILE)),-t qt6-linux-amd64:llvm21) .
@@ -171,7 +170,7 @@ qt6-linux-arm64-cross-deps: $(OPENSSL_PATH) $(QT6_XCB_CURSOR_PATH)
 
 qt6-linux-arm64: $(QT6_ARCHIVE_PATH) $(OPENSSL_PATH) $(QT6_XCB_CURSOR_PATH) $(DOWNLOAD_DIR)/llvm-project-21.1.8.src.tar.xz build-qt6-linux-amd64
 	$(ONE_BUILD_CHECK)
-	docker build $(DOCKER_CACHE_FLAG) $(DOCKER_BUILD_FLAGS) $(SOURCE_ARGS) $(QT6_BUILD_ARGS) --build-arg LLVM_COMPILER_IMAGE=$(QT6_LLVM_COMPILER_IMAGE) --build-arg QT_HOST_IMAGE=$(QT6_LINUX_AMD64_IMAGE) --build-arg OPENSSL_VERSION=$(OPENSSL_VERSION) --build-arg QT_SHA256=$(QT6_SOURCE_SHA256) -f docker/qt6/linux/arm64/Dockerfile -t $(QT6_LINUX_ARM64_IMAGE) $(if $(filter gpl-enabled,$(LICENSE_PROFILE)),-t qt6-linux-arm64:llvm21) .
+	docker build $(DOCKER_CACHE_FLAG) $(DOCKER_BUILD_FLAGS) $(SOURCE_ARGS) $(QT6_BUILD_ARGS) --build-arg LLVM_COMPILER_IMAGE=$(QT6_LLVM_COMPILER_IMAGE) --build-arg QT_HOST_IMAGE=$(QT6_LINUX_AMD64_IMAGE) --build-arg OPENSSL_VERSION=$(OPENSSL_VERSION) -f docker/qt6/linux/arm64/Dockerfile -t $(QT6_LINUX_ARM64_IMAGE) $(if $(filter gpl-enabled,$(LICENSE_PROFILE)),-t qt6-linux-arm64:llvm21) .
 
 # A quick headless run of tests/ against the host image's Qt (no Qt 3D, so
 # gl-heavy-gallery skips); qt6-linux-amd64-smoke is the full one.
@@ -198,7 +197,7 @@ qt6-macos-amd64-osxcross: $(QT6_OS_VERSION_CHECK_PATH) $(QT6_MACOS_SDK_PATH)
 qt6-macos-amd64: $(QT6_ARCHIVE_PATH) $(DOWNLOAD_DIR)/llvm-project-21.1.8.src.tar.xz build-qt6-linux-amd64 qt6-llvm-cross-host qt6-macos-amd64-osxcross
 	$(ONE_BUILD_CHECK)
 	$(call LICENSE_ENFORCED_ONLY_ON_LINUX,$@)
-	docker build $(DOCKER_CACHE_FLAG) $(DOCKER_BUILD_FLAGS) $(QT6_BUILD_ARGS) $(QT6_MACOS_AMD64_OSXCROSS_ARGS) --build-arg OSX_SDK_IMAGE=qt6-macos-amd64-osxcross --build-arg LLVM_COMPILER_IMAGE=$(QT6_LLVM_COMPILER_IMAGE) --build-arg QT_HOST_IMAGE=$(QT6_LINUX_AMD64_IMAGE) --build-arg QT_SHA256=$(QT6_SOURCE_SHA256) -f docker/qt6/macos/amd64/Dockerfile -t $(QT6_MACOS_AMD64_IMAGE) -t qt6-macos-amd64:llvm21 .
+	docker build $(DOCKER_CACHE_FLAG) $(DOCKER_BUILD_FLAGS) $(QT6_BUILD_ARGS) $(QT6_MACOS_AMD64_OSXCROSS_ARGS) --build-arg OSX_SDK_IMAGE=qt6-macos-amd64-osxcross --build-arg LLVM_COMPILER_IMAGE=$(QT6_LLVM_COMPILER_IMAGE) --build-arg QT_HOST_IMAGE=$(QT6_LINUX_AMD64_IMAGE) -f docker/qt6/macos/amd64/Dockerfile -t $(QT6_MACOS_AMD64_IMAGE) -t qt6-macos-amd64:llvm21 .
 
 qt6-macos-arm64: $(QT6_ARCHIVE_PATH) $(QT6_OS_VERSION_CHECK_PATH) $(QT6_MACOS_ARM64_SDK_PATH) build-qt6-host
 	$(ONE_BUILD_CHECK)
@@ -298,8 +297,5 @@ $(eval $(call simple-build-targets,qt6-linux-arm64,qt6-linux-arm64,QT6_LINUX_ARM
 $(eval $(call simple-build-targets,qt6-macos-amd64,qt6-macos-amd64,QT6_MACOS_AMD64_IMAGE,qt6-macos-amd64-smoke,,qt6-linux-amd64 qt6-llvm-compiler))
 $(eval $(call simple-build-targets,qt6-macos-arm64,qt6-macos-arm64,QT6_MACOS_ARM64_IMAGE,qt6-macos-arm64-smoke,,qt6-host))
 
-# QT6_SOURCE goes into downloads/ before ensure-image.py fingerprints the
-# archive there; otherwise an image built from the old one would look current.
-ifneq ($(QT6_SOURCE),)
-build-qt6-host $(foreach t,win-amd64 win-arm64 linux-amd64 linux-arm64 macos-amd64 macos-arm64,build-qt6-$(t) build-qt6-$(t)-examples): $(QT6_ARCHIVE_PATH)
-endif
+# Check the selected source before ensure-image can accept a cached image.
+build-qt6-host build-qt6-llvm-compiler build-qt6-linux-arm64-llvm-runtime $(foreach t,win-amd64 win-arm64 linux-amd64 linux-arm64 macos-amd64 macos-arm64,build-qt6-$(t) build-qt6-$(t)-examples): $(QT6_ARCHIVE_PATH)

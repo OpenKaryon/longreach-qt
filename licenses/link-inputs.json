@@ -1,0 +1,201 @@
+{
+  "schema": 1,
+  "scope": "selected recipe inputs",
+  "link_maps_verified": false,
+  "routes": [
+    {
+      "id": "lucid-xcb",
+      "targets": [
+        "qt5-linux-i386",
+        "qt5-linux-amd64",
+        "qt5-linux-arm64"
+      ],
+      "recipe": [
+        "scripts/build/qt5-lucid/build-xdeps.sh",
+        "scripts/build/qt5-lucid/build-qt-llvm.sh",
+        "docker/qt5/linux/Dockerfile",
+        "docker/qt5/linux/arm64/Dockerfile"
+      ],
+      "inputs": [
+        {
+          "source": "scripts/build/qt5-lucid/xcb-lucid-compat.c",
+          "source_spdx": "GPL-3.0-or-later",
+          "generated": [],
+          "objects": [
+            "xcb-lucid-compat.o"
+          ],
+          "archives": [
+            "libxcb-lucid-compat.a"
+          ]
+        }
+      ],
+      "consumer": "XCB pkg-config flags on Lucid and Trusty. Lucid also has a bundled XInput link probe. Check XCB clients for selected members."
+    },
+    {
+      "id": "lucid-optional",
+      "targets": [
+        "qt5-linux-i386",
+        "qt5-linux-amd64",
+        "qt5-linux-arm64"
+      ],
+      "recipe": [
+        "scripts/build/qt5-lucid/build-optional-dlopen.sh",
+        "scripts/build/dlopen/archive.sh",
+        "docker/qt5/linux/Dockerfile",
+        "docker/qt5/linux/arm64/Dockerfile"
+      ],
+      "inputs": [
+        {
+          "source": "scripts/build/qt5-lucid/speechd-missing.c",
+          "source_spdx": "GPL-3.0-or-later",
+          "generated": [],
+          "objects": [
+            "extra-2.o"
+          ],
+          "archives": [
+            "libspeechd.a"
+          ]
+        },
+        {
+          "source": "scripts/build/qt5-lucid/gstreamer-init.c",
+          "source_spdx": "GPL-3.0-or-later",
+          "generated": [],
+          "objects": [
+            "extra-2.o"
+          ],
+          "archives": [
+            "libgstreamer-dlopen.a"
+          ]
+        },
+        {
+          "source": "scripts/build/dlopen/stubs.py",
+          "source_spdx": "GPL-3.0-or-later",
+          "generated": [
+            "<prefix>-stubs.S",
+            "<prefix>-resolve.c"
+          ],
+          "objects": [
+            "stubs.o",
+            "resolve.o"
+          ],
+          "archives": [
+            "libasound.a",
+            "libpulse-dlopen.a",
+            "libspeechd.a",
+            "libbluetooth.a",
+            "libgstreamer-dlopen.a"
+          ]
+        }
+      ],
+      "consumer": "Optional speech, media and audio backends. Bluetooth is a configure input. Confirm which archives the final application actually pulls in."
+    },
+    {
+      "id": "linux-wayland",
+      "targets": [
+        "qt5-linux-i386",
+        "qt5-linux-amd64",
+        "qt5-linux-arm64",
+        "qt6-linux-amd64",
+        "qt6-linux-arm64"
+      ],
+      "recipe": [
+        "scripts/build/dlopen/wayland.sh",
+        "scripts/build/dlopen/archive.sh",
+        "docker/qt6/linux/amd64/Dockerfile",
+        "docker/qt6/linux/arm64/Dockerfile",
+        "scripts/build/qt5-lucid/build-optional-dlopen.sh",
+        "docker/qt5/linux/Dockerfile",
+        "docker/qt5/linux/arm64/Dockerfile"
+      ],
+      "inputs": [
+        {
+          "source": "scripts/build/dlopen/stubs.py",
+          "source_spdx": "GPL-3.0-or-later",
+          "generated": [
+            "<prefix>-stubs.S",
+            "<prefix>-resolve.c"
+          ],
+          "objects": [
+            "stubs.o",
+            "resolve.o"
+          ],
+          "archives": [
+            "libwayland-dlopen.a"
+          ]
+        }
+      ],
+      "consumer": "Wayland clients and servers. Check the separate wayland-scanner protocol tables from the supplied XML as well."
+    },
+    {
+      "id": "jaguar-driver",
+      "targets": [
+        "qt4-macos-ppc"
+      ],
+      "recipe": [
+        "scripts/build/qt4-macos-jaguar/llvm/build-runtime.sh",
+        "scripts/build/qt4-macos-jaguar/llvm/jaguar-llvm-cc"
+      ],
+      "inputs": [
+        {
+          "source": "scripts/build/qt4-macos-jaguar/llvm/jaguar-locale.c",
+          "source_spdx": "GPL-3.0-or-later",
+          "generated": [],
+          "objects": [
+            "jaguar-locale.o"
+          ],
+          "archives": []
+        },
+        {
+          "source": "scripts/build/qt4-macos-jaguar/llvm/jaguar-wide-symbols.c",
+          "source_spdx": "GPL-3.0-or-later",
+          "generated": [],
+          "objects": [
+            "jaguar-wide-symbols.o"
+          ],
+          "archives": []
+        },
+        {
+          "source": "scripts/build/qt4-macos-jaguar/llvm/jaguar-qt-compat.c",
+          "source_spdx": "GPL-3.0-or-later",
+          "generated": [],
+          "objects": [
+            "jaguar-qt-compat.o"
+          ],
+          "archives": []
+        }
+      ],
+      "consumer": "Direct inputs to both Jaguar driver link paths. Check the map for discarded sections."
+    },
+    {
+      "id": "ios-qt4-examples",
+      "targets": [
+        "qt4-ios-i386-3.2",
+        "qt4-ios-armv7-3.2"
+      ],
+      "recipe": [
+        "scripts/build/ios-qt4/build-apps.py"
+      ],
+      "inputs": [
+        {
+          "source": "scripts/build/ios-qt4/application-entry.cpp",
+          "source_spdx": "GPL-3.0-or-later",
+          "generated": [],
+          "objects": [
+            "recorded-main.o"
+          ],
+          "archives": []
+        },
+        {
+          "source": "scripts/build/ios-qt4/uikit-entry.mm",
+          "source_spdx": "GPL-3.0-or-later",
+          "generated": [],
+          "objects": [
+            "uikit-entry.o"
+          ],
+          "archives": []
+        }
+      ],
+      "consumer": "Direct inputs to the common example app-link wrapper. Other application entry points require their own review."
+    }
+  ]
+}

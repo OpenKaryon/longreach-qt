@@ -51,12 +51,14 @@ def main() -> int:
     if ns.profile == "lgpl-friendly":
         violations = [row["name"] for row in rows if row["profile"] == "gpl-enabled"]
 
-    result = {"qt": ns.qt, "requested_profile": ns.profile, "items": rows, "violations": violations}
+    result = {"qt": ns.qt, "requested_profile": ns.profile, "items": rows, "violations": violations,
+              "scope": "potential Qt module dependencies", "linked_objects_verified": False}
     if ns.json:
         print(json.dumps(result, indent=2, ensure_ascii=False))
     else:
+        print("Potential Qt module dependencies only. Linked objects have not been verified.")
         for row in rows:
-            detail = row.get("oss", ", ".join(row.get("gpl_triggers", [])) or "no GPL-only module")
+            detail = row.get("oss", ", ".join(row.get("gpl_triggers", [])) or "no listed GPL-only module")
             print(f"{row['name']:<28} {row['profile']:<14} {detail}")
         if violations:
             print("\nERROR: GPL-only items are not permitted by profile lgpl-friendly:")

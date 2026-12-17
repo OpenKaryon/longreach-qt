@@ -11,6 +11,9 @@
 # repository and win over it.
 * text=auto eol=lf
 
+# Preserve upstream formatting in the checksum-pinned reference texts.
+/licenses/*.txt text eol=lf whitespace=-blank-at-eol,-blank-at-eof
+
 # Spelled out for the files where a CRLF would bite hardest. These are already
 # covered by the rule above -- they are listed to make the intent explicit.
 Dockerfile.*    text eol=lf

@@ -1,20 +1,18 @@
 {
-  "schema": 1,
+  "schema": 2,
+  "scope": "Qt module selection and potential application dependencies only",
   "profiles": {
     "lgpl-friendly": {
-      "description": "Excludes Qt modules whose open-source option is GPL-only.",
-      "maximum_copyleft": "LGPL",
-      "proprietary_application_possible": true
+      "description": "Excludes the listed GPL-only Qt modules on supported Linux Qt5 and Qt6 routes."
     },
     "gpl-enabled": {
-      "description": "Includes GPL-only Qt add-ons; a linked application must be GPL-compatible unless covered by a commercial Qt license.",
-      "maximum_copyleft": "GPL-3.0",
-      "proprietary_application_possible": false
+      "description": "Includes the available GPL-only Qt add-ons for this target."
     },
     "commercial-qt": {
-      "description": "Module availability matches gpl-enabled, but downstream rights come from the user's commercial Qt agreement, not from this repository.",
-      "maximum_copyleft": "contract",
-      "proprietary_application_possible": true
+      "description": "Selects the same modules as gpl-enabled. An applicable commercial agreement must be verified separately."
+    },
+    "qt4-fixed": {
+      "description": "Records a fixed Qt4 desktop recipe. No configurable module filter is applied."
     }
   },
   "modules": {

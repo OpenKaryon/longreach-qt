@@ -1,0 +1,82 @@
+{
+  "schema": 1,
+  "spdx_revision": "8a04f0303d95c4f932210b118588c662665bd383",
+  "licenses": {
+    "Apache-2.0": {
+      "file": "Apache-2.0.txt",
+      "sha256": "074e6e32c86a4c0ef8b3ed25b721ca23aca83df277cd88106ef7177c354615ff",
+      "source": "https://github.com/spdx/license-list-data/blob/8a04f0303d95c4f932210b118588c662665bd383/text/Apache-2.0.txt"
+    },
+    "BSD-2-Clause": {
+      "file": "BSD-2-Clause.txt",
+      "sha256": "f32fb3b417a194167cfad068223fc975ba96c5960513a10f66a3c28720aec1df",
+      "source": "https://github.com/spdx/license-list-data/blob/8a04f0303d95c4f932210b118588c662665bd383/text/BSD-2-Clause.txt"
+    },
+    "BSD-3-Clause": {
+      "file": "BSD-3-Clause.txt",
+      "sha256": "5a93d5831e1297ab10fe643e1a631e83be392896da14ee2951285a79012df69d",
+      "source": "https://github.com/spdx/license-list-data/blob/8a04f0303d95c4f932210b118588c662665bd383/text/BSD-3-Clause.txt"
+    },
+    "BSL-1.0": {
+      "file": "BSL-1.0.txt",
+      "sha256": "84c6ef3ea9e3254a54d0acf5d3e0c61ae011b8fef7dd6940591cf060e6380a8f",
+      "source": "https://github.com/spdx/license-list-data/blob/8a04f0303d95c4f932210b118588c662665bd383/text/BSL-1.0.txt"
+    },
+    "GPL-2.0-only": {
+      "file": "GPL-2.0-only.txt",
+      "sha256": "edaef632cbb643e4e7a221717a6c441a4c1a7c918e6e4d56debc3d8739b233f6"
+    },
+    "GPL-3.0-only": {
+      "file": "GPL-3.0-only.txt",
+      "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
+    },
+    "ISC": {
+      "file": "ISC.txt",
+      "sha256": "f2ec607f67bb0dd3053b49835b02110d5cd0f8eb6da3aac4dc0b142a6b299be9",
+      "source": "https://github.com/spdx/license-list-data/blob/8a04f0303d95c4f932210b118588c662665bd383/text/ISC.txt"
+    },
+    "LGPL-2.1-only": {
+      "file": "LGPL-2.1-only.txt",
+      "sha256": "20e50fe7aae3e56378ebf0417d9de904f55a0e61e4df315333e632a4d3555d95"
+    },
+    "LGPL-3.0-only": {
+      "file": "LGPL-3.0-only.txt",
+      "sha256": "e3a994d82e644b03a792a930f574002658412f62407f5fee083f2555c5f23118"
+    },
+    "Libpng": {
+      "file": "Libpng.txt",
+      "sha256": "7667a8c88c7a63690244988d626bcddd27ed895526e2c3ab1a9adb463a5fa287",
+      "source": "https://github.com/spdx/license-list-data/blob/8a04f0303d95c4f932210b118588c662665bd383/text/Libpng.txt"
+    },
+    "MIT": {
+      "file": "MIT.txt",
+      "sha256": "6d7c9e9d7d12c8d3753bdb24417b84819ba4d6c2f025c37948113d86dc81eef9",
+      "source": "https://github.com/spdx/license-list-data/blob/8a04f0303d95c4f932210b118588c662665bd383/text/MIT.txt"
+    },
+    "SunPro": {
+      "file": "SunPro.txt",
+      "sha256": "f5ab1c2763182c84a0b991a82d57b4176df0d109ca5d485d8446585696b26894",
+      "source": "https://github.com/spdx/license-list-data/blob/8a04f0303d95c4f932210b118588c662665bd383/text/SunPro.txt"
+    }
+  },
+  "exceptions": {
+    "GCC-exception-3.1": {
+      "file": "GCC-exception-3.1.txt",
+      "sha256": "7103d4f7f7e2f8ce10d282a05e0689637f8d6d9ef7b399d808d1da313e69b960"
+    },
+    "LLVM-exception": {
+      "file": "LLVM-exception.txt",
+      "sha256": "e34c58338bd89d43e709e226610d8f32b3e3c47f4ad9a99a8dc1d4ac7842488e",
+      "source": "https://github.com/spdx/license-list-data/blob/8a04f0303d95c4f932210b118588c662665bd383/text/LLVM-exception.txt"
+    }
+  },
+  "variants": {
+    "GPL-2.0-or-later": "GPL-2.0-only",
+    "GPL-3.0-or-later": "GPL-3.0-only",
+    "LGPL-2.1-or-later": "LGPL-2.1-only",
+    "LGPL-3.0-or-later": "LGPL-3.0-only"
+  },
+  "references": {
+    "LicenseRef-Qt-Commercial": "Qt commercial agreement. Obtain the applicable terms separately from the rights holder."
+  }
+}

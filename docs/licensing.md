@@ -2,40 +2,24 @@
 
 Longreach Qt itself - the Dockerfiles, Makefile, scripts, CMake toolchains and
 the test suite - is GPL-3.0-or-later, Copyright (C) 2026 OpenKaryon
-([`LICENSE`](../LICENSE)). What becomes part of Qt keeps Qt's terms:
-
-| Files | Licence |
-|-------|---------|
-| Qt-owned code in `patches/qt5` and `patches/qt6`, the Qt 5 mkspecs, the runtime objects linked into Qt 5 applications | LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only (Qt 5/6's own) |
-| `patches/qt4`, the Qt 4 mkspecs, the Windows 95 runtime object, the Android 1.6 atomics (`scripts/build/qt4-android/armv5-compat.c`) | LGPL-2.1-only OR GPL-3.0-only (Qt 4.8's own) |
-| The Android runtime objects shared by the Qt 4, 5 and 6 targets (`scripts/build/qt4-android/crt-donut.c`, `tmpfile-donut.c`) | LGPL-2.1-only OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only (either Qt's terms) |
-| the Jaguar libgcc header (`scripts/build/qt4-macos-jaguar/libgcc-dlfcn.h`) | GPL-3.0-or-later WITH GCC-exception-3.1 |
-
-Patches to bundled third-party code name the upstream terms in their headers.
-
-Every source file names its licence in an `SPDX-License-Identifier` line; the
-texts are in [`licenses/`](../licenses/). Because the patched Qt stays under
-Qt's licences, an application built with a Longreach Qt SDK can be distributed
-under the LGPL rules - the GPL of the kit covers the build tooling, not what
-you build with it.
-
-Qt, its add-on modules, OpenSSL, the toolchains and everything else an SDK
-contains keep their own terms. The strongest applicable terms of the libraries
-actually linked into an application determine how that combined binary may be
-distributed. Apple's SDKs are fetched from Apple for each build and never
-redistributed; Apple licenses them for use on Apple hardware.
-
-This is an engineering guide, not legal advice. The authoritative terms are
-the license files shipped with each source module and, where applicable, the
-user's commercial agreement with The Qt Company.
+([`LICENSE`](../LICENSE)). Individual patches, runtime objects and upstream
+inputs have separate source notices. Read [the licence index](../licenses/README.md)
+and retain the exact notices for the chosen revisions.
 
 ## Profiles
 
-| Profile | Modules admitted | Consequence for an application |
-|---|---|---|
-| `lgpl-friendly` | MIT/BSD/LGPL Qt modules; no GPL-only add-ons | Application code may use another license, including a proprietary one, if all LGPL obligations are met |
-| `gpl-enabled` | Everything above plus GPL-only Qt add-ons | A distributed application that links a GPL-only module must use GPL-compatible terms and provide corresponding source, unless commercial Qt terms cover it |
-| `commercial-qt` | Same technical module set as `gpl-enabled` | Rights come from the user's commercial Qt agreement; selecting this name does not grant a license |
+A profile selects modules. It cannot certify an executable, determine the
+licence of generated code or establish redistribution rights. Some files
+on client link paths carry the kit's GPL identifier. Keep distribution
+review pending until the actual link inputs and applicable permissions
+are documented.
+
+| Profile | Recipe behavior |
+| --- | --- |
+| `lgpl-friendly` | On supported Qt5/Qt6 Linux recipes, filters the listed GPL-only Qt add-ons. Other link inputs still need review. |
+| `gpl-enabled` | Includes available GPL-only Qt add-ons. |
+| `commercial-qt` | Same module selection as `gpl-enabled`. An applicable agreement must be checked independently. |
+| `qt4-fixed` | Metadata for the fixed desktop Qt4 recipes. No module filter is implied. |
 
 Select the profile on a Make target with `LICENSE_PROFILE`. `lgpl-friendly`
 is enforced by the Linux Qt 5/6 images; the Windows and macOS ones do not
@@ -48,57 +32,53 @@ make qt5-linux-amd64 LICENSE_PROFILE=gpl-enabled
 make qt6-linux-amd64 LICENSE_PROFILE=commercial-qt
 ```
 
-A profile other than the default is part of the Docker image and artifact
-name, for example `qt5-linux-amd64-lgpl-friendly`, so two profiles cannot
-silently overwrite one another; the default keeps the plain name
-(`qt5-linux-amd64`). `gpl-enabled` is the default because it is the full
-module set. The default is compatibility,
-not a recommendation for proprietary applications.
+For Qt5/Qt6 a non-default profile is part of the image and artifact
+name, for example `qt5-linux-amd64-llvm21-lgpl-friendly` instead of
+`qt5-linux-amd64-llvm21`. The [module matrix](../licenses/module-matrix.json)
+records module selection and potential dependencies. The example manifests
+identify the matrix digest, applicable recipe routes and whether the linked
+objects have been verified.
 
-“GPL-enabled” is the broader profile. GPL code can be combined with compatible
-MIT and LGPL code; the reverse restriction matters: an LGPL-friendly product
-must not accidentally link a GPL-only module.
+## Link inputs to review
 
-The machine-readable source of this table is
-[`licenses/module-matrix.json`](../licenses/module-matrix.json). Build and
-artifact tooling must consume that file rather than maintaining another list.
+[The recipe inventory](../licenses/link-inputs.json) identifies source paths,
+compilation steps, object names, archives and potential consumers. The
+following inputs carry `GPL-3.0-or-later` in the source or generator header.
 
-## Static linking matters
+| Route | Object and archive path | Application evidence to collect |
+| --- | --- | --- |
+| Qt5 Lucid x86 and Trusty ARM64 | `xcb-lucid-compat.c` → `xcb-lucid-compat.o` → `libxcb-lucid-compat.a` | The XCB pkg-config line supplies the archive. Check extracted members in client maps separately from the Lucid XInput probe. |
+| Qt5 Linux speech and GStreamer | `speechd-missing.c` and `gstreamer-init.c` → `extra-2.o` in `libspeechd.a` and `libgstreamer-dlopen.a` respectively | Match the archive as well as the member name for each optional backend. |
+| Qt5 Linux optional libraries and Qt5/Qt6 Linux Wayland | `dlopen/stubs.py` emits assembly and C templates → `stubs.o` and `resolve.o` in each listed archive | Record generated files and selected members. Track scanner-generated Wayland tables separately. The generator's header alone does not settle terms for output. |
+| Qt4 Jaguar PowerPC | `jaguar-locale.c`, `jaguar-wide-symbols.c` and `jaguar-qt-compat.c` → same-name objects directly on both driver link paths | Capture the link command and retained sections, including discarded inputs. |
+| Qt4 iOS examples | `application-entry.cpp` → `recorded-main.o`, `uikit-entry.mm` → `uikit-entry.o` | The example link wrapper adds these directly. Inspect a separate client using its own entry point independently. |
 
-Every SDK produced here is static. For an LGPL library, a distributor must let
-the recipient replace the LGPL component and relink the application. Publishing
-the complete application source is one way to make that practical; otherwise
-the distributor normally needs to provide suitable object files, library
-sources, notices and relinking/install instructions. Merely saying “the
-application is MIT” does not discharge those obligations.
-
-For a GPL-only library, static versus dynamic linking does not create an
-LGPL-style escape: a distributed combined application needs GPL-compatible
-terms, unless the user has commercial rights for that module.
+Capture each final link map against the exact SDK and application hashes.
+Retain input source revisions, generated files, compiler runtime libraries,
+archive members, module and plugin list, notices and relinking materials.
+Review any missing permission with the rights holder. No licence changes
+are implied by this inventory. Desktop and iOS recipes use static Qt.
+Android uses static Qt4 and shared Qt5/Qt6. Inspect actual binaries for
+each route, including loaded plugins and packaged libraries.
 
 ## Current smoke applications
 
-The applications are separate executables. Running or shipping the folder does
-not fuse them into one combined program, so classify each executable by what it
-links:
+These are conservative **module dependencies** for separate example
+executables. The example sources have their own SPDX notices. An entry
+can remain GPL-enabled in the matrix when a filtered build omits the
+triggering module. Only the matching link record can establish inclusion.
 
-| Application | Open-source classification today | Reason |
+| Application | Potential module profile | Reason |
 |---|---|---|
 | `qt-selftest` | Qt 4: LGPL-friendly; Qt 5/6: GPL-enabled | Qt 5/6 link Qt Network Authorization; Qt 6 also links available GPL-only IoT/virtual-keyboard modules |
 | `gl-heavy-gallery` | Qt 4: LGPL-friendly; Qt 5/6: GPL-enabled | Qt 4 uses LGPL QtOpenGL; Qt 5/6 link Qt Charts and Qt Data Visualization |
-| `widgets-gallery` | LGPL-friendly | No GPL-only module linked |
-| `graphics-gallery` | LGPL-friendly | No GPL-only module linked |
+| `widgets-gallery` | LGPL-friendly | No listed GPL-only dependency |
+| `graphics-gallery` | LGPL-friendly | No listed GPL-only dependency |
 | `quick-qml-gallery` | Qt 4: LGPL-friendly; Qt 5/6: GPL-enabled when Qt Quick 3D is available | Its Qt Quick 3D checks link the GPL-only Qt Quick 3D when the SDK contains it; the `lgpl-friendly` build has none, so the checks are left out |
-| `painting-lab` | LGPL-friendly | No GPL-only module linked |
+| `painting-lab` | LGPL-friendly | No listed GPL-only dependency |
 | `multimedia-lab` | LGPL-friendly | Qt Multimedia and Qt TextToSpeech are LGPL options |
 | `network-gui` | Qt 4: LGPL-friendly; Qt 5/6: GPL-enabled when Qt HTTP Server is available | The Qt 5/6 HTTP demonstration links Qt HTTP Server when the SDK contains it; otherwise it uses Qt Network |
 | `smoke-runner` | LGPL-friendly | Starts sibling processes; it does not link their Qt modules |
-
-If all example source code were combined into **one** executable, that binary
-would be GPL-enabled because it would link the GPL-only modules used by
-`qt-selftest`, `gl-heavy-gallery`, `network-gui` and `quick-qml-gallery`. Keeping the examples separate preserves a
-useful distinction: the other examples do not inherit GPL merely because
-another executable in the same artifact does.
 
 Qt MQTT checks live in `qt-selftest`, which is already GPL-enabled in a full
 Qt 5/6 build. Qt HTTP Server support is now present in `network-gui`; the
@@ -107,7 +87,7 @@ GPL-enabled because it can link that module in a full SDK. The
 `lgpl-friendly` smoke build does not discover GPL-only modules, so its
 `network-gui` uses the Qt Network fallback instead.
 
-The enforced implementation is the Qt 5/6 Linux path (amd64, i386, arm64). Under
+Filtering applies to Qt5 Linux i386/amd64/arm64 and Qt6 Linux amd64/arm64. Under
 `lgpl-friendly`, Qt configure omits Charts, Data Visualization, Quick3D,
 Network Authorization and Virtual Keyboard plus the corresponding Qt 6 GPL
 add-ons. The smoke CMake project independently refuses to discover those
@@ -118,7 +98,6 @@ profile merely by still containing a forbidden archive.
 
 ## Commercial Qt
 
-The build kit cannot confer commercial Qt rights. A `commercial-qt` build
-profile only records the user's assertion that the SDK will be used under an
-applicable commercial agreement. The manifest must say this explicitly; it is
-not a license key and not a substitute for reviewing that agreement.
+A `commercial-qt` profile records a module selection. Keep the Qt agreement,
+third-party terms and rights to any runtime objects under separate review.
+This document describes engineering evidence only.

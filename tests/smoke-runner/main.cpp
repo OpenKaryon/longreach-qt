@@ -17,10 +17,8 @@
 //   smoke-runner --only=APP   run just one named app from the suite
 //   smoke-runner --only=APP --app-arg=OPTION  append a diagnostic child option
 //
-// Exit code: 0 if every app that exists passed, 1 otherwise. Apps missing from
-// the directory are reported as SKIP, not failure - the suite is deliberately
-// built per platform (gl-heavy needs OpenGL, widgets needs QtWinExtras), so a
-// target legitimately ships a subset.
+// A missing expected application makes the run incomplete. Intentional
+// omissions are selected at compile time along with the application set.
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QElapsedTimer>
@@ -60,7 +58,9 @@ const char *const kApps[] = {
     "widgets-gallery",
     "graphics-gallery",
     "quick-qml-gallery",
+#ifndef SMOKE_OMIT_GL_HEAVY
     "gl-heavy-gallery",
+#endif
     "painting-lab",
     "multimedia-lab",
     "network-gui",
@@ -72,7 +72,9 @@ const char *const kGuiApps[] = {
     "widgets-gallery",
     "graphics-gallery",
     "quick-qml-gallery",
+#ifndef SMOKE_OMIT_GL_HEAVY
     "gl-heavy-gallery",
+#endif
     "painting-lab",
     "multimedia-lab",
     "network-gui",
@@ -165,6 +167,30 @@ void appendProgress(const QString &path, const QString &line)
     }
 }
 
+bool galleryArtifact(const QString &app, const QString &output)
+{
+    const QStringList lines = output.split(QLatin1Char('\n'));
+    if (app == QStringLiteral("widgets-gallery"))
+        return lines.contains(QStringLiteral("PASS: gallery/save-contact-sheet"));
+    if (app == QStringLiteral("quick-qml-gallery"))
+        return lines.contains(QStringLiteral("PASS: qml/gallery-artifact/00"));
+    return app == QStringLiteral("gl-heavy-gallery")
+        && (lines.contains(QStringLiteral("PASS: gl-bars"))
+            || lines.contains(QStringLiteral("PASS: gl-bars-return"))
+            || lines.contains(QStringLiteral("PASS: gl-scatter"))
+            || lines.contains(QStringLiteral("PASS: gl-qt3d")));
+}
+
+QString galleryReport(const QString &app)
+{
+    if (app == QStringLiteral("widgets-gallery")) return QStringLiteral("widgets-gallery-render-only");
+#if QT_VERSION >= QT_VERSION_CHECK(5, 0, 0)
+    if (app == QStringLiteral("quick-qml-gallery")) return QStringLiteral("quick-qml-gallery-render");
+    if (app == QStringLiteral("gl-heavy-gallery")) return QStringLiteral("gl-gallery");
+#endif
+    return QString();
+}
+
 Result runOne(const QDir &dir, const QString &name, int timeoutMs, QString *fullLog,
               const QStringList &extraArguments)
 {
@@ -197,7 +223,9 @@ Result runOne(const QDir &dir, const QString &name, int timeoutMs, QString *full
         env.insert(QStringLiteral("QT_QPA_PLATFORM"), QStringLiteral("xcb"));
     proc.setProcessEnvironment(env);
 #endif
-    const QStringList childArguments = QStringList() << QStringLiteral("--selftest") << extraArguments;
+    const bool gallery = extraArguments.contains(QStringLiteral("--gallery-selftest"));
+    QStringList childArguments = extraArguments;
+    if (!gallery) childArguments.prepend(QStringLiteral("--selftest"));
     QElapsedTimer elapsed;
     elapsed.start();
     proc.start(exe, childArguments);
@@ -267,6 +295,12 @@ Result runOne(const QDir &dir, const QString &name, int timeoutMs, QString *full
     } else if (r.exitCode != 0) {
         r.outcome = Failed;
         r.note = QStringLiteral("exit code %1").arg(r.exitCode);
+    } else if (gallery && !galleryArtifact(name, output)) {
+        r.outcome = Failed;
+        r.note = QStringLiteral("no verified gallery artifact");
+    } else if (gallery && !r.summary.startsWith(QStringLiteral("---- %1: ").arg(galleryReport(name)))) {
+        r.outcome = Failed;
+        r.note = QStringLiteral("missing or unexpected gallery summary");
     } else if (r.summary.isEmpty()) {
         // Every suite application ends its --selftest with SmokeReporter's
         // "---- name: N passed, M failed, K skipped ----" line. Exit code 0
@@ -284,6 +318,34 @@ Result runOne(const QDir &dir, const QString &name, int timeoutMs, QString *full
     return r;
 }
 
+// The host validates every named check in the separate transcript. Qt4
+// needs the strict binary built alongside the ordinary selftest.
+bool runModern(const QDir &dir, int timeoutMs)
+{
+#if QT_VERSION < QT_VERSION_CHECK(5, 0, 0)
+    const QString name = QStringLiteral("qt-selftest-cxx23");
+#else
+    const QString name = QStringLiteral("qt-selftest");
+#endif
+    const QString exe = resolve(dir, name);
+    if (exe.isEmpty())
+        return false;
+    QProcess proc;
+    proc.setWorkingDirectory(dir.absolutePath());
+    proc.setProcessChannelMode(QProcess::MergedChannels);
+    proc.setStandardOutputFile(dir.absoluteFilePath(QStringLiteral("smoke-cpp23.log")),
+                               QIODevice::Truncate);
+    proc.start(exe, QStringList() << QStringLiteral("--modern-cpp"));
+    if (!proc.waitForStarted(30000))
+        return false;
+    if (proc.state() != QProcess::NotRunning && !proc.waitForFinished(timeoutMs)) {
+        proc.kill();
+        proc.waitForFinished(5000);
+        return false;
+    }
+    return proc.exitStatus() == QProcess::NormalExit && proc.exitCode() == 0;
+}
+
 } // namespace
 
 int main(int argc, char *argv[])
@@ -291,6 +353,7 @@ int main(int argc, char *argv[])
     QCoreApplication app(argc, argv);
     const QStringList args = app.arguments();
 
+    const bool release = args.contains(QStringLiteral("--release"));
     const bool launchGui = args.contains(QStringLiteral("--gui"));
     const bool reverseOrder = args.contains(QStringLiteral("--reverse"));
     int timeoutMs = 180000;
@@ -319,12 +382,23 @@ int main(int argc, char *argv[])
         }
     }
 
+    if (release && (launchGui || !onlyApp.isEmpty() || !extraArguments.isEmpty()))
+        return 2;
+
     // Diagnostic child options must never silently change an entire suite run.
     if (!extraArguments.isEmpty() && onlyApp.isEmpty()) {
         QTextStream error(stderr);
         error << "--app-arg requires --only=APP" << Qt::endl;
         return 2;
     }
+
+    const bool gallery = extraArguments.contains(QStringLiteral("--gallery-selftest"));
+    if (gallery && (extraArguments.size() != 1 || galleryReport(onlyApp).isEmpty())) {
+        QTextStream error(stderr);
+        error << "--gallery-selftest requires a supported gallery and no other child options" << Qt::endl;
+        return 2;
+    }
+    const QString mode = gallery ? QStringLiteral("--gallery-selftest") : QStringLiteral("--selftest");
 
     QDir dir(QCoreApplication::applicationDirPath());
 #ifdef Q_OS_MAC
@@ -358,8 +432,8 @@ int main(int argc, char *argv[])
         const QString appName = QString::fromLatin1(name);
         if (!onlyApp.isEmpty() && appName != onlyApp)
             continue;
-        out << "running " << appName << " --selftest ..." << Qt::endl;
-        appendProgress(logPath, QStringLiteral("starting %1 --selftest").arg(appName));
+        out << "running " << appName << " " << mode << " ..." << Qt::endl;
+        appendProgress(logPath, QStringLiteral("starting %1 %2").arg(appName, mode));
         const int transcriptStart = fullLog.size();
         const Result r = runOne(dir, appName, timeoutMs, &fullLog, extraArguments);
         results.append(r);
@@ -404,12 +478,17 @@ int main(int argc, char *argv[])
     QFile logFile(logPath);
     if (logFile.open(QIODevice::WriteOnly | QIODevice::Text)) {
         QTextStream ts(&logFile);
-        ts << fullLog;
+        ts << fullLog << Qt::flush;
+        if (ts.status() != QTextStream::Ok || !logFile.flush()) {
+            out << "could not flush " << logPath << Qt::endl;
+            return 1;
+        }
         logFile.close();
         out << "report written to " << logPath << Qt::endl;
     } else {
         out << "WARNING: could not write " << logPath << ": "
             << logFile.errorString() << Qt::endl;
+        return 1;
     }
 
     if (launchGui) {
@@ -429,5 +508,15 @@ int main(int argc, char *argv[])
         out << "close the windows after inspecting them." << Qt::endl;
     }
 
-    return failed == 0 ? 0 : 1;
+    if (failed || skipped || !passed)
+        return 1;
+    if (release) {
+        if (!runModern(dir, timeoutMs))
+            return 1;
+        QFile receipt(dir.absoluteFilePath(QStringLiteral("smoke-release.txt")));
+        if (!receipt.open(QIODevice::WriteOnly | QIODevice::Truncate)
+                || receipt.write("PASS\n") != 5 || !receipt.flush())
+            return 1;
+    }
+    return 0;
 }

@@ -132,15 +132,19 @@ which current kernels leave out): `qemu:centos-5-x86_64`, `qemu:debian-4-amd64`.
 `scripts/run/hosts.local.json` (copy `scripts/run/hosts.example.json`; the file
 is not tracked): `ssh` for Linux and macOS machines, `vmware` (vmrun) for
 Linux and Windows guests, `virtualbox` for Linux guests (VBoxManage).
-Windows VMware runs use a new subdirectory for every run, so a previous
-report cannot be accepted after a launch failure. Completed guest run
+SSH, VMware and VirtualBox create a fresh subdirectory under the configured
+guest `dir` for each run. On Unix, use an absolute path (default
+`/tmp/qtkit-run`). Existing files in the parent directory are preserved.
+A previous report cannot be accepted after a launch failure. Completed guest run
 directories can be removed when their logs are no longer needed.
 A guest password is read
 from the environment variable the host names, or asked for; it is never
 written down.
 
 `scripts/tests/linux-forward-check.py` runs the Linux suites on every
-distribution at once and writes `docs/results/linux-forward-<date>.json`.
+distribution at once and writes `docs/results/linux-forward-<date>-<run-id>.json`.
+Each invocation uses a fresh log tree and requires every expected application,
+a successful runner exit and a complete dependency check.
 
 The old systems themselves (Windows 95, Mac OS X 10.2, Debian Sarge) were
 installed and driven with tools that are specific to one lab and are not part
@@ -170,3 +174,21 @@ The [Qt 6 API21 Android suite](targets/qt6-android-lollipop.md) runs strict
 C++23 (25/25, no SKIP), all eight ordinary APKs, Widgets and QML rendering
 sequentially on Android 5.0.2/ARMv7. Its eleven-case collector binds reports
 to the current APK hashes and rejects fatal errors during native cleanup.
+
+## Desktop release evidence
+
+Use a fresh export from a clean checkout and a new output directory. For example,
+
+    python scripts/run/run.py --release --suite artifacts/tests-qt5-linux-amd64-llvm21 --host <configured-guest> --out <new-directory>
+
+The runner derives the target from manifest.json. The SDK and examples receipts
+must identify the same clean Git revision and the full immutable image IDs.
+An examples image must identify the SDK used to build it. Older unlabelled
+images remain diagnostic inputs. Preserve the export manifest, SHA256SUMS,
+smoke-checksums.log, smoke-report.txt, runner-exit.txt, smoke-release.txt,
+smoke-cpp23.log and result.json together. The guest verifies the files before
+launch (Windows VMware uses a host readback). The release run requires all
+profile applications and 25 modern C++ checks. Qt 4 uses the strict C++23
+companion. Run gallery probes separately with a single supported application
+and --app-arg=--gallery-selftest. The child saves and decodes a PNG. A valid
+artifact marker confirms the I/O path only. Inspect image quality separately.

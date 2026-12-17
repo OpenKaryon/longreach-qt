@@ -7,25 +7,31 @@ Each pair of suite and distribution runs in a fresh container that installs
 only that distribution's own packages: the X11/OpenGL/font libraries the
 suite links to, and Xvfb. Nothing from the build images is reused. The check
 fails a pair when ldd reports a missing library or smoke-runner reports a
-failure. Logs land in artifacts/runtime-linux-forward/<date>/ and a summary in
-docs/results/linux-forward-<date>.json.
+failure. Logs land in artifacts/runtime-linux-forward/<run-id>/ and a summary in
+docs/results/linux-forward-<run-id>.json.
 """
 import argparse
 import concurrent.futures
 import datetime
 import json
 from pathlib import Path
-import re
 import subprocess
+import sys
+import uuid
 
 ROOT = Path(__file__).resolve().parents[2]
 
+sys.path.insert(0, str(ROOT / 'scripts/build'))
+sys.path.insert(0, str(ROOT / 'scripts/run'))
+from desktop_targets import suite_dir
+from desktop_report import expected_apps, parse_report
+
 # suite: (artifact directory, architecture, X client kind, year of its floor)
 SUITES = {
-    'qt4-linux-i386': ('artifacts/tests-qt4-linux-i386', 'i386', 'xlib', 2005),
-    'qt4-linux-amd64': ('artifacts/tests-qt4-linux-amd64', 'amd64', 'xlib', 2005),
-    'qt5-linux-amd64': ('artifacts/tests-qt5-linux-amd64', 'amd64', 'xlib', 2010),
-    'qt6-linux-amd64': ('artifacts/tests-qt6-linux-amd64', 'amd64', 'xcb', 2014),
+    'qt4-linux-i386': (suite_dir('qt4-linux-i386', 'gpl-enabled'), 'i386', 'xlib', 2005),
+    'qt4-linux-amd64': (suite_dir('qt4-linux-amd64', 'gpl-enabled'), 'amd64', 'xlib', 2005),
+    'qt5-linux-amd64': (suite_dir('qt5-linux-amd64', 'gpl-enabled'), 'amd64', 'xlib', 2010),
+    'qt6-linux-amd64': (suite_dir('qt6-linux-amd64', 'gpl-enabled'), 'amd64', 'xcb', 2014),
 }
 
 # distro: (image, package family, release year, role)
@@ -87,13 +93,18 @@ set -u
 [ -s /etc/machine-id ] || tr -d - < /proc/sys/kernel/random/uuid > /etc/machine-id
 cat /etc/os-release > /out/os-release
 ldd --version 2>&1 | head -1 > /out/libc.txt
-mkdir /tmp/run && cp -a /in/. /tmp/run/ && cd /tmp/run
-: > /out/ldd-missing.txt
-for f in *; do
-    if [ -f "$f" ] && head -c4 "$f" | grep -q ELF; then
-        ldd "./$f" 2>&1 | grep 'not found' | sed "s|^|$f: |" >> /out/ldd-missing.txt
+mkdir /tmp/run && cd /tmp/run || exit 4
+export LC_ALL=C
+: > /out/ldd-missing.txt || exit 4
+for f in {apps}; do
+    cp "/in/$f" . && chmod +x "./$f" || exit 4
+    if ! ldd "./$f" > "/out/$f.ldd" 2>&1 || [ ! -s "/out/$f.ldd" ]; then
+        echo "$f: ldd failed" >> /out/ldd-missing.txt
+        exit 4
     fi
+    sed -n "/not found/s|^|$f: |p" "/out/$f.ldd" >> /out/ldd-missing.txt || exit 4
 done
+[ ! -s /out/ldd-missing.txt ] || exit 4
 # By default nothing points Qt at the fonts, as on an ordinary desktop.
 # --set-fontdir points QT_QPA_FONTDIR at the distribution's DejaVu directory,
 # as the Bionic runtime proof did, to compare.
@@ -105,8 +116,10 @@ echo "QT_QPA_FONTDIR=${{QT_QPA_FONTDIR:-unset}}" > /out/fontdir.txt
 Xvfb :99 -screen 0 1280x1024x24 -nolisten tcp >/out/xvfb.log 2>&1 &
 sleep 2
 DISPLAY=:99 timeout 3600 ./smoke-runner > /out/runner.log 2>&1
-echo "runner exit=$?" >> /out/runner.log
-cp smoke-report.txt /out/ 2>/dev/null || true
+code=$?
+echo "runner exit=$code" >> /out/runner.log
+cp smoke-report.txt /out/ || exit 5
+exit "$code"
 '''
 
 
@@ -114,8 +127,11 @@ def run_pair(suite, distro, out_root, set_fontdir=False):
     source, arch, kind, _ = SUITES[suite]
     image, family, _, _ = DISTROS[distro]
     out = out_root / f'{suite}__{distro}'
-    out.mkdir(parents=True, exist_ok=True)
-    script = GUEST.format(install=install_command(family, arch, kind))
+    if not (ROOT / source / 'smoke-runner').is_file():
+        raise FileNotFoundError(f'Missing smoke-runner in {source}')
+    out.mkdir(parents=True, exist_ok=False)
+    apps = sorted(expected_apps() | {'smoke-runner'})
+    script = GUEST.format(install=install_command(family, arch, kind), apps=' '.join(apps))
     command = ['docker', 'run', '--rm', '-e', f'SMOKE_SET_FONTDIR={int(set_fontdir)}',
                '-v', f'{(ROOT / source).resolve()}:/in:ro',
                '-v', f'{out.resolve()}:/out', image, 'bash', '-c', script]
@@ -138,22 +154,12 @@ def summarize(suite, distro, out, docker_exit):
     missing = out / 'ldd-missing.txt'
     row['ldd_missing'] = missing.read_text().splitlines() if missing.exists() else None
     report = out / 'smoke-report.txt'
-    if report.exists():
-        text = report.read_text(errors='replace')
-        total = re.search(r'^(\d+) passed, (\d+) failed, (\d+) not built', text, re.M)
-        if total:
-            row['apps_passed'], row['apps_failed'], row['apps_not_built'] = map(int, total.groups())
-        checks = [tuple(map(int, m.groups(default='0'))) for m in
-                  # Only the runner's one summary line per application; each
-                  # footer also appears in that application's own section.
-                  re.finditer(r'^(?:PASS|FAIL)\s+\S+\s+---- [^\n]+?: (\d+) passed, (\d+) failed'
-                              r'(?:, (\d+) skipped)? ----', text, re.M)]
-        row['checks_passed'] = sum(c[0] for c in checks)
-        row['checks_failed'] = sum(c[1] for c in checks)
-        row['checks_skipped'] = sum(c[2] for c in checks)
-        row['failed_apps'] = re.findall(r'^(?:FAIL|CRASH|TIMEOUT)\s+(\S+)', text, re.M)
-    row['status'] = ('PASS' if docker_exit == 0 and row.get('apps_failed') == 0 and row.get('apps_passed')
-                     and not row['ldd_missing'] else 'FAIL')
+    text = report.read_text(errors='replace') if report.is_file() else ''
+    valid, totals, applications, missing_apps = parse_report(text)
+    row.update(totals)
+    row['missing_applications'] = missing_apps
+    row['failed_apps'] = [app['application'] for app in applications if app['status'] != 'PASS']
+    row['status'] = 'PASS' if docker_exit == 0 and valid and row['ldd_missing'] == [] else 'FAIL'
     return row
 
 
@@ -166,10 +172,14 @@ def main():
                         help='point QT_QPA_FONTDIR at the distribution DejaVu fonts')
     args = parser.parse_args()
     date = datetime.date.today().strftime('%Y%m%d')
-    out_root = ROOT / 'artifacts/runtime-linux-forward' / date
+    run_id = date + '-' + uuid.uuid4().hex
+    out_root = ROOT / 'artifacts/runtime-linux-forward' / run_id
     pairs = [(s, d) for s in (args.suite or sorted(SUITES)) for d in (args.distro or sorted(DISTROS))
              if not (SUITES[s][1] == 'i386' and DISTROS[d][1] == 'arch')
              and DISTROS[d][2] >= SUITES[s][3]]
+    pairs = list(dict.fromkeys(pairs))
+    if not pairs:
+        parser.error('no supported suite and distribution pairs selected')
     missing = {(DISTROS[d][1], SUITES[s][2]) for s, d in pairs} - PACKAGES.keys()
     if missing:
         parser.error('no package configuration for: ' + ', '.join(map(str, sorted(missing))))
@@ -180,7 +190,7 @@ def main():
               f"apps {row.get('apps_passed')}/{row.get('apps_failed')}  checks "
               f"{row.get('checks_passed')}/{row.get('checks_failed')}/{row.get('checks_skipped')}  "
               f"ldd-missing {len(row['ldd_missing'] or [])}")
-    summary = ROOT / f'docs/results/linux-forward-{date}.json'
+    summary = ROOT / f'docs/results/linux-forward-{run_id}.json'
     summary.write_text(json.dumps({'date': date, 'evidence': out_root.relative_to(ROOT).as_posix(),
                                    'runs': rows}, indent=2) + '\n', encoding='utf-8')
     print('summary:', summary.relative_to(ROOT))

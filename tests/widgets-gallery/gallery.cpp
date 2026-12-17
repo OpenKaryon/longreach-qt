@@ -1377,7 +1377,7 @@ void checkGalleryRendering(SmokeReporter &r)
     }
     r.check("gallery/save-contact-sheet", [&](QString &d) {
         d = smokeArtifactDirectory().filePath(QStringLiteral("widgets-gallery-pages.png"));
-        return sheet.save(d);
+        return sheet.save(d) && QImage(d, "PNG").size() == sheet.size();
     });
     r.check("gallery/compact-controls-fit", [&](QString &d) {
         // Mobile top-level windows may be maximized regardless of resize().
@@ -1429,7 +1429,7 @@ void checkGalleryRendering(SmokeReporter &r)
         frame.fill(Qt::magenta);
         compact->render(&frame);
         d = smokeArtifactDirectory().filePath(QStringLiteral("widgets-gallery-compact.png"));
-        const bool saved = frame.save(d);
+        const bool saved = frame.save(d) && QImage(d, "PNG").size() == frame.size();
         d += QLatin1String(" ") + geometry;
         return found && fits && saved;
     });

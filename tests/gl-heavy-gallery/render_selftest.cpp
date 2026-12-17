@@ -73,7 +73,7 @@ bool checkImage(const QImage &frame, const QString &name, QString &detail)
     }
     const int coloured = colouredPixels(frame);
     const QString path = smokeArtifactDirectory().filePath(name + QStringLiteral(".png"));
-    const bool saved = frame.save(path, "PNG");
+    const bool saved = frame.save(path, "PNG") && QImage(path, "PNG").size() == frame.size();
     detail = QStringLiteral("%1x%2 coloured=%3; %4")
             .arg(frame.width()).arg(frame.height()).arg(coloured).arg(path);
     // The grid, labels, floor and clear colour alone must not pass. All three

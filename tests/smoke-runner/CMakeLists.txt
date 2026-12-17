@@ -6,3 +6,7 @@ smoke_add_app(smoke-runner
     MODULES Core
     SOURCES main.cpp
 )
+
+if(SMOKE_LICENSE_PROFILE STREQUAL "lgpl-friendly")
+    target_compile_definitions(smoke-runner PRIVATE SMOKE_OMIT_GL_HEAVY)
+endif()

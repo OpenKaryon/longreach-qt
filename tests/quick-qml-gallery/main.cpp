@@ -289,7 +289,7 @@ static int runGallerySelftest(QApplication &app, QQmlApplicationEngine &engine)
             const QString file = page == 0 ? QStringLiteral("quick-gallery.png")
                 : QStringLiteral("quick-gallery-%1.png").arg(page, 2, 10, QLatin1Char('0'));
             detail = smokeArtifactDirectory().filePath(file);
-            return !image.isNull() && image.save(detail);
+            return !image.isNull() && image.save(detail) && QImage(detail, "PNG").size() == image.size();
         });
         if (++page >= sectionCount || sectionCount != 14) {
             timer.stop();

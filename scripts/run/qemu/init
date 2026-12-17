@@ -46,19 +46,26 @@ echo "=== setup exit $status"
 mkdir -p /suite && cd /suite && tar -xzf /suite.tar.gz
 # coreutils before 6.0 has no sha256sum; Perl's shasum does the same check.
 if command -v sha256sum > /dev/null; then check="sha256sum -c"; else check="shasum -a 256 -c"; fi
-$check SHA256SUMS > /tmp/checksums.log 2>&1 && echo "=== checksums ok" || echo "=== checksums FAILED"
+if [ "$status" != 0 ] || ! $check SHA256SUMS > /tmp/checksums.log 2>&1; then
+    echo "=== setup or checksums FAILED"
+    echo o > /proc/sysrq-trigger
+    sleep 30
+    exit 1
+fi
+cp SHA256SUMS smoke-checksums.log || exit 1
+echo "=== checksums ok"
 chmod -R u+x .
 { cat /etc/redhat-release /etc/debian_version /etc/os-release 2>/dev/null | head -3; ldd --version 2>&1 | head -1; uname -m; } > /tmp/system.txt
 [ -s /etc/machine-id ] || tr -d - < /proc/sys/kernel/random/uuid > /etc/machine-id 2>/dev/null
 Xvfb :99 -screen 0 1280x1024x24 -nolisten tcp > /tmp/xvfb.log 2>&1 &
 sleep 5
 DISPLAY=:99 ./smoke-runner $(cat /runner-args 2>/dev/null) > /tmp/runner.log 2>&1
-echo "exit=$?" >> /tmp/runner.log
+echo "$?" > runner-exit.txt
 cp /tmp/system.txt /tmp/checksums.log /tmp/xvfb.log /tmp/runner.log /tmp/setup.log . 2>/dev/null
 # coreutils before 6.0 has no base64; od prints hex everywhere.
 if command -v base64 > /dev/null; then encode=base64; else encode="od -An -v -tx1"; fi
 echo "=== BEGIN RESULTS ${encode%% *}"
-tar -czf - smoke-*.log smoke-report.txt system.txt checksums.log xvfb.log runner.log setup.log 2>/dev/null | $encode
+tar -czf - smoke-*.log smoke-*.txt system.txt checksums.log xvfb.log runner.log runner-exit.txt setup.log 2>/dev/null | $encode
 echo "=== END RESULTS"
 echo o > /proc/sysrq-trigger
 sleep 30

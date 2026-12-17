@@ -61,9 +61,15 @@ import time
 import uuid
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'scripts/build'))
+sys.path.insert(0, str(ROOT / 'scripts/run'))
+from desktop_targets import TARGETS, image_of
+import desktop_release
+from desktop_report import expected_apps, parse_report
+
 HOSTS = Path(__file__).with_name('hosts.local.json')
 SKIP_SUFFIXES = ('.log', '.json', '.gz', '.sha256')
-SKIP_NAMES = ('smoke-report.txt', 'SHA256SUMS', 'README.txt', 'build-inputs.json')
+SKIP_NAMES = ('runner-exit.txt', 'checksums-result.txt', 'files.lst', 'smoke-report.txt', 'SHA256SUMS', 'README.txt', 'build-inputs.json')
 
 DOCKER = {
     'centos-7': ('centos:7.9.2009', 'rhel'),
@@ -181,11 +187,13 @@ if [ -n "$session" ]; then
 fi
 export DISPLAY=${DISPLAY:-:0}
 { uname -a; cat /etc/os-release 2>/dev/null || cat /etc/lsb-release; ldd --version 2>&1 | head -1; } > system.txt 2>&1
-./smoke-runner {args} > runner.log 2>&1; echo "exit=$?" >> runner.log
+./smoke-runner {args} > runner.log 2>&1; echo "$?" > runner-exit.txt
 '''
 MACOS_RUN = r'''
 { sw_vers; uname -a; } > system.txt 2>&1
-./smoke-runner {args} > runner.log 2>&1; echo "exit=$?" >> runner.log
+runner=./smoke-runner
+[ -x "$runner" ] || runner=./smoke-runner.app/Contents/MacOS/smoke-runner
+"$runner" {args} > runner.log 2>&1; echo "$?" > runner-exit.txt
 '''
 
 
@@ -197,27 +205,69 @@ def suite_files(suite):
         yield path
 
 
-def executable(info):
-    info.mode = 0o755
-    return info
-
-
-def pack(suite):
-    """tar.gz of the suite with SHA256SUMS; directories (bundles) travel whole."""
+def pack(suite, manifest=None):
+    """Hash the bytes sent to each guest, including regular files inside bundles."""
     sums = []
     buffer = io.BytesIO()
+    if (manifest or {}).get('image') in desktop_release.LEGACY_ARCHIVES:
+        entries = desktop_release.legacy_bundles(suite, manifest)
+        with tarfile.open(fileobj=buffer, mode='w:gz') as tar:
+            for name, data in sorted(entries.items()):
+                info = tarfile.TarInfo(name)
+                info.mode, info.size = 0o755, len(data)
+                tar.addfile(info, io.BytesIO(data))
+                sums.append(f'{hashlib.sha256(data).hexdigest()}  {name}\n')
+            data = ''.join(sums).encode()
+            info = tarfile.TarInfo('SHA256SUMS')
+            info.size = len(data)
+            tar.addfile(info, io.BytesIO(data))
+        return buffer.getvalue(), ''.join(sums)
+    records = (manifest or {}).get('artifact', {}).get('files')
+    recorded = None
+    if records is not None:
+        prefix = 'bin/' if suite.name == 'bin' else ''
+        selected = [(r['path'][len(prefix):], r['sha256']) for r in records if r['path'].startswith(prefix)]
+        recorded = dict(selected)
+        if not recorded or len(selected) != len(recorded):
+            raise ValueError('Missing or duplicate payload records')
     with tarfile.open(fileobj=buffer, mode='w:gz') as tar:
-        for path in suite_files(suite):
-            # Windows hosts have no executable bit to carry over.
-            tar.add(path, arcname=path.name, filter=executable)
-            if path.is_file():
-                sums.append(f'{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}\n')
+        for entry in suite_files(suite):
+            paths = [entry]
+            if entry.is_dir() and not entry.is_symlink():
+                paths.extend(sorted(entry.rglob('*')))
+            for path in paths:
+                name = path.relative_to(suite).as_posix()
+                if recorded is not None and name not in recorded:
+                    continue
+                info = tar.gettarinfo(str(path), arcname=name)
+                if info is None or any(c in name for c in '\r\n\\'):
+                    raise ValueError(f'Unsupported suite entry: {name}')
+                info.mode = 0o755
+                if info.isfile():
+                    data = path.read_bytes()
+                    info.size = len(data)
+                    sums.append(f'{hashlib.sha256(data).hexdigest()}  {name}\n')
+                    tar.addfile(info, io.BytesIO(data))
+                elif info.isdir() or info.issym() or info.islnk():
+                    tar.addfile(info)
+                else:
+                    raise ValueError(f'Unsupported suite entry: {name}')
+        if recorded is not None and recorded != {line[66:-1]: line[:64] for line in sums}:
+            raise ValueError('Guest payload does not match the export manifest')
         data = ''.join(sums).encode()
         info = tarfile.TarInfo('SHA256SUMS')
         info.size = len(data)
         info.mtime = int(time.time())
         tar.addfile(info, io.BytesIO(data))
     return buffer.getvalue(), ''.join(sums)
+
+
+def payload(host, suite):
+    return host['_payload'] if '_payload' in host else pack(suite)[0]
+
+
+def save_exit(out, code):
+    (out / 'runner-exit.txt').write_text(str(code) + '\n', encoding='ascii')
 
 
 def password(host, key='password_env', prompt=None):
@@ -231,25 +281,27 @@ def password(host, key='password_env', prompt=None):
 
 def run_docker(host, suite, out, runner_args):
     image, family, *platform = DOCKER[host['distro']]
-    data, _ = pack(suite)
+    data = payload(host, suite)
     (out / 'suite.tar.gz').write_bytes(data)
     packages = ' '.join([PACKAGES[family]] + host.get('packages', []))
     script = (INSTALL[family].format(p=packages) + ' || { echo INSTALL FAILED; exit 3; }\n'
               '[ -s /etc/machine-id ] || tr -d - < /proc/sys/kernel/random/uuid > /etc/machine-id\n'
               'mkdir /tmp/run && cd /tmp/run && tar -xzf /out/suite.tar.gz && rm /out/suite.tar.gz\n'
               'sha256sum -c SHA256SUMS > /out/checksums.log 2>&1 || { echo CHECKSUM FAILED; exit 4; }\n'
-              'chmod -R u+x .\n'
+              'cp SHA256SUMS /out/smoke-checksums.log && chmod -R u+x . || exit 4\n'
               '{ cat /etc/os-release /etc/lsb-release 2>/dev/null; ldd --version 2>&1 | head -1; } > /out/system.txt\n'
               'Xvfb :99 -screen 0 1280x1024x24 -nolisten tcp > /out/xvfb.log 2>&1 &\n'
               # Under load Xvfb can take longer than a fixed pause to listen.
               'for i in $(seq 30); do [ -e /tmp/.X11-unix/X99 ] && break; sleep 1; done\n'
-              f'DISPLAY=:99 ./smoke-runner {runner_args} > /out/runner.log 2>&1; echo "exit=$?" >> /out/runner.log\n'
-              'cp smoke-*.log smoke-report.txt /out/ 2>/dev/null || true\n')
+              f'DISPLAY=:99 ./smoke-runner {shlex.join(shlex.split(runner_args))} > /out/runner.log 2>&1; echo "$?" > /out/runner-exit.txt\n'
+              'cp smoke-*.log smoke-*.txt /out/ || exit 5\n')
     platform_args = ['--platform', platform[0]] if platform else []
     result = subprocess.run(['docker', 'run', '--rm', *platform_args, '-v', f'{out.resolve()}:/out', image,
                              'bash', '-c', script],
                             capture_output=True, text=True)
     (out / 'docker.log').write_text(result.stdout + result.stderr, encoding='utf-8')
+    if result.returncode:
+        save_exit(out, result.returncode)
     extra = ' plus ' + ', '.join(host['packages']) if host.get('packages') else ''
     return (f'container {image}{extra}',
             'suite unpacked in a stock container and checked by SHA256; smoke-runner under Xvfb')
@@ -266,7 +318,7 @@ def run_qemu(host, suite, out, runner_args):
                             str(Path(__file__).with_name('qemu'))], capture_output=True, text=True)
     if built.returncode:
         sys.exit(f'building the {tools} image failed:\n{built.stdout}{built.stderr}')
-    data, _ = pack(suite)
+    data = payload(host, suite)
     (out / 'suite.tar.gz').write_bytes(data)
     (out / 'setup.sh').write_text(QEMU_SETUP[family], encoding='utf-8', newline='\n')
     (out / 'runner-args').write_text(runner_args + '\n', encoding='utf-8', newline='\n')
@@ -277,27 +329,44 @@ def run_qemu(host, suite, out, runner_args):
         result = subprocess.run(['docker', 'run', '--rm', '-i', '-v', f'{out.resolve()}:/out', tools,
                                  'bash', '/opt/qemu/boot.sh'], stdin=export.stdout, capture_output=True, text=True)
         export.stdout.close()
-        export.wait()
+        export_status = export.wait()
     finally:
         subprocess.run(['docker', 'rm', container], capture_output=True)
     (out / 'docker.log').write_text(result.stdout + result.stderr, encoding='utf-8')
+    if result.returncode or export_status:
+        save_exit(out, result.returncode or export_status)
     for name in ('suite.tar.gz', 'runner-args'):
         (out / name).unlink(missing_ok=True)
     return (f'QEMU, {image} userland under a current kernel',
             'suite unpacked in the guest and checked by SHA256; smoke-runner under Xvfb')
 
 
+def guest_workspace(host):
+    """Allocate a private child. The configured directory belongs to the user."""
+    base = host.get('dir', '/tmp/qtkit-run')
+    if (not base.startswith('/') or '..' in base.split('/') or not base.strip('/.')
+            or any(c in base for c in '\r\n\0')):
+        raise SystemExit('Guest dir must be an absolute, non-root Unix path without ..')
+    token = uuid.uuid4().hex
+    directory = base.rstrip('/') + '/run-' + token
+    quoted = shlex.quote(directory)
+    prepare = (f'umask 077 && mkdir -p {shlex.quote(base)} && mkdir {quoted} && '
+               f'printf %s {token} > {quoted}/.run-id')
+    enter = (f'cd {quoted} && test "$(cat .run-id)" = {token} || exit 1\n')
+    return directory, prepare, enter
+
+
 def run_ssh(host, suite, out, runner_args):
     ssh = ['ssh', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=20', '-o', 'ServerAliveInterval=30',
            *host.get('ssh_options', []), host['target']]
-    data, _ = pack(suite)
-    directory = host.get('dir', '/tmp/qtkit-run')
-    subprocess.run(ssh + [f'rm -rf {directory} && mkdir -p {directory} && cd {directory} && tar -xzf - && '
+    data = payload(host, suite)
+    _, prepare, enter = guest_workspace(host)
+    subprocess.run(ssh + [prepare + ' || exit 1\n' + enter + 'tar -xzf - && '
                           '(sha256sum -c SHA256SUMS 2>/dev/null || shasum -a 256 -c SHA256SUMS) > checksums.log 2>&1 && '
-                          'chmod -R u+x .'], input=data, check=True)
-    body = (MACOS_RUN if host.get('os') == 'macos' else LINUX_RUN).replace('{args}', runner_args)
-    subprocess.run(ssh + [f'cd {directory} && sh -s'], input=body.encode(), check=True)
-    logs = subprocess.run(ssh + [f'cd {directory} && tar -czf - *.log *.txt'], capture_output=True, check=True).stdout
+                          'cp SHA256SUMS smoke-checksums.log && chmod -R u+x .'], input=data, check=True)
+    body = (MACOS_RUN if host.get('os') == 'macos' else LINUX_RUN).replace('{args}', shlex.join(shlex.split(runner_args)))
+    subprocess.run(ssh + [enter + 'sh -s'], input=body.encode(), check=True)
+    logs = subprocess.run(ssh + [enter + 'tar -czf - *.log *.txt'], capture_output=True, check=True).stdout
     with tarfile.open(fileobj=io.BytesIO(logs), mode='r:gz') as tar:
         tar.extractall(out, filter='data')
     return host.get('description', host['target']), 'suite copied over SSH and checked by SHA256; smoke-runner over SSH'
@@ -326,9 +395,20 @@ def run_vmware(host, suite, out, runner_args):
         # Never collect a previous run's report after a loader/Tools error.
         directory = base + '\\r' + uuid.uuid4().hex[:7]
         vmrun(host, 'createDirectoryInGuest', vmx, directory)
-        for path in suite_files(suite):
-            if path.is_file():
-                vmrun(host, 'copyFileFromHostToGuest', vmx, str(path), f'{directory}\\{path.name}')
+        with tempfile.TemporaryDirectory() as tmp:
+            with tarfile.open(fileobj=io.BytesIO(payload(host, suite)), mode='r:gz') as tar:
+                tar.extractall(tmp, filter='data')
+            received = {}
+            for path in suite_files(Path(tmp)):
+                if path.is_file():
+                    vmrun(host, 'copyFileFromHostToGuest', vmx, str(path), f'{directory}\\{path.name}')
+                    if host.get('_release'):
+                        copy = Path(tmp) / 'received' / path.name
+                        copy.parent.mkdir(exist_ok=True)
+                        vmrun(host, 'copyFileFromGuestToHost', vmx, f'{directory}\\{path.name}', str(copy))
+                        received[path.name] = hashlib.sha256(copy.read_bytes()).hexdigest()
+            if host.get('_release'):
+                verify_received(Path(tmp), received, out)
         if host.get('direct'):
             # Windows 9x has COMMAND.COM (no && or cd /d), and NT 4's Tools
             # return early from cmd /c: start the runner itself, which writes
@@ -338,22 +418,26 @@ def run_vmware(host, suite, out, runner_args):
         else:
             launched = vmrun(host, 'runProgramInGuest', vmx, '-interactive', cmd,
                   f'/c cd /d "{directory}" && smoke-runner.exe {runner_args} > runner.log 2>&1', check=False)
-        for name in ('smoke-report.txt', 'runner.log'):
+        logs = ['smoke-report.txt', 'runner.log']
+        if host.get('_release'):
+            logs += ['smoke-release.txt', 'smoke-cpp23.log']
+        for name in logs:
             vmrun(host, 'copyFileFromGuestToHost', vmx, f'{directory}\\{name}', str(out / name), check=False)
+        save_exit(out, launched.returncode)
         (out / 'launch.log').write_text(
             f'exit={launched.returncode}\n{launched.stdout}{launched.stderr}', encoding='utf-8')
         if not (out / 'smoke-report.txt').is_file():
             raise SystemExit(f'No report from the new VMware run (launch exit {launched.returncode}); see {out}')
         return host.get('description', vmx), 'suite copied to a new guest directory with vmrun; smoke-runner.exe run in the logged-in session'
-    data, _ = pack(suite)
-    directory = host.get('dir', '/tmp/qtkit-run')
+    data = payload(host, suite)
+    directory, prepare, enter = guest_workspace(host)
     with tempfile.TemporaryDirectory() as tmp:
         archive = Path(tmp) / 'suite.tar.gz'
         archive.write_bytes(data)
-        vmrun(host, 'runScriptInGuest', vmx, '/bin/sh', f'rm -rf {directory} && mkdir -p {directory}')
+        vmrun(host, 'runScriptInGuest', vmx, '/bin/sh', prepare)
         vmrun(host, 'copyFileFromHostToGuest', vmx, str(archive), f'{directory}/suite.tar.gz')
     vmrun(host, 'runScriptInGuest', vmx, '/bin/sh',
-          f'cd {directory} && tar -xzf suite.tar.gz && rm suite.tar.gz && sha256sum -c SHA256SUMS > checksums.log 2>&1 && chmod -R u+x . && printf SHA256_OK > checksums-result.txt')
+          enter + 'tar -xzf suite.tar.gz && rm suite.tar.gz && sha256sum -c SHA256SUMS > checksums.log 2>&1 && cp SHA256SUMS smoke-checksums.log && chmod -R u+x . && printf SHA256_OK > checksums-result.txt')
     # Require a copied positive result before launching any application,
     # independently of how VMware Tools propagates the guest exit status.
     verified = out / 'checksums-result.txt'
@@ -361,9 +445,9 @@ def run_vmware(host, suite, out, runner_args):
     if verified.read_text().strip() != 'SHA256_OK':
         raise SystemExit('Guest SHA256 verification did not succeed; suite was not run')
     vmrun(host, 'runScriptInGuest', vmx, '/bin/sh',
-          f'cd {directory} && test "$(cat checksums-result.txt)" = SHA256_OK && '
-          + LINUX_RUN.replace('{args}', runner_args), check=False)
-    vmrun(host, 'runScriptInGuest', vmx, '/bin/sh', f'cd {directory} && ls *.log *.txt > files.lst')
+          enter + 'test "$(cat checksums-result.txt)" = SHA256_OK || exit 1\n'
+          + LINUX_RUN.replace('{args}', shlex.join(shlex.split(runner_args))), check=False)
+    vmrun(host, 'runScriptInGuest', vmx, '/bin/sh', enter + 'ls *.log *.txt > files.lst')
     vmrun(host, 'copyFileFromGuestToHost', vmx, f'{directory}/files.lst', str(out / 'files.lst'))
     for name in (out / 'files.lst').read_text().split():
         vmrun(host, 'copyFileFromGuestToHost', vmx, f'{directory}/{name}', str(out / name), check=False)
@@ -384,31 +468,48 @@ def run_virtualbox(host, suite, out, runner_args):
     if host.get('os', 'linux') != 'linux':
         raise SystemExit('The VirtualBox backend supports Linux guests; use VMware for Windows')
     host['_password'] = password(host)
-    directory = host.get('dir', '/tmp/qtkit-run')
-    data, _ = pack(suite)
+    directory, prepare, enter = guest_workspace(host)
+    data = payload(host, suite)
     with tempfile.TemporaryDirectory() as tmp:
         archive = Path(tmp) / 'suite.tar.gz'
         archive.write_bytes(data)
-        vbox(host, 'run', '--exe', '/bin/sh', '--', '/bin/sh', '-c', f'rm -rf {directory} && mkdir -p {directory}')
+        vbox(host, 'run', '--exe', '/bin/sh', '--', '/bin/sh', '-c', prepare)
         vbox(host, 'copyto', str(archive), f'{directory}/suite.tar.gz')
     vbox(host, 'run', '--exe', '/bin/sh', '--', '/bin/sh', '-c',
-         f'cd {directory} && tar -xzf suite.tar.gz && sha256sum -c SHA256SUMS > checksums.log 2>&1 && chmod -R u+x . && '
-         + LINUX_RUN.replace('{args}', runner_args), check=False)
-    for name in ('smoke-report.txt', 'runner.log', 'system.txt', 'checksums.log'):
+         enter + 'tar -xzf suite.tar.gz && sha256sum -c SHA256SUMS > checksums.log 2>&1 && cp SHA256SUMS smoke-checksums.log && chmod -R u+x . || exit 1\n'
+         + LINUX_RUN.replace('{args}', shlex.join(shlex.split(runner_args))), check=False)
+    for name in ('smoke-report.txt', 'runner.log', 'runner-exit.txt', 'system.txt', 'checksums.log',
+                 'smoke-checksums.log', 'smoke-release.txt', 'smoke-cpp23.log'):
         vbox(host, 'copyfrom', f'{directory}/{name}', str(out / name), check=False)
     return host.get('description', host['vm']), 'suite copied with VBoxManage guestcontrol; smoke-runner on the X session'
 
 
+def verify_received(directory, received, out):
+    sums = (directory / 'SHA256SUMS').read_bytes()
+    entries = sums.decode().splitlines()
+    expected = {line[66:]: line[:64] for line in entries if line[64:66] == '  '}
+    if not received or len(entries) != len(expected) or received != expected:
+        raise ValueError('received payload differs before launch')
+    (out / 'smoke-checksums.log').write_bytes(sums)
+
+
 def run_local(host, suite, out, runner_args):
     """The suite on this machine, in a copy under the log directory."""
-    data, _ = pack(suite)
+    data = payload(host, suite)
     work = out / 'suite'
     work.mkdir()
     with tarfile.open(fileobj=io.BytesIO(data), mode='r:gz') as tar:
         tar.extractall(work, filter='data')
     runner = work / ('smoke-runner.exe' if os.name == 'nt' else 'smoke-runner')
+    if not runner.is_file() and os.name != 'nt':
+        runner = work / 'smoke-runner.app/Contents/MacOS/smoke-runner'
+    if host.get('_release'):
+        received = {p.relative_to(work).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+                    for p in work.rglob('*') if p.is_file() and p != work / 'SHA256SUMS'}
+        verify_received(work, received, out)
     with open(out / 'runner.log', 'w', encoding='utf-8', errors='replace') as log:
-        subprocess.run([str(runner), *runner_args.split()], cwd=work, stdout=log, stderr=subprocess.STDOUT)
+        launch = subprocess.run([str(runner), *shlex.split(runner_args)], cwd=work, stdout=log, stderr=subprocess.STDOUT)
+        save_exit(out, launch.returncode)
     for path in work.glob('smoke-*'):
         if path.suffix in ('.txt', '.log'):
             shutil.copy2(path, out / path.name)
@@ -424,45 +525,73 @@ BACKENDS = {'docker': run_docker, 'qemu': run_qemu, 'ssh': run_ssh, 'vmware': ru
             'local': run_local}
 
 
-def expected_apps(runner_args=''):
-    """The applications a full run must report: tests/expected-apps.txt, or the --only one."""
-    only = [arg[7:] for arg in shlex.split(runner_args) if arg.startswith('--only=')]
-    if only:
-        return {only[-1]}
-    names = (ROOT / 'tests' / 'expected-apps.txt').read_text(encoding='utf-8').splitlines()
-    return {name.strip() for name in names if name.strip() and not name.startswith('#')} - {'smoke-runner'}
+def suite_manifest(suite):
+    path = suite / 'manifest.json'
+    if suite.name == 'bin' and not path.exists():
+        path = suite.parent / 'manifest.json'
+    return json.loads(path.read_text(encoding='utf-8-sig')) if path.is_file() else {}
 
 
-def result(out, suite, sums, target, guest, method, runner_args=''):
+def omit_gl_gallery(manifest, hashes):
+    if manifest.get('licensing', {}).get('profile') != 'lgpl-friendly':
+        return False
+    images = {image_of(name, 'lgpl-friendly') for name in TARGETS
+              if name.startswith(('qt5-linux-', 'qt6-linux-'))}
+    if manifest.get('image') not in images:
+        return False
+    expected = expected_apps(omit_gl=True) | {'smoke-runner'}
+    files = manifest.get('artifact', {}).get('binaries', [])
+    recorded = {item['name']: item['sha256'] for item in files}
+    return (len(files) == len(expected) and set(recorded) == expected
+            and recorded == hashes)
+
+
+def result(out, suite, sums, target, guest, method, runner_args='', manifest=None, release=False):
     report = out / 'smoke-report.txt'
     text = report.read_text(errors='replace') if report.is_file() else ''
-    apps = [{'application': m.group(2), 'passed': int(m.group(3)), 'failed': int(m.group(4)),
-             'skipped': int(m.group(5) or 0), 'status': m.group(1)}
-            for m in re.finditer(r'^(PASS|FAIL)\s+(\S+)\s+---- [^\n]+?: (\d+) passed, (\d+) failed(?:, (\d+) skipped)? ----',
-                                 text, re.M)]
-    total = re.search(r'^(\d+) passed, (\d+) failed, (\d+) not built', text, re.M)
-    summary = {'apps_passed': int(total.group(1)) if total else 0,
-               'apps_failed': int(total.group(2)) if total else 0,
-               'apps_not_built': int(total.group(3)) if total else 0,
-               'checks_passed': sum(a['passed'] for a in apps),
-               'checks_failed': sum(a['failed'] for a in apps),
-               'checks_skipped': sum(a['skipped'] for a in apps)}
+    hashes = {}
+    for line in sums.splitlines():
+        digest, _, name = line.partition('  ')
+        if not name or name in hashes or not re.fullmatch('[a-f0-9]{64}', digest):
+            raise ValueError('Malformed suite checksum list')
+        hashes[name] = digest
+    omit_gl = omit_gl_gallery(manifest or {}, hashes)
+    ok, summary, apps, missing = parse_report(text, runner_args, omit_gl)
+    status = out / 'runner-exit.txt'
+    exit_text = status.read_text().strip() if status.is_file() else ''
+    code = int(exit_text) if re.fullmatch(r'-?\d+', exit_text) else None
+    required = expected_apps(runner_args, omit_gl) | {'smoke-runner'}
+    unhashed = sorted(name for name in required if not any(path in hashes for path in
+                       (name, name + '.exe', f'{name}.app/Contents/MacOS/{name}')))
+    manifest = manifest or {}
+    proof = None
+    if release:
+        if desktop_release.validate_export(manifest, runner_args) != target:
+            raise ValueError('release target differs from the SDK')
+        if manifest['image'] in desktop_release.LEGACY_ARCHIVES:
+            entries = desktop_release.legacy_bundles(suite, manifest)
+            expected = {name: hashlib.sha256(data).hexdigest() for name, data in entries.items()}
+        else:
+            prefix = 'bin/' if suite.name == 'bin' else ''
+            rows = [r for r in manifest['artifact']['files'] if r['path'].startswith(prefix)]
+            expected = {r['path'][len(prefix):]: r['sha256'] for r in rows}
+            if len(expected) != len(rows):
+                raise ValueError('duplicate release inventory entries')
+        if hashes != expected:
+            raise ValueError('received inventory differs from manifest')
+        proof = desktop_release.evidence(out, sums)
+    ok = ok and code == 0 and not unhashed and (not release or proof['verified'])
     system = (out / 'system.txt').read_text(errors='replace').strip() if (out / 'system.txt').is_file() else ''
-    # Every expected application must have run and printed its own summary:
-    # an app that was not built, or that exited 0 without a summary, is not a pass.
-    missing = sorted(expected_apps(runner_args) - {a['application'] for a in apps})
-    ok = (total is not None and summary['apps_failed'] == 0 and summary['apps_not_built'] == 0
-          and summary['checks_failed'] == 0 and summary['apps_passed'] > 0 and not missing
-          and len(apps) == len(expected_apps(runner_args))
-          and len({a['application'] for a in apps}) == len(apps)
-          and summary['apps_passed'] == len(apps)
-          and all(a['status'] == 'PASS' and a['passed'] > 0 for a in apps))
-    return {'schema_version': 1, 'date': datetime.date.today().isoformat(), 'target': target,
-            'status': 'PASS' if ok else 'FAIL', 'image': suite.name.removeprefix('tests-'),
+    return {'schema_version': 2, 'release': release, 'release_evidence': proof,
+            'source': manifest.get('git'), 'sdk': {'image': manifest.get('image'), 'image_id': manifest.get('image_id')},
+            'images': manifest.get('images', []), 'licensing': manifest.get('licensing'),
+            'suite_sha256': hashlib.sha256(sums.encode()).hexdigest() if sums else None,
+            'date': datetime.date.today().isoformat(), 'target': target,
+            'status': 'PASS' if ok else 'FAIL', 'image': (manifest or {}).get('image', suite.name.removeprefix('tests-')),
+            'runner_exit': code, 'missing_checksums': unhashed,
             'guest': {'os': system.splitlines()[0] if system else '', 'system': system, 'vm': guest, 'method': method},
             'summary': summary, 'applications': apps, 'missing_applications': missing,
-            'executables_sha256': dict(sorted((name, digest) for digest, name in
-                                              (line.split() for line in sums.splitlines())))}
+            'executables_sha256': dict(sorted(hashes.items()))}
 
 
 def main():
@@ -473,6 +602,8 @@ def main():
     parser.add_argument('--json', type=Path, help='write the runtime result here as well')
     parser.add_argument('--target', default='', help='what was run, for the result (default: the suite name)')
     parser.add_argument('--runner-args', default='--timeout=900')
+    parser.add_argument('--release', action='store_true',
+                        help='require clean SDK provenance, guest receipts and a separate C++23 run')
     parser.add_argument('--packages', default='',
                         help='docker hosts: more packages to install, space-separated (for the optional '
                              'libraries, such as GStreamer or PulseAudio, that the suite then finds)')
@@ -493,13 +624,28 @@ def main():
             parser.error(f'{args.host} is not in {HOSTS.name} (copy hosts.example.json)')
         host = dict(hosts[args.host])
     suite = args.suite.resolve()
+    manifest = suite_manifest(suite)
+    if args.release:
+        try:
+            actual = desktop_release.validate_export(manifest, args.runner_args)
+        except ValueError as exc:
+            parser.error(str(exc))
+        if args.target and args.target != actual:
+            parser.error(f'Expected --target {actual} from the SDK identity')
+        args.target = actual
+        host['_release'] = True
+        if args.json and args.json.exists():
+            parser.error('Release JSON already exists, choose a fresh path')
+    elif '--release' in shlex.split(args.runner_args):
+        parser.error('Pass --release to run.py directly')
     out = (args.out or ROOT / 'build' / 'runs' / f'{suite.name}__{args.host.replace(":", "-")}').resolve()
     if out.exists() and any(out.iterdir()):
         parser.error(f'{out} exists; pass a new --out')
     out.mkdir(parents=True, exist_ok=True)
-    _, sums = pack(suite)
-    guest, method = BACKENDS[host['backend']](host, suite, out, args.runner_args)
-    doc = result(out, suite, sums, args.target or suite.name, guest, method, args.runner_args)
+    host['_payload'], sums = pack(suite, manifest)
+    runner_args = args.runner_args + (' --release' if args.release else '')
+    guest, method = BACKENDS[host['backend']](host, suite, out, runner_args)
+    doc = result(out, suite, sums, args.target or suite.name, guest, method, args.runner_args, manifest, args.release)
     text = json.dumps(doc, indent=2) + '\n'
     (out / 'result.json').write_text(text, encoding='utf-8', newline='\n')
     if args.json:

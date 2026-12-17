@@ -1,7 +1,9 @@
 # syntax=docker/dockerfile:1
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 OpenKaryon
-FROM longreach-llvm:21.1.8-compiler AS compiler
+ARG LLVM_COMPILER_IMAGE=longreach-llvm:21.1.8-compiler
+ARG QT4_MACOS_IMAGE=qt4-macos-i386-llvm21:latest
+FROM ${LLVM_COMPILER_IMAGE} AS compiler
 ARG IOS_COMPILER_KEY
 ARG IOS_LLVM_TARGETS="X86;ARM;AArch64"
 ARG PARALLEL_JOBS=3
@@ -29,5 +31,5 @@ RUN --network=none \
 
 # Only the Linux host tools/cctools come from the existing macOS build image.
 # No Tiger target library is linked into an iOS application.
-FROM qt4-macos-i386-llvm21:latest AS toolchain
+FROM ${QT4_MACOS_IMAGE} AS toolchain
 COPY --from=compiler /opt/llvm-21 /opt/llvm-21

@@ -52,8 +52,8 @@ build checks it against are listed in longreach-qt's
 `scripts/fetch/mirror.py` there fills this release.
 '''
 # Where the build reads its pins.
-PIN_FILES = ['Makefile', 'mk/*.mk', 'docker/**/Dockerfile', 'scripts/build/**/*.sh', 'scripts/build/**/*.py',
-             'scripts/fetch/*.py', 'scripts/fetch/*.sh', 'scripts/run/**/Dockerfile',
+PIN_FILES = ['Makefile', 'mk/*.mk', 'docker/**/Dockerfile*', 'scripts/build/**/*.sh', 'scripts/build/**/*.py',
+             'scripts/fetch/*.py', 'scripts/fetch/*.sh', 'scripts/run/**/Dockerfile*',
              'scripts/fetch/locks/qt5-lucid-sources.json']
 
 
@@ -140,7 +140,7 @@ def check(args) -> int:
         if archive['sha256'] not in text:
             problems.append(f"{archive['file']}: SHA256 not pinned anywhere in the build")
         local = ROOT / 'downloads' / archive.get('dir', '') / archive['file']
-        if local.is_file() and sha256(local) != archive['sha256']:
+        if not args.recipes_only and local.is_file() and sha256(local) != archive['sha256']:
             problems.append(f"{local.relative_to(ROOT).as_posix()}: SHA256 differs from the pin")
     for repository in SOURCES['repositories']:
         for commit in repository['pins']:
@@ -156,7 +156,7 @@ def check(args) -> int:
             problems.append(f'{path.relative_to(ROOT).as_posix()}: {found} has no digest')
     # Every base image is pinned by digest and pulled through BASE_REGISTRY;
     # FROM a stage or an image this build made (an ARG) is fine.
-    for path in sorted(p for pattern in ('docker/**/Dockerfile', 'scripts/run/**/Dockerfile')
+    for path in sorted(p for pattern in ('docker/**/Dockerfile*', 'scripts/run/**/Dockerfile*')
                        for p in ROOT.glob(pattern)):
         stages = set()
         for line in path.read_text(encoding='utf-8').splitlines():
@@ -165,9 +165,17 @@ def check(args) -> int:
                 continue
             words = [w for w in words[1:] if not w.startswith('--')]
             source = words[0]
+            internal = source in stages or source == 'scratch' or re.fullmatch(r'\$\{\w+\}', source)
+            # Select only an already declared Android ABI stage.
+            if source in ('${ANDROID_ABI}-runtime', '${ANDROID_ABI}-sdk'):
+                abis = {'x86', 'x86_64', 'arm64-v8a'}
+                if 'qt5' in path.parts:
+                    abis.add('armeabi-v7a')
+                targets = {source.replace('${ANDROID_ABI}', abi) for abi in abis}
+                internal = targets <= stages
             if len(words) >= 3 and words[1].upper() == 'AS':
                 stages.add(words[2])
-            if source in stages or (source.startswith('${') and source.endswith('}')):
+            if internal:
                 continue
             if not source.startswith('${BASE_REGISTRY}/') or '@sha256:' not in source:
                 problems.append(f'{path.relative_to(ROOT).as_posix()}: FROM {source} is not '
@@ -349,8 +357,9 @@ def images(args) -> int:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest='command', required=True)
-    commands.add_parser('check').add_argument('--online', action='store_true',
-                                              help='also check that the copies hold every pin')
+    modes = commands.add_parser('check').add_mutually_exclusive_group()
+    modes.add_argument('--online', action='store_true', help='also check that the copies hold every pin')
+    modes.add_argument('--recipes-only', action='store_true', help='compare recipes only, without reading downloads')
     for name in ('repos', 'archives', 'images'):
         commands.add_parser(name).add_argument('--apply', action='store_true', help='do it, not just print it')
     args = parser.parse_args()

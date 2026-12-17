@@ -19,7 +19,7 @@ the file. It is moved into place in one rename once it verifies.
 
 A file sources.json lists as copied comes from the OpenKaryonLab copy, then
 from <url> unless <url> is on GitHub too (the copy is, so that would be no
-fallback). Anything else (Apple SDKs, Debian and Ubuntu packages) comes from
+fallback). Pending mirrors can explicitly enable upstream_fallback. Anything else (Apple SDKs, Debian and Ubuntu packages) comes from
 <url> only. LONGREACH_MIRROR names another copy; LONGREACH_UPSTREAM_FIRST=1
 tries <url> first, for a new pin before its file is copied.
 """
@@ -37,8 +37,7 @@ from pathlib import Path
 
 MIRROR = os.environ.get('LONGREACH_MIRROR',
                         'https://github.com/OpenKaryonLab/longreach-qt-sources/releases/download/sources/')
-COPIED = {a['file'] for a in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                                                           'sources.json'), encoding='utf-8'))['archives']}
+COPIED = {a['file']: a for a in json.loads(Path(__file__).with_name('sources.json').read_bytes())['archives']}
 GITHUB = ('github.com', 'raw.githubusercontent.com', 'codeload.github.com', 'objects.githubusercontent.com')
 
 
@@ -124,7 +123,7 @@ def sources(url, path):
     copy = MIRROR.rstrip('/') + '/' + name
     if os.environ.get('LONGREACH_UPSTREAM_FIRST') == '1':
         return [url, copy]
-    if urllib.parse.urlparse(url).hostname in GITHUB:
+    if urllib.parse.urlparse(url).hostname in GITHUB and not COPIED[name].get('upstream_fallback'):
         return [copy]
     return [copy, url]
 

@@ -26,7 +26,10 @@ accepted from either.
   a warning, since it means the copy lacks the file (for the Qt 6 archive
   also when the copy's file does not match the pin). The SHA256 is checked
   either way, before the file is put in place. Files that are not copied (Apple SDKs, Debian and Ubuntu
-  packages) come from upstream only. `LONGREACH_MIRROR` names another copy;
+  packages) come from upstream only. For new mirrors the registry can enable
+  an explicit upstream fallback even on GitHub (LLVM 21). Listing an asset
+  does not verify its publication. The MinGW-w64 v13 source archive carries
+  NOASSERTION pending a component-level review. `LONGREACH_MIRROR` names another copy;
   `LONGREACH_UPSTREAM_FIRST=1` makes `fetch.py` and `qt6-fetch-source.py`
   try upstream first, for a new pin whose file is not copied yet (CMake is on
   GitHub, so `cmake.sh` takes the copy only).
@@ -95,6 +98,7 @@ Maintainers fill the copies with `scripts/fetch/mirror.py`, logged in to gh
 since what is published shows that account (pushes use gh's token too, not
 the system credential helper); tags are made as the clone's own git identity:
 
+    python scripts/fetch/mirror.py check --recipes-only   # offline inventory, no download access
     python scripts/fetch/mirror.py check            # sources.json against the build's pins
     python scripts/fetch/mirror.py check --online   # ... and the copies hold every pin
     python scripts/fetch/mirror.py repos --apply    # Git copies and longreach/<commit> tags

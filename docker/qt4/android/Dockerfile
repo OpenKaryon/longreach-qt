@@ -2,7 +2,8 @@
 # Copyright (C) 2026 OpenKaryon
 # Shared Android host tools; build context is the repository root.
 ARG ANDROID_ABI=x86_64
-FROM ghcr.io/openkaryonlab/ubuntu:22.04@sha256:5ec03bb3441e8b0bf3b4f9cd4629a1ae763010dc3035bb8da3ae6cf026486401 AS base
+ARG BASE_REGISTRY=ghcr.io/openkaryonlab
+FROM ${BASE_REGISTRY}/ubuntu:22.04@sha256:5ec03bb3441e8b0bf3b4f9cd4629a1ae763010dc3035bb8da3ae6cf026486401 AS base
 ARG APT_SNAPSHOT
 COPY scripts/build/apt-snapshot.sh /usr/local/bin/apt-snapshot
 RUN sh /usr/local/bin/apt-snapshot "$APT_SNAPSHOT" \
@@ -192,6 +193,8 @@ RUN --network=none \
         bash /repo/scripts/build/qt4-android/build-native.sh
 
 FROM api4-built AS api4-export
+COPY scripts/build/apt-snapshot.sh /repo/scripts/build/
+COPY scripts/build/qt6-llvm-probes/build-compiler.sh /repo/scripts/build/qt6-llvm-probes/
 COPY docker/qt4/android/Dockerfile /repo/docker/qt4/android/Dockerfile
 COPY scripts/build/qt4-android/api4-sdk.py \
      scripts/build/qt4-android/sdk-provenance.py \
@@ -230,7 +233,7 @@ RUN --network=none test ! -e /work/qt4-donut-quick && \
 
 
 # Read only the selected attempt's cache. No compiler/native predecessor.
-FROM ghcr.io/openkaryonlab/ubuntu:22.04@sha256:5ec03bb3441e8b0bf3b4f9cd4629a1ae763010dc3035bb8da3ae6cf026486401 AS api4-sdk-log-reader
+FROM ${BASE_REGISTRY}/ubuntu:22.04@sha256:5ec03bb3441e8b0bf3b4f9cd4629a1ae763010dc3035bb8da3ae6cf026486401 AS api4-sdk-log-reader
 ARG QT_BUILD_LOG_ID
 RUN --network=none \
     --mount=type=cache,id=longreach-qt4-api4-sdk-logs,target=/longreach-sdk-log,sharing=locked \

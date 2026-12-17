@@ -17,12 +17,15 @@ import subprocess
 import sys
 from pathlib import Path
 
+if __package__:
+    from .host_paths import HOST_PATHS
+else:
+    from host_paths import HOST_PATHS
+
 ROOT = Path(__file__).resolve().parents[2]
 
 LEAKS = [
-    ('host path', re.compile(r'(?i)\b[A-Z]:[\\/](?:Users|Projects|Virtual Machines|YandexDisk)\b')),
-    ('host path', re.compile(r'(?i)/(?:mnt/)?[cd]/(?:Users|Projects)/')),
-    ('host path', re.compile(r'(?i)/Users/[A-Za-z][\w.-]*/(?:Desktop|Documents|Downloads)\b')),
+    *HOST_PATHS,
     ('e-mail', re.compile(r'\b[\w.+-]+@(?!users\.noreply\.github\.com|anthropic\.com|example\.(?:com|org))[\w-]+(?:\.[\w-]+)+\b')),
     ('private key', re.compile(r'-----BEGIN [A-Z ]*PRIVATE KEY-----')),
     ('password', re.compile(r'(?i)(?:\s-gp\s+\S|\bpassword\s*[:=]\s*["\']?[^\s"\'<>$%{]{4,})')),
@@ -72,7 +75,7 @@ ALLOW_LINES = {
 }
 
 TEXT_SUFFIXES = {'', '.c', '.cc', '.cpp', '.h', '.hpp', '.m', '.mm', '.qml', '.js', '.py', '.sh', '.ps1',
-                 '.cmake', '.txt', '.md', '.json', '.yml', '.yaml', '.pro', '.pri', '.prf', '.conf',
+                 '.cmake', '.csv', '.txt', '.md', '.json', '.yml', '.yaml', '.pro', '.pri', '.prf', '.conf',
                  '.patch', '.diff', '.s', '.ui', '.qrc', '.xml', '.html', '.css', '.in', '.toml', '.ini',
                  '.mk'}
 SPDX_SUFFIXES = {'.c', '.cc', '.cpp', '.h', '.hpp', '.m', '.mm', '.qml', '.js', '.py', '.sh', '.ps1',
@@ -105,7 +108,7 @@ def main():
         for number, line in enumerate(text.splitlines() if name != 'scripts/audit/repo_scan.py' else [], 1):
             for kind, pattern in LEAKS:
                 match = pattern.search(line)
-                if (match and not ALLOW.search(line) and (name, kind) not in ALLOW_FILES
+                if (match and (kind == 'host path' or not ALLOW.search(line)) and (name, kind) not in ALLOW_FILES
                         and (name, kind, line) not in ALLOW_LINES):
                     print(f'{name}:{number}: {kind}: {match.group(0)}')
                     problems += 1

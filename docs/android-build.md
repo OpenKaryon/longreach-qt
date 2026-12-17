@@ -101,7 +101,7 @@ DataVisualization Bars, Scatter, Bars return and Qt3D rendering, select the
 existing application's `--gallery-selftest` through the API21 runner:
 
 ```powershell
-./scripts/run/android-api21-suite.ps1 -QtMajor 5 -Abi x86_64 -CaseNames gl-heavy-gui -Gpu on -RunName gl-render-1 -OutputDirectory 'D:/path/to/completed/applications'
+./scripts/run/android-api21-suite.ps1 -QtMajor 5 -Abi x86_64 -CaseNames gl-heavy-gui -Gpu on -RunName gl-render-1 -OutputDirectory "$PWD/path/to/completed/applications"
 ```
 
 This opt-in case is supported by native API21 SDK profiles: Qt5 ARM64/x86_64

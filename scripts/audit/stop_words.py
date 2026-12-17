@@ -19,7 +19,8 @@ names. Lines starting with `#` are comments:
 Matching ignores case, Latin and Cyrillic alike. Inside a word, `_`, `-` and a
 space each match any one of them or nothing, so `some_name` also finds
 `Some-Name` and `SomeName`; a stem finds its inflected forms. Text matching an
-`[allow]` line is skipped. File contents are read as UTF-8, UTF-16 and CP1251.
+`[allow]` line is skipped for words. Host paths are checked before exceptions.
+File contents are read as UTF-8, UTF-16 and CP1251.
 
 Without a list nothing is checked, and every command says so in capitals.
 
@@ -48,6 +49,11 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+
+if __package__:
+    from .host_paths import has_host_path
+else:
+    from host_paths import has_host_path
 
 LIST_NAME = ".stopwords"
 ENVIRONMENT = "OPENKARYON_STOPWORDS"
@@ -93,11 +99,12 @@ class StopWords:
 
     def find(self, text: str) -> list[str]:
         """The stop words in a text, as written there (lower case)."""
+        paths = ["host path"] if has_host_path(text) else []
         if self._pattern is None:
-            return []
+            return paths
         if self._allow is not None:
             text = self._allow.sub(lambda match: " " * len(match.group()), text)
-        return sorted({match.group().lower() for match in self._pattern.finditer(text)})
+        return paths + sorted({match.group().lower() for match in self._pattern.finditer(text)})
 
     def find_bytes(self, data: bytes) -> list[str]:
         found: set[str] = set()

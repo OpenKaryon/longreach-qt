@@ -31,8 +31,8 @@ filtering. Host/bootstrap LLVM layers remain a separate retained producer:
 
 ```powershell
 pwsh -NoProfile -File scripts/build/qt4-android/api4.ps1 -Mode sdk `
-  -SdkImage YOUR_NEW_API4_IMAGE -InputDirectory D:/path/to/pinned-api4-inputs `
-  -OutputDirectory D:/path/to/fresh-output -ParallelJobs 2 `
+  -SdkImage YOUR_NEW_API4_IMAGE -InputDirectory "$PWD/path/to/pinned-api4-inputs" `
+  -OutputDirectory "$PWD/path/to/fresh-output" -ParallelJobs 2 `
   -DockerBuildFlagsJson '["--no-cache-filter","api4-built,api4-export,api4-sdk"]'
 ```
 

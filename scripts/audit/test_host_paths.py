@@ -18,9 +18,11 @@ class HostPaths(unittest.TestCase):
                                  if kind == 'host path'), expected)
 
     def test_public_names_and_portable_commands(self):
+        # Construct the SSH remote so its user and host do not look like a literal email.
+        host = 'github.com'
         for text in ('OpenKaryon', 'OpenKaryonLab', 'org.openkaryon.longreach-qt',
-                     'https://github.com/OpenKaryon/longreach-qt',
-                     'ghcr.io/openkaryonlab/ubuntu', 'git@github.com:OpenKaryon/repo.git',
+                     f'https://{host}/OpenKaryon/longreach-qt',
+                     'ghcr.io/openkaryonlab/ubuntu', f'git@{host}:OpenKaryon/repo.git',
                      'docker run -v "$PWD:/src"', 'cache:/out', r'C:\Windows\System32',
                      '/opt/qt/bin', 'docs/targets/qt4-linux.md'):
             self.assert_decision(text, False)

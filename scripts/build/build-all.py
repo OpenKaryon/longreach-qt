@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 OpenKaryon
-"""Build every SDK and its test applications: the full regression run.
+"""Build the 21 desktop and 12 Android SDKs and their test applications.
 
     python scripts/build/build-all.py                       # one target at a time
     python scripts/build/build-all.py --jobs 2              # two at once
     python scripts/build/build-all.py --only 'qt5-*' --skip '*-arm64'
-    python scripts/build/build-all.py --no-cache            # rebuild from nothing
+    python scripts/build/build-all.py --no-cache            # bypass Docker layer cache (other inputs remain)
     python scripts/build/build-all.py --list                # what would be built
     make build-all-examples      # the same through make; make build-all: SDKs only
 
@@ -23,7 +23,8 @@ Android uses twelve installed-SDK profiles on Windows, preserving their
 existing image tags and output directories. It runs alone even with --jobs N;
 its examples route explicitly schedules SDK then applications. Direct Android
 make -examples never builds an SDK; it compiles applications and packages APKs.
-Guests are not part of build-all. The original Qt4 API4 ARM recipe remains separate.
+Guest runs and the eight iOS release profiles use separate tools. See
+docs/releases/next.md. The original combined Qt4 API4 ARM recipe remains separate.
 A failed target does not stop the others and is retried at the end
 (--retries, default once).
 
@@ -58,39 +59,16 @@ import signal
 import subprocess
 import sys
 import time
+import uuid
 from pathlib import Path
 
+import desktop_targets
 from android_targets import ANDROID_TARGETS, artifact_dir, startable_targets
 
 ROOT = Path(__file__).resolve().parents[2]
 
-# target: (whether a licence profile other than the default is added to its
-# image name, whether it needs qt6-host first).
-TARGETS = {
-    'qt4-win-i386': (False, False),
-    'qt4-win-amd64': (False, False),
-    'qt4-linux-i386': (False, False),
-    'qt4-linux-amd64': (False, False),
-    'qt4-macos-i386': (False, False),
-    'qt4-macos-ppc': (False, False),
-    'qt5-win-i386': (True, False),
-    'qt5-win-amd64': (True, False),
-    'qt5-win-arm64': (True, False),
-    'qt5-linux-i386': (True, False),
-    'qt5-linux-amd64': (True, False),
-    'qt5-linux-arm64': (True, False),
-    'qt5-macos-amd64': (True, False),
-    'qt5-macos-i386': (True, False),
-    'qt5-macos-arm64': (True, False),
-    'qt6-win-amd64': (True, False),
-    'qt6-win-arm64': (True, True),
-    'qt6-linux-amd64': (True, False),
-    'qt6-linux-arm64': (True, False),
-    'qt6-macos-amd64': (True, False),
-    'qt6-macos-arm64': (True, True),
-}
+TARGETS = dict(desktop_targets.TARGETS)
 TARGETS.update({name: (False, False) for name in ANDROID_TARGETS})
-QT6_LLVM_TARGETS = {'qt6-linux-amd64', 'qt6-linux-arm64', 'qt6-win-amd64', 'qt6-macos-amd64'}
 # Seconds a stopped build gets to end by itself before it is killed.
 STOP_GRACE = 60
 # Binary audits run after the examples where the Makefile has them.
@@ -140,18 +118,13 @@ def docker_memory_gb() -> float | None:
 def image_of(target: str, profile: str) -> str:
     if target in ANDROID_TARGETS:
         return ANDROID_TARGETS[target].image
-    if target.startswith('qt4-') and target in TARGETS:
-        return f'{target}-llvm21'
-    suffix = f'-{profile}' if TARGETS[target][0] and profile != 'gpl-enabled' else ''
-    if target in QT6_LLVM_TARGETS or (target.startswith('qt5-') and target not in {'qt5-win-arm64', 'qt5-macos-arm64'}):
-        return f'{target}-llvm21{suffix}'
-    return f'{target}{suffix}'
+    return desktop_targets.image_of(target, profile)
 
 
 def output_of(target: str, profile: str) -> str:
     if target in ANDROID_TARGETS:
         return artifact_dir(target)
-    return f'artifacts/tests-{image_of(target, profile)}'
+    return desktop_targets.output_of(target, profile)
 
 
 def matches(target: str, patterns) -> bool:
@@ -380,11 +353,44 @@ def stop_builds(job_object, say) -> int:
     return builds_left(job_object)
 
 
+def create_log_dir(requested):
+    stamp = datetime.datetime.now().strftime('%Y%m%d-%H%M%S')
+    run_id = uuid.uuid4().hex
+    directory = requested or ROOT / 'build' / f'build-all-{stamp}-{run_id[:12]}'
+    directory.mkdir(parents=True, exist_ok=requested is not None)
+    if any(directory.iterdir()):
+        raise FileExistsError(f'expected an empty log directory: {directory}')
+    with (directory / '.run-id').open('x', encoding='ascii') as marker:
+        marker.write(run_id + '\n')
+    return directory, run_id
+
+
+def current_export(out, image, attempt_id):
+    """Match the export receipt. An export alone cannot prove recompilation."""
+    if not attempt_id:
+        return False
+    try:
+        data = json.loads((out / 'manifest.json').read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return False
+    return (isinstance(data, dict) and data.get('image') == image
+            and data.get('build_attempt') == attempt_id)
+
+
+def write_report(path, text):
+    temporary = path.with_suffix(path.suffix + '.partial')
+    with temporary.open('x', encoding='utf-8') as stream:
+        stream.write(text)
+    temporary.replace(path)
+
+
 class Job:
     def __init__(self, target, steps, log_dir, env):
-        self.target, self.steps, self.env = target, list(steps), env
-        self.log_path = log_dir / f'{target}.log'
-        self.log = self.log_path.open('ab')
+        self.target, self.steps = target, list(steps)
+        self.attempt_id = uuid.uuid4().hex
+        self.env = dict(env, LONGREACH_BUILD_ATTEMPT=self.attempt_id)
+        self.log_path = log_dir / f'{target}-{self.attempt_id[:12]}.log'
+        self.log = self.log_path.open('xb')
         self.proc = None
         self.status = 'running'
         self.started = time.time()
@@ -446,13 +452,13 @@ def main() -> int:
     parser.add_argument('--skip', action='append', default=[], metavar='PATTERN',
                         help='leave out targets matching PATTERN (repeatable)')
     parser.add_argument('--force', action='store_true', help='rebuild every SDK image, Docker cache allowed')
-    parser.add_argument('--no-cache', action='store_true', help='rebuild every SDK image without the Docker cache')
+    parser.add_argument('--no-cache', action='store_true', help='rebuild every SDK image without Docker layer reuse; downloads and cache mounts remain')
     parser.add_argument('--license-profile', default='gpl-enabled',
                         choices=['lgpl-friendly', 'gpl-enabled', 'commercial-qt'])
     parser.add_argument('--make', default='make')
     parser.add_argument('--retries', type=int, default=1,
                         help='build failed targets again, one at a time, this many times (default 1)')
-    parser.add_argument('--log-dir', type=Path)
+    parser.add_argument('--log-dir', type=Path, help='new or empty directory for this run')
     parser.add_argument('--list', action='store_true', help='print the targets and exit')
     parser.add_argument('--sdk-only', action='store_true', help='build the SDK images, not the test applications')
     parser.add_argument('--yes', action='store_true', help='start without asking')
@@ -555,9 +561,11 @@ def main() -> int:
               file=sys.stderr)
         return 1
 
-    stamp = datetime.datetime.now().strftime('%Y%m%d-%H%M')
-    log_dir = args.log_dir or ROOT / 'build' / f'build-all-{stamp}'
-    log_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        log_dir, run_id = create_log_dir(args.log_dir)
+    except OSError as error:
+        print(f'Not started: cannot reserve build logs ({error})', file=sys.stderr)
+        return 1
     make_vars = [f'LICENSE_PROFILE={args.license_profile}']
     make_vars.append(f'ANDROID_PARALLEL_JOBS={args.android_make_jobs}')
     if args.powershell:
@@ -588,7 +596,10 @@ def main() -> int:
 
     def record(job):
         done[job.target] = job
-        attempts[job.target] = attempts.get(job.target, 0) + 1
+        attempts.setdefault(job.target, []).append({
+            'id': job.attempt_id, 'status': job.status, 'failed_step': job.failed_step,
+            'log': job.log_path.name if job.log_path else None,
+        })
 
     jobs = []  # running now, in the current run()
 
@@ -621,7 +632,7 @@ def main() -> int:
                     skipped = Job.__new__(Job)
                     skipped.target, skipped.status, skipped.failed_step = target, 'SKIP', 'qt6-host failed'
                     skipped.started = skipped.finished = time.time()
-                    skipped.log_path = None
+                    skipped.log_path = skipped.attempt_id = None
                     record(skipped)
                     say(f'SKIP {target} (qt6-host failed)')
             startable = [t for t in pending if host_ready or not TARGETS[t][1]]
@@ -644,20 +655,21 @@ def main() -> int:
         for job in done.values():
             image = image_of(job.target, args.license_profile) if job.target in TARGETS else None
             out = ROOT / output_of(job.target, args.license_profile) if image else None
-            newest = max((p.stat().st_mtime for p in out.rglob('*') if p.is_file()), default=0) \
-                if out and out.is_dir() else 0
-            fresh = newest >= job.started
-            results.append({'target': job.target, 'status': job.status,
+            received = bool(out and not args.sdk_only and job.status == 'PASS'
+                            and current_export(out, image, job.attempt_id))
+            results.append({'run_id': run_id, 'target': job.target, 'status': job.status,
                             'minutes': round((job.finished - job.started) / 60, 1),
-                            'attempts': attempts.get(job.target, 1),
+                            'attempts': len(attempts[job.target]),
+                            'history': attempts[job.target],
                             'failed_step': job.failed_step,
                             'artifacts': out.relative_to(ROOT).as_posix() if out else None,
-                            'artifacts_rebuilt': fresh if out else None,
+                            'artifacts_rebuilt': None,
+                            'current_export_receipt': received,
                             'log': job.log_path.name if job.log_path else None})
-        (log_dir / 'summary.json').write_text(json.dumps(results, indent=2) + '\n', encoding='utf-8')
+        write_report(log_dir / 'summary.json', json.dumps(results, indent=2) + '\n')
         lines = ['| Target | Status | Attempts | Minutes | Test applications | Log |', '|---|---|---|---|---|---|']
         for r in results:
-            apps = (f'`{r["artifacts"]}`' + ('' if r['artifacts_rebuilt'] else ' (not rebuilt)')) \
+            apps = (f'`{r["artifacts"]}`' + (' (export receipt)' if r['current_export_receipt'] else ' (unverified)')) \
                 if r['artifacts'] else '-'
             lines.append(f'| {r["target"]} | {r["status"]} | {r["attempts"]} | {r["minutes"]} | {apps} '
                          f'| {r["log"] or "-"} |')
@@ -667,7 +679,7 @@ def main() -> int:
         if outcome != 'done':
             lines.append(f'{"Interrupted" if outcome == "interrupted" else "build-all failed"}; '
                          f'not built: {", ".join(not_built) or "none"}.')
-        (log_dir / 'summary.md').write_text('\n'.join(lines) + '\n', encoding='utf-8')
+        write_report(log_dir / 'summary.md', '\n'.join(lines) + '\n')
 
     say(f'{len(targets)} targets, {parallel} at a time, logs in {log_dir}')
     outcome = 'failed'  # until the runs end one way or the other
@@ -719,17 +731,19 @@ def main() -> int:
             record(job)
         try:
             write_summary(outcome)
+            summary_written = True
         except Exception as error:  # noqa: BLE001 - the original failure matters more
+            summary_written = False
             say(f'the summary could not be written ({error})')
     passed = sum(1 for job in done.values() if job.status == 'PASS')
     failed = len(done) - passed
     not_built = sum(1 for t in targets if t not in done)
+    report = f'see {log_dir / "summary.md"}' if summary_written else 'summary incomplete'
     if outcome == 'interrupted':
-        say(f'interrupted: {passed} passed, {failed} failed, stopped or skipped, {not_built} not built; '
-            f'see {log_dir / "summary.md"}')
+        say(f'interrupted: {passed} passed, {failed} failed, stopped or skipped, {not_built} not built; {report}')
         return 130
-    say(f'done: {passed} passed, {failed} failed or skipped; see {log_dir / "summary.md"}')
-    return 1 if failed else 0
+    say(f'done: {passed} passed, {failed} failed or skipped; {report}')
+    return 1 if failed or not summary_written else 0
 
 
 if __name__ == '__main__':

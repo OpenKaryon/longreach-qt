@@ -5,6 +5,9 @@
 # Mac OS X from 10.2 Jaguar (PowerPC) and 10.4 Tiger (Intel). Its own
 # configure and qmake; nothing here is shared with the Qt 5 and 6 paths.
 QT4_VERSION ?= 4.8.7
+ifneq ($(QT4_VERSION),4.8.7)
+$(error The Qt 4 SDK recipes require QT4_VERSION=4.8.7)
+endif
 QT4_SERIES := $(basename $(QT4_VERSION))
 
 # Qt's own archive: the Qt 5 mirror carries no Qt 4.
@@ -66,11 +69,7 @@ $(QT4_SARGE_TARGETS) $(addsuffix -inputs,$(QT4_SARGE_TARGETS)) $(addsuffix -prob
 	$(if $(filter %-probe,$@),$(call MKDIR_P,$(QT4_SARGE_OUT)/probe/bin))
 	$(if $(filter %-probe,$@),docker run --rm --network none -v "$(CURDIR)/$(QT4_SARGE_OUT)/probe/bin:/export" --entrypoint cp $(QT4_SARGE_IMAGE)-probe /opt/qt4-sarge/cxx23-probe /export/)
 	$(if $(filter %-probe,$@),$(PYTHON) scripts/build/qt4-sarge/run-llvm-qemu.py --probe-only --arch $(QT4_SARGE_ARCH) --out "$(QT4_SARGE_OUT)/probe" --sarge-image "$(QT4_SARGE_INPUTS)" --qemu-image "$(QT4_SARGE_QEMU)")
-	$(if $(filter %-smoke,$@),$(call MKDIR_P,$(QT4_SARGE_OUT)))
-	$(if $(filter %-smoke,$@),$(PYTHON) -c "from pathlib import Path; Path('$(QT4_SARGE_OUT)/elf-audit.json').unlink(missing_ok=True)")
-	$(if $(filter %-smoke,$@),docker run --rm --network none -v "$(CURDIR)/$(QT4_SARGE_OUT):/export" $(QT4_SARGE_IMAGE)-examples -ec "mkdir -p /export/bin && cp /out/bin/* /export/bin/")
-	$(if $(filter %-smoke,$@),docker run --rm --network none -v "$(CURDIR)/$(QT4_SARGE_OUT):/out" -v "$(CURDIR)/scripts/build/qt4-sarge:/scripts:ro" -v "$(CURDIR)/tests/expected-apps.txt:/expected-apps.txt:ro" $(QT4_SARGE_IMAGE) -ec "mkdir -p /work/suite && cp /expected-apps.txt /work/suite/expected-apps.txt && echo qt-selftest-cxx23 >> /work/suite/expected-apps.txt && python3 /scripts/audit-elf.py")
-	$(if $(filter %-smoke,$@),$(PYTHON) scripts/tests/write_manifest.py --out "$(QT4_SARGE_OUT)/bin" --manifest-name ../manifest.json --image "$(QT4_SARGE_IMAGE)" --qt-version "$(QT4_VERSION)" --openssl-version 1.0.2u --kind qt4-build-kit-tests --license-profile lgpl-friendly)
+	$(if $(filter %-smoke,$@),$(PYTHON) scripts/tests/export_suite.py "$(QT4_SARGE_OUT)" --image "$(QT4_SARGE_IMAGE)" --qt-version "$(QT4_VERSION)" --openssl-version 1.0.2u --kind qt4-build-kit-tests --license-profile qt4-fixed -- docker run --rm --network none -v "@EXPORT@:/export" $(QT4_SARGE_IMAGE)-examples -ec "mkdir -p /export/bin && cp /out/bin/* /export/bin/" -- docker run --rm --network none -v "@EXPORT@:/out" -v "$(CURDIR)/scripts/build/qt4-sarge:/scripts:ro" -v "$(CURDIR)/tests/expected-apps.txt:/expected-apps.txt:ro" $(QT4_SARGE_IMAGE) -ec "mkdir -p /work/suite && cp /expected-apps.txt /work/suite/expected-apps.txt && echo qt-selftest-cxx23 >> /work/suite/expected-apps.txt && python3 /scripts/audit-elf.py")
 
 $(addsuffix -qemu,$(QT4_SARGE_TARGETS)):
 	$(ONE_BUILD_CHECK)
@@ -102,9 +101,9 @@ qt4-macos-i386 qt4-macos-i386-probe qt4-macos-i386-smoke:
 	$(ONE_BUILD_CHECK)
 	$(if $(filter-out %-smoke,$@),docker image inspect --format "{{.Id}}" $(QT4_TIGER_LLVM_COMPILER))
 	docker build $(DOCKER_CACHE_FLAG) $(DOCKER_BUILD_FLAGS) $(SOURCE_ARGS) --platform linux/amd64 --build-arg LAB_GIT=$(LAB_GIT) --build-arg LLVM_COMPILER_IMAGE=$(QT4_TIGER_LLVM_COMPILER) --build-arg PARALLEL_JOBS=$(PARALLEL_JOBS) --target $(if $(filter %-probe,$@),probe,$(if $(filter %-smoke,$@),examples,sdk)) $(if $(filter %-smoke,$@),--build-arg SDK_IMAGE=$(QT4_MACOS_I386_IMAGE)) -f docker/qt4/macos/i386/Dockerfile -t $(QT4_MACOS_I386_IMAGE)$(if $(filter %-smoke,$@),-examples)$(if $(filter %-probe,$@),-probe) .
-	$(if $(filter %-probe %-smoke,$@),$(call MKDIR_P,$(QT4_TIGER_LLVM_OUT)))
+	$(if $(filter %-probe,$@),$(call MKDIR_P,$(QT4_TIGER_LLVM_OUT)))
 	$(if $(filter %-probe,$@),docker run --rm --network none -v "$(CURDIR)/$(QT4_TIGER_LLVM_OUT):/export" $(QT4_MACOS_I386_IMAGE)-probe "cp /out/cxx23-probe /export/")
-	$(if $(filter %-smoke,$@),docker run --rm --network none -v "$(CURDIR)/$(QT4_TIGER_LLVM_OUT):/export" $(QT4_MACOS_I386_IMAGE)-examples "cp /out/*.tar.gz /out/macho-audit*.json /out/README.txt /out/*LICENSE* /out/*EXCEPTION* /export/")
+	$(if $(filter %-smoke,$@),$(PYTHON) scripts/tests/export_suite.py "$(QT4_TIGER_LLVM_OUT)" --image "$(QT4_MACOS_I386_IMAGE)" --qt-version "$(QT4_VERSION)" --openssl-version 1.0.2u --kind qt4-build-kit-tests --license-profile qt4-fixed -- docker run --rm --network none -v "@EXPORT@:/export" $(QT4_MACOS_I386_IMAGE)-examples "cp /out/*.tar.gz /out/macho-audit*.json /out/README.txt /out/*LICENSE* /out/*EXCEPTION* /export/")
 
 qt4-macos-i386-llvm: build-qt4-macos-i386
 qt4-macos-i386-llvm-probe: qt4-macos-i386-probe
@@ -137,9 +136,9 @@ qt4-macos-ppc qt4-macos-ppc-probe qt4-macos-ppc-smoke:
 	$(ONE_BUILD_CHECK)
 	$(if $(filter-out %-smoke,$@),docker image inspect --format "{{.Id}}" $(QT4_JAGUAR_LLVM_COMPILER))
 	docker build $(DOCKER_CACHE_FLAG) $(DOCKER_BUILD_FLAGS) $(SOURCE_ARGS) --platform linux/amd64 --build-arg LAB_GIT=$(LAB_GIT) --build-arg LLVM_COMPILER_IMAGE=$(QT4_JAGUAR_LLVM_COMPILER) --build-arg JOBS=$(PARALLEL_JOBS) --build-arg PARALLEL_JOBS=$(PARALLEL_JOBS) --target $(if $(filter %-probe,$@),probe,$(if $(filter %-smoke,$@),examples,sdk)) $(if $(filter %-smoke,$@),--build-arg SDK_IMAGE=$(QT4_MACOS_PPC_IMAGE)) -f docker/qt4/macos/ppc/Dockerfile -t $(QT4_MACOS_PPC_IMAGE)$(if $(filter %-smoke,$@),-examples)$(if $(filter %-probe,$@),-probe) .
-	$(if $(filter %-probe %-smoke,$@),$(call MKDIR_P,$(QT4_JAGUAR_LLVM_OUT)))
+	$(if $(filter %-probe,$@),$(call MKDIR_P,$(QT4_JAGUAR_LLVM_OUT)))
 	$(if $(filter %-probe,$@),docker run --rm --network none -v "$(CURDIR)/$(QT4_JAGUAR_LLVM_OUT):/export" $(QT4_MACOS_PPC_IMAGE)-probe "cp /out/cxx23-probe /out/cxx23-imports.txt /export/")
-	$(if $(filter %-smoke,$@),docker run --rm --network none -v "$(CURDIR)/$(QT4_JAGUAR_LLVM_OUT):/export" $(QT4_MACOS_PPC_IMAGE)-examples "cp /out/qt4-jaguar-ppc-examples.tar.gz /out/qt-selftest-jaguar-strict /out/qtcore-probe /out/qtgui-probe /out/qt-libraries.txt /export/")
+	$(if $(filter %-smoke,$@),$(PYTHON) scripts/tests/export_suite.py "$(QT4_JAGUAR_LLVM_OUT)" --image "$(QT4_MACOS_PPC_IMAGE)" --qt-version "$(QT4_VERSION)" --openssl-version 1.0.2u --kind qt4-build-kit-tests --license-profile qt4-fixed -- docker run --rm --network none -v "@EXPORT@:/export" $(QT4_MACOS_PPC_IMAGE)-examples "cp /out/qt4-jaguar-ppc-examples.tar.gz /out/qt-selftest-jaguar-strict /out/qtcore-probe /out/qtgui-probe /out/qt-libraries.txt /export/")
 
 qt4-macos-ppc-llvm: build-qt4-macos-ppc
 qt4-macos-ppc-llvm-probe: qt4-macos-ppc-probe
@@ -169,10 +168,9 @@ qt4-win-i386-llvm-probe qt4-win-i386 qt4-win-i386-smoke:
 	$(ONE_BUILD_CHECK)
 	$(if $(filter-out %-smoke,$@),docker image inspect --format "{{.Id}}" $(QT4_WIN95_LLVM_TOOLCHAIN))
 	docker build $(DOCKER_CACHE_FLAG) $(DOCKER_BUILD_FLAGS) --build-arg XP_TOOLCHAIN_IMAGE=$(QT4_WIN95_LLVM_TOOLCHAIN) --build-arg PARALLEL_JOBS=$(PARALLEL_JOBS) --target $(if $(filter %-probe,$@),probe,$(if $(filter %-smoke,$@),examples,sdk)) $(if $(filter %-smoke,$@),--build-arg SDK_IMAGE=$(QT4_WIN_I386_IMAGE)) -f docker/qt4/windows/i386/Dockerfile -t $(if $(filter %-probe,$@),$(QT4_WIN95_LLVM_IMAGE),$(QT4_WIN_I386_IMAGE)$(if $(filter %-smoke,$@),-examples)) .
-	$(if $(filter %-probe %-smoke,$@),$(call MKDIR_P,$(QT4_WIN95_LLVM_OUT)))
+	$(if $(filter %-probe,$@),$(call MKDIR_P,$(QT4_WIN95_LLVM_OUT)))
 	$(if $(filter %-probe,$@),docker run --rm --network none -v "$(CURDIR)/$(QT4_WIN95_LLVM_OUT):/out" $(QT4_WIN95_LLVM_IMAGE) "cp /opt/llvm-runtime-win95/share/cxx23-probe.exe /out/")
-	$(if $(filter %-smoke,$@),docker run --rm --network none -v "$(CURDIR)/$(QT4_WIN95_LLVM_OUT):/out" $(QT4_WIN_I386_IMAGE)-examples "cp /opt/qt4-smoke-bin/*.exe /opt/llvm-runtime-win95/share/cxx23-probe.exe /out/")
-	$(if $(filter %-smoke,$@),$(PYTHON) scripts/tests/write_manifest.py --out "$(QT4_WIN95_LLVM_OUT)" --image "$(QT4_WIN_I386_IMAGE)" --qt-version "$(QT4_VERSION)" --openssl-version 1.0.2u --kind qt4-build-kit-tests --license-profile lgpl-friendly)
+	$(if $(filter %-smoke,$@),$(PYTHON) scripts/tests/export_suite.py "$(QT4_WIN95_LLVM_OUT)" --image "$(QT4_WIN_I386_IMAGE)" --qt-version "$(QT4_VERSION)" --openssl-version 1.0.2u --kind qt4-build-kit-tests --license-profile qt4-fixed -- docker run --rm --network none -v "@EXPORT@:/out" $(QT4_WIN_I386_IMAGE)-examples "cp /opt/qt4-smoke-bin/*.exe /opt/llvm-runtime-win95/share/cxx23-probe.exe /out/")
 
 qt4-win-i386: $(QT4_ARCHIVE_PATH) $(QT4_OPENSSL_PATH)
 
@@ -195,9 +193,7 @@ qt4-win-amd64 qt4-win-amd64-smoke:
 	$(ONE_BUILD_CHECK)
 	$(if $(filter-out %-smoke,$@),docker image inspect --format "{{.Id}}" $(QT4_WIN_AMD64_LLVM_TOOLCHAIN))
 	docker build $(DOCKER_CACHE_FLAG) $(DOCKER_BUILD_FLAGS) --build-arg XP_TOOLCHAIN_IMAGE=$(QT4_WIN_AMD64_LLVM_TOOLCHAIN) --build-arg PARALLEL_JOBS=$(PARALLEL_JOBS) --target $(if $(filter %-smoke,$@),examples,sdk) $(if $(filter %-smoke,$@),--build-arg SDK_IMAGE=$(QT4_WIN_AMD64_IMAGE)) -f docker/qt4/windows/amd64/Dockerfile -t $(QT4_WIN_AMD64_IMAGE)$(if $(filter %-smoke,$@),-examples) .
-	$(if $(filter %-smoke,$@),$(call MKDIR_P,$(QT4_WIN_AMD64_LLVM_OUT)))
-	$(if $(filter %-smoke,$@),docker run --rm --network none -v "$(CURDIR)/$(QT4_WIN_AMD64_LLVM_OUT):/out" $(QT4_WIN_AMD64_IMAGE)-examples "mkdir -p /out/bin && cp /opt/qt4-smoke-bin/*.exe /opt/llvm-runtime-xp/share/cxx23-probe.exe /out/bin/")
-	$(if $(filter %-smoke,$@),$(PYTHON) scripts/tests/write_manifest.py --out "$(QT4_WIN_AMD64_LLVM_OUT)/bin" --manifest-name ../manifest.json --image "$(QT4_WIN_AMD64_IMAGE)" --qt-version "$(QT4_VERSION)" --openssl-version 3.5.7 --kind qt4-build-kit-tests --license-profile lgpl-friendly)
+	$(if $(filter %-smoke,$@),$(PYTHON) scripts/tests/export_suite.py "$(QT4_WIN_AMD64_LLVM_OUT)" --image "$(QT4_WIN_AMD64_IMAGE)" --qt-version "$(QT4_VERSION)" --openssl-header /opt/openssl-3/include/openssl/opensslv.h --kind qt4-build-kit-tests --license-profile qt4-fixed -- docker run --rm --network none -v "@EXPORT@:/out" $(QT4_WIN_AMD64_IMAGE)-examples "mkdir -p /out/bin && cp /opt/qt4-smoke-bin/*.exe /opt/llvm-runtime-xp/share/cxx23-probe.exe /out/bin/")
 
 # The test suite into artifacts/tests-<image>/: Windows i386 and Sarge build it
 # against the installed SDK now, Windows amd64 copies /opt/qt4-smoke-bin out
@@ -220,12 +216,11 @@ else ifeq ($(QT4_IMAGE),$(QT4_MACOS_I386_IMAGE))
 else ifeq ($(QT4_IMAGE),$(QT4_MACOS_PPC_IMAGE))
 	$(MAKE) qt4-macos-ppc-examples
 else
-	$(PYTHON) -c "import os, sys; os.makedirs(sys.argv[1], exist_ok=True)" "$(QT4_TESTS_OUT)"
-	docker run --rm -v "$(CURDIR)/$(QT4_TESTS_OUT):/out" -v "$(CURDIR)/scripts:/scripts:ro" \
-		$(QT4_IMAGE) "bash /scripts/tests/extract.sh /opt/qt4-smoke-bin"
-	$(PYTHON) scripts/tests/write_manifest.py --out "$(QT4_TESTS_OUT)" --image "$(QT4_IMAGE)" \
+	$(PYTHON) scripts/tests/export_suite.py "$(QT4_TESTS_OUT)" --image "$(QT4_IMAGE)" \
 		--qt-version "$(QT4_VERSION)" --openssl-version "$(OPENSSL_VERSION)" \
-		--kind "qt4-build-kit-tests" --license-profile "lgpl-friendly"
+		--kind "qt4-build-kit-tests" --license-profile qt4-fixed -- \
+		docker run --rm -v "@EXPORT@:/out" -v "$(CURDIR)/scripts:/scripts:ro" \
+		$(QT4_IMAGE) "bash /scripts/tests/extract.sh /opt/qt4-smoke-bin"
 	@echo "-> $(QT4_TESTS_OUT)"
 endif
 
@@ -233,8 +228,7 @@ endif
 QT4_TESTS_PACKAGE := $(ARTIFACTS_DIR)/tests-$(QT4_IMAGE).tar.gz
 
 qt4-package-tests: qt4-extract-tests
-	docker run --rm -v "$(CURDIR)/$(ARTIFACTS_DIR):/artifacts" \
-		--entrypoint bash $(QT4_IMAGE) -ec "tar -czf /artifacts/tests-$(QT4_IMAGE).tar.gz -C /artifacts/tests-$(QT4_IMAGE) . && sha256sum /artifacts/tests-$(QT4_IMAGE).tar.gz > /artifacts/tests-$(QT4_IMAGE).tar.gz.sha256"
+	$(PYTHON) scripts/tests/export_suite.py --package "$(QT4_TESTS_OUT)"
 	@echo "-> $(QT4_TESTS_PACKAGE)"
 
 .PHONY: qt4-linux-i386-smoke

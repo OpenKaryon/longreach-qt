@@ -10,12 +10,23 @@ set -uo pipefail
 jobs=${JAGUAR_JOBS:-6}
 spec=macx-jaguar-g++
 sdk=/opt/qt4-jaguar
-mkdir -p /work/suite /work/apps /out/bin /out/imports
-cp -R /input/. /work/suite/
+mkdir -p /work/suite /work/apps /out/bin /out/imports || exit 1
+cp -R /input/. /work/suite/ || exit 1
+
+package_app() {
+    local target=$1 bundle="$1.app"
+    mkdir -p "$bundle/Contents/MacOS" "$bundle/Contents/Resources" || return 1
+    if [ ! -f "$bundle/Contents/MacOS/$target" ]; then
+        cp "$target" "$bundle/Contents/MacOS/$target" || return 1
+    fi
+    BUNDLE_MINIMUM_OS=10.2 TARGET_NAME="$target" BUNDLE="$bundle" python3 /scripts/write-bundle.py || return 1
+    cp -R "$bundle" /out/bin/ || return 1
+}
+
+bundles=()
 failures=0
 for target in $(grep -v '^#' /work/suite/expected-apps.txt | grep .); do
-    mkdir -p "/work/apps/$target"
-    cd "/work/apps/$target"
+    mkdir -p "/work/apps/$target" && cd "/work/apps/$target" || exit 1
     if ! { "$sdk/bin/qmake" -spec "$sdk/mkspecs/$spec" \
                "/work/suite/$target/$target.pro" 'CONFIG+=app_bundle' 'CONFIG-=console' \
                'DEFINES+=SMOKE_STATIC_QSQLITE' "LIBS+=-L$sdk/plugins/sqldrivers -lqsqlite" \
@@ -30,15 +41,12 @@ for target in $(grep -v '^#' /work/suite/expected-apps.txt | grep .); do
         echo "IMPORTS FAILED: $target: $(head -1 "/out/imports/$target.summary")"
         failures=$((failures + 1))
     fi
-    # qmake's Mac generator runs on Linux, so write the bundle ourselves.
-    bundle="$target.app"
-    if [ ! -d "$bundle" ]; then
-        mkdir -p "$bundle/Contents/MacOS" "$bundle/Contents/Resources"
-        cp "$target" "$bundle/Contents/MacOS/$target"
+    if ! package_app "$target"; then
+        echo "BUNDLE FAILED: $target" >&2
+        failures=$((failures + 1))
+        continue
     fi
-    mkdir -p "$bundle/Contents/Resources"
-    TARGET_NAME="$target" BUNDLE="$bundle" python3 /scripts/write-bundle.py
-    cp -R "$bundle" /out/bin/
+    bundles+=("$target.app")
 done
 
 # A weak import is NULL on 10.2 and must be checked before use. QtCore checks
@@ -58,6 +66,10 @@ if [ -s /out/direct-weak-references.txt ]; then
     cat /out/direct-weak-references.txt
     failures=$((failures + 1))
 fi
-tar -C /out/bin -czf /out/qt4-jaguar-ppc-examples.tar.gz .
+if [ "$failures" -eq 0 ]; then
+    [ "${#bundles[@]}" -gt 0 ] || exit 1
+    archive=/out/qt4-jaguar-ppc-examples.tar.gz
+    tar -C /out/bin -czf "$archive.partial" "${bundles[@]}" && mv "$archive.partial" "$archive" || exit 1
+fi
 echo "failures=$failures"
 exit $failures

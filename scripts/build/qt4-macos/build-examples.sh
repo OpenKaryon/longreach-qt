@@ -25,7 +25,7 @@ for target in $(grep -v '^#' /work/suite/expected-apps.txt | grep .); do
     fi
     # Linux-host qmake can create the bundle directory without its metadata.
     mkdir -p "$bundle/Contents/Resources"
-    TARGET_NAME="$target" BUNDLE="$bundle" python3 /scripts/write-bundle.py
+    BUNDLE_MINIMUM_OS=10.4 TARGET_NAME="$target" BUNDLE="$bundle" python3 /scripts/write-bundle.py
     cp -R "$bundle" /out/bin/
 done
 python3 /scripts/audit-macho.py /out/bin /out/macho-audit.json --arch "$arch"

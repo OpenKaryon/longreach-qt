@@ -269,21 +269,25 @@ QT5_TESTS_OUT := $(ARTIFACTS_DIR)/$(QT5_TESTS_NAME)
 QT5_TESTS_PACKAGE := $(QT5_TESTS_OUT).tar.gz
 ifneq ($(filter qt5-linux-amd64-llvm21% qt5-linux-i386-llvm21% qt5-linux-amd64:llvm21 qt5-linux-i386:llvm21,$(QT5_IMAGE)),)
 QT5_TESTS_OPENSSL_HEADER ?= /opt/openssl-lucid/include/openssl/opensslv.h
-else ifneq ($(filter qt5-win-amd64-llvm21% qt5-win-i386-llvm21% qt5-win-amd64:llvm21 qt5-win-i386:llvm21 qt5-macos-amd64-llvm21% qt5-macos-i386-llvm21%,$(QT5_IMAGE)),)
+else ifneq ($(filter qt5-win-amd64-llvm21% qt5-win-i386-llvm21% qt5-win-amd64:llvm21 qt5-win-i386:llvm21 qt5-macos-amd64-llvm21% qt5-macos-i386-llvm21% qt5-linux-arm64-llvm21%,$(QT5_IMAGE)),)
 QT5_TESTS_OPENSSL_HEADER ?= /opt/openssl-3/include/openssl/opensslv.h
 endif
+ifneq ($(filter qt5-win-arm64 qt5-win-arm64-%,$(QT5_IMAGE)),)
+QT5_TESTS_OPENSSL_ARG = --openssl-version none --tls-backend schannel
+else ifneq ($(filter qt5-macos-arm64 qt5-macos-arm64-%,$(QT5_IMAGE)),)
+QT5_TESTS_OPENSSL_ARG = --openssl-version none --tls-backend securetransport
+else
 QT5_TESTS_OPENSSL_ARG = $(if $(QT5_TESTS_OPENSSL_HEADER),--openssl-header "$(QT5_TESTS_OPENSSL_HEADER)",--openssl-version "$(OPENSSL_VERSION)")
+endif
 
 qt5-extract-tests:
-	$(PYTHON) -c "import os, sys; os.makedirs(sys.argv[1], exist_ok=True)" "$(QT5_TESTS_OUT)"
-	docker run --rm -v "$(CURDIR)/$(QT5_TESTS_OUT):/out" -v "$(CURDIR)/scripts:/scripts:ro" \
+	$(PYTHON) scripts/tests/export_suite.py "$(QT5_TESTS_OUT)" --image "$(QT5_IMAGE)" --qt-version "$(QT5_VERSION)" $(QT5_TESTS_OPENSSL_ARG) --license-profile "$(LICENSE_PROFILE)" -- \
+		docker run --rm -v "@EXPORT@:/out" -v "$(CURDIR)/scripts:/scripts:ro" \
 		$(QT5_TESTS_IMAGE) "bash /scripts/tests/extract.sh"
-	$(PYTHON) scripts/tests/write_manifest.py --out "$(QT5_TESTS_OUT)" --image "$(QT5_IMAGE)" --qt-version "$(QT5_VERSION)" $(QT5_TESTS_OPENSSL_ARG) --license-profile "$(LICENSE_PROFILE)"
 	@echo "-> $(QT5_TESTS_OUT)"
 
 qt5-package-tests: qt5-extract-tests
-	docker run --rm -v "$(CURDIR)/$(ARTIFACTS_DIR):/artifacts" \
-		$(QT5_IMAGE) "tar -czf /artifacts/$(QT5_TESTS_NAME).tar.gz -C /artifacts/$(QT5_TESTS_NAME) . && sha256sum /artifacts/$(QT5_TESTS_NAME).tar.gz > /artifacts/$(QT5_TESTS_NAME).tar.gz.sha256"
+	$(PYTHON) scripts/tests/export_suite.py --package "$(QT5_TESTS_OUT)"
 	@echo "-> $(QT5_TESTS_PACKAGE)"
 
 

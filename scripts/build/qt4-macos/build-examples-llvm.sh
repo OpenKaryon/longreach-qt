@@ -18,7 +18,7 @@ mkdir -p "$bundle/Contents/MacOS" "$bundle/Contents/Resources"
 if [ ! -f "$bundle/Contents/MacOS/qt-selftest" ]; then
     cp qt-selftest "$bundle/Contents/MacOS/"
 fi
-TARGET_NAME=qt-selftest BUNDLE="$bundle" python3 /scripts/write-bundle.py
+BUNDLE_MINIMUM_OS=10.4 TARGET_NAME=qt-selftest BUNDLE="$bundle" python3 /scripts/write-bundle.py
 python3 - <<'PY'
 import json
 from pathlib import Path

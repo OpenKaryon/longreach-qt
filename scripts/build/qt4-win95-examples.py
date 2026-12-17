@@ -61,7 +61,7 @@ def main():
         subprocess.run([sys.executable, str(ROOT / 'scripts/tests/write_manifest.py'),
                         '--out', str(pending), '--image', args.image, '--qt-version', '4.8.7',
                         '--openssl-version', '1.0.2u', '--kind', 'qt4-build-kit-tests',
-                        '--license-profile', 'lgpl-friendly'], cwd=ROOT, check=True)
+                        '--license-profile', 'qt4-fixed'], cwd=ROOT, check=True)
         manifest_path = pending / 'manifest.json'
         manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
         manifest['artifact']['path'] = str(output)

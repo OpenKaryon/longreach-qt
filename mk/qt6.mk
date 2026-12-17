@@ -210,17 +210,16 @@ qt6-macos-arm64: $(QT6_ARCHIVE_PATH) $(QT6_OS_VERSION_CHECK_PATH) $(QT6_MACOS_AR
 QT6_SMOKE_OUT = $(ARTIFACTS_DIR)/tests-$(QT6_SMOKE_IMAGE)
 
 define qt6-build-smoke
-	$(call MKDIR_P,$(QT6_SMOKE_OUT))
-	docker run --rm -v "$(CURDIR)/tests:/src:ro" -v "$(CURDIR)/$(QT6_SMOKE_OUT):/out" \
+	$(PYTHON) scripts/tests/export_suite.py "$(QT6_SMOKE_OUT)" --image "$(QT6_SMOKE_IMAGE)" --qt-version "$(QT6_VERSION)" --openssl-version "$(if $(findstring linux,$(QT6_SMOKE_IMAGE)),$(OPENSSL_VERSION),none)" --kind qt6-build-kit-tests --license-profile "$(LICENSE_PROFILE)" -- \
+	docker run --rm -v "$(CURDIR)/tests:/src:ro" -v "@EXPORT@:/out" \
 		$(QT6_SMOKE_IMAGE) \
 		bash -c 'set -e; cp -r /src /tmp/qt-smoke-tests; mkdir -p /tmp/qt-smoke-build; cd /tmp/qt-smoke-build; $(QT6_SMOKE_QT_DIR)/bin/qt-cmake -G Ninja -DCMAKE_BUILD_TYPE=Release -DSMOKE_LICENSE_PROFILE=$(LICENSE_PROFILE) $(QT6_SMOKE_CMAKE_ARGS) /tmp/qt-smoke-tests; cmake --build . -j $(if $(PARALLEL_JOBS),$(PARALLEL_JOBS),$$(nproc)); $(QT6_SMOKE_COLLECT); ls -la /out/; $(QT6_SMOKE_RUN)'
-	$(PYTHON) scripts/tests/write_manifest.py --out "$(QT6_SMOKE_OUT)" --image "$(QT6_SMOKE_IMAGE)" --qt-version "$(QT6_VERSION)" --openssl-version "$(if $(findstring linux,$(QT6_SMOKE_IMAGE)),$(OPENSSL_VERSION),none)" --kind qt6-build-kit-tests --license-profile "$(LICENSE_PROFILE)"
 	@echo "-> $(QT6_SMOKE_OUT)"
 endef
 
-QT6_COLLECT_EXE := find . -name "*.exe" ! -name "a.exe" -exec cp {} /out/ \;
-QT6_COLLECT_ELF := find . -maxdepth 2 -type f -executable ! -name "*.so" -exec cp {} /out/ \;
-QT6_COLLECT_APP := find . -maxdepth 2 -type d -name "*.app" -exec cp -r {} /out/ \; ; find . -maxdepth 2 -type f -executable ! -name "*.dylib" ! -name "*.qml" -exec cp {} /out/ \;
+QT6_COLLECT_EXE := find . -name "*.exe" ! -name "a.exe" -exec cp -t /out/ {} +
+QT6_COLLECT_ELF := find . -maxdepth 2 -type f -executable ! -name "*.so" -exec cp -t /out/ {} +
+QT6_COLLECT_APP := find . -maxdepth 2 -type d -name "*.app" -exec cp -r -t /out/ {} + ; find . -maxdepth 2 -type f -executable ! -name "*.dylib" ! -name "*.qml" -exec cp -t /out/ {} +
 
 # Xvfb gives Qt Quick 3D a real GLX context; 24-bit because CentOS 7's Mesa has
 # no GLX configuration for xvfb-run's default 8 bits.

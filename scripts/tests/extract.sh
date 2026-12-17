@@ -3,7 +3,7 @@
 # Copyright (C) 2026 OpenKaryon
 #
 # Copy the tests/ binaries built in an image to /out (make qt5-extract-tests).
-set -u
+set -eu
 
 src=${1:-/opt/qt-smoke-bin}
 
@@ -15,14 +15,16 @@ fi
 
 n=0
 failed=0
-while IFS= read -r f; do
+shopt -s nullglob
+for f in "$src"/*; do
+    [ -f "$f" ] || continue
     if cp "$f" "/out/$(basename "$f")"; then
         chmod 755 "/out/$(basename "$f")" 2>/dev/null || true
         n=$((n + 1))
     else
         failed=$((failed + 1))
     fi
-done < <(find "$src" -maxdepth 1 -type f 2>/dev/null)
+done
 
 echo "extracted $n test binaries -> /out"
 [ "$n" -gt 0 ] || { echo "nothing extracted - $src is empty?" >&2; exit 1; }

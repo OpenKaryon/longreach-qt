@@ -51,7 +51,7 @@ find . -type f \
     \( -name '*.exe' -o \( -perm -u+x ! -name '*.*' \) \) \
     ! -name 'a.exe' ! -name 'a.out' \
     ! -path '*/CMakeFiles/*' \
-    -exec cp {} "$out/" \;
+    -exec cp -t "$out/" {} +
 ls -la "$out"
 
 cd /

@@ -134,16 +134,45 @@ bool timedSyncCheck(SmokeReporter &reporter, const char *name, bool semaphore,
 #endif
 
 
+namespace {
+class SmokeThreadWorker : public QThread {
+public:
+    bool ran = false;
+#if !SMOKE_QT5
+    void run() override { ran = true; }
+#endif
+};
+
+bool checkThreadStart(QString &detail)
+{
+    QScopedPointer<SmokeThreadWorker> worker(new SmokeThreadWorker);
+    QObject::connect(worker.data(), SIGNAL(finished()), worker.data(), SLOT(deleteLater()));
+#if SMOKE_QT5
+    SmokeThreadWorker *self = worker.data();
+    QObject::connect(self, &QThread::started, self, [self] {
+        self->ran = true;
+        self->quit();
+    }, Qt::DirectConnection);
+#endif
+    worker->start();
+    if (!worker->wait(2000)) {
+        // The worker owns its state. Only its finished signal can release it now.
+        worker.take();
+        detail = QString::fromLatin1("worker did not finish within 2 seconds");
+        return false;
+    }
+    if (!worker->ran) {
+        detail = QString::fromLatin1("worker did not run");
+        return false;
+    }
+    return true;
+}
+}
+
 void checkConcurrency(SmokeReporter &r)
 {
+    r.check("thread/qthread", [](QString &d) { return checkThreadStart(d); });
 #if SMOKE_QT5
-    r.check("thread/qthread", [&r](QString &d) {
-        QThread t; bool ran=false; QObject ctx;
-        QObject::connect(&t,&QThread::started,&ctx,[&]{ ran=true; t.quit(); }, Qt::DirectConnection);
-        t.start(); t.wait(2000);
-        if (!ran) { d="did not run"; return false; }
-        return true;
-    });
     r.check("thread/qthread-explicit-stack", [&](QString &detail) {
         class Worker : public QThread {
         public:
@@ -339,15 +368,6 @@ void checkConcurrency(SmokeReporter &r)
 #endif
     });
 #else
-    r.check("thread/qthread", [&r](QString &d) {
-        class Worker : public QThread {
-        public:
-            bool ran = false;
-            void run() override { ran = true; }
-        } worker;
-        worker.start();
-        return worker.wait(2000) && worker.ran;
-    });
     r.check("thread/threadpool+runnable", [&r](QString &d) {
         QAtomicInt counter(0);
         struct Job : QRunnable { QAtomicInt *c; explicit Job(QAtomicInt*x):c(x){} void run() override { c->fetchAndAddOrdered(1); } };

@@ -11,6 +11,7 @@
 
 #if QT_VERSION_MAJOR >= 6
 
+#include "native-texture-result.h"
 #include <QCoreApplication>
 #include <QEventLoop>
 #include <QImage>
@@ -45,7 +46,6 @@ public:
 
     bool complete() const { return m_complete.load(); }
     bool succeeded() const { return m_succeeded.load(); }
-    bool supported() const { return m_supported.load(); }
 
 protected:
     QSGNode *updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData *) override
@@ -73,14 +73,12 @@ protected:
 #if QT_CONFIG(opengl)
             const auto *native =
                 m_texture->nativeInterface<QNativeInterface::QSGOpenGLTexture>();
-            m_supported = native != nullptr;
             ok = native && native->nativeTexture() != 0;
 #endif
         } else if (m_backend == "vulkan") {
 #if QT_CONFIG(vulkan)
             const auto *native =
                 m_texture->nativeInterface<QNativeInterface::QSGVulkanTexture>();
-            m_supported = native != nullptr;
             ok = native && native->nativeImage() != VK_NULL_HANDLE
                  && native->nativeImageLayout() != VK_IMAGE_LAYOUT_UNDEFINED;
 #endif
@@ -88,21 +86,18 @@ protected:
 #if QT_CONFIG(metal)
             const auto *native =
                 m_texture->nativeInterface<QNativeInterface::QSGMetalTexture>();
-            m_supported = native != nullptr;
             ok = native && native->nativeTexture();
 #endif
         } else if (m_backend == "d3d11") {
 #ifdef Q_OS_WIN
             const auto *native =
                 m_texture->nativeInterface<QNativeInterface::QSGD3D11Texture>();
-            m_supported = native != nullptr;
             ok = native && native->nativeTexture();
 #endif
         } else if (m_backend == "d3d12") {
 #ifdef Q_OS_WIN
             const auto *native =
                 m_texture->nativeInterface<QNativeInterface::QSGD3D12Texture>();
-            m_supported = native != nullptr;
             ok = native && native->nativeTexture();
             if (native)
                 Q_UNUSED(native->nativeResourceState());
@@ -118,7 +113,6 @@ private:
     QSGTexture *m_texture = nullptr;
     std::atomic_bool m_complete { false };
     std::atomic_bool m_succeeded { false };
-    std::atomic_bool m_supported { false };
 };
 
 static QSGRendererInterface::GraphicsApi graphicsApiFor(const QByteArray &backend)
@@ -196,9 +190,16 @@ int runNativeTextureProbe(const QByteArray &backend)
 #if defined(LONGREACH_ANDROID_APK) || defined(Q_OS_IOS)
     QEventLoop eventLoop;
 #endif
-    std::atomic_bool unavailable { false };
+    std::atomic_bool active { false };
+    std::atomic_bool graphError { false };
     QQuickWindow window;
     window.resize(48, 48);
+    const auto requested = graphicsApiFor(backend);
+    QObject::connect(&window, &QQuickWindow::sceneGraphInitialized, &window, [&, requested] {
+        // On mobile the active renderer is shared by every probe.
+        if (window.rendererInterface()->graphicsApi() == requested)
+            active = true;
+    }, Qt::DirectConnection);
     // Without a handler Qt Quick stops on qFatal when the graphics API cannot
     // be initialized (no D3D12 on Windows 7, no D3D11 device in a VM without
     // 3D). That is an unavailable API, reported as a skip.
@@ -206,12 +207,12 @@ int runNativeTextureProbe(const QByteArray &backend)
                      [&](QQuickWindow::SceneGraphError, const QString &message) {
         std::fprintf(stderr, "%s\n", qPrintable(message));
         std::fflush(stderr);
+        graphError = true;
 #if defined(LONGREACH_ANDROID_APK) || defined(Q_OS_IOS)
-        unavailable = true;
-        QMetaObject::invokeMethod(&eventLoop, [&eventLoop] { eventLoop.exit(77); },
+        QMetaObject::invokeMethod(&eventLoop, [&eventLoop] { eventLoop.quit(); },
                                   Qt::QueuedConnection);
 #else
-        std::_Exit(77);
+        std::_Exit(nativeTextureResult(active, true, false, false));
 #endif
     }, Qt::DirectConnection);
     SmokeNativeTextureItem item(backend);
@@ -240,11 +241,8 @@ int runNativeTextureProbe(const QByteArray &backend)
 #else
     const int eventResult = qApp->exec();
 #endif
-    if (unavailable || eventResult != 0 || !item.complete())
-        return 77;
-    if (!item.supported())
-        return 77;
-    return item.succeeded() ? 0 : 4;
+    return nativeTextureResult(active, graphError || eventResult != 0,
+                               item.complete(), item.succeeded());
 }
 
 void checkNativeTextures(SmokeReporter &r)

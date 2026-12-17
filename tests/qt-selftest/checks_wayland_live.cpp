@@ -23,6 +23,7 @@
 
 #if defined(SMOKE_HAVE_WAYLANDCOMPOSITOR) && defined(SMOKE_HAVE_WAYLANDCLIENT) && defined(Q_OS_LINUX)
 
+#include "wayland-markers.h"
 #include <QTemporaryDir>
 #include <QGuiApplication>
 #include <QMouseEvent>
@@ -217,7 +218,7 @@ static bool waitForMarker(const QString &path, const QByteArray &needle, int tim
     const int steps = qMax(1, timeoutMs / 20);
     for (int i = 0; i < steps; ++i) {
         QFile marker(path);
-        if (marker.open(QIODevice::ReadOnly) && marker.readAll().contains(needle))
+        if (marker.open(QIODevice::ReadOnly) && marker.readAll().split('\n').contains(needle))
             return true;
         QThread::msleep(20);
     }
@@ -331,12 +332,23 @@ void checkWaylandLive(SmokeReporter &r)
 
         bool ok = runOneClient(environment, socket, stableMarker,
                                QStringLiteral("xdg-shell"), d);
-        const QString clientFailure = ok ? QString() : d;
+        if (ok && !waitForMarker(serverMarker, "POPUP", 1000)) {
+            d = QStringLiteral("missing stable popup");
+            ok = false;
+        }
+        // Freeze the stable evidence before the v6 client connects.
+        const QByteArray stableEvents = markerContents(serverMarker);
+        const auto stableLines = stableEvents.split('\n');
+        ok = ok && hasShellEvents(stableLines, false)
+             && markerContents(stableMarker).split('\n').contains("EXTENSION");
 #if QT_VERSION_MAJOR < 6
         if (ok)
             ok = runOneClient(environment, socket, v6Marker,
                               QStringLiteral("xdg-shell-v6"), d);
+        if (ok)
+            ok = waitForMarker(serverMarker, "POPUP_V6", 1000);
 #endif
+        const QString clientFailure = ok ? QString() : d;
         QThread::msleep(150);
         server.terminate();
         if (!server.waitForFinished(1500)) {
@@ -346,12 +358,10 @@ void checkWaylandLive(SmokeReporter &r)
 
         const QByteArray observed = markerContents(serverMarker);
         const QByteArray stable = markerContents(stableMarker);
-        ok = ok && observed.contains("CLIENT") && observed.contains("TOPLEVEL")
-             && observed.contains("POPUP") && stable.contains("EXTENSION");
 #if QT_VERSION_MAJOR < 6
-        const QByteArray v6 = markerContents(v6Marker);
-        ok = ok && observed.contains("TOPLEVEL_V6") && observed.contains("POPUP_V6")
-             && v6.contains("EXTENSION");
+        const auto v6Lines = observed.mid(stableEvents.size()).split('\n');
+        ok = ok && hasShellEvents(v6Lines, true)
+             && markerContents(v6Marker).split('\n').contains("EXTENSION");
 #endif
         d = QStringLiteral("server=%1 stable=%2%3")
                 .arg(QString::fromLatin1(observed.trimmed()).replace('\n', ','),

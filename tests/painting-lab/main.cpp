@@ -47,14 +47,9 @@
 #include <QDir>
 #include <QFile>
 #include <QVBoxLayout>
-#if defined(Q_OS_WIN) && !defined(QT_NO_PRINTDIALOG)
+#if defined(Q_OS_WIN) && !defined(QT_NO_PRINTER) && !defined(QT_NO_PRINTDIALOG)
 #include <qt_windows.h>
-#include <tlhelp32.h>
-#include <cstring>
-// The ANSI process entry: Windows 9x has no Process32FirstW.
-#ifdef UNICODE
-#undef PROCESSENTRY32
-#endif
+#include "print-dialog-command.h"
 #endif
 
 #ifndef QT_NO_PRINTER
@@ -98,33 +93,27 @@ private:
 };
 
 #if defined(Q_OS_WIN) && !defined(QT_NO_PRINTER) && !defined(QT_NO_PRINTDIALOG)
-// Drives a native print dialog of the GUI thread, or on Windows 11 the
-// window of PrintDialog.exe; never submits a job to a printer. It polls from
-// its own thread, as Qt's timers need not run inside a native modal dialog.
-// Windows 11 opens PrintDlgEx in PrintDialog.exe, where Qt 4's dialogs do not
-// always return, so Qt 4 skips them there.
-static bool qt4OnOutOfProcessPrintDialogs()
+// Windows can share an external print host between unrelated applications.
+// Avoid opening a dialog on systems with that host, even if it is idle.
+static bool hasExternalPrintHost()
 {
-#if QT_VERSION < 0x050000
     static const char app[] = "\\SystemApps\\Windows.PrintDialog_cw5n1h2txyewy\\PrintDialog.exe";
     char path[MAX_PATH] = {};
     const UINT length = GetWindowsDirectoryA(path, MAX_PATH - sizeof(app));
     if (!length || length >= MAX_PATH - sizeof(app)) return false;
     lstrcatA(path, app);
     return GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES;
-#else
-    return false;
-#endif
 }
 
+// Only drive dialogs of the GUI thread in the isolated child process.
+// Native modal loops do not necessarily dispatch Qt timers.
 class NativePrintDialogDriver
 {
 public:
     explicit NativePrintDialogDriver(int command)
         : command_(command), guiThread_(GetCurrentThreadId()),
-          stop_(0), done_(0), observed_(0), outOfProcess_(0), timedOut_(0)
+          stop_(0), observed_(0), timedOut_(0)
     {
-        GetSystemTimeAsFileTime(&started_);
         DWORD id = 0;
         thread_ = CreateThread(0, 0, run, this, 0, &id);
     }
@@ -132,169 +121,38 @@ public:
     {
         InterlockedExchange(&stop_, 1);
         if (thread_) {
-            WaitForSingleObject(thread_, 5000);
+            WaitForSingleObject(thread_, INFINITE);
             CloseHandle(thread_);
         }
-        // A PrintDialog.exe can outlive its dialog, and Windows hands the
-        // next dialog to it; see printDialogRunning().
-        printDialogProcesses(&started_, true);
     }
-    // A PrintDialog.exe that is already running: Windows 11 hands it the next
-    // dialog, the driver cannot tell it from another program's, and
-    // PrintDlgEx may then never return, even after that process is ended.
-    // The check then skips.
-    static bool printDialogRunning() { return printDialogProcesses(0, false) > 0; }
-    static void endPrintDialogsSince(const FILETIME &since) { printDialogProcesses(&since, true); }
     bool observed() const { return observed_ != 0; }
-    // Windows 11 shows the PrintDlgEx dialog from PrintDialog.exe, outside
-    // this process. It has no dialog items to post to, so the driver closes
-    // it, which the caller sees as a cancel.
-    bool outOfProcess() const { return outOfProcess_ != 0; }
-    // A dialog that did not close within about 20 s: the driver then closes
-    // this thread's dialogs and ends its PrintDialog.exe, so exec() returns
-    // and the check can skip instead of hanging the suite.
     bool timedOut() const { return timedOut_ != 0; }
 private:
     static DWORD WINAPI run(LPVOID context)
     {
         NativePrintDialogDriver *driver = static_cast<NativePrintDialogDriver *>(context);
         for (int polls = 0; !driver->stop_; ++polls) {
-            if (polls == 250) {
+            if (polls == 250)
                 InterlockedExchange(&driver->timedOut_, 1);
-                std::printf("no answer within 20 s: closing the dialog, ending PrintDialog.exe\n");
-                std::fflush(stdout);
-            }
-            if (driver->timedOut_) {
-                EnumThreadWindows(driver->guiThread_, closeDialog, 0);
-                printDialogProcesses(&driver->started_, true);
-            } else if (!driver->done_) {
-                // The GUI thread's own dialog first: a PrintDialog.exe left
-                // over from an earlier run can still have a window up.
+            if (driver->timedOut_ || !driver->observed_)
                 EnumThreadWindows(driver->guiThread_, findDialog, reinterpret_cast<LPARAM>(driver));
-                if (!driver->done_)
-                    EnumWindows(findOutOfProcessDialog, reinterpret_cast<LPARAM>(driver));
-            }
             Sleep(80);
         }
         return 0;
     }
-    static BOOL CALLBACK findOutOfProcessDialog(HWND window, LPARAM context)
-    {
-        // Looked up at run time: Windows 9x and XP have no such function.
-        typedef BOOL (WINAPI *QueryImageName)(HANDLE, DWORD, LPWSTR, PDWORD);
-        static const QueryImageName query = reinterpret_cast<QueryImageName>(
-            GetProcAddress(GetModuleHandleA("kernel32.dll"), "QueryFullProcessImageNameW"));
-        if (!query) return FALSE;
-        NativePrintDialogDriver *driver = reinterpret_cast<NativePrintDialogDriver *>(context);
-        DWORD pid = 0;
-        GetWindowThreadProcessId(window, &pid);
-        HANDLE process = OpenProcess(0x1000 /* PROCESS_QUERY_LIMITED_INFORMATION */, FALSE, pid);
-        if (!process) return TRUE;
-        // Only a PrintDialog.exe started for this dialog: one left over from
-        // an earlier run is not ours. Its window can stay hidden, so that is
-        // not required.
-        typedef BOOL (WINAPI *ProcessTimes)(HANDLE, LPFILETIME, LPFILETIME, LPFILETIME, LPFILETIME);
-        static const ProcessTimes times = reinterpret_cast<ProcessTimes>(
-            GetProcAddress(GetModuleHandleA("kernel32.dll"), "GetProcessTimes"));
-        FILETIME created, exited, kernel, user;
-        if (!times || !times(process, &created, &exited, &kernel, &user)
-                || CompareFileTime(&created, &driver->started_) < 0) {
-            CloseHandle(process);
-            return TRUE;
-        }
-        wchar_t path[MAX_PATH] = {};
-        DWORD size = MAX_PATH;
-        static const char suffix[] = "\\printdialog.exe";
-        const DWORD length = sizeof(suffix) - 1;
-        bool match = query(process, 0, path, &size) && size >= length;
-        for (DWORD i = 0; match && i < length; ++i) {
-            wchar_t c = path[size - length + i];
-            if (c >= L'A' && c <= L'Z') c = wchar_t(c - L'A' + L'a');
-            match = c == wchar_t(suffix[i]);
-        }
-        CloseHandle(process);
-        if (!match) return TRUE;
-        InterlockedExchange(&driver->observed_, 1);
-        if (!InterlockedExchange(&driver->outOfProcess_, 1)) {
-            std::printf("dialog found in PrintDialog.exe %lu\n", pid);
-            std::fflush(stdout);
-        }
-        // Repeated on every poll until the dialog returns: the window may not
-        // take WM_CLOSE before it has finished loading.
-        PostMessageA(window, WM_CLOSE, 0, 0);
-        return TRUE;
-    }
-    // By process rather than by window: PrintDialog.exe can have no top-level
-    // window that EnumWindows sees. Counts the PrintDialog.exe processes (with
-    // since, only those started since then) and with end, ends them and waits
-    // until they have gone.
-    static int printDialogProcesses(const FILETIME *since, bool end)
-    {
-        typedef BOOL (WINAPI *ProcessTimes)(HANDLE, LPFILETIME, LPFILETIME, LPFILETIME, LPFILETIME);
-        static const ProcessTimes times = reinterpret_cast<ProcessTimes>(
-            GetProcAddress(GetModuleHandleA("kernel32.dll"), "GetProcessTimes"));
-        // NT 4 has no Toolhelp in kernel32: all of it is looked up too.
-        HMODULE kernel = GetModuleHandleA("kernel32.dll");
-        typedef HANDLE (WINAPI *Snapshot)(DWORD, DWORD);
-        typedef BOOL (WINAPI *Walk)(HANDLE, PROCESSENTRY32 *);
-        static const Snapshot snap = reinterpret_cast<Snapshot>(GetProcAddress(kernel, "CreateToolhelp32Snapshot"));
-        static const Walk first = reinterpret_cast<Walk>(GetProcAddress(kernel, "Process32First"));
-        static const Walk next = reinterpret_cast<Walk>(GetProcAddress(kernel, "Process32Next"));
-        if (!times || !snap || !first || !next) return 0;
-        HANDLE snapshot = snap(TH32CS_SNAPPROCESS, 0);
-        if (snapshot == INVALID_HANDLE_VALUE) return 0;
-        int found = 0;
-        PROCESSENTRY32 entry;
-        entry.dwSize = sizeof(entry);
-        for (BOOL more = first(snapshot, &entry); more; more = next(snapshot, &entry)) {
-            if (lstrcmpiA(entry.szExeFile, "PrintDialog.exe") != 0) continue;
-            HANDLE process = OpenProcess(PROCESS_TERMINATE | SYNCHRONIZE | 0x1000, FALSE, entry.th32ProcessID);
-            if (!process) continue;
-            FILETIME created, exited, kernel, user;
-            const bool counted = WaitForSingleObject(process, 0) == WAIT_TIMEOUT
-                    && (!since || (times(process, &created, &exited, &kernel, &user)
-                                   && CompareFileTime(&created, since) >= 0));
-            if (counted) {
-                ++found;
-                if (end && TerminateProcess(process, 1))
-                    WaitForSingleObject(process, 5000);
-            }
-            CloseHandle(process);
-        }
-        CloseHandle(snapshot);
-        return found;
-    }
-    static BOOL CALLBACK closeDialog(HWND window, LPARAM)
-    {
-        char name[32] = {};
-        GetClassNameA(window, name, sizeof(name));
-        if (IsWindowVisible(window) && std::strcmp(name, "#32770") == 0) {
-            PostMessageA(window, WM_COMMAND, IDCANCEL, 0);
-            PostMessageA(window, WM_CLOSE, 0, 0);
-        }
-        return TRUE;
-    }
     static BOOL CALLBACK findDialog(HWND window, LPARAM context)
     {
         NativePrintDialogDriver *driver = reinterpret_cast<NativePrintDialogDriver *>(context);
-        char name[32] = {};
-        GetClassNameA(window, name, sizeof(name));
-        if (!IsWindowVisible(window) || std::strcmp(name, "#32770") != 0
-                || !GetDlgItem(window, driver->command_)) return TRUE;
+        const int command = driver->timedOut_ ? IDCANCEL : driver->command_;
+        if (!postPrintDialogCommand(window, driver->guiThread_, command)) return TRUE;
         InterlockedExchange(&driver->observed_, 1);
-        InterlockedExchange(&driver->outOfProcess_, 0);
-        InterlockedExchange(&driver->done_, 1);
-        PostMessageA(window, WM_COMMAND, driver->command_, 0);
         return FALSE;
     }
     int command_;
     DWORD guiThread_;
-    FILETIME started_;
     HANDLE thread_;
     volatile LONG stop_;
-    volatile LONG done_;
     volatile LONG observed_;
-    volatile LONG outOfProcess_;
     volatile LONG timedOut_;
 };
 
@@ -311,12 +169,10 @@ static void nativeDialogStep(const char *step)
 // Whether a native dialog check can run here; if not, the reason is in d.
 static bool nativeDialogPossible(const QPrinter &printer, QString &d)
 {
-    if (qt4OnOutOfProcessPrintDialogs())
-        d = QStringLiteral("Qt 4's native print dialogs open in Windows 11's PrintDialog.exe and do not always return");
+    if (hasExternalPrintHost())
+        d = QStringLiteral("Windows can share the external print host with other applications");
     else if (!printer.isValid() || printer.outputFormat() != QPrinter::NativeFormat)
         d = QStringLiteral("no configured native printer");
-    else if (NativePrintDialogDriver::printDialogRunning())
-        d = QStringLiteral("a PrintDialog.exe started before this check is running, and Windows would hand it the dialog");
     else
         return true;
     return false;
@@ -361,10 +217,8 @@ static int nativeDialogAcceptAndFile(QString &d)
         QPrintDialog dialog(&printer);
         NativePrintDialogDriver driver(IDOK);
         const int result = dialog.exec();
-        if (driver.timedOut() || driver.outOfProcess()) {
-            d = driver.timedOut()
-                ? QStringLiteral("the native print dialog did not respond within 20 s")
-                : QStringLiteral("the Windows 11 print dialog runs in PrintDialog.exe and cannot be accepted from here");
+        if (driver.timedOut()) {
+            d = QStringLiteral("the native print dialog did not respond within 20 s");
             return 77;
         }
         if (!driver.observed() || result != QDialog::Accepted) {
@@ -410,15 +264,9 @@ static int runNativeDialogChild(const QString &name)
     return result;
 }
 
-// Windows 11's PrintDialog.exe can close its dialog and still never answer
-// PrintDlgEx, which then waits for good, even after PrintDialog.exe has been
-// ended. So each check runs in a child painting-lab, which is ended if it has
-// not finished within 60 s (the driver gives up on a dialog after about 20 s);
-// the check then skips.
+// Bound the wait by ending only the painting-lab child that we started.
 static bool runNativeDialogCheck(SmokeReporter &r, const QString &name, QString &d)
 {
-    FILETIME started;
-    GetSystemTimeAsFileTime(&started);
     QProcess child;
     child.setProcessChannelMode(QProcess::MergedChannels);
     child.start(QCoreApplication::applicationFilePath(),
@@ -433,7 +281,6 @@ static bool runNativeDialogCheck(SmokeReporter &r, const QString &name, QString 
     if (!finished) {
         child.kill();
         child.waitForFinished(5000);
-        NativePrintDialogDriver::endPrintDialogsSince(started);
     }
     QString output = QString::fromLocal8Bit(child.readAll());
     output.replace(QLatin1String("\r\n"), QLatin1String("\n"));
@@ -807,8 +654,15 @@ static int runSelfTest()
 #if !defined(QT_NO_PRINTER) && !defined(QT_NO_PRINTPREVIEWWIDGET)
         QPrintPreviewWidget *preview = tabs->findChild<QPrintPreviewWidget *>();
         if (!preview) return false;
-        tabs->setCurrentWidget(preview);
+        QWidget *page = preview;
+        while (page && tabs->indexOf(page) < 0) page = page->parentWidget();
+        if (!page) return false;
+        tabs->setCurrentWidget(page);
         QApplication::processEvents();
+        if (!preview->isVisible()) {
+            d = QStringLiteral("print preview is not visible on the selected tab");
+            return false;
+        }
         preview->updatePreview();
         QApplication::processEvents();
         const int portraitPages = preview->pageCount();

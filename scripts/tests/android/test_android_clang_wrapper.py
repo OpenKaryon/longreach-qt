@@ -23,7 +23,7 @@ def shell_path(path):
 
 @unittest.skipUnless(BASH, 'Bash needed for ordinary wrapper argv fixtures')
 class ClangWrapper(unittest.TestCase):
-    def invoke(self, abi, arguments, name='cxx', expected_exit=0):
+    def invoke(self, abi, arguments, name='cxx', expected_exit=0, api=21):
         with tempfile.TemporaryDirectory(prefix='longreach wrapper argv-') as temporary:
             root = Path(temporary)
             runtime, commands = root / 'runtime', root / 'recording-bin'
@@ -32,8 +32,12 @@ class ClangWrapper(unittest.TestCase):
             (runtime / 'target.sh').write_text(
                 f"abi={shlex.quote(abi)}\ntarget=fixture-android21\nndk_triple=fixture-triple\nbuiltins_arch=fixture\narch_flags=(-march=fixture)\n", encoding='utf-8')
             wrapper = root / name
-            source = (ROOT / 'scripts/build/qt6-android/clang-wrapper.sh').read_text()
-            source = source.replace('prefix=/opt/longreach-android-api21', 'prefix=' + shlex.quote(shell_path(runtime)), 1)
+            folder, prefix = {21: ('qt6-android', 'longreach-android-api21'),
+                              10: ('qt5-android', 'longreach-android'),
+                              4: ('qt4-android', 'longreach-android-api4')}[api]
+            script = 'api4-clang-wrapper.sh' if api == 4 else 'clang-wrapper.sh'
+            source = (ROOT / 'scripts/build' / folder / script).read_text()
+            source = source.replace('prefix=/opt/' + prefix, 'prefix=' + shlex.quote(shell_path(runtime)), 1)
             wrapper.write_text(source, encoding='utf-8', newline='\n')
             for compiler in ('clang-21', 'clang++-21'):
                 path = commands / compiler
@@ -52,6 +56,28 @@ class ClangWrapper(unittest.TestCase):
             values = log.read_bytes().decode().split('\0')[:-1]
             self.assertIn('/recording-bin/clang', values[0])
             return values[1:]
+
+    def test_api10_link_kind_and_driver_operands(self):
+        for mode in (['-r'], ['-Xlinker', '--relocatable'], ['-Wl,-r'], ['-Wl,--relocatable']):
+            args = self.invoke('x86', [*mode, 'a.o'], api=10)
+            self.assertIn('-r', args)
+            self.assertFalse(any('crt' in arg or arg in ('-shared', '-lc++_shared') for arg in args))
+        args = self.invoke('x86', ['-Xlinker', '-shared', 'a.o'], api=10)
+        self.assertTrue(any(arg.endswith('/crt-android.o') for arg in args))
+        args = self.invoke('x86', ['a.o', '-o', 'app', '-Wl,-rpath,-shared'], api=10)
+        self.assertNotIn('-shared', args)
+        self.assertIn('-no-pie', args)
+        self.assertTrue(any(arg.endswith('/crtbegin_dynamic.o') for arg in args))
+        self.invoke('x86', ['-static', 'a.o'], api=10, expected_exit=2)
+
+    def test_input_separator_and_language_reset(self):
+        for api in (4, 10, 21):
+            args = self.invoke('x86', ['-shared', '-x', 'c', '--', '-my file.c'], api=api)
+            self.assertNotIn('--', args)
+            offset = args.index('./-my file.c')
+            self.assertEqual(args[offset+1:offset+3], ['-x', 'none'])
+            self.assertIn('-lc', args[offset+3:])
+            self.assertIn('-shared', args[:offset])
 
     def test_relocatable_link_has_no_pie_crt_or_default_runtime(self):
         for abi in ('armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64'):

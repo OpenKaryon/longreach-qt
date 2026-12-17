@@ -44,8 +44,17 @@ linker_argument() {
 driver_operand=false
 forward_linker=false
 inputs_only=false
+user_args=()
 for argument in "$@"; do
-    if $inputs_only; then has_input=true; continue; fi
+    if $inputs_only; then
+        # The wrapper appends driver options. Make literal option-like
+        # filenames unambiguous instead of appending flags after --.
+        case "$argument" in -?*|@*) argument="./$argument" ;; esac
+        user_args+=("$argument")
+        has_input=true
+        continue
+    fi
+    user_args+=("$argument")
     if $forward_linker; then
         linker_argument "$argument"
         forward_linker=false
@@ -53,7 +62,7 @@ for argument in "$@"; do
     fi
     if $driver_operand; then driver_operand=false; continue; fi
     case "$argument" in
-        --) inputs_only=true ;;
+        --) inputs_only=true; unset 'user_args[-1]' ;;
         -Xlinker|--for-linker) forward_linker=true ;;
         -Wl,*)
             IFS=, read -r -a forwarded <<< "${argument#-Wl,}"
@@ -126,4 +135,4 @@ fi
 exec "$compiler" "${flags[@]}" "${include[@]}" -fuse-ld=lld "${link[@]}" -nostdlib \
     -L"$prefix/lib" -L"$platform" \
     -Wl,--hash-style=sysv,--no-undefined,--no-dependent-libraries,--wrap=tmpfile \
-    "${begin[@]}" "$@" "${libraries[@]}" "${finish[@]}"
+    "${begin[@]}" "${user_args[@]}" -x none "${libraries[@]}" "${finish[@]}"

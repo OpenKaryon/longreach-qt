@@ -265,7 +265,7 @@
  {
      Q_OBJECT
  
-@@ -56,17 +55,13 @@
+@@ -56,17 +55,14 @@
      void start() override;
      void stop() override;
  private:
@@ -280,13 +280,14 @@
 -    ASensorEventQueue* m_sensorEventQueue = nullptr;
      ASensorVector m_accelerometerEvent;
      ASensorVector m_magneticEvent;
++    bool m_hasReading = false;
 -    QMutex m_sensorsMutex;
  };
  
  #endif // ANDROIDCOMPASS_H
 --- a/qtsensors/src/plugins/sensors/android/androidcompass.cpp
 +++ b/qtsensors/src/plugins/sensors/android/androidcompass.cpp
-@@ -61,32 +61,30 @@
+@@ -61,32 +61,31 @@
  #include "sensormanager.h"
  
  AndroidCompass::AndroidCompass(QSensor *sensor, QObject *parent)
@@ -311,6 +312,7 @@
  
  void AndroidCompass::start()
  {
++    m_hasReading = false;
      ASensorEventQueue_enableSensor(m_sensorEventQueue, m_accelerometer);
      if (sensor()->dataRate() > 0)
 -        ASensorEventQueue_setEventRate(m_sensorEventQueue, m_accelerometer, std::max(ASensor_getMinDelay(m_accelerometer), sensor()->dataRate()));
@@ -323,7 +325,7 @@
  }
  
  void AndroidCompass::stop()
-@@ -95,73 +93,61 @@
+@@ -95,73 +94,64 @@
      ASensorEventQueue_disableSensor(m_sensorEventQueue, m_magnetometer);
  }
  
@@ -431,13 +433,16 @@
 +    Ay *= invA;
 +    Az *= invA;
 +    const qreal My = Az * Hx - Ax * Hz;
-+    qreal azimuth = std::atan2(Hy, My);
++    qreal azimuth = qRadiansToDegrees(std::atan2(Hy, My));
++    if (azimuth < 0)
++        azimuth += 360;
 +    qreal accuracyValue = (m_accelerometerEvent.status + m_magneticEvent.status) / 6.0;
-+    if (sensor()->skipDuplicates() && qFuzzyCompare(azimuth, m_reader.azimuth()) &&
++    if (m_hasReading && sensor()->skipDuplicates() && qFuzzyCompare(azimuth, m_reader.azimuth()) &&
 +            qFuzzyCompare(accuracyValue, m_reader.calibrationLevel())) {
 +        return;
 +    }
-+    m_reader.setAzimuth(qRadiansToDegrees(azimuth));
++    m_hasReading = true;
++    m_reader.setAzimuth(azimuth);
 +    m_reader.setCalibrationLevel(accuracyValue);
 +    newReadingAvailable();
  }

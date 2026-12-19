@@ -116,7 +116,7 @@ Captured `/proc/cpuinfo` confirms one processor, SSSE3, and no SSE4.1/SSE4.2/AVX
 91/0/4. It stopped before Graphics launch when a host adb connection to the
 dedicated port 5048 timed out. The existing Platform Tools 37.0.1 server was
 still alive/listening and a later health query succeeded; the socket failure's
-cause was not isolated. Only the task-private server was repeated, after
+cause was not isolated. Only the task-private server was restarted, after
 owned guest cleanup. Global adb on 5037 was left untouched.
 
 `sdk-suite-2` then hit a kernel panic during a normal two-core TCG boot,

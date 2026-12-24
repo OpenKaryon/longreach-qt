@@ -20,7 +20,9 @@ Use `python3 scripts/build/release_matrix.py` to check the CSV against
 the desktop and Android inventories and selected iOS routes. The optional
 `--blank` prints a fresh template to stdout. This checks structure only.
 `build-all.py --list` lists the 33 desktop and Android targets. Android
-requires a Windows host. iOS uses separate coordinators.
+requires a Windows host. Use the [parallel release scheduler](parallel.md)
+to include all eight iOS profiles and their toolchains. Preview the 41
+profiles offline with `python -B scripts/build/build-all.py --plan`.
 
 ### Recording results
 

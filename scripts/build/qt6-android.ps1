@@ -38,14 +38,14 @@ if (!$SdkImage) { $SdkImage = "longreach-qt6-android-lollipop${suffix}:llvm21" }
 if (!$OutputDirectory) { $OutputDirectory = "$repo/artifacts/qt6-android-lollipop$suffix" }
 if ($Mode -in @('sdk','examples')) { Assert-AndroidNoEmulatorRunning -Message 'Stop the Android emulator before compiling.' }
 
- . "$repo/scripts/build/android-api21/artifact-lock.ps1"
+. "$repo/scripts/build/android-api21/build-options.ps1"
+. "$repo/scripts/build/android-api21/artifact-lock.ps1"
 $jobsFile=$null
 $logIdFile=$null
 $artifactLock=Enter-AndroidArtifactLock $OutputDirectory
 try {
 switch ($Mode) {
     'sdk' {
-        . "$repo/scripts/build/android-api21/build-options.ps1"
         $buildFlags=@(Get-AndroidDockerBuildFlags -NoCache:$NoCache -DockerBuildFlagsJson $DockerBuildFlagsJson)
         $jobsFile=New-AndroidBuildJobsFile $ParallelJobs
         # Fail before downloads or provisioning when the required ready host SDK is absent.
@@ -158,8 +158,8 @@ switch ($Mode) {
         & python "$repo/scripts/build/android-api21/artifact-manifest.py" begin --root $output --qt-major 6 --abi $Abi --sdk-image-id $image.Id --artifact-lease-held
         if ($LASTEXITCODE) { throw 'Cannot start an example generation' }
         # Pin this invocation to the inspected image even if its tag is retargeted.
-        Invoke-Qt6AndroidTool docker @('run','--rm','--platform','linux/amd64','--cpus','2',
-            '--memory','3g','--network','none','--env',"PARALLEL_JOBS=$ParallelJobs",'--env',"LONGREACH_SDK_IMAGE_ID=$($image.Id)",'--mount',"type=bind,source=$repo,target=/repo,readonly",
+        $limits=Get-AndroidExampleLimits
+        Invoke-Qt6AndroidTool docker @('run','--rm','--platform','linux/amd64','--cpus',$limits.Cpu,'--memory',$limits.Memory,'--network','none','--env',"PARALLEL_JOBS=$ParallelJobs",'--env',"LONGREACH_SDK_IMAGE_ID=$($image.Id)",'--mount',"type=bind,source=$repo,target=/repo,readonly",
             '--mount',"type=bind,source=$output,target=/out",$image.Id,
             'bash','/repo/scripts/build/qt6-android/build-examples.sh')
         $image.Id | Set-Content -LiteralPath "$output/examples-sdk-image-id.txt"

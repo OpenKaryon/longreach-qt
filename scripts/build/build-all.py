@@ -20,10 +20,11 @@ applications are built against it into artifacts/tests-<image>/ on this
 machine. Make prepares the required LLVM compiler and target toolchain
 images. qt6-host is prepared first for Qt 6 targets that still use it.
 Android uses twelve installed-SDK profiles on Windows, preserving their
-existing image tags and output directories. It runs alone even with --jobs N;
+existing image tags and output directories. Outside --release it runs alone;
 its examples route explicitly schedules SDK then applications. Direct Android
 make -examples never builds an SDK; it compiles applications and packages APKs.
-Guest runs and the eight iOS release profiles use separate tools. See
+--plan previews the full 41-profile schedule offline. --release adds iOS and
+runs through fresh_run.py. Guest tests remain separate. See
 docs/releases/next.md. The original combined Qt4 API4 ARM recipe remains separate.
 A failed target does not stop the others and is retried at the end
 (--retries, default once).
@@ -63,6 +64,7 @@ import uuid
 from pathlib import Path
 
 import desktop_targets
+import release_plan as release
 from android_targets import ANDROID_TARGETS, artifact_dir, startable_targets
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -88,7 +90,8 @@ def free_memory_gb() -> float | None:
                             ('avail_extended', ctypes.c_ulonglong)]
             status = Status()
             status.length = ctypes.sizeof(Status)
-            ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status))
+            if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
+                return None
             return status.avail / 2 ** 30
         if system == 'Linux':
             for line in Path('/proc/meminfo').read_text().splitlines():
@@ -396,7 +399,11 @@ class Job:
         self.started = time.time()
         self.finished = None
         self.failed_step = None
-        self.next_step()
+        try:
+            self.next_step()
+        except Exception:
+            self.log.close()
+            raise
 
     def next_step(self):
         step = self.steps.pop(0)
@@ -433,19 +440,19 @@ class Job:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('--jobs', type=int, default=1, help='targets built at the same time (default 1)')
+    parser.add_argument('--jobs', type=int, help='targets built at the same time (default 1, release 3)')
     parser.add_argument('--make-jobs', type=int, default=None,
                         help='compiler jobs inside one build, PARALLEL_JOBS (default: the Makefile\'s)')
-    parser.add_argument('--android-make-jobs', type=int, default=2,
-                        help='Android compiler jobs in its two-CPU/3-GiB containers (default 2)')
+    parser.add_argument('--android-make-jobs', type=int,
+                        help='Android compiler jobs (default 2, release 4)')
     parser.add_argument('--powershell', help='PowerShell 7 executable for Android (default: make POWERSHELL)')
     parser.add_argument('--min-free-gb', type=float, default=12.0,
                         help='start another target only while this much memory is free (default 12)')
-    parser.add_argument('--gb-per-job', type=float, default=2.0,
+    parser.add_argument('--gb-per-job', type=float,
                         help='memory one compiler job can take while Qt links (default 2); with --make-jobs '
                              'it caps --jobs to what the Docker memory holds')
-    parser.add_argument('--start-gap', type=int, default=300,
-                        help='seconds after starting a target before the next one (default 300), so that the '
+    parser.add_argument('--start-gap', type=int,
+                        help='seconds after starting a target before the next one (default 300, release 30), so the '
                              'free-memory check sees what it took; none once it has finished')
     parser.add_argument('--only', action='append', default=[], metavar='PATTERN',
                         help='build only targets matching PATTERN (shell-style, repeatable)')
@@ -462,7 +469,34 @@ def main() -> int:
     parser.add_argument('--list', action='store_true', help='print the targets and exit')
     parser.add_argument('--sdk-only', action='store_true', help='build the SDK images, not the test applications')
     parser.add_argument('--yes', action='store_true', help='start without asking')
+    release.options(parser)
     args = parser.parse_args()
+    release.configure(parser, args)
+    if args.jobs is None:
+        args.jobs = 3 if args.release else 1
+    if args.android_make_jobs is None:
+        args.android_make_jobs = 4 if args.release else 2
+    if args.start_gap is None:
+        args.start_gap = 30 if args.release else 300
+    if args.release:
+        if args.gb_per_job is not None:
+            parser.error("Use per-family memory limits instead of --gb-per-job for releases")
+        if args.make_jobs is None:
+            args.make_jobs = 5
+        try:
+            if not args.plan:
+                import fresh_run
+                if os.name != 'nt' or not fresh_run.stage_salt() or not args.ios_inputs:
+                    parser.error('Use fresh_run.py on Windows with --ios-inputs, or preview with --plan')
+            inputs = release.read_inputs(args.ios_inputs) if args.ios_inputs else None
+            tasks = release.graph(args, steps_for, inputs)
+            if args.plan:
+                release.preview(args, tasks)
+                print('Apple inputs checked' if inputs else 'Apple inputs not checked (supply --ios-inputs)')
+                return 0
+            capacity = release.check_capacity(args)
+        except (ValueError, KeyError, TypeError, OSError, subprocess.SubprocessError) as error:
+            parser.error(str(error))
     if args.android_make_jobs < 1:
         parser.error('--android-make-jobs must be positive')
 
@@ -493,19 +527,26 @@ def main() -> int:
         if not targets:
             parser.error('selected Android recipes currently require a Windows host')
 
-    # A target's memory peaks hours in, when Qt links, so the free memory at
-    # its start says little: cap the concurrency by what Docker has.
-    make_jobs = args.make_jobs or 6
-    per_build = make_jobs * args.gb_per_job
-    memory = docker_memory_gb()
-    cap = max(1, int(memory // per_build)) if memory else 1
-    parallel = max(1, min(args.jobs, cap, len(targets)))
-    what = 'SDK images' if args.sdk_only else 'SDK images and their test applications'
-    if args.jobs > cap:
-        where = f'Docker has {memory:.0f} GB' if memory else 'the Docker memory is unknown'
-        print(f'--jobs {args.jobs} is more than fits: {where} and one build can take about '
-              f'{per_build:.0f} GB ({make_jobs} compiler jobs x {args.gb_per_job:g} GB), so {cap} at a time. '
-              f'Fewer compiler jobs (PARALLEL_JOBS) allow more at once.')
+    if args.release:
+        targets = list(tasks)
+        parallel = args.jobs
+        what = f'{len(tasks) - len(release.SUPPORT)} profiles and {len(release.SUPPORT)} prerequisites'
+    else:
+        # A target's memory peaks hours in, when Qt links, so the free memory at
+        # its start says little: cap the concurrency by what Docker has.
+        make_jobs = args.make_jobs or 6
+        if args.gb_per_job is None:
+            args.gb_per_job = 2.0
+        per_build = make_jobs * args.gb_per_job
+        memory = docker_memory_gb()
+        cap = max(1, int(memory // per_build)) if memory else 1
+        parallel = max(1, min(args.jobs, cap, len(targets)))
+        what = 'SDK images' if args.sdk_only else 'SDK images and their test applications'
+        if args.jobs > cap:
+            where = f'Docker has {memory:.0f} GB' if memory else 'the Docker memory is unknown'
+            print(f'--jobs {args.jobs} is more than fits: {where} and one build can take about '
+                  f'{per_build:.0f} GB ({make_jobs} compiler jobs x {args.gb_per_job:g} GB), so {cap} at a time. '
+                  f'Fewer compiler jobs (PARALLEL_JOBS) allow more at once.')
     print(f'{len(targets)} targets will be built ({what}), {parallel} at a time:')
     print('  ' + ' '.join(targets))
     print('Without the Docker cache that is hours per target, the whole set a day or more.')
@@ -650,6 +691,48 @@ def main() -> int:
             if pending or jobs:
                 wait(10)
 
+    def run_release(selected, slots):
+        pending = list(selected)
+        last = None
+        while pending or jobs:
+            check_stop()
+            prune()
+            for job in list(jobs):
+                if job.poll():
+                    jobs.remove(job)
+                    record(job)
+                    say(f'{job.status} {job.target} in {(job.finished - job.started) / 60:.0f} min')
+            if not pending and not jobs:
+                break
+            active = [job.target for job in jobs]
+            available = monitor.sample(active, free_memory_gb())
+            passed = {name for name, result in done.items() if result.status == 'PASS'}
+            candidate = release.select(args, tasks, pending, active, passed)
+            if not jobs and candidate is None:
+                # The remaining tasks depend on failed parents. Reconsider them
+                # on the serial retry, even if a parent has not been retried yet.
+                for target in pending:
+                    skipped = Job.__new__(Job)
+                    skipped.target, skipped.status = target, 'SKIP'
+                    skipped.failed_step = 'waiting for ' + ', '.join(p for p in tasks[target].needs if p not in passed)
+                    skipped.started = skipped.finished = time.time()
+                    skipped.log_path = skipped.attempt_id = None
+                    record(skipped)
+                    say(f'SKIP {target} ({skipped.failed_step})')
+                break
+            settled = last not in jobs or time.time() - last.started >= args.start_gap
+            if candidate and available and settled and len(jobs) < slots:
+                task = tasks[candidate]
+                limits = task.limits
+                child = dict(env, LONGREACH_JOB_CPUS=str(limits.cpu),
+                             LONGREACH_JOB_MEMORY_GB=str(limits.memory))
+                pending.remove(candidate)
+                last = Job(candidate, task.steps, log_dir, child)
+                jobs.append(last)
+                say(f'started {candidate} ({limits.cpu} CPUs, {limits.memory} GiB)')
+                continue
+            wait(args.sample_seconds)
+
     def write_summary(outcome):
         results = []
         for job in done.values():
@@ -657,6 +740,8 @@ def main() -> int:
             out = ROOT / output_of(job.target, args.license_profile) if image else None
             received = bool(out and not args.sdk_only and job.status == 'PASS'
                             and current_export(out, image, job.attempt_id))
+            if args.release and job.target not in release.SUPPORT and tasks[job.target].family == 'ios':
+                out = ROOT / 'artifacts' / 'ios' / job.target
             results.append({'run_id': run_id, 'target': job.target, 'status': job.status,
                             'minutes': round((job.finished - job.started) / 60, 1),
                             'attempts': len(attempts[job.target]),
@@ -684,7 +769,10 @@ def main() -> int:
     say(f'{len(targets)} targets, {parallel} at a time, logs in {log_dir}')
     outcome = 'failed'  # until the runs end one way or the other
     try:
-        run(targets, parallel)
+        if args.release:
+            monitor = release.Monitor(args, tasks, log_dir, capacity, say)
+        schedule = run_release if args.release else run
+        schedule(targets, parallel)
         # A build can fail only under load (a large image export timing out
         # while another build runs); the failed ones get another try on their own.
         for attempt in range(args.retries):
@@ -692,11 +780,13 @@ def main() -> int:
             if not again:
                 break
             say(f'retry {attempt + 1}: {", ".join(again)}, one at a time')
-            run(again, 1)
+            schedule(again, 1)
         check_stop()  # a signal during the last poll
         outcome = 'done'
     except (StopRequested, KeyboardInterrupt):
         outcome = 'interrupted'
+    except (RuntimeError, OSError) as error:
+        say(f'Build stopped: {error}')
     finally:
         # The jobs whose make had ended before the stop: they keep PASS or
         # FAIL. The others end because of it, and are STOPPED.
@@ -743,7 +833,7 @@ def main() -> int:
         say(f'interrupted: {passed} passed, {failed} failed, stopped or skipped, {not_built} not built; {report}')
         return 130
     say(f'done: {passed} passed, {failed} failed or skipped; {report}')
-    return 1 if failed or not summary_written else 0
+    return 1 if failed or not summary_written or outcome != 'done' else 0
 
 
 if __name__ == '__main__':

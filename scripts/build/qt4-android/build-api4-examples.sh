@@ -39,7 +39,7 @@ EOF
         echo 'Installed qmake client retained a producer build-tree input' >&2
         exit 1
     fi
-    make -j2
+    make -j"${PARALLEL_JOBS:-2}"
     cp libcore.so ../core.so
     cp core.pro /out/core-qmake.pro
     cp Makefile /out/core-qmake-Makefile.txt

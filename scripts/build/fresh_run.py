@@ -22,9 +22,19 @@ def stage_salt(requested=''):
     return run or requested
 
 
+def resource_flags(cpu, memory):
+    if not 1 <= cpu <= 32 or not 1 <= memory <= 128:
+        raise ValueError('Invalid coordinated job limits')
+    return [f'--resource=cpu-quota={cpu * 100000}', f'--resource=memory={memory}g',
+            f'--resource=memory-swap={memory}g']
+
+
 def build_flags():
     salt = stage_salt()
-    return ['--build-arg=BUILDKIT_CACHE_MOUNT_NS=' + salt] if salt else []
+    flags = ['--build-arg=BUILDKIT_CACHE_MOUNT_NS=' + salt] if salt else []
+    if salt and os.environ.get('LONGREACH_BUILDS_COORDINATED') == '1' and 'LONGREACH_JOB_CPUS' in os.environ:
+        flags += resource_flags(int(os.environ['LONGREACH_JOB_CPUS']), int(os.environ['LONGREACH_JOB_MEMORY_GB']))
+    return flags
 
 
 def environment(context, parent):

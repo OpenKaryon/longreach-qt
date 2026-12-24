@@ -112,7 +112,9 @@ try {
             if ($image -notmatch '^sha256:[0-9a-f]{64}$') { throw 'Invalid API4 SDK image identity' }
             Invoke-Api4Artifact @('begin','--root',$root,'--repo',$repo,'--input-directory',$inputs,'--sdk-image-id',$image)
             $stage=(New-Item -ItemType Directory -Path "$root/native-build-$([guid]::NewGuid().ToString('N'))").FullName
-            Invoke-DonutCommand docker @('run','--rm','--name',$client.Container,'--init','--platform','linux/amd64','--cpus','2','--memory','3g','--network','none',
+            $limits=Get-AndroidExampleLimits
+            Invoke-DonutCommand docker @('run','--rm','--name',$client.Container,'--init','--platform','linux/amd64','--cpus',$limits.Cpu,'--memory',$limits.Memory,'--network','none',
+                '--env',"PARALLEL_JOBS=$ParallelJobs",
                 '--mount',"type=bind,source=$repo,target=/repo,readonly",'--mount',"type=bind,source=$stage,target=/out",
                 '--workdir','/work',$image,'bash','/repo/scripts/build/qt4-android/build-api4-examples.sh')
             Assert-Qt4ClientCacheIdle $client

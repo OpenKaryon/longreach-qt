@@ -92,7 +92,7 @@ def main():
             parser.error('Missing input or SHA256 mismatch: ' + name)
     spec = importlib.util.spec_from_file_location('ensure_image', ROOT / 'scripts/build/ensure-image.py')
     ensure = importlib.util.module_from_spec(spec); spec.loader.exec_module(ensure)
-    with ensure.held(ensure.BUILD_LOCK, wait=False, busy=ensure.ONE_BUILD):
+    with ensure.build_lock():
         if output('docker', 'ps', '--filter', 'label=' + LABEL, '--format', '{{.Names}}'):
             parser.error('Another iOS build is active')
         if args.stage == 'toolchain':

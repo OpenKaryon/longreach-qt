@@ -289,6 +289,20 @@ class ExportTests(unittest.TestCase):
                                 '--license-profile', self.profile, '--openssl-version', '1.0.2u',
                                 '--', 'docker', 'run', '-v', '@EXPORT@:/out', self.image])
 
+    def test_release_limits_survive_image_pinning(self):
+        image = 'qt6-linux-amd64-llvm21'
+        command = ['docker', 'run', '--rm', '-v', '@EXPORT@:/out', image, 'bash']
+        identity = 'sha256:' + 'b'*64
+        with patch.object(self.exporter.write_manifest, 'inspect_image', return_value=dict(image_id=identity)), \
+                patch.dict(os.environ, {}, clear=True):
+            _, standalone = self.exporter.pin_commands(image, [command])
+            self.assertEqual(standalone, [command[:-2] + [identity, 'bash']])
+            os.environ.update(LONGREACH_FRESH_RUN='a'*32, LONGREACH_BUILDS_COORDINATED='1',
+                              LONGREACH_JOB_CPUS='5', LONGREACH_JOB_MEMORY_GB='9')
+            _, coordinated = self.exporter.pin_commands(image, [command])
+            self.assertEqual(coordinated, [['docker', 'run', '--cpus', '5', '--memory', '9g',
+                                            '--rm', '-v', '@EXPORT@:/out', identity, 'bash']])
+
     def test_tag_changes_during_copy(self):
         receipts = [dict(image_id='sha256:' + letter*64) for letter in 'bc']
         with self.assertRaisesRegex(ValueError, 'image changed during export'):

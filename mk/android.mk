@@ -19,7 +19,7 @@ ANDROID_OUTPUT ?=
 ANDROID_SDK_IMAGE ?=
 ANDROID_HOST_IMAGE ?=
 ANDROID_INPUT ?=
-# Existing Android containers have two CPUs and 3 GiB, independently of desktops.
+# Standalone example containers default to two CPUs and 3 GiB.
 ANDROID_PARALLEL_JOBS ?= 2
 
 ANDROID_OPTIONS = --powershell "$(POWERSHELL)" --license-profile "$(LICENSE_PROFILE)" \

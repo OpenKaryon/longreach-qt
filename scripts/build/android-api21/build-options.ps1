@@ -21,3 +21,12 @@ function New-AndroidBuildJobsFile {
     [IO.File]::WriteAllText($path,[string]$Jobs,[Text.Encoding]::ASCII)
     return $path
 }
+
+function Get-AndroidExampleLimits {
+    if ($env:LONGREACH_FRESH_RUN -and $env:LONGREACH_BUILDS_COORDINATED -eq '1' -and $env:LONGREACH_JOB_CPUS) {
+        [ValidateRange(1,32)][int]$cores = $env:LONGREACH_JOB_CPUS
+        [ValidateRange(1,128)][int]$gib = $env:LONGREACH_JOB_MEMORY_GB
+        return @{ Cpu = "$cores"; Memory = "$($gib)g" }
+    }
+    return @{ Cpu = '2'; Memory = '3g' }
+}

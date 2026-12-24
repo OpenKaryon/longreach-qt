@@ -122,7 +122,7 @@ def main():
     spec = importlib.util.spec_from_file_location('ensure_image', ROOT / 'scripts/build/ensure-image.py')
     ensure = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(ensure)
-    with ensure.held(ensure.BUILD_LOCK, wait=False, busy=ensure.ONE_BUILD):
+    with ensure.build_lock():
         if output('docker', 'ps', '--filter', 'label=' + LABEL, '--format', '{{.Names}}'):
             raise SystemExit('Another iOS build is active')
         archives = {**SHARED_SOURCES, SOURCES[args.generation][0]: SOURCES[args.generation][1]}

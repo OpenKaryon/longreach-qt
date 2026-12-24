@@ -48,7 +48,7 @@ def main():
     spec.loader.exec_module(ensure)
     def identity(name):
         return subprocess.check_output(['docker', 'image', 'inspect', '--format', '{{.Id}}', name], text=True).strip()
-    with ensure.held(ensure.BUILD_LOCK, wait=False, busy=ensure.ONE_BUILD):
+    with ensure.build_lock():
         inputs = {name: identity(name) for name in [args.legacy_image, plan['host_image']]}
         dockerfile = plan['dockerfile']
         dockerfile_sha = hashlib.sha256(dockerfile.read_bytes()).hexdigest()

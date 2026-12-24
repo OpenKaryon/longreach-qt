@@ -45,9 +45,9 @@ def digest(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
 
 
-def docker_stage(name, image, mounts, environment, arguments, log):
+def docker_stage(name, image, mounts, environment, arguments, log, memory_gb):
     command = ["docker", "run", "--name", name, "--label", LABEL + "=1",
-               "--network", "none", "--cpus", environment["PARALLEL_JOBS"], "--memory", "8g",
+               "--network", "none", "--cpus", environment["PARALLEL_JOBS"], "--memory", f"{memory_gb}g",
                "--entrypoint", "/bin/bash"]
     for mount in mounts:
         command += ["--mount", mount]
@@ -71,6 +71,7 @@ def main():
     parser.add_argument("--sdk-archive", type=Path)
     parser.add_argument("--sdk-sha256")
     parser.add_argument("--image")
+    parser.add_argument("--memory-gb", type=int, default=8)
     parser.add_argument("--jobs", type=int, default=3)
     parser.add_argument("--license-profile", choices=["gpl-enabled"], default="gpl-enabled")
     parser.add_argument("--output", type=Path)
@@ -78,6 +79,8 @@ def main():
     parser.add_argument("--legacy-backports", action="store_true", help="Compile the legacy patch series against the modern SDK for regression")
     args = parser.parse_args()
     args.cache_salt = fresh['stage_salt'](args.cache_salt)
+    if not 8 <= args.memory_gb <= 128:
+        parser.error("--memory-gb must be between 8 and 128")
     if not 1 <= args.jobs <= 32:
         parser.error("--jobs must be between 1 and 32")
     if args.sdk_archive and not args.sdk_sha256:
@@ -93,7 +96,7 @@ def main():
     apps = args.apps.split(",") if args.apps else expected
     if not apps or len(set(apps)) != len(apps) or any(app not in expected for app in apps):
         parser.error("--apps must name distinct shared examples from tests/expected-apps.txt")
-    with ensure.held(ensure.BUILD_LOCK, wait=False, busy=ensure.ONE_BUILD):
+    with ensure.build_lock():
         for label in (LABEL, core.LABEL):
             if core.output("docker", "ps", "--filter", "label=" + label, "--format", "{{.Names}}"):
                 raise SystemExit("Another iOS build is active; leave it undisturbed")
@@ -145,7 +148,7 @@ def main():
                 f"type=bind,source={downloads},target=/downloads,readonly",
                 f"type=bind,source={sdk},target=/inputs/iphonesim-sdk.tar.xz,readonly"], environment,
                 ["/repo/scripts/build/ios-examples/sdk.sh", args.generation, args.profile],
-                state / (name + ".log"))
+                state / (name + ".log"), args.memory_gb)
             if identity(ROOT) != source or input_files(sdk_paths) != sdk_inputs["files"]:
                 raise SystemExit("SDK recipes changed during the build; retained container " + name)
             sdk_manifest.write_text(json.dumps(sdk_inputs, indent=2) + "\n")
@@ -171,7 +174,7 @@ def main():
             f"type=volume,source={sdk_volume},target=/build,readonly",
             f"type=volume,source={app_volume},target=/apps"], environment,
             ["/repo/scripts/build/ios-examples/examples.sh", args.generation, ";".join(apps)],
-            destination / (name + ".log"))
+            destination / (name + ".log"), args.memory_gb)
         if identity(ROOT) != source or input_files(example_paths) != example_inputs["files"]:
             raise SystemExit("Example sources changed during the build; retained container " + name)
         subprocess.run(["docker", "cp", name + ":/apps/examples-" + name + ".tar",

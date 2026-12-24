@@ -30,6 +30,7 @@ $root=(New-Item -ItemType Directory -Force -Path $OutputDirectory).FullName
 $prefix="/opt/qt4-android-$Abi-llvm"
 $allProfiles=@('bootstrap','strict','core','selftest','widgets','graphics','painting','multimedia','gl','qml','network','quick')
 if ($Mode -in @('sdk','examples')) { Assert-AndroidNoEmulatorRunning -Message 'Stop the Android emulator before compiling' }
+. "$repo/scripts/build/android-api21/build-options.ps1"
 . "$repo/scripts/build/android-api21/artifact-lock.ps1"
 $jobsFile=$null
 $artifactLock=Enter-AndroidArtifactLock $root
@@ -37,7 +38,6 @@ try {
 switch ($Mode) {
     'sdk' {
         Clear-AndroidResultAggregates $root
-        . "$repo/scripts/build/android-api21/build-options.ps1"
         $buildFlags=@(Get-AndroidDockerBuildFlags -NoCache:$NoCache -DockerBuildFlagsJson $DockerBuildFlagsJson)
         $jobsFile=New-AndroidBuildJobsFile $ParallelJobs
         & "$repo/scripts/fetch/qt4-android.ps1" -Abi $Abi -Scope sdk -AndroidSdk $AndroidSdk
@@ -81,7 +81,8 @@ switch ($Mode) {
         }
         finally { Invoke-DonutCommand docker @('rm',$export) | Out-Null }
         $image.Id | Set-Content "$root/sdk-image-id.txt"
-        Invoke-DonutCommand docker @('run','--rm','--name',$clientCache.Container,'--init','--platform','linux/amd64','--cpus','2','--memory','3g','--network','none','--env',"PARALLEL_JOBS=$ParallelJobs",
+        $limits=Get-AndroidExampleLimits
+        Invoke-DonutCommand docker @('run','--rm','--name',$clientCache.Container,'--init','--platform','linux/amd64','--cpus',$limits.Cpu,'--memory',$limits.Memory,'--network','none','--env',"PARALLEL_JOBS=$ParallelJobs",
             '--mount',"type=bind,source=$repo,target=/repo,readonly",'--mount',"type=bind,source=$native,target=/out",'--mount',"type=volume,source=$($clientCache.Volume),target=/work",
             '--env',"LONGREACH_SDK_IMAGE_ID=$($image.Id)",$image.Id,'bash','/repo/scripts/build/qt4-android/build-api21-examples.sh','all')
         Invoke-Qt4Artifact @('finish','--root',$root,'--abi',$Abi,'--sdk-image-id',$image.Id,'--artifact-lease-held')

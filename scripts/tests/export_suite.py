@@ -102,6 +102,15 @@ def pin_commands(image, commands):
     sdk_id = images[image]['image_id']
     if os.environ.get('LONGREACH_EXPORT_BASE', sdk_id) != sdk_id:
         raise ValueError('SDK tag changed since the examples stage began')
+    # Qt 6 compiles its desktop examples inside the export container.
+    limits = []
+    if os.environ.get('LONGREACH_FRESH_RUN') and os.environ.get('LONGREACH_BUILDS_COORDINATED') == '1' \
+            and 'LONGREACH_JOB_CPUS' in os.environ:
+        cpu = int(os.environ['LONGREACH_JOB_CPUS'])
+        memory = int(os.environ['LONGREACH_JOB_MEMORY_GB'])
+        if not 1 <= cpu <= 32 or not 1 <= memory <= 128:
+            raise ValueError('Invalid export job limits')
+        limits = ['--cpus', str(cpu), '--memory', f'{memory}g']
     pinned = []
     for command in commands:
         if command[:2] != ['docker', 'run'] or not any('@EXPORT@:' in word for word in command):
@@ -119,7 +128,7 @@ def pin_commands(image, commands):
             images[tag] = write_manifest.inspect_image(tag)
             if images[tag]['sdk_base'] not in (None, sdk_id):
                 raise ValueError(f'{tag}: examples use a different SDK')
-        pinned.append(command[:i] + [images[tag]['image_id']] + command[i+1:])
+        pinned.append(command[:2] + limits + command[2:i] + [images[tag]['image_id']] + command[i+1:])
     return images, pinned
 
 

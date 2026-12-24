@@ -40,14 +40,14 @@ if (!$OutputDirectory) { $OutputDirectory="$repo/artifacts/qt5-android-$profile"
 if ($Mode -in @('sdk','examples')) { Assert-AndroidNoEmulatorRunning -Message 'Stop the Android emulator before compiling.' }
 if (!$AndroidSdk) { throw 'Set ANDROID_HOME or pass -AndroidSdk.' }
 $AndroidSdk=(Resolve-Path -LiteralPath $AndroidSdk).Path
- . "$repo/scripts/build/android-api21/artifact-lock.ps1"
+. "$repo/scripts/build/android-api21/build-options.ps1"
+. "$repo/scripts/build/android-api21/artifact-lock.ps1"
 $jobsFile=$null
 $logIdFile=$null
 $artifactLock=Enter-AndroidArtifactLock $OutputDirectory
 try {
 switch ($Mode) {
     'sdk' {
-        . "$repo/scripts/build/android-api21/build-options.ps1"
         $buildFlags=@(Get-AndroidDockerBuildFlags -NoCache:$NoCache -DockerBuildFlagsJson $DockerBuildFlagsJson)
         $jobsFile=New-AndroidBuildJobsFile $ParallelJobs
         $tools='longreach-qt4-android-donut:llvm21'
@@ -169,7 +169,8 @@ switch ($Mode) {
             Import-AndroidSdkReports -Container $container -ProducerDirectory /opt/longreach-reports -OutputDirectory $output -QtMajor 5 -Api $api -Abi $Abi -SdkImageId $image.Id
         } finally { Invoke-AndroidBuildTool docker @('rm',$container) | Out-Null }
         $image.Id | Set-Content "$output/sdk-image-id.txt"
-        Invoke-AndroidBuildTool docker @('run','--rm','--platform','linux/amd64','--cpus','2','--memory','3g','--network','none','--env',"PARALLEL_JOBS=$ParallelJobs",
+        $limits=Get-AndroidExampleLimits
+        Invoke-AndroidBuildTool docker @('run','--rm','--platform','linux/amd64','--cpus',$limits.Cpu,'--memory',$limits.Memory,'--network','none','--env',"PARALLEL_JOBS=$ParallelJobs",
             '--mount',"type=bind,source=$repo,target=/repo,readonly",'--mount',"type=bind,source=$output,target=/out",
             '--mount',"type=bind,source=$AndroidSdk,target=/android-sdk,readonly",'--env','ANDROID_SDK_ROOT=/android-sdk',
             $image.Id,'bash','/repo/scripts/build/qt5-android/build-examples.sh')

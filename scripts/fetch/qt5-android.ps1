@@ -34,7 +34,10 @@ foreach ($source in $lock.sources) {
     $forTest = $source.file -in $testInputs
     if (($Scope -eq 'sdk' -and $forTest) -or ($Scope -eq 'test' -and !$forTest)) { continue }
     $destination = Join-Path $output $source.file
-    if (!(Test-Path -LiteralPath $destination)) {
+    if ($source.encoding -eq 'gitiles-tar') {
+        & python "$PSScriptRoot/aosp.py" $source.url $destination $source.sha256
+        if ($LASTEXITCODE) { throw "Cannot prepare $($source.file)" }
+    } elseif (!(Test-Path -LiteralPath $destination)) {
         $temporary = Join-Path $output ($source.file + '.' + [guid]::NewGuid() + '.download')
         try {
             if ($source.encoding -eq 'installed') {

@@ -45,7 +45,10 @@ foreach ($option in @('Mode','SdkImage','RunName','Profiles','ParallelJobs','NoC
     if ($PSBoundParameters.ContainsKey($option)) { throw "-$option is currently supported by the API10/API21 profiles only" }
 }
 
-if (!$InputDirectory) { $InputDirectory = Join-Path $repo 'downloads/android-donut' }
+if (!$InputDirectory) {
+    $InputDirectory = Join-Path $repo 'downloads/android-donut'
+    & "$repo/scripts/fetch/qt4-donut.ps1"
+}
 if (!$OutputDirectory) { $OutputDirectory = Join-Path $repo 'artifacts/qt4-android-donut' }
 if (!$AndroidSdk) { throw 'Set ANDROID_HOME or pass -AndroidSdk.' }
 $AndroidSdk = (Resolve-Path -LiteralPath $AndroidSdk).Path

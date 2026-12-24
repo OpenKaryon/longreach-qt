@@ -45,7 +45,7 @@ chmod +x "$prefix/bin/cxx"
 ndk="$prefix/ndk"
 
 cpufeatures="$repo/downloads/android-gingerbread/aosp-cpufeatures-android-4.0.3-r1.tar.gz"
-echo 'cc8fffee51a932dd6329a57dceedc448d46173c2135da98f52010e82ba296a0e  '"$cpufeatures" | sha256sum -c -
+echo '332785efcf2345482234250df7ac9a59cf1163e0dade340a26cccaf10d5d5413  '"$cpufeatures" | sha256sum -c -
 mkdir -p "$ndk/sources/android/cpufeatures"
 tar -xzf "$cpufeatures" -C "$ndk/sources/android/cpufeatures"
 

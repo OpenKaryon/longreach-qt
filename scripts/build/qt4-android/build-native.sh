@@ -22,7 +22,7 @@ cd /work
 sha256sum -c <<'EOF'
 e2882295097e47fe089f8ac741a95fef47e0a73a3f3cdf21b56990638f626ea0  /inputs/qt-everywhere-opensource-src-4.8.7.tar.gz
 4633a23617fa31a3ea51242586ea7fb1da7140e426bd62fc164261fe036aa142  /inputs/llvm-project-21.1.8.src.tar.xz
-7049f4b170edc3415d48ff4fb36fe9b110ee7122f65051a727edb75600ad0057  /inputs/aosp-ndk-r7-api4-arm.tar.gz
+c06bf8a243d95ca62db5d599c0d68b817459f31ae8b70889c48fa18c6152f847  /inputs/aosp-ndk-r7-api4-arm.tar.gz
 EOF
 tar -xf /inputs/llvm-project-21.1.8.src.tar.xz \
     "${llvm##*/}"/{cmake,compiler-rt,libc,libcxx,libcxxabi,libunwind,llvm,runtimes,third-party}

@@ -12,7 +12,10 @@ $repo=(Resolve-Path "$PSScriptRoot/../../..").Path
 . "$repo/scripts/run/android/android-emulator-state.ps1"
 . "$repo/scripts/build/android-api21/artifact-lock.ps1"
 . "$repo/scripts/build/android-api21/build-options.ps1"
-if (!$InputDirectory) { $InputDirectory="$repo/downloads/android-donut" }
+if (!$InputDirectory) {
+    $InputDirectory="$repo/downloads/android-donut"
+    if ($Mode -eq 'sdk') { & "$repo/scripts/fetch/qt4-donut.ps1" }
+}
 if (!$OutputDirectory) { $OutputDirectory="$repo/artifacts/qt4-android-donut-sdk" }
 if (!$SdkImage) { $SdkImage='longreach-qt4-android-donut-armeabi:llvm21' }
 if ($SdkImage -ceq 'longreach-qt4-android-donut:llvm21') {

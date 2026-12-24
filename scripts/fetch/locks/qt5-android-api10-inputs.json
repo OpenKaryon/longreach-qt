@@ -4,17 +4,19 @@
     {
       "file": "aosp-ndk-r7-api9-arm.tar.gz",
       "url": "https://android.googlesource.com/platform/prebuilt/+archive/968372cd8fffab51ff89c6b3cb40bc74ede24cb9/ndk/android-ndk-r7/platforms/android-9/arch-arm.tar.gz",
-      "sha256": "6f7ec1a9b177ccd1da48c2045d14c5f62fc7db32581919535269cc2738a35f8d",
-      "encoding": "binary",
+      "sha256": "356399750d87ab244ae9b9d95259aa5f2f983fdaa7a1f944121c91c34d256f74",
+      "encoding": "gitiles-tar",
       "abis": [
         "armeabi-v7a"
-      ]
+      ],
+      "git_tree": "381d85ac4ea6765f444e8266e13a5f7b98be396d"
     },
     {
       "file": "aosp-cpufeatures-android-4.0.3-r1.tar.gz",
       "url": "https://android.googlesource.com/platform/ndk/+archive/2d77f5a05f60029c981f299b222cfe28db18ccf7/sources/android/cpufeatures.tar.gz",
-      "sha256": "cc8fffee51a932dd6329a57dceedc448d46173c2135da98f52010e82ba296a0e",
-      "encoding": "binary"
+      "sha256": "332785efcf2345482234250df7ac9a59cf1163e0dade340a26cccaf10d5d5413",
+      "encoding": "gitiles-tar",
+      "git_tree": "2c280a2e5bd699c15536ac530b9f5d905bd82c06"
     },
     {
       "file": "android-2.3.3_r02-linux.zip",
@@ -49,12 +51,13 @@
     {
       "file": "aosp-ndk-r7-api9-x86.tar.gz",
       "url": "https://android.googlesource.com/platform/prebuilt/+archive/968372cd8fffab51ff89c6b3cb40bc74ede24cb9/ndk/android-ndk-r7/platforms/android-9/arch-x86.tar.gz",
-      "sha256": "b439f09f897cda29bb7600308f5b928c4ba00407c1503f76d9c6482807e78b92",
-      "size": 1933613,
-      "encoding": "binary",
+      "sha256": "2d87dbc68ff2eb4f5c285f377b33f4a4f509d67aeafbb2a104125cb9b12c8435",
+      "size": 7987828,
+      "encoding": "gitiles-tar",
       "abis": [
         "x86"
-      ]
+      ],
+      "git_tree": "3c4ed461b0868538fbecee49735ed972114c1536"
     },
     {
       "file": "x86-10_r05.zip",

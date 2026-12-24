@@ -48,8 +48,11 @@ fetch rules:
 make download-qt4 downloads/llvm-project-21.1.8.src.tar.xz
 ```
 
-Stage these three archived Android inputs in `downloads/android-donut/`
-or pass their directory as `-InputDirectory`.
+The installed SDK and the combined legacy recipe fetch build inputs into `downloads/android-donut/`
+when using the default input directory. To populate it separately, run
+`pwsh -File scripts/fetch/qt4-donut.ps1`. The combined legacy recipe and
+guest tests also need the emulator tools listed below. For a custom
+`-InputDirectory`, stage the verified inputs in advance.
 
 | Input | Source |
 | --- | --- |
@@ -57,8 +60,12 @@ or pass their directory as `-InputDirectory`.
 | `android-1.6_r03-linux.zip` | Android 1.6 revision 3 SDK archive containing `android.jar` and the ARM system image |
 | `tools_r24.4.1-windows.zip` | Android SDK Tools 24.4.1 for Windows containing `emulator-arm.exe` |
 
-The scripts check the archive hashes against the
-[result report](../results/qt4-android-donut-armeabi-llvm21-20261116.md).
+Gitiles generates fresh timestamps for the same commit. For API4 and API10
+the fetcher sorts the members, preserves paths, permissions and file bytes,
+and produces a fixed USTAR stream with stored gzip blocks. The build checks
+the SHA-256 of that archive. The [historical report](../results/qt4-android-donut-armeabi-llvm21-20261116.md)
+records the earlier timestamped download. Existing matching source trees can
+be repacked by running the fetcher again.
 The Android SDK used for packaging can be selected with `ANDROID_HOME`
 or `-AndroidSdk`.
 

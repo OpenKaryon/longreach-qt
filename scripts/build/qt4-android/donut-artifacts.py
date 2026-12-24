@@ -17,7 +17,7 @@ PROFILES = ('bootstrap', 'strict', 'core', 'quick', 'selftest', 'graphics', 'net
 ARCHIVES = {
     'downloads/qt-everywhere-opensource-src-4.8.7.tar.gz': 'e2882295097e47fe089f8ac741a95fef47e0a73a3f3cdf21b56990638f626ea0',
     'downloads/llvm-project-21.1.8.src.tar.xz': '4633a23617fa31a3ea51242586ea7fb1da7140e426bd62fc164261fe036aa142',
-    'android-inputs/aosp-ndk-r7-api4-arm.tar.gz': '7049f4b170edc3415d48ff4fb36fe9b110ee7122f65051a727edb75600ad0057',
+    'android-inputs/aosp-ndk-r7-api4-arm.tar.gz': 'c06bf8a243d95ca62db5d599c0d68b817459f31ae8b70889c48fa18c6152f847',
     'android-inputs/android-1.6_r03-linux.zip': 'a8c4e3b32269c6b04c2adeabd112fce42f292dab1a40ef3b08ea7d4212be0df4',
 }
 JAR_MEMBER = 'android-1.6_r03-linux/android.jar'

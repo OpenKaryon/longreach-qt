@@ -171,7 +171,7 @@ def seal(prefix, runtime, repo, source, archive, compiler=None):
               'exporter_sha256': digest(Path(__file__)), 'qt_archive_sha256': digest(archive),
               'runtime_source_archives': {
                   'llvm-project-21.1.8.src.tar.xz': '4633a23617fa31a3ea51242586ea7fb1da7140e426bd62fc164261fe036aa142',
-                  'aosp-ndk-r7-api4-arm.tar.gz': '7049f4b170edc3415d48ff4fb36fe9b110ee7122f65051a727edb75600ad0057'},
+                  'aosp-ndk-r7-api4-arm.tar.gz': 'c06bf8a243d95ca62db5d599c0d68b817459f31ae8b70889c48fa18c6152f847'},
               'compiler_path': str(compiler), 'compiler_sha256': digest(compiler),
               'prepared_source_recipe': prepared['recipe'],
               'recipe_inputs': {p.relative_to(repo).as_posix(): digest(p) for p in files},

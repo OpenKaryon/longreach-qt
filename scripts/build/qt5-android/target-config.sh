@@ -46,7 +46,7 @@ if [[ "$api" == 10 ]]; then
             ndk_arch=arm
             arch_flags=(-march=armv7-a -mfpu=vfpv3-d16 -mfloat-abi=softfp)
             sysroot_archive=aosp-ndk-r7-api9-arm.tar.gz
-            sysroot_sha256=6f7ec1a9b177ccd1da48c2045d14c5f62fc7db32581919535269cc2738a35f8d
+            sysroot_sha256=356399750d87ab244ae9b9d95259aa5f2f983fdaa7a1f944121c91c34d256f74
             ;;
         x86)
             target=i686-linux-android10
@@ -55,7 +55,7 @@ if [[ "$api" == 10 ]]; then
             ndk_arch=x86
             arch_flags=(-march=i686 -mssse3 -mstackrealign -mfpmath=sse)
             sysroot_archive=aosp-ndk-r7-api9-x86.tar.gz
-            sysroot_sha256=b439f09f897cda29bb7600308f5b928c4ba00407c1503f76d9c6482807e78b92
+            sysroot_sha256=2d87dbc68ff2eb4f5c285f377b33f4a4f509d67aeafbb2a104125cb9b12c8435
             ;;
     esac
 fi

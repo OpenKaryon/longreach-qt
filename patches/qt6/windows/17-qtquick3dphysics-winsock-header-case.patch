@@ -3,9 +3,10 @@
 # Use the installed mingw-w64 Winsock header spelling on case-sensitive hosts.
 --- a/qtquick3dphysics/src/3rdparty/PhysX/source/foundation/src/windows/PsWindowsSocket.cpp
 +++ b/qtquick3dphysics/src/3rdparty/PhysX/source/foundation/src/windows/PsWindowsSocket.cpp
-@@ -35,4 +35,4 @@
+@@ -35,5 +35,5 @@
  #include "PsArray.h"
  
 -#include <Winsock2.h>
 +#include <winsock2.h>
  #pragma comment(lib, "Ws2_32")
+ 

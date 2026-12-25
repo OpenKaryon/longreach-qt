@@ -155,12 +155,14 @@ ENV DEBIAN_FRONTEND=noninteractive
 
 RUN sh /usr/local/bin/apt-snapshot "$APT_SNAPSHOT" && apt-get update && apt-get install -y --no-install-recommends \
     cmake ninja-build make \
+    libfontconfig1 libfreetype6 libpng16-16 libxkbcommon0 \
     ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=builder /opt/llvm-mingw /opt/llvm-mingw
 
 COPY --from=builder /opt/qt6-host /opt/qt6-host
+RUN /opt/qt6-host/bin/qsb --version
 
 COPY --from=builder /opt/qt6-arm64 /opt/qt6-arm64
 

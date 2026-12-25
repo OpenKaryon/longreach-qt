@@ -239,6 +239,7 @@ ENV OSXCROSS_SDK_VERSION="${OSX_SDK_VERSION}" \
 
 RUN sh /usr/local/bin/apt-snapshot "$APT_SNAPSHOT" && apt-get update && apt-get install -y --no-install-recommends \
     cmake ninja-build make \
+    libfontconfig1 libfreetype6 libpng16-16 libxkbcommon0 \
     clang \
     ca-certificates \
     && rm -rf /var/lib/apt/lists/*
@@ -248,6 +249,7 @@ COPY --from=osxcross-builder /opt/osxcross /opt/osxcross
 RUN install -D /opt/osxcross/target/lib/darwin/libclang_rt.osx.a \
       "$(clang -print-resource-dir)/lib/darwin/libclang_rt.osx.a"
 COPY --from=host-qt /opt/qt6-host /opt/qt6-host
+RUN /opt/qt6-host/bin/qsb --version
 
 COPY --from=builder /opt/qt6-macos-arm64 /opt/qt6-macos-arm64
 

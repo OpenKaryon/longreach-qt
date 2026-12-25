@@ -16,7 +16,7 @@
      __yield();              // Generic
  #elif defined(_YIELD_PROCESSOR) && defined(Q_CC_MSVC)
      _YIELD_PROCESSOR();     // Generic; MSVC's <atomic>
-@@ -47,7 +49,5 @@
+@@ -47,8 +49,6 @@
  #elif defined(Q_PROCESSOR_X86)
      __asm__("pause");           // hopefully asm() works in this compiler
  
@@ -24,3 +24,4 @@
 -    __builtin_arm_yield();
  #elif defined(Q_PROCESSOR_ARM) && Q_PROCESSOR_ARM >= 7 && defined(Q_CC_GNU)
      __asm__("yield");           // this works everywhere
+ 

@@ -51,6 +51,20 @@ def require_arm_first(text):
 
 
 class IosYieldComposition(unittest.TestCase):
+    @unittest.skipUnless(shutil.which('patch'), 'GNU patch unavailable')
+    def test_common_patch_applies_with_zero_fuzz(self):
+        version = subprocess.run(['patch', '--version'], capture_output=True)
+        if b'GNU patch' not in version.stdout:
+            self.skipTest('GNU patch unavailable')
+        patch = ROOT / 'patches/qt6/all/29-qtbase-arm-yield-builtin.patch'
+        with tempfile.TemporaryDirectory() as temporary:
+            header = Path(temporary) / HEADER
+            header.parent.mkdir(parents=True)
+            shutil.copyfile(ORIGINAL, header)
+            subprocess.run(['patch', '--batch', '-p1', '--fuzz=0'], cwd=temporary,
+                           input=patch.read_bytes(), check=True)
+            require_arm_first(header.read_text(encoding='utf-8'))
+
     def test_pinned_header_survives_every_public_ios_profile(self):
         supported = set(PROFILES['legacy-sdk'])
         self.assertTrue({p.name for p in (ROOT / 'patches/qt6').glob('ios*') if p.is_dir()} <= supported)
@@ -82,7 +96,7 @@ class IosYieldComposition(unittest.TestCase):
             rollback = ''.join(difflib.unified_diff(fixed.splitlines(True), ORIGINAL.read_text().splitlines(True),
                                                   fromfile='a/'+HEADER, tofile='b/'+HEADER))
             (patches / 'ios').mkdir()
-            (patches / 'ios/99-rollback.patch').write_text(rollback)
+            (patches / 'ios/99-rollback.patch').write_bytes(rollback.encode('utf-8'))
             with self.assertRaisesRegex(ValueError, 'first yield branch'):
                 require_arm_first(compose(PROFILES['legacy-sdk'], patches))
 

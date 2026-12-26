@@ -1,0 +1,224 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# Copyright (C) 2026 OpenKaryon
+#
+# Keep native wide filesystem operations on NT in the Win95 runtime.
+--- a/libcxx/src/filesystem/operations.cpp
++++ b/libcxx/src/filesystem/operations.cpp
+@@ -1004,16 +1004,20 @@
+ 
+ #if defined(_LIBCPP_WIN32API)
+   wchar_t buf[MAX_PATH];
++  DWORD retval;
+ #  if defined(__MINGW32__) && _WIN32_WINNT == 0x0400
+-  char ansi[MAX_PATH];
+-  DWORD retval = GetTempPathA(MAX_PATH, ansi);
+-  if (retval && retval < MAX_PATH) {
+-    const int length = MultiByteToWideChar(CP_ACP, 0, ansi, retval + 1, buf, MAX_PATH);
+-    retval = length > 0 ? static_cast<DWORD>(length - 1) : 0;
+-  }
+-#  else
+-  DWORD retval = GetTempPathW(MAX_PATH, buf);
++  if (!std::__win95::__use_wide_api()) {
++    char ansi[MAX_PATH];
++    retval = GetTempPathA(MAX_PATH, ansi);
++    if (retval && retval < MAX_PATH) {
++      const int length = MultiByteToWideChar(CP_ACP, 0, ansi, retval + 1, buf, MAX_PATH);
++      retval = length > 0 ? static_cast<DWORD>(length - 1) : 0;
++    }
++  } else
+ #  endif
++  {
++    retval = GetTempPathW(MAX_PATH, buf);
++  }
+   if (!retval)
+     return err.report(detail::get_last_error());
+   if (retval > MAX_PATH)
+--- a/libcxx/src/filesystem/posix_compat.h
++++ b/libcxx/src/filesystem/posix_compat.h
+@@ -226,37 +226,37 @@
+ 
+ inline int stat_file(const wchar_t* path, StatT* buf, DWORD flags) {
+ #if defined(__MINGW32__) && _WIN32_WINNT == 0x0400
+-  (void)flags;
+-  char ansi[MAX_PATH];
+-  if (!std::__win95::__ansi_path(path, ansi))
+-    return -1;
+-  const DWORD attributes = GetFileAttributesA(ansi);
+-  if (attributes == INVALID_FILE_ATTRIBUTES)
+-    return -1;
+-  if (attributes & FILE_ATTRIBUTE_DIRECTORY) {
+-    memset(buf, 0, sizeof(*buf));
+-    buf->st_mode = _S_IFDIR | 0555;
+-    if (!(attributes & FILE_ATTRIBUTE_READONLY))
+-      buf->st_mode |= 0222;
+-    return 0;
+-  }
+-  HANDLE handle = CreateFileA(ansi, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE,
+-                              nullptr, OPEN_EXISTING, 0, nullptr);
+-  if (handle == INVALID_HANDLE_VALUE)
+-    return -1;
+-  const int result = stat_handle(handle, buf);
+-  const DWORD error = result ? GetLastError() : NO_ERROR;
+-  CloseHandle(handle);
+-  if (result)
+-    SetLastError(error);
+-  return result;
+-#else
++  if (!std::__win95::__use_wide_api()) {
++    char ansi[MAX_PATH];
++    if (!std::__win95::__ansi_path(path, ansi))
++      return -1;
++    const DWORD attributes = GetFileAttributesA(ansi);
++    if (attributes == INVALID_FILE_ATTRIBUTES)
++      return -1;
++    if (attributes & FILE_ATTRIBUTE_DIRECTORY) {
++      memset(buf, 0, sizeof(*buf));
++      buf->st_mode = _S_IFDIR | 0555;
++      if (!(attributes & FILE_ATTRIBUTE_READONLY))
++        buf->st_mode |= 0222;
++      return 0;
++    }
++    HANDLE handle = CreateFileA(ansi, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE,
++                                nullptr, OPEN_EXISTING, 0, nullptr);
++    if (handle == INVALID_HANDLE_VALUE)
++      return -1;
++    const int result = stat_handle(handle, buf);
++    const DWORD error = result ? GetLastError() : NO_ERROR;
++    CloseHandle(handle);
++    if (result)
++      SetLastError(error);
++    return result;
++  }
++#endif
+   WinHandle h(path, FILE_READ_ATTRIBUTES, flags);
+   if (!h)
+     return -1;
+   int ret = stat_handle(h, buf);
+   return ret;
+-#endif
+ }
+ 
+ inline int stat(const wchar_t* path, StatT* buf) { return stat_file(path, buf, 0); }
+@@ -271,13 +271,15 @@
+ inline int mkdir(const wchar_t* path, int permissions) {
+   (void)permissions;
+ #if defined(__MINGW32__) && _WIN32_WINNT == 0x0400
+-  char ansi[MAX_PATH];
+-  if (!std::__win95::__ansi_path(path, ansi) || !CreateDirectoryA(ansi, nullptr))
+-    return -1;
+-#else
++  if (!std::__win95::__use_wide_api()) {
++    char ansi[MAX_PATH];
++    if (!std::__win95::__ansi_path(path, ansi) || !CreateDirectoryA(ansi, nullptr))
++      return -1;
++    return 0;
++  }
++#endif
+   if (!CreateDirectoryW(path, nullptr))
+     return -1;
+-#endif
+   return 0;
+ }
+ 
+@@ -331,19 +333,21 @@
+ inline int remove(const wchar_t* path) {
+ #  if defined(__MINGW32__) && _WIN32_WINNT < 0x0600
+ #    if _WIN32_WINNT == 0x0400
+-  char ansi[MAX_PATH];
+-  if (!std::__win95::__ansi_path(path, ansi))
+-    return -1;
+-  DWORD attributes = GetFileAttributesA(ansi);
+-  if (attributes == INVALID_FILE_ATTRIBUTES)
+-    return -1;
+-  BOOL removed = (attributes & FILE_ATTRIBUTE_DIRECTORY) ? RemoveDirectoryA(ansi) : DeleteFileA(ansi);
+-#    else
++  if (!std::__win95::__use_wide_api()) {
++    char ansi[MAX_PATH];
++    if (!std::__win95::__ansi_path(path, ansi))
++      return -1;
++    DWORD attributes = GetFileAttributesA(ansi);
++    if (attributes == INVALID_FILE_ATTRIBUTES)
++      return -1;
++    BOOL removed = (attributes & FILE_ATTRIBUTE_DIRECTORY) ? RemoveDirectoryA(ansi) : DeleteFileA(ansi);
++    return removed ? 0 : -1;
++  }
++#    endif
+   DWORD attributes = GetFileAttributesW(path);
+   if (attributes == INVALID_FILE_ATTRIBUTES)
+     return -1;
+   BOOL removed = (attributes & FILE_ATTRIBUTE_DIRECTORY) ? RemoveDirectoryW(path) : DeleteFileW(path);
+-#    endif
+   return removed ? 0 : -1;
+ #  else
+   detail::WinHandle h(path, DELETE, FILE_FLAG_OPEN_REPARSE_POINT);
+@@ -389,21 +393,22 @@
+ 
+ inline int rename(const wchar_t* from, const wchar_t* to) {
+ #if defined(__MINGW32__) && _WIN32_WINNT == 0x0400
+-  char ansi_from[MAX_PATH], ansi_to[MAX_PATH];
+-  if (!std::__win95::__ansi_path(from, ansi_from) || !std::__win95::__ansi_path(to, ansi_to))
+-    return -1;
+-  if (MoveFileExA(ansi_from, ansi_to, MOVEFILE_COPY_ALLOWED | MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+-    return 0;
+-  // Win95's MoveFileExA is a stub. MoveFileA can rename to a free path.
+-  // Preserve an existing destination if the OS cannot replace it atomically.
+-  if (GetLastError() == ERROR_CALL_NOT_IMPLEMENTED && MoveFileA(ansi_from, ansi_to))
+-    return 0;
+-  return -1;
+-#else
++  if (!std::__win95::__use_wide_api()) {
++    char ansi_from[MAX_PATH], ansi_to[MAX_PATH];
++    if (!std::__win95::__ansi_path(from, ansi_from) || !std::__win95::__ansi_path(to, ansi_to))
++      return -1;
++    if (MoveFileExA(ansi_from, ansi_to, MOVEFILE_COPY_ALLOWED | MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
++      return 0;
++    // Win95's MoveFileExA is a stub. MoveFileA can rename to a free path.
++    // Preserve an existing destination if the OS cannot replace it atomically.
++    if (GetLastError() == ERROR_CALL_NOT_IMPLEMENTED && MoveFileA(ansi_from, ansi_to))
++      return 0;
++    return -1;
++  }
++#endif
+   if (!(MoveFileExW(from, to, MOVEFILE_COPY_ALLOWED | MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)))
+     return -1;
+   return 0;
+-#endif
+ }
+ 
+ inline int chdir(const wchar_t* path) {
+--- a/libcxx/src/fstream.cpp
++++ b/libcxx/src/fstream.cpp
+@@ -27,6 +27,20 @@
+ 
+ #  if defined(__MINGW32__) && _WIN32_WINNT == 0x0400
+ _LIBCPP_EXPORTED_FROM_ABI FILE* __win95_filebuf_open(const wchar_t* path, const char* mode) {
++  if (std::__win95::__use_wide_api()) {
++    // __make_mdstring returns an ASCII mode, independent of the path.
++    wchar_t wide_mode[8];
++    size_t i = 0;
++    for (; mode[i]; ++i) {
++      if (i + 1 == sizeof(wide_mode) / sizeof(*wide_mode)) {
++        errno = EINVAL;
++        return nullptr;
++      }
++      wide_mode[i] = mode[i];
++    }
++    wide_mode[i] = L'\0';
++    return _wfopen(path, wide_mode);
++  }
+   char ansi[MAX_PATH];
+   if (!std::__win95::__ansi_path(path, ansi, CP_ACP)) {
+     errno = GetLastError() == ERROR_INSUFFICIENT_BUFFER ? ENAMETOOLONG : EILSEQ;
+--- a/libcxx/src/support/win32/win95_path.h
++++ b/libcxx/src/support/win32/win95_path.h
+@@ -10,6 +10,10 @@
+ 
+ _LIBCPP_BEGIN_NAMESPACE_STD
+ namespace __win95 {
++// This runtime also runs on NT, where the ANSI code page need not
++// represent every character accepted by the filesystem.
++inline bool __use_wide_api() { return (GetVersion() & 0x80000000u) == 0; }
++
+ inline bool __ansi_path(const wchar_t* path, char (&out)[MAX_PATH], UINT codepage) {
+   BOOL substituted = FALSE;
+   wchar_t roundtrip[MAX_PATH];

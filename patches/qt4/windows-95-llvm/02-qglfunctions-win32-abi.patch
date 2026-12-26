@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: LGPL-2.1-only OR GPL-3.0-only
+# Copyright (C) 2026 OpenKaryon
+#
+# The lazy resolvers and the GL driver share the same function table.
+# Both use the Win32 OpenGL calling convention on i386.
+--- a/src/opengl/qglfunctions.h
++++ b/src/opengl/qglfunctions.h
+@@ -59,6 +59,10 @@
+ typedef ptrdiff_t qgl_GLintptr;
+ typedef ptrdiff_t qgl_GLsizeiptr;
+ 
++#if defined(Q_OS_WIN) && defined(__i386__) && !defined(QGLF_APIENTRY)
++# define QGLF_APIENTRY __stdcall
++#endif
++
+ #ifndef Q_WS_MAC
+ # ifndef QGLF_APIENTRYP
+ #   ifdef QGLF_APIENTRY

@@ -21,6 +21,13 @@ patch --quiet -p1 --fuzz=0 < /src/patches/qt4/linux-sarge-llvm/01-xmlpatterns-co
 patch --quiet -p2 --fuzz=0 < /src/patches/qt5/windows-xp-llvm/01-qtscript-win32-clock.patch
 patch --quiet -p1 --fuzz=0 < /src/patches/qt4/linux-sarge-llvm/02-widget-style-optimization.patch
 patch --quiet -p1 --fuzz=0 < /src/patches/qt4/windows-95-llvm/01-win32-crt-time.patch
+patch --quiet -p1 --fuzz=0 < /src/patches/qt4/windows-95-llvm/02-qglfunctions-win32-abi.patch
+# All 95 lazy resolvers and four fallback functions are stored in the
+# same slots as the driver entry points. Keep their calling convention
+# in sync with the public header, including the first indirect call.
+gl_functions=src/opengl/qglfunctions.cpp
+sed -i -E 's/^static ([a-zA-Z]+) (qglf(Resolve|Special)[A-Za-z0-9_]+\()/static \1 QGLF_APIENTRY \2/' "$gl_functions"
+test "$(grep -cE '^static [a-zA-Z]+ QGLF_APIENTRY qglf(Resolve|Special)' "$gl_functions")" -eq 99
 
 mkdir -p mkspecs/linux-longreach-host mkspecs/win32-g++-longreach-win95
 cp mkspecs/linux-g++/qplatformdefs.h mkspecs/linux-longreach-host/

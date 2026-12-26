@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
+# Copyright (C) 2026 OpenKaryon
+#
+# Windows 7 includes the curve in its ECDHE suite names. Use the same
+# canonical table for enumeration and reporting the negotiated suite.
+--- a/qtbase/src/plugins/tls/schannel/qtls_schannel.cpp
++++ b/qtbase/src/plugins/tls/schannel/qtls_schannel.cpp
+@@ -399,6 +399,14 @@ QList<QSslCipher> ciphersByName(QStringView schannelSuiteName)
+ {
+     QList<QSslCipher> ciphers;
+ 
++    // Older Schannel versions append a curve to the standard suite name.
++    // Keep unknown suffixes and all other key exchanges untouched.
++    if (schannelSuiteName.startsWith(u"TLS_ECDHE_")
++        && (schannelSuiteName.endsWith(u"_P256")
++            || schannelSuiteName.endsWith(u"_P384")
++            || schannelSuiteName.endsWith(u"_P521")))
++        schannelSuiteName.chop(5);
++
+     for (const auto &cipher : schannelCipherInfo) {
+         if (QLatin1StringView(cipher.schannelCipherSuite) == schannelSuiteName) {
+             for (const auto &protocol : cipher.protocols) {

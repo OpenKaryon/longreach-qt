@@ -18,6 +18,10 @@
 
 set(CMAKE_SYSTEM_NAME Windows)
 set(CMAKE_SYSTEM_PROCESSOR aarch64)
+set(CMAKE_SYSTEM_VERSION 10.0)
+# LLD otherwise emits the generic MinGW subsystem version (6.0), even
+# for ARM64. Set the version without selecting GUI vs console.
+set(CMAKE_EXE_LINKER_FLAGS_INIT "-Wl,--major-subsystem-version,10,--minor-subsystem-version,0")
 
 set(SMOKE_TOOLCHAIN_PREFIX aarch64-w64-mingw32)
 

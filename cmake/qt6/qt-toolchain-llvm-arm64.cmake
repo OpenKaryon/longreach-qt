@@ -8,6 +8,10 @@
 
 set(CMAKE_SYSTEM_NAME Windows)
 set(CMAKE_SYSTEM_PROCESSOR aarch64)
+set(CMAKE_SYSTEM_VERSION 10.0)
+# LLD otherwise emits the generic MinGW subsystem version (6.0), even
+# for ARM64. Set the version without selecting GUI vs console.
+set(CMAKE_EXE_LINKER_FLAGS_INIT "-Wl,--major-subsystem-version,10,--minor-subsystem-version,0")
 
 # LLVM-MinGW toolchain paths
 set(LLVM_MINGW_ROOT "/opt/llvm-mingw")
@@ -42,7 +46,7 @@ set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${QT_COMPILER_FLAGS}")
 set(CMAKE_C_FLAGS_RELEASE "${QT_COMPILER_FLAGS_RELEASE}")
 set(CMAKE_CXX_FLAGS_RELEASE "${QT_COMPILER_FLAGS_RELEASE}")
 set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} ${QT_LINKER_FLAGS}")
-set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} ${QT_LINKER_FLAGS}")
+string(APPEND CMAKE_EXE_LINKER_FLAGS_INIT " ${QT_LINKER_FLAGS}")
 
 # Disable checks that fail during cross-compilation
 set(CMAKE_CROSSCOMPILING_EMULATOR "")

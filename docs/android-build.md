@@ -139,6 +139,15 @@ these are software renderer results, not physical GPU qualification. Use
 `-ActivityManagerAbi x86` only when required by the existing x86_64 guest's
 Activity Manager helper; the application and APK ABI remain x86_64.
 
+For Qt6 API21 ARMv7 and ARM64, `-Gpu swiftshader` selects the pinned
+SDK Tools 25.2.5 emulator with software GLES. Leave the Qt Quick backend
+at its default so the shader and particle pixel checks still run.
+This diagnostic does not qualify the default GPU route or a physical GPU.
+
+```powershell
+./scripts/run/qt6-android-suite.ps1 -Abi armeabi-v7a -Gpu swiftshader -CaseNames qml-gui -RunName particles-1
+```
+
 The shared gallery's opt-in selftest enables Qt3D backend capability logs,
 including the renderer's cached image-unit limit. Ordinary API selftests and
 interactive gallery launches retain their default logging.

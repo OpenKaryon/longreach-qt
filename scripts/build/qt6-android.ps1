@@ -12,7 +12,7 @@ param(
     [string]$BuildContextDirectory,
     [switch]$SdkOnly,
     [string]$RunName = 'sdk-suite',
-    [ValidateSet('on','mesa')][string]$Gpu = 'on',
+    [ValidateSet('on','mesa','swiftshader')][string]$Gpu = 'on',
     [string[]]$CaseNames,
     [switch]$DebugQtPlugins,
     [ValidateSet('default','software')][string]$QtQuickBackend = 'default',

@@ -479,6 +479,26 @@ class ResultState(unittest.TestCase):
             self.assertEqual((root / 'report.md').read_bytes(), 'готово\n'.encode())
             self.assertEqual(len(list(root.iterdir())), 2)
 
+    def test_swiftshader_requires_the_matching_arm_frontend_and_real_gpu_argument(self):
+        for abi, profile in [('arm64-v8a', 'default'), ('armeabi-v7a', 'classic25')]:
+            with self.subTest(abi=abi), tempfile.TemporaryDirectory() as directory:
+                run = Path(directory)
+                options = dict(schema_version=1, qt_major=6, abi=abi, gpu_requested='swiftshader',
+                               debug_qt_plugins=False, qt_quick_backend='default')
+                emulator = dict(schema_version=2, abi=abi, emulator_profile=profile,
+                                gpu_requested='swiftshader', gpu_effective='swiftshader',
+                                arguments=['-gpu', 'swiftshader'])
+                (run / 'run-options.json').write_text(json.dumps(options))
+                path = run / 'emulator-launch.json'
+                path.write_text(json.dumps(emulator))
+                launch = collector(6)._launch
+                self.assertFalse(launch.validate(run, 6, abi, [])['qualification'])
+                for changes in (dict(emulator_profile='stock32'), dict(arguments=['-gpu', 'on']),
+                                dict(gpu_effective='mesa')):
+                    path.write_text(json.dumps(dict(emulator, **changes)))
+                    with self.assertRaises(ValueError):
+                        launch.validate(run, 6, abi, [])
+
     def test_api21_diagnostic_options_are_reported_without_default_qualification(self):
         for qt in (5, 6):
             for field, value, reason in (('debug_qt_plugins', True, 'plugin diagnostics'),

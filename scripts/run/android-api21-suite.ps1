@@ -1,10 +1,16 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-param([ValidateSet(5,6)][int]$QtMajor = 6, [ValidateSet('armeabi-v7a','arm64-v8a','x86','x86_64')][string]$Abi = 'armeabi-v7a', [string]$RunName='sdk-suite', [ValidateSet('on','mesa')][string]$Gpu='on',
+param([ValidateSet(5,6)][int]$QtMajor = 6, [ValidateSet('armeabi-v7a','arm64-v8a','x86','x86_64')][string]$Abi = 'armeabi-v7a', [string]$RunName='sdk-suite', [ValidateSet('on','mesa','swiftshader')][string]$Gpu='on',
       [string[]]$CaseNames, [switch]$SoundCacheTeardown, [switch]$SpeechBehavior, [switch]$AndroidExtrasBehavior, [switch]$PluginTlsOwner, [ValidateSet('0','45','90','180','270')][string]$CompassHeading='45', [switch]$Api10Compatibility, [switch]$DebugQtPlugins, [ValidateSet('default','software')][string]$QtQuickBackend='default',
       [string]$AndroidSdk=$env:ANDROID_HOME, [string]$OutputDirectory, [ValidateSet('default','x86')][string]$ActivityManagerAbi='default')
 $ErrorActionPreference='Stop'
 $CompassDiagnostic=$PSBoundParameters.ContainsKey('CompassHeading')
 $EmulatorProfile=if ($CompassDiagnostic) { 'stock32' } else { 'default' }
+if ($Gpu -eq 'swiftshader') {
+    if ($QtMajor -ne 6 -or $Abi -notin @('armeabi-v7a','arm64-v8a') -or $QtQuickBackend -ne 'default') {
+        throw 'SwiftShader requires Qt6 ARM and the standard Qt Quick graphics backend'
+    }
+    if ($Abi -eq 'armeabi-v7a') { $EmulatorProfile='classic25' }
+}
 if ($CompassDiagnostic) {
     if ($QtMajor -ne 5 -or $Abi -ne 'arm64-v8a' -or $SoundCacheTeardown -or $SpeechBehavior -or $AndroidExtrasBehavior -or $PluginTlsOwner -or $Api10Compatibility -or $PSBoundParameters.ContainsKey('CaseNames')) {
         throw 'CompassHeading requires an exclusive Qt5 ARM64 diagnostic without CaseNames'
@@ -153,6 +159,7 @@ $emulatorName = switch ($Abi) {
     'arm64-v8a' { 'emulator-25.2.5/tools/emulator.exe' }
     default { 'tools/emulator-arm.exe' }
 }
+if ($EmulatorProfile -eq 'classic25') { $emulatorName='emulator-25.2.5/tools/emulator-arm.exe' }
 if ($CompassDiagnostic) { $emulatorName='emulator-32.1.11/emulator/emulator.exe' }
 $emulator="$root/media/$emulatorName"
 $emulatorOwner=& "$PSScriptRoot/qt6-android-start.ps1" -OutputDirectory $root -Emulator $emulator -RunName $RunName -Gpu $Gpu -Abi $Abi -EmulatorProfile $EmulatorProfile -PassThru

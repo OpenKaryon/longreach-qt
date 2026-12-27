@@ -1,12 +1,18 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 param([ValidateSet('armeabi-v7a','arm64-v8a','x86','x86_64')][string]$Abi = 'armeabi-v7a', [Parameter(Mandatory)][string]$OutputDirectory, [Parameter(Mandatory)][string]$Emulator,
-      [string]$RunName='sdk-suite', [ValidateSet('on','mesa')][string]$Gpu='on',[switch]$PassThru, [ValidateSet('default','stock32')][string]$EmulatorProfile='default')
+      [string]$RunName='sdk-suite', [ValidateSet('on','mesa','swiftshader')][string]$Gpu='on',[switch]$PassThru, [ValidateSet('default','stock32','classic25')][string]$EmulatorProfile='default')
 $ErrorActionPreference='Stop'
 . "$PSScriptRoot/android/android-emulator-state.ps1"
 . "$PSScriptRoot/android/android-owned-process.ps1"
 . "$PSScriptRoot/../build/android-api21/artifact-lock.ps1"
 $Gpu=$Gpu.ToLowerInvariant()
 if ($EmulatorProfile -eq 'stock32' -and $Abi -ne 'arm64-v8a') { throw 'stock32 requires ARM64' }
+if ($Gpu -eq 'swiftshader') {
+    if (!(($Abi -eq 'arm64-v8a' -and $EmulatorProfile -eq 'default') -or
+          ($Abi -eq 'armeabi-v7a' -and $EmulatorProfile -eq 'classic25'))) {
+        throw 'SwiftShader requires the pinned ARM Tools 25 frontend'
+    }
+} elseif ($EmulatorProfile -eq 'classic25') { throw 'classic25 requires SwiftShader' }
 $root=(Resolve-Path -LiteralPath $OutputDirectory).Path
 $media="$root/media/$Abi"
 # ARM64's kernel-qemu is ranchu; the Intel archives name it explicitly.
@@ -32,6 +38,7 @@ if ($Abi -eq 'armeabi-v7a') {
     # Tools24 writes hardware-qemu.ini beside an AVD, or in -sysdir when no
     # AVD exists. Keep that mutable state out of the sealed media inventory.
     $sdkRoot = Split-Path (Split-Path -Parent $Emulator) -Parent
+    $relativeMedia = [IO.Path]::GetRelativePath($sdkRoot, $media).Replace('\','/')
     $avdHome = "$run/avd"
     $avdName = "longreach-api21-$Abi"
     $avdPath = "$avdHome/$avdName.avd"
@@ -40,7 +47,7 @@ if ($Abi -eq 'armeabi-v7a') {
         Set-Content -LiteralPath "$avdHome/$avdName.ini" -Encoding ascii
     @('avd.ini.encoding=UTF-8',"abi.type=$Abi",'hw.cpu.arch=arm',
       'hw.cpu.model=cortex-a8','hw.cpu.ncore=1','hw.ramSize=1024',
-      'image.sysdir.1=armeabi-v7a','target=android-21') |
+      "image.sysdir.1=$relativeMedia",'target=android-21') |
         Set-Content -LiteralPath "$avdPath/config.ini" -Encoding ascii
     $arguments = @('-avd',$avdName) + $arguments + @('-qemu','-cpu','cortex-a8')
 } else {
@@ -84,6 +91,10 @@ try {
     $env:ANDROID_AVD_HOME = $avdHome
     $env:ANDROID_SDK_ROOT = $sdkRoot
     $env:PATH = "$(Split-Path -Parent $emulator)/lib;" + $previousPath
+    # The classic Tools 25 engine directly imports the pinned 32-bit Qt DLLs.
+    if ($EmulatorProfile -eq 'classic25') {
+        $env:PATH = "$(Split-Path -Parent $emulator)/lib/qt/lib;" + $env:PATH
+    }
     $emulatorOwner=Start-AndroidOwnedProcess -Program $emulator -Arguments $arguments -Directory $run -ArtifactRoot $root -ArtifactLease (Get-AndroidArtifactLockStream $root) -AdbEndpoint (Get-AndroidAdbEndpoint)
 } finally {
     $env:PATH = $previousPath

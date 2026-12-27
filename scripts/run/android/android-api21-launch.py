@@ -79,7 +79,7 @@ def validate(run, qt, abi, records):
     options = json.loads(options_path.read_text(encoding='utf-8-sig'))
     emulator = json.loads(emulator_path.read_text(encoding='utf-8-sig'))
     if (options.get('schema_version') != 1 or options.get('qt_major') != qt or options.get('abi') != abi or
-            options.get('gpu_requested') not in ('on', 'mesa') or
+            options.get('gpu_requested') not in ('on', 'mesa', 'swiftshader') or
             type(options.get('debug_qt_plugins')) is not bool or
             options.get('qt_quick_backend') not in ('default', 'software')):
         raise ValueError('Missing or invalid API21 run launch options')
@@ -121,6 +121,13 @@ def validate(run, qt, abi, records):
                     'coverage_policy_sha256': digest(Path(__file__).with_name('android-baselines.json'))}
         if any(type(options.get(key)) is not type(value) or options[key] != value for key, value in expected.items()):
             raise ValueError('API10 forward diagnostic source coverage binding differs')
+    profile = emulator.get('emulator_profile', 'default')
+    if options['gpu_requested'] == 'swiftshader':
+        if (qt != 6 or options['qt_quick_backend'] != 'default'
+                or (abi, profile) not in (('armeabi-v7a', 'classic25'), ('arm64-v8a', 'default'))):
+            raise ValueError('SwiftShader requires Qt6 graphics on the pinned ARM Tools 25 frontend')
+    elif profile == 'classic25':
+        raise ValueError('classic25 requires SwiftShader')
     gpu = 'swiftshader_indirect' if abi in ('x86', 'x86_64') or emulator.get('emulator_profile') == 'stock32' else options['gpu_requested']
     if (emulator.get('schema_version') != 2 or emulator.get('abi') != abi or
             emulator.get('gpu_requested') != options['gpu_requested'] or emulator.get('gpu_effective') != gpu):

@@ -33,7 +33,7 @@ function python {
 function Start-Process {
     param($FilePath,[string[]]$ArgumentList,$WindowStyle,[switch]$PassThru,$RedirectStandardOutput,$RedirectStandardError)
     if (!(Test-Path -LiteralPath ((Split-Path $RedirectStandardOutput)+'/emulator-identity.json'))) { throw 'Emulator started before identity capture' }
-    $global:AndroidLaunchCalls.Add(@{file=$FilePath;arguments=@($ArgumentList);window=$WindowStyle})
+    $global:AndroidLaunchCalls.Add(@{file=$FilePath;arguments=@($ArgumentList);window=$WindowStyle;path=$env:PATH})
     return [pscustomobject]@{Id=4242;HasExited=$false;ExitCode=0}
 }
 function Refuse-Launch([scriptblock]$Action,[string]$Message) {
@@ -65,9 +65,9 @@ try {
 . "$RepoRoot/scripts/tests/android/android-owned-process-mock.ps1"
 . "$RepoRoot/scripts/build/android-api21/artifact-lock.ps1"
     $root=(New-Item -ItemType Directory -Force "$fixture/output with spaces").FullName
-    foreach ($selection in @('armeabi-v7a','arm64-v8a','x86','x86_64','stock32')) {
-        $profile=if ($selection -eq 'stock32') { 'stock32' } else { 'default' }
-        $abi=if ($selection -eq 'stock32') { 'arm64-v8a' } else { $selection }
+    foreach ($selection in @('armeabi-v7a','arm64-v8a','x86','x86_64','stock32','classic25')) {
+        $profile=if ($selection -in @('stock32','classic25')) { $selection } else { 'default' }
+        $abi=if ($selection -eq 'stock32') { 'arm64-v8a' } elseif ($selection -eq 'classic25') { 'armeabi-v7a' } else { $selection }
         & $global:AndroidLaunchPython -c 'import sys; from pathlib import Path; sys.path.insert(0,str(Path(sys.argv[1])/"scripts/tests/android")); import android_media_fixtures as fixture; fixture.archives(Path(sys.argv[2]),sys.argv[4],sys.argv[5]); fixture.media.prepare(Path(sys.argv[2]),Path(sys.argv[3]),sys.argv[4],sys.argv[5])' $RepoRoot $global:AndroidLaunchMediaRepo $root $abi $profile
         if ($LASTEXITCODE) { throw 'Could not create small prepared-media fixture' }
         $emulator=switch ($abi) {
@@ -76,7 +76,9 @@ try {
             default { "$root/media/emulator-32.1.11/emulator/emulator.exe" }
         }
         if ($profile -eq 'stock32') { $emulator="$root/media/emulator-32.1.11/emulator/emulator.exe" }
-        foreach ($gpu in @('on','mesa')) {
+        if ($profile -eq 'classic25') { $emulator="$root/media/emulator-25.2.5/tools/emulator-arm.exe" }
+        $modes=if ($profile -eq 'classic25') { 'swiftshader' } elseif ($selection -eq 'arm64-v8a') { 'on','mesa','swiftshader' } else { 'on','mesa' }
+        foreach ($gpu in $modes) {
             $runName=('fixture-'+$selection+'-'+$gpu).Replace('_','-')
             [IO.File]::WriteAllText("$root/final-results.json",'old completed run')
             foreach ($busyName in @('qemu-system-armel-headless','qemu-system-aarch64-headless','qemu-system-mips64el')) {
@@ -86,6 +88,7 @@ try {
                 if ($global:AndroidLaunchCalls.Count -ne $before -or (Test-Path -LiteralPath "$root/$runName")) { throw 'Busy engine entered launch/run-data preparation' }
             }
             $global:AndroidLaunchBusyProcess=''
+            $originalPath=$env:PATH
             $owned=& "$fixture/scripts/run/qt6-android-start.ps1" -Abi $abi -Gpu $gpu -OutputDirectory $root -Emulator $emulator -RunName $runName -EmulatorProfile $profile -PassThru
             if (Test-Path "$root/final-results.json") { throw 'Direct starter kept the prior aggregate PASS' }
             if ($global:AndroidLaunchCalls.Count -eq 1) {
@@ -97,6 +100,13 @@ try {
             }
             $receipt=Get-Content -LiteralPath "$root/$runName/emulator-launch.json" -Raw | ConvertFrom-Json
             $actual=$global:AndroidLaunchCalls[$global:AndroidLaunchCalls.Count-1]
+            if ($env:PATH -cne $originalPath) { throw 'Launcher leaked DLL search paths' }
+            if ($profile -eq 'classic25') {
+                $dlls="$(Split-Path -Parent $emulator)/lib/qt/lib;"
+                if (!$actual.path.StartsWith($dlls)) { throw 'Missing 32-bit Qt dependencies for classic Tools 25' }
+                $avdConfig=Get-Content "$root/$runName/avd/longreach-api21-$abi.avd/config.ini"
+                if ($avdConfig -cnotcontains "image.sysdir.1=../$abi") { throw 'Wrong Tools 25 system image path' }
+            }
             $expectedGpu=if ($abi -in @('x86','x86_64') -or $profile -eq 'stock32') { 'swiftshader_indirect' } else { $gpu }
             if ($receipt.emulator_profile -cne $profile -or $receipt.abi -ne $abi -or $receipt.gpu_requested -ne $gpu -or $receipt.gpu_effective -ne $expectedGpu) { throw 'Wrong GPU receipt' }
             $index=[Array]::IndexOf($receipt.arguments,'-gpu')
@@ -122,8 +132,8 @@ try {
     $free=Enter-AndroidArtifactLock $root
     if (!$free) { throw 'Failed startup retained its parent lease' }
     $free.Dispose()
-    if ($global:AndroidLaunchCalls.Count -ne 11) { throw 'Not all ABI/GPU combinations were exercised' }
-    Write-Output 'PASS: actual API21 identity capture precedes recorded launch; all four default ABIs plus explicit ARM64 stock32 and both GPU requests'
+    if ($global:AndroidLaunchCalls.Count -ne 13) { throw 'Not all ABI/GPU combinations were exercised' }
+    Write-Output 'PASS: actual API21 identity capture precedes recorded launch; default ABIs, ARM64 stock32 and both ARM SwiftShader routes'
 } finally {
     if ($global:AndroidOwnedMockControls) {
         foreach ($control in $global:AndroidOwnedMockControls.Values) {

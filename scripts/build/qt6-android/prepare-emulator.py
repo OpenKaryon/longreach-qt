@@ -30,7 +30,9 @@ def write_json(path, value):
 def layout(abi, profile="default"):
     if abi not in ABIS:
         raise ValueError('Unsupported API21 ABI')
-    if profile not in ('default', 'stock32') or (profile == 'stock32' and abi != 'arm64-v8a'):
+    if profile == 'classic25' and abi != 'armeabi-v7a':
+        raise ValueError('classic25 requires the ARMv7 system image')
+    if profile not in ('default', 'stock32', 'classic25') or (profile == 'stock32' and abi != 'arm64-v8a'):
         raise ValueError('stock32 is an explicit ARM64-only diagnostic profile')
     if profile == 'stock32':
         prefix = 'emulator-32.1.11/'
@@ -51,6 +53,8 @@ def layout(abi, profile="default"):
         'x86_64': ('emulator-windows_x64-9536276.zip', 'emulator-32.1.11/', 'emulator/emulator.exe',
                    ['emulator/qemu/windows-x86_64/qemu-system-x86_64-headless.exe', 'emulator/qemu/windows-x86_64/qemu-system-x86_64.exe']),
     }[abi]
+    if profile == 'classic25':
+        tools, prefix = 'tools_r25.2.5-windows.zip', 'emulator-25.2.5/'
     return tools, prefix, {
         'emulator': prefix + frontend, 'engine_candidates': [prefix + name for name in engines],
         'kernel': abi + ('/kernel-ranchu' if abi in ('x86', 'x86_64') else '/kernel-qemu'),
@@ -207,7 +211,7 @@ def main(argv=None):
     parser.add_argument('--abi', choices=ABIS, default='armeabi-v7a')
     parser.add_argument('--repo', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
-    parser.add_argument('--profile', choices=('default', 'stock32'), default='default')
+    parser.add_argument('--profile', choices=('default', 'stock32', 'classic25'), default='default')
     args = parser.parse_args(argv)
     prepare(args.repo, args.output, args.abi, args.profile)
     print(f'Prepared verified Android5.0.2/API21 {args.abi} emulator media')

@@ -87,8 +87,23 @@ For each generation, check the unchanged API21 x86_64 APKs on an API35+
 x86_64 emulator. Record an ordinary installation and launch first.
 Keep an installation refusal and its exact error. Any diagnostic override
 requires a separate record and cannot satisfy the ordinary-install gate.
-All three checks are **NOT RUN**. No current Android or Play distribution
-compatibility is claimed.
+The release rows remain **NOT RUN** until a release candidate has its
+own evidence. In the December 27 diagnostic run Android 15 rejected all
+26 unmodified target 21 APKs with `INSTALL_FAILED_DEPRECATED_SDK_VERSION`.
+The [separate target 24 packaging mode](../android-build.md) retained
+min SDK 21 and byte-identical native libraries. All 26 installed normally
+and ran across several sessions on API 35 x86_64. The older-target warning
+remained. This does not qualify the default packages or Play distribution.
+Check `apk_sdk.target_sdk` against the matrix before recording a result.
+Older API21 reports could set `qualification` based on launch options alone.
+Use the archived APK hashes and aapt output to identify their actual target.
+
+A follow-up on API 35 with target 24 packages verified Qt4 Painting Lab
+(17/17 with system Noto CJK fallback) and both Qt5 and Qt6 QML galleries
+(50/50 with host graphics). Keep the Qt6 SwiftShader shader failures on
+the earlier gallery APK separate. The full ARM runs remain incomplete.
+The older API4, API10 and ARM64 CJK passes used the Droid fallback before
+the Noto additions.
 
 ### Historical emulator results from December 14–16
 

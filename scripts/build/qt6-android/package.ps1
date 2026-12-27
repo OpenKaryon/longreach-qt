@@ -12,10 +12,16 @@ param(
     [string[]] $Plugins,
     [string] $Package = 'org.longreachqt.examples.probe',
     [string] $DeploymentDirectory,
+    [switch]$TargetSdk24,
     $JavaTools
 )
 
 $ErrorActionPreference = 'Stop'
+if ($TargetSdk24 -and $Abi -notin @('x86_64','arm64-v8a')) {
+    throw '-TargetSdk24 requires a 64-bit API21 profile.'
+}
+$minimumApi = '21'
+$targetApi = if ($TargetSdk24) { '24' } else { $minimumApi }
 if (!$PSBoundParameters.ContainsKey('Plugins')) { $Plugins = @("platforms/libplugins_platforms_qtforandroid_$Abi.so") }
 function Invoke-AndroidTool([string] $Program, [string[]] $Arguments) {
     & $Program @Arguments
@@ -123,7 +129,7 @@ try {
     $manifest = @"
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="$Package" android:versionCode="1" android:versionName="1.0">
-    <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="21"/>
+    <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="$targetApi"/>
     $($permissionEntries -join [Environment]::NewLine)
     <application android:name="org.qtproject.qt.android.bindings.QtApplication"
         android:label="$appName" android:debuggable="true">
@@ -172,7 +178,11 @@ try {
             '--v2-signing-enabled', 'false', '--v3-signing-enabled', 'false', '--v4-signing-enabled', 'false',
             '--out', $apk, 'aligned.apk')
         Invoke-AndroidTool "$tools/apksigner.bat" @('verify', '--min-sdk-version', '21', $apk)
-        Invoke-AndroidTool "$tools/aapt.exe" @('dump', 'badging', $apk)
+        $badging = @(Invoke-AndroidTool "$tools/aapt.exe" @('dump', 'badging', $apk))
+        $badging | Write-Output
+        if ($badging -cnotcontains "sdkVersion:'$minimumApi'" -or $badging -cnotcontains "targetSdkVersion:'$targetApi'") {
+            throw 'Packaged APK minimum or target API differs from the selected profile'
+        }
     } finally {
         Pop-Location
     }

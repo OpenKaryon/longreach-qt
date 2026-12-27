@@ -57,6 +57,9 @@ class ArtifactTests(unittest.TestCase):
         stub = patch.object(artifacts, 'packaging_inputs', return_value={'java': 'fixture', 'tools': 'fixture'})
         stub.start()
         self.addCleanup(stub.stop)
+        levels = patch.object(artifacts, 'apk_sdk_levels', return_value={'min_sdk': 21, 'target_sdk': 21})
+        levels.start()
+        self.addCleanup(levels.stop)
 
     def fixture(self, root, qt):
         for app in artifacts.APPS:

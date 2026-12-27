@@ -1,13 +1,17 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-param([ValidateSet('armeabi-v7a','arm64-v8a','x86','x86_64')][string]$Abi='armeabi-v7a',
+param([switch]$TargetSdk24,
+      [ValidateSet('armeabi-v7a','arm64-v8a','x86','x86_64')][string]$Abi='armeabi-v7a',
       [Parameter(Mandatory)][string]$AndroidSdk, [Parameter(Mandatory)][string]$OutputDirectory)
 $ErrorActionPreference='Stop'
+if ($TargetSdk24 -and $Abi -notin @('x86_64','arm64-v8a')) {
+    throw '-TargetSdk24 requires a 64-bit API21 profile.'
+}
 $repo=(Resolve-Path "$PSScriptRoot/../../..").Path
 $root=(Resolve-Path -LiteralPath $OutputDirectory).Path
  . "$repo/scripts/build/android-api21/artifact-lock.ps1"
 $artifactLock=Enter-AndroidArtifactLock $root
 try {
-Clear-AndroidResultAggregates $root
+Clear-AndroidResultAggregates $root -PreserveExisting:$TargetSdk24
 $apps=@(Get-Content "$repo/tests/expected-apps.txt" | Where-Object { $_ -match '^[a-z]' -and $_ -ne 'smoke-runner' })
 if ($apps.Count -ne 8) { throw 'Expected eight shared applications' }
 $deployments=@($apps | ForEach-Object { @{App=$_; Directory="deployment/$_"; ApkDirectory='apk'} })
@@ -46,7 +50,7 @@ foreach ($item in $deployments) {
         # gallery uses GIF/JPEG/SVG, not the remaining desktop image handlers.
         $pluginOptions.ImageFormats=@('gif','jpeg','svg')
     }
-    & "$PSScriptRoot/package.ps1" @pluginOptions -Abi $Abi -QtSdk "$root/sdk" -AndroidSdk $AndroidSdk `
+    & "$PSScriptRoot/package.ps1" -TargetSdk24:$TargetSdk24 @pluginOptions -Abi $Abi -QtSdk "$root/sdk" -AndroidSdk $AndroidSdk `
         -NativeLibrary "$deployment/libs/$Abi/lib${app}_$Abi.so" -RuntimeLibrary "$root/native/libc++_shared.so" `
         -DeploymentDirectory $deployment -OutputDirectory "$root/$($item.ApkDirectory)" `
         -Package ('org.longreachqt.examples.'+$app.Replace('-','')) -JavaTools $javaTools

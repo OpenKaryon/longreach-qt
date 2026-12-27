@@ -4,6 +4,7 @@
 param(
     [ValidateSet('armeabi','x86','x86_64','arm64-v8a')][string]$Abi='armeabi',
     [ValidateSet('sdk','examples','package','test')][string]$Mode='examples',
+    [switch]$TargetSdk24,
     [string]$SdkImage,
     [string]$BuildContextDirectory,
     [string]$RunName='sdk-suite',
@@ -17,6 +18,12 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+if ($TargetSdk24 -and $Abi -notin @('x86_64','arm64-v8a')) {
+    throw '-TargetSdk24 requires a 64-bit API21 profile.'
+}
+if ($TargetSdk24 -and ($Mode -ne 'package')) {
+    throw '-TargetSdk24 applies only to -Mode package.'
+}
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 . "$repo/scripts/run/android/android-emulator-state.ps1"
 . "$PSScriptRoot/qt4-android/host.ps1"

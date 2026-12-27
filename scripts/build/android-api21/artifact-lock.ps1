@@ -25,9 +25,25 @@ function Get-AndroidArtifactLockStream([string]$Root) {
     return $global:LongreachArtifactLocks[$path]
 }
 
-function Clear-AndroidResultAggregates([string]$Root) {
-    foreach ($name in @('final-results.json','final-results-table.md','apk-native-abi-check.json',
-            'apk-architecture-final.json','screenshots.json')) {
+function Clear-AndroidResultAggregates([string]$Root, [switch]$PreserveExisting) {
+    $reports = @('final-results.json','final-results-table.md','apk-native-abi-check.json',
+                 'apk-architecture-final.json','screenshots.json')
+    if ($PreserveExisting) {
+        # The alternate target must start with an unpackaged example generation.
+        foreach ($name in $reports + @('apk-manifest.json','apk-packages.json','apk/packages.json')) {
+            if (Test-Path -LiteralPath (Join-Path $Root $name)) {
+                throw "Existing Android package or result ($name). Use a separate example copy for -TargetSdk24."
+            }
+        }
+        foreach ($dir in $Root, (Join-Path $Root 'apk'), (Join-Path $Root 'apk/extended')) {
+            if ((Test-Path -LiteralPath $dir -PathType Container) -and
+                    (Get-ChildItem -LiteralPath $dir -File -Force -Filter '*.apk' -ErrorAction Stop)) {
+                throw "Existing Android package or result in $dir. Use a separate example copy for -TargetSdk24."
+            }
+        }
+        return
+    }
+    foreach ($name in $reports) {
         [IO.File]::Delete((Join-Path $Root $name))
     }
 }

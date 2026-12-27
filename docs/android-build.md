@@ -75,6 +75,34 @@ recompiling them:
 ./scripts/build/qt4-android.ps1 -Abi arm64-v8a -Mode package
 ```
 
+For a separate current-OS installation check, pass `-TargetSdk24` with
+`-Mode package` on a 64-bit API21 profile. This keeps minSdkVersion 21,
+uses targetSdkVersion 24 and checks both values with aapt. The default
+target still matches the minimum. Package in a separate copy of the
+completed example output. Use the inputs from immediately after `-Mode examples`,
+before APK packaging. The alternate mode refuses existing APKs, package
+manifests and aggregate reports before replacing any of them.
+
+```powershell
+./scripts/build/qt6-android.ps1 -Mode package -Abi x86_64 -TargetSdk24 -OutputDirectory ./artifacts/qt6-current
+```
+
+Record the exact APK hashes for each installation and launch. The 64-bit
+packagers read the minimum and target from each signed APK with aapt and
+store the common pair in `apk-manifest.json` under `apk_sdk`. A mixed set
+cannot finish packaging. The API21 collectors preserve the case outcomes
+but set `qualification` to false for target 24 and for older manifests
+without recorded SDK levels. The target 24 option does not establish store
+compatibility or replace testing the default APKs.
+
+For API 35 x86_64, record the renderer reported by SurfaceFlinger alongside
+the emulator GPU option. Compare the same gallery APK on each renderer.
+In the Android 15 diagnostic run, Qt6 passed both shader pixel checks with
+host graphics but failed them with SwiftShader. Requesting `swangle` still
+reported SwiftShader on that host. Keep both failures in the report even
+when the particle count passes. The API21 runner options below apply only
+to their pinned emulator versions.
+
 Run saved APKs through the existing runners, independently of make:
 
 ```powershell

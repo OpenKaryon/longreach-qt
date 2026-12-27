@@ -7,10 +7,14 @@ param(
     [Parameter(Mandatory)] [string] $OutputDirectory,
     [Parameter(Mandatory)] [string] $AndroidSdk,
     [Parameter(Mandatory)] [string] $AndroidJar,
+    [switch]$TargetSdk24,
     $JavaTools
 )
 
 $ErrorActionPreference = 'Stop'
+if ($TargetSdk24 -and $Abi -notin @('x86_64','arm64-v8a')) {
+    throw '-TargetSdk24 requires a 64-bit API21 profile.'
+}
 . "$PSScriptRoot/host.ps1"
 $OutputDirectory = (New-Item -ItemType Directory -Force -Path $OutputDirectory).FullName
 . "$PSScriptRoot/../android-api21/artifact-lock.ps1"
@@ -41,6 +45,7 @@ if (Test-Path -LiteralPath $apk) {
 $work = (New-Item -ItemType Directory -Path (Join-Path $OutputDirectory ("package-" + [guid]::NewGuid()))).FullName
 
 $minimum = switch ($Abi) { 'armeabi' { '4' }; 'x86' { '10' }; 'x86_64' { '21' }; 'arm64-v8a' { '21' } }
+$targetApi = if ($TargetSdk24) { '24' } else { $minimum }
 $manifest = 'AndroidManifest.xml'
 $sources = @("$fixtures/ProbeActivity.java")
 if ($Profile -in 'selftest', 'network', 'widgets') {
@@ -62,7 +67,7 @@ try {
         Copy-Item -LiteralPath "$NativeDirectory/libc++_shared.so" -Destination "$work/lib/$Abi/libc++_shared.so"
         $xml = [IO.File]::ReadAllText("$work/AndroidManifest.xml")
         $xml = $xml.Replace('android:minSdkVersion="4" android:targetSdkVersion="4"',
-                            ('android:minSdkVersion="' + $minimum + '" android:targetSdkVersion="' + $minimum + '"'))
+                            ('android:minSdkVersion="' + $minimum + '" android:targetSdkVersion="' + $targetApi + '"'))
         $xml = $xml.Replace('</application>', '<meta-data android:name="org.longreachqt.sharedRuntime" android:value="true" /></application>')
         [IO.File]::WriteAllText("$work/AndroidManifest.xml", $xml)
     }
@@ -88,8 +93,9 @@ try {
         $badging | Set-Content "$apk.badging.txt"
         $badging | Write-Output
         if (!(($badging -join "`n") -match ("(?m)^sdkVersion:'" + $minimum + "'\s*$")) -or
+                !(($badging -join "`n") -match ("(?m)^targetSdkVersion:'" + $targetApi + "'\s*$")) -or
                 !(($badging -join "`n") -match ("(?m)^native-code: '" + [regex]::Escape($Abi) + "'\s*$"))) {
-            throw 'Packaged APK minimum API or native ABI differs from the selected profile'
+            throw 'Packaged APK minimum API, target API or native ABI differs from the selected profile'
         }
     } finally {
         Pop-Location

@@ -5,6 +5,7 @@ param(
     [ValidateSet('armeabi-v7a','arm64-v8a','x86','x86_64')][string]$Abi='armeabi-v7a',
     [string]$AndroidSdk=$env:ANDROID_HOME,
     [string]$OutputDirectory,
+    [switch]$TargetSdk24,
     [string]$SdkImage,
     [string]$HostDependenciesImage,
     [string]$BuildContextDirectory,
@@ -20,6 +21,12 @@ param(
     [string]$DockerBuildFlagsJson='[]'
 )
 $ErrorActionPreference='Stop'
+if ($TargetSdk24 -and $Abi -notin @('x86_64','arm64-v8a')) {
+    throw '-TargetSdk24 requires a 64-bit API21 profile.'
+}
+if ($TargetSdk24 -and ($Mode -ne 'package' -or $SdkOnly)) {
+    throw '-TargetSdk24 applies only to -Mode package.'
+}
 $repo=(Resolve-Path "$PSScriptRoot/../..").Path
 . "$repo/scripts/run/android/android-emulator-state.ps1"
 function Invoke-AndroidBuildTool([string]$Program,[string[]]$Arguments) {
@@ -180,7 +187,7 @@ switch ($Mode) {
     }
     'package' {
         $output=(Resolve-Path -LiteralPath $OutputDirectory).Path
-        & "$PSScriptRoot/qt5-android/package-suite.ps1" -Abi $Abi -AndroidSdk $AndroidSdk -OutputDirectory $output
+        & "$PSScriptRoot/qt5-android/package-suite.ps1" -TargetSdk24:$TargetSdk24 -Abi $Abi -AndroidSdk $AndroidSdk -OutputDirectory $output
     }
     'test' {
         $output=(Resolve-Path -LiteralPath $OutputDirectory).Path

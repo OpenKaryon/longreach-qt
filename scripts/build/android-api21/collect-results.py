@@ -53,7 +53,7 @@ def _collect(args):
     expected = set(apps + ['strict-cxx23', 'widgets-gui', 'qml-gui'])
     if args.qt_major == 5:
         expected.update(('strict-cxx23-extended', 'qt-selftest-extended'))
-    _artifacts.check_apks(root, args.qt_major, args.abi)
+    manifest = _artifacts.check_apks(root, args.qt_major, args.abi)
     records = json.loads((run / 'results.json').read_text(encoding='utf-8-sig'))
     apk_manifest_sha256 = _artifacts.digest(root / 'apk-manifest.json')
     if not isinstance(records, list):
@@ -151,6 +151,7 @@ def _collect(args):
     report['all_host_process_trees_exited'] = True
     report['apk_manifest_sha256'] = apk_manifest_sha256
     report['examples_manifest_sha256'] = _artifacts.digest(root / 'examples-manifest.json')
+    sdk_lines = _artifacts.classify_apk_sdk(report, manifest)
     status = ('Qualification: true (validated launch options)' if report['qualification']
               else 'Qualification: false (diagnostic launch): ' + '; '.join(report['diagnostic_reasons']))
     conditions = [
@@ -158,7 +159,7 @@ def _collect(args):
         + '; helper SHA256=' + item['helper_sha256']
         for item in report['qualification_conditions']
     ]
-    table = [status, *conditions, ''] + table
+    table = [status, *sdk_lines, *conditions, ''] + table
     _artifacts.write_text_atomic(root / 'final-results-table.md', '\n'.join(table) + '\n')
     _artifacts.write_json(root / 'final-results.json', report)
     print('\n'.join(table))

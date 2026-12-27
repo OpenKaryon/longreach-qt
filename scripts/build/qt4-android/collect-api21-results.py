@@ -185,6 +185,9 @@ def _collect(args):
     report['apk_manifest_sha256'] = apk_manifest_sha256
     report['apk_generation_manifest_sha256'] = apk_generation_sha256
     report['examples_manifest_sha256'] = examples_manifest_sha256
+    sdk_lines = _artifacts.classify_apk_sdk(report, _artifacts.read_json(root / 'apk-manifest.json'))
+    if sdk_lines:
+        table = [*sdk_lines, ''] + table
     _artifacts.write_json(root / 'apk-architecture-final.json', proof)
     _artifacts.write_json(root / 'screenshots.json', shots)
     _artifacts.write_text_atomic(root / 'final-results-table.md', '\n'.join(table) + '\n')

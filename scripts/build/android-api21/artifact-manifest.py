@@ -277,6 +277,45 @@ def signing_inputs(root, qt):
     return {p.relative_to(root).as_posix(): digest(p) for p in sorted((root / 'apk').rglob('*.jks'))}
 
 
+def apk_sdk_levels(root, android_sdk, names):
+    # Re-read each signed APK independently of the packaging switch. This
+    # includes the extended Qt5 selftest and all twelve Qt4 probe profiles.
+    aapt = Path(android_sdk) / 'build-tools/36.0.0' / ('aapt.exe' if os.name == 'nt' else 'aapt')
+    targets = set()
+    for name in names:
+        text = subprocess.check_output([str(aapt), 'dump', 'badging', str(root / name)],
+                                       encoding='utf-8', errors='replace', timeout=60)
+        minimum = re.findall(r"^sdkVersion:'([^']*)'$", text, re.M)
+        target = re.findall(r"^targetSdkVersion:'([^']*)'$", text, re.M)
+        if minimum != ['21'] or target not in (['21'], ['24']):
+            raise ValueError(f'Unexpected APK minimum or target SDK: {name}')
+        targets.add(int(target[0]))
+    if len(targets) != 1:
+        raise ValueError('Expected a single target SDK across the APK set')
+    return {'min_sdk': 21, 'target_sdk': targets.pop()}
+
+
+def classify_apk_sdk(report, manifest):
+    if report['abi'] not in ('arm64-v8a', 'x86_64'):
+        return []
+    # Historical manifests predate the optional target change. Keep their
+    # results readable, without inferring a target from the emulator API.
+    sdk = manifest.get('apk_sdk')
+    if 'apk_sdk' in manifest and sdk not in ({'min_sdk': 21, 'target_sdk': 21},
+                                              {'min_sdk': 21, 'target_sdk': 24}):
+        raise ValueError('Invalid packaged APK SDK levels')
+    report['apk_sdk'] = sdk
+    if sdk is None:
+        reason = 'APK target SDK not recorded in legacy manifest'
+    elif sdk['target_sdk'] != 21:
+        reason = 'Alternate APK target SDK 24 (minimum 21)'
+    else:
+        return ['APK minimum SDK 21, target SDK 21']
+    report['qualification'] = False
+    report.setdefault('diagnostic_reasons', []).append(reason)
+    return [reason + ' (diagnostic only)']
+
+
 def begin_apks(root, qt, abi, android_sdk, javac=None):
     pending = root / 'apk-in-progress.json'
     if pending.exists():
@@ -311,6 +350,8 @@ def record_apks(root, qt, abi, android_sdk=None, javac=None):
     result['files'] = {name: apk_digest(root, name) for name in apk_paths(qt)}
     for name in result['files']:
         native_abi().inspect_apk(root / name, abi)
+    if abi in ('arm64-v8a', 'x86_64'):
+        result['apk_sdk'] = apk_sdk_levels(root, android_sdk, result['files'])
     write_json(root / 'apk-manifest.json', result)
     (root / 'apk-in-progress.json').unlink()
     return result

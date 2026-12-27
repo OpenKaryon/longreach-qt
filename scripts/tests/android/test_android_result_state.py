@@ -312,6 +312,34 @@ class ResultState(unittest.TestCase):
                 self.assertFalse(any((root / name).exists() for name in REPORTS))
                 self.assertEqual((old_run / 'stdout.txt').read_text(), 'retained evidence')
 
+    def test_alternate_apk_target_cannot_qualify_the_default_profile(self):
+        for qt in (4, 5, 6):
+            with self.subTest(qt=qt), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                if qt == 4:
+                    fixtures.qt4(root, target_sdk=24)
+                else:
+                    fixtures.api21(root, qt, artifacts, target_sdk=24)
+                report = collect(collector(qt), root, qt)
+                self.assertTrue(report['all_required_passed'])
+                self.assertEqual(report['apk_sdk'], {'min_sdk': 21, 'target_sdk': 24})
+                self.assertFalse(report['qualification'])
+                self.assertIn('target SDK 24', (root / 'final-results-table.md').read_text())
+
+    def test_apk_target_evidence_is_required_for_default_qualification(self):
+        report = {'abi': 'arm64-v8a', 'qualification': True}
+        artifacts.classify_apk_sdk(report, {})
+        self.assertFalse(report['qualification'])
+        self.assertIsNone(report['apk_sdk'])
+        with self.assertRaisesRegex(ValueError, 'Invalid packaged APK SDK'):
+            artifacts.classify_apk_sdk(report, {'apk_sdk': {'min_sdk': 24, 'target_sdk': 24}})
+        a = "sdkVersion:'21'\ntargetSdkVersion:'21'\n"
+        b = a.replace("targetSdkVersion:'21'", "targetSdkVersion:'24'")
+        for bad in [b, '', a + a, a.replace("sdkVersion:'21'", "sdkVersion:'24'")]:
+            with patch.object(subprocess, 'check_output', side_effect=[a, bad]):
+                with self.assertRaises(ValueError):
+                    artifacts.apk_sdk_levels(ROOT, ROOT, ['first.apk', 'second.apk'])
+
     def test_complete_collectors_publish_bound_reports_for_all_qt_versions(self):
         for qt, cases in ((4, 12), (5, 13), (6, 11)):
             with self.subTest(qt=qt), tempfile.TemporaryDirectory() as directory:
@@ -319,6 +347,7 @@ class ResultState(unittest.TestCase):
                 make_fixture(root, qt)
                 result = collect(collector(qt), root, qt)
                 self.assertEqual(result['required_cases'], cases)
+                self.assertEqual(result['apk_sdk'], {'min_sdk': 21, 'target_sdk': 21})
                 self.assertTrue(result['all_required_passed'])
                 if qt != 4:
                     self.assertTrue(result['qualification'])

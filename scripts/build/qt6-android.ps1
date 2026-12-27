@@ -5,6 +5,7 @@ param(
     [ValidateSet('armeabi-v7a','arm64-v8a','x86','x86_64')][string]$Abi = 'armeabi-v7a',
     [string]$AndroidSdk = $env:ANDROID_HOME,
     [string]$OutputDirectory,
+    [switch]$TargetSdk24,
     [string]$SdkImage,
     [string]$HostImage = 'qt6-linux-amd64-llvm21:latest',
     [string]$HostDependenciesImage,
@@ -20,6 +21,12 @@ param(
     [string]$DockerBuildFlagsJson='[]'
 )
 $ErrorActionPreference = 'Stop'
+if ($TargetSdk24 -and $Abi -notin @('x86_64','arm64-v8a')) {
+    throw '-TargetSdk24 requires a 64-bit API21 profile.'
+}
+if ($TargetSdk24 -and ($Mode -ne 'package' -or $SdkOnly)) {
+    throw '-TargetSdk24 applies only to -Mode package.'
+}
 $repo = (Resolve-Path "$PSScriptRoot/../..").Path
 . "$repo/scripts/run/android/android-emulator-state.ps1"
 function Invoke-Qt6AndroidTool([string]$Program, [string[]]$Arguments) {
@@ -170,7 +177,7 @@ switch ($Mode) {
         if (!$AndroidSdk) { throw 'Set ANDROID_HOME or pass -AndroidSdk for APK packaging.' }
         $AndroidSdk = (Resolve-Path -LiteralPath $AndroidSdk).Path
         $output = (Resolve-Path -LiteralPath $OutputDirectory).Path
-        & "$PSScriptRoot/qt6-android/package-suite.ps1" -AndroidSdk $AndroidSdk -OutputDirectory $output -Abi $Abi
+        & "$PSScriptRoot/qt6-android/package-suite.ps1" -TargetSdk24:$TargetSdk24 -AndroidSdk $AndroidSdk -OutputDirectory $output -Abi $Abi
     }
     'test' {
         if (!$AndroidSdk) { throw 'Set ANDROID_HOME or pass -AndroidSdk for adb.' }

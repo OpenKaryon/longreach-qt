@@ -1,13 +1,17 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-param([ValidateSet('armeabi-v7a','arm64-v8a','x86','x86_64')][string]$Abi = 'armeabi-v7a', [Parameter(Mandatory)][string]$AndroidSdk, [Parameter(Mandatory)][string]$OutputDirectory)
+param([switch]$TargetSdk24,
+      [ValidateSet('armeabi-v7a','arm64-v8a','x86','x86_64')][string]$Abi = 'armeabi-v7a', [Parameter(Mandatory)][string]$AndroidSdk, [Parameter(Mandatory)][string]$OutputDirectory)
 $ErrorActionPreference='Stop'
+if ($TargetSdk24 -and $Abi -notin @('x86_64','arm64-v8a')) {
+    throw '-TargetSdk24 requires a 64-bit API21 profile.'
+}
 $repo=(Resolve-Path "$PSScriptRoot/../../..").Path
 $root=(Resolve-Path -LiteralPath $OutputDirectory).Path
  . "$repo/scripts/build/android-api21/artifact-lock.ps1"
 $artifactLock=Enter-AndroidArtifactLock $root
 try {
-Clear-AndroidResultAggregates $root
+Clear-AndroidResultAggregates $root -PreserveExisting:$TargetSdk24
 $apps=@(Get-Content "$repo/tests/expected-apps.txt" | Where-Object { $_ -match '^[a-z]' -and $_ -ne 'smoke-runner' })
 if ($apps.Count -ne 8) { throw 'Expected eight applications' }
 # Validate every input before signing or replacing any APK. No SDK image is needed.
@@ -36,7 +40,7 @@ $packages=[Collections.Generic.List[object]]::new()
 foreach ($app in $apps) {
     $deployment="$root/deployment/$app"
     $native="$deployment/libs/$Abi/lib${app}_$Abi.so"
-    & "$PSScriptRoot/package.ps1" -QtSdk "$root/sdk-packaging" `
+    & "$PSScriptRoot/package.ps1" -TargetSdk24:$TargetSdk24 -QtSdk "$root/sdk-packaging" `
         -NativeLibrary $native -RuntimeLibrary "$root/libc++_shared.so" `
         -OutputDirectory "$root/apk" -AndroidSdk $androidSdk `
         -Package ('org.longreachqt.examples.qt6.'+$app.Replace('-','_')) `

@@ -152,6 +152,8 @@ def record_apks(root, abi, android_sdk, javac=None):
     common.write_json(root / 'apk-packages.json', packages)
     result = dict(identity(root, abi), schema_version=3, **pending,
                   packages_sha256=common.digest(root / 'apk-packages.json'))
+    if abi in ('arm64-v8a', 'x86_64'):
+        result['apk_sdk'] = common.apk_sdk_levels(root, android_sdk, [p['apk'] for p in packages])
     common.write_json(root / 'apk-manifest.json', result)
     (root / 'apk-in-progress.json').unlink()
     return result

@@ -119,7 +119,7 @@ def invalidate_exit(case, record, mutation):
     record['process_exit_proof_sha256'] = digest(proof_path)
 
 
-def packaged(root, qt, artifacts, abi='x86_64'):
+def packaged(root, qt, artifacts, abi='x86_64', target_sdk=21):
     runtime = elf(abi)
     for app in artifacts.APPS:
         write(root, f'deployment/{app}/res/values/libs.xml', '<resources/>')
@@ -150,13 +150,14 @@ def packaged(root, qt, artifacts, abi='x86_64'):
             archive.writestr(f'lib/{abi}/libfixture.so', runtime)
     for name in ('apk/local-examples.jks', *(['apk/extended/local-examples.jks'] if qt == 5 else [])):
         (root / name).write_text('fixture initial key')
-    with patch.object(artifacts, 'packaging_inputs', return_value={'fixture': 'no host tools'}):
+    with patch.object(artifacts, 'packaging_inputs', return_value={'fixture': 'no host tools'}), \
+            patch.object(artifacts, 'apk_sdk_levels', return_value={'min_sdk': 21, 'target_sdk': target_sdk}):
         artifacts.begin_apks(root, qt, abi, 'fixture-sdk')
         artifacts.record_apks(root, qt, abi, 'fixture-sdk')
 
 
-def api21(root, qt, artifacts, abi='x86_64'):
-    packaged(root, qt, artifacts, abi)
+def api21(root, qt, artifacts, abi='x86_64', target_sdk=21):
+    packaged(root, qt, artifacts, abi, target_sdk)
     manifest = digest(root / 'apk-manifest.json')
     cases = [('strict-cxx23', 'qt-selftest', False)]
     cases += [(app, app, False) for app in artifacts.APPS]
@@ -247,7 +248,7 @@ def qt4_cleanup_evidence(root, records, run='fixture-run', serial='emulator-5582
                       final_logcat_capture_sha256=digest(directory / 'final-logcat-capture.json'))
 
 
-def qt4(root, abi='x86_64'):
+def qt4(root, abi='x86_64', target_sdk=21):
     api, release = (10, '2.3.7') if abi == 'x86' else (21, '5.0.2')
     runtime = elf(abi)
     write(root, 'sdk-image-id.txt', SDK)
@@ -273,7 +274,8 @@ def qt4(root, abi='x86_64'):
         with zipfile.ZipFile(root / f'{name}.apk', 'w') as archive:
             archive.writestr(f'lib/{abi}/libc++_shared.so', runtime)
             archive.writestr(f'lib/{abi}/libdonut_probe.so', (root / f'native/{name}.so').read_bytes())
-    with patch.object(QT4_ARTIFACTS.common, 'packaging_inputs', return_value={'fixture': 'no host tools'}):
+    with patch.object(QT4_ARTIFACTS.common, 'packaging_inputs', return_value={'fixture': 'no host tools'}), \
+            patch.object(QT4_ARTIFACTS.common, 'apk_sdk_levels', return_value={'min_sdk': 21, 'target_sdk': target_sdk}):
         QT4_ARTIFACTS.begin_apks(root, abi, 'fixture-sdk')
         QT4_ARTIFACTS.record_apks(root, abi, 'fixture-sdk')
     manifest = digest(root / 'apk-packages.json')

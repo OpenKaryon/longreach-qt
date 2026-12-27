@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #Requires -Version 7.0
-param([ValidateSet('x86','x86_64','arm64-v8a')][string]$Abi='x86_64',
+param([switch]$TargetSdk24,
+      [ValidateSet('x86','x86_64','arm64-v8a')][string]$Abi='x86_64',
       [ValidateSet('sdk','examples','package','test')][string]$Mode='examples',
       [string]$SdkImage, [string]$OutputDirectory, [string]$AndroidSdk=$env:ANDROID_HOME,
       [string]$BuildContextDirectory,
@@ -8,10 +9,14 @@ param([ValidateSet('x86','x86_64','arm64-v8a')][string]$Abi='x86_64',
       [ValidateRange(1,256)][int]$ParallelJobs=2,
       [switch]$NoCache, [string]$DockerBuildFlagsJson='[]')
 $ErrorActionPreference='Stop'
+if ($TargetSdk24 -and $Mode -ne 'package') { throw '-TargetSdk24 applies only to -Mode package.' }
 if ($BuildContextDirectory -and $Mode -ne 'sdk') {
     throw '-BuildContextDirectory requires -Mode sdk.'
 }
 $Abi=$Abi.ToLowerInvariant()
+if ($TargetSdk24 -and $Abi -notin @('x86_64','arm64-v8a')) {
+    throw '-TargetSdk24 requires a 64-bit API21 profile.'
+}
 $repo=(Resolve-Path "$PSScriptRoot/../../..").Path
 . "$repo/scripts/run/android/android-emulator-state.ps1"
 . "$PSScriptRoot/host.ps1"
@@ -88,7 +93,7 @@ switch ($Mode) {
         Invoke-Qt4Artifact @('finish','--root',$root,'--abi',$Abi,'--sdk-image-id',$image.Id,'--artifact-lease-held')
     }
     'package' {
-        Clear-AndroidResultAggregates $root
+        Clear-AndroidResultAggregates $root -PreserveExisting:$TargetSdk24
         Invoke-Qt4Artifact @('check-examples','--root',$root,'--abi',$Abi,'--artifact-lease-held')
         $built=@((Get-Content "$root/native/examples-build.json" -Raw | ConvertFrom-Json).clients)
         $nativePaths=@($built | ForEach-Object { "$root/native/$($_.native)" }) + @("$root/native/libc++_shared.so")
@@ -102,7 +107,7 @@ switch ($Mode) {
         Initialize-DonutSigningKey $root (Split-Path $javaTools.javac) | Out-Null
         Invoke-Qt4Artifact @('begin-apks','--root',$root,'--abi',$Abi,'--android-sdk',$AndroidSdk,'--javac',$javaTools.launcher,'--artifact-lease-held')
         foreach ($profile in $allProfiles) {
-            & "$PSScriptRoot/package.ps1" -Abi $Abi -Profile $profile -NativeDirectory "$root/native" `
+            & "$PSScriptRoot/package.ps1" -TargetSdk24:$TargetSdk24 -Abi $Abi -Profile $profile -NativeDirectory "$root/native" `
                 -OutputDirectory $root -AndroidSdk $AndroidSdk -AndroidJar $jar -JavaTools $javaTools
         }
         Invoke-Qt4Artifact @('record-apks','--root',$root,'--abi',$Abi,'--android-sdk',$AndroidSdk,'--javac',$javaTools.launcher,'--artifact-lease-held')

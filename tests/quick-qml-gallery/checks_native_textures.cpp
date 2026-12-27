@@ -33,6 +33,16 @@ int runNativeTextureProbe(const QByteArray &backend);
 
 namespace {
 
+static QSGRendererInterface::GraphicsApi graphicsApiFor(const QByteArray &backend)
+{
+    if (backend == "opengl") return QSGRendererInterface::OpenGL;
+    if (backend == "vulkan") return QSGRendererInterface::Vulkan;
+    if (backend == "metal") return QSGRendererInterface::Metal;
+    if (backend == "d3d11") return QSGRendererInterface::Direct3D11;
+    if (backend == "d3d12") return QSGRendererInterface::Direct3D12;
+    return QSGRendererInterface::Unknown;
+}
+
 class SmokeNativeTextureItem : public QQuickItem
 {
 public:
@@ -50,6 +60,14 @@ public:
 protected:
     QSGNode *updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData *) override
     {
+        // A compiled native interface may expose the *active* backend's
+        // handle even for a different API. Never interpret a GL name as a
+        // Metal texture (or vice versa). The probe still classifies the
+        // result using the API observed at scene graph initialization.
+        if (window()->rendererInterface()->graphicsApi() != graphicsApiFor(m_backend)) {
+            m_complete = true;
+            return oldNode;
+        }
         QSGSimpleTextureNode *node = static_cast<QSGSimpleTextureNode *>(oldNode);
         if (!node) {
             QImage image(32, 32, QImage::Format_RGBA8888);
@@ -114,16 +132,6 @@ private:
     std::atomic_bool m_complete { false };
     std::atomic_bool m_succeeded { false };
 };
-
-static QSGRendererInterface::GraphicsApi graphicsApiFor(const QByteArray &backend)
-{
-    if (backend == "opengl") return QSGRendererInterface::OpenGL;
-    if (backend == "vulkan") return QSGRendererInterface::Vulkan;
-    if (backend == "metal") return QSGRendererInterface::Metal;
-    if (backend == "d3d11") return QSGRendererInterface::Direct3D11;
-    if (backend == "d3d12") return QSGRendererInterface::Direct3D12;
-    return QSGRendererInterface::Unknown;
-}
 
 static void addBackendCheck(SmokeReporter &r, const QByteArray &backend,
                             bool compiledIn)

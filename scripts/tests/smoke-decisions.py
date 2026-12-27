@@ -67,6 +67,9 @@ int main() {
     session.muted = false;
     applyLegacyGain(&replacement, &session, writeGain);
     assert(current.gain == 0 && replacement.gain == 0.60f);
+    // A non-null handle from an inactive API cannot establish support.
+    assert(nativeTextureResult(false, false, true, true) == 77);
+    assert(nativeTextureResult(false, false, true, false) == 77);
     assert(nativeTextureResult(false, true, false, false) == 77);
     assert(nativeTextureResult(true, false, true, false) == 4);
     assert(nativeTextureResult(true, false, false, false) == 4);

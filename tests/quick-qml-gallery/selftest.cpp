@@ -141,6 +141,9 @@ void checkVisualQmlFiles(SmokeReporter &r)
 {
     r.check("qml/visual-files-compile", [&](QString &d) {
         QQmlEngine engine;
+        // The standalone tabs resolve the same shader URLs as the gallery.
+        engine.rootContext()->setContextProperty(QStringLiteral("appShaderSuffix"),
+            QT_VERSION_MAJOR >= 6 ? QStringLiteral(".qsb") : QString());
         const QString mainFile = QStringLiteral("qrc:/qml/main.qml");
         const QStringList creatableFiles = {
             QStringLiteral("qrc:/qml/ControlsTab.qml"),

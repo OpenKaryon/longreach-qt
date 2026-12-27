@@ -90,6 +90,7 @@ static int runGallerySelftest(QApplication &app, QQmlApplicationEngine &engine)
     int frames = 0;
     int page = -1;
     int framesBeforePage = 0;
+    int firstParticleFrame = -1;
     bool softwareRenderer = false;
     const int sectionCount = window->property("sectionCount").toInt();
     reporter.check("qml/gallery-section-count", [&](QString &detail) {
@@ -120,6 +121,18 @@ static int runGallerySelftest(QApplication &app, QQmlApplicationEngine &engine)
         const QString suffix = QStringLiteral("/%1").arg(page, 2, 10, QLatin1Char('0'));
         auto *pages = findVisualItem(window->contentItem(), QStringLiteral("gallery-pages"));
         auto *navigation = findVisualItem(window->contentItem(), QStringLiteral("gallery-navigation"));
+        // The first swap can precede the emitter's first animation tick.
+        // Capture a frame rendered after emission, within the same page deadline.
+        if (page == 9 && !softwareRenderer && pages && pages->childItems().size() == sectionCount
+                && sectionCount == 14 && elapsed.elapsed() < 20000) {
+            const bool populated = pages->childItems().at(page)->property("hasParticles").toBool();
+            if (!populated || firstParticleFrame < 0)
+                firstParticleFrame = populated ? frames : -1;
+            if (!populated || frames <= firstParticleFrame) {
+                window->update();
+                return;
+            }
+        }
         reporter.check(QStringLiteral("qml/gallery-layout") + suffix, [&](QString &detail) {
             if (!pages || !navigation || pages->childItems().size() != 14) {
                 detail = QStringLiteral("gallery navigation or fourteen real pages missing");

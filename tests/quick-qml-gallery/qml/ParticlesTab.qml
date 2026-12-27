@@ -5,6 +5,7 @@ import QtQuick 2.15
 import QtQuick.Controls 2.15
 import QtQuick.Layouts 1.15
 import QtQuick.Particles 2.15
+import QtQuick.Window 2.15
 
 Item {
     id: root
@@ -12,9 +13,26 @@ Item {
     readonly property int shaderStatus: textureShader.status
     readonly property string shaderError: textureShader.log
     property bool running: true
+    // ImageParticle queues its texture load on the first render pass and
+    // selects a colored painter on a later pass. Keep the system running
+    // while those passes complete, before seeding the initial particle cloud.
+    property int startupFrames: 0
+    readonly property bool painterStarted: startupFrames >= 3
+    Connections {
+        target: root.Window.window
+        enabled: root.visible && root.running && !root.painterStarted
+        function onAfterAnimating() {
+            ++root.startupFrames
+            if (!root.painterStarted)
+                root.Window.window.update()
+        }
+    }
+
+    readonly property bool hasParticles: !system.empty
     readonly property string particleState: "running=" + system.running
         + " paused=" + system.paused + " empty=" + system.empty
         + " enabled=" + emitter.enabled + " visible=" + root.visible
+        + " startupFrames=" + startupFrames
         + " field=" + particleField.width + "x" + particleField.height
         + " emitter=" + emitter.width + "x" + emitter.height
         + " at=" + emitter.x + "," + emitter.y
@@ -47,7 +65,7 @@ Item {
                     id: emitter
                     system: system
                     // Defer the initial stream until the page has usable geometry.
-                    enabled: root.visible && particleField.width > 0 && particleField.height > 0
+                    enabled: root.painterStarted && root.visible && particleField.width > 0 && particleField.height > 0
                     anchors.horizontalCenter: parent.horizontalCenter
                     anchors.bottom: parent.bottom
                     anchors.bottomMargin: 18
@@ -108,6 +126,7 @@ Item {
                         onClicked: root.running = !root.running
                     }
                     Button {
+                        enabled: root.painterStarted
                         text: "Burst"
                         onClicked: emitter.burst(180)
                     }

@@ -67,8 +67,10 @@ IOS4_VERSION ?= 4.3
 IOS4_STORAGE ?= volume
 IOS4_OUTPUT ?=
 IOS4_NATIVE_SDK_PATH ?=
+IOS4_APPLICATION_DATA_VERSION ?=
 IOS4_OPTIONS = --downloads "$(IOS4_DOWNLOADS)" --image "$(IOS4_IMAGE)" --jobs "$(IOS_JOBS)" --license-profile "$(LICENSE_PROFILE)" \
  --sdk-version "$(IOS4_VERSION)" --storage "$(IOS4_STORAGE)" $(if $(IOS4_OUTPUT),--output "$(IOS4_OUTPUT)",) \
+ $(if $(IOS4_APPLICATION_DATA_VERSION),--application-data-version "$(IOS4_APPLICATION_DATA_VERSION)",) \
  $(if $(IOS4_NATIVE_SDK_PATH),--native-sdk-path "$(IOS4_NATIVE_SDK_PATH)",) \
  $(if $(IOS4_SDK),--sdk-archive "$(IOS4_SDK)",) $(if $(IOS4_SDK_SHA256),--sdk-sha256 "$(IOS4_SDK_SHA256)",) \
  $(if $(IOS4_HOST_ARCHIVE),--host-archive "$(IOS4_HOST_ARCHIVE)",) $(if $(IOS4_HOST_MANIFEST),--host-manifest "$(IOS4_HOST_MANIFEST)",) $(if $(IOS4_CACHE_SALT),--cache-salt "$(IOS4_CACHE_SALT)",)

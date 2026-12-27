@@ -443,6 +443,21 @@ class LegacyDeviceTargetTests(unittest.TestCase):
         import runpy
         cls.select = staticmethod(runpy.run_path(str(ROOT / 'scripts/build/ios-legacy/target.py'))['select_profile'])
 
+    def test_application_data_follows_runtime_unless_overridden(self):
+        import runpy
+        for generation, sdk, expected in [('qt4', None, '4.3'), ('qt4', '3.2', '3.2'),
+                                           ('qt5', None, '4.3'), ('qt5', '4.0', '4.0'),
+                                           ('qt6', None, '5.0')]:
+            folder = 'ios-qt4' if generation == 'qt4' else 'ios-legacy'
+            parse = runpy.run_path(str(ROOT / 'scripts/build' / folder / 'run.py'))['parse_options']
+            argv = [] if generation == 'qt4' else [generation, '--sdk-archive', 'fixture']
+            if sdk:
+                argv += ['--sdk-version', sdk]
+            with self.subTest(generation=generation, sdk=sdk):
+                self.assertEqual(parse(argv)[1].application_data_version, expected)
+                override = argv + ['--application-data-version', '4.3']
+                self.assertEqual(parse(override)[1].application_data_version, '4.3')
+
     def test_existing_simulator_defaults_and_sdk_names(self):
         for generation, version in [('qt5', '4.3'), ('qt6', '5.0')]:
             target = self.select(generation)

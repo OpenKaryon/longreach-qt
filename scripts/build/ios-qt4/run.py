@@ -49,7 +49,7 @@ def run(command, log):
         raise SystemExit('Build failed; original container/workspace/log retained: ' + str(log))
 
 
-def main():
+def parse_options(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--stage', choices=['toolchain', 'sdk', 'examples', 'all'], default='all')
     parser.add_argument('--downloads', type=Path, default=ROOT / 'downloads')
@@ -72,10 +72,16 @@ def main():
     parser.add_argument('--memory-gb', type=int, help='Container limit; defaults to 28 for RAM, 10 for volumes')
     parser.add_argument('--native-sdk-path', help='Absolute original SDK path on the native Mac')
     parser.add_argument('--native-developer-directory', default='/Developer')
-    parser.add_argument('--application-data-version', choices=['4.3', '5.0'], default='4.3',
-                        help='Apple installer data directory, independent of requested SDK/runtime')
+    parser.add_argument('--application-data-version', choices=['3.2', '4.0', '4.3', '5.0'],
+                        help='Application data directory version on the Mac (default: selected Simulator runtime)')
     parser.add_argument('--license-profile', choices=['gpl-enabled'], default='gpl-enabled')
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
+    args.application_data_version = args.application_data_version or args.sdk_version
+    return parser, args
+
+
+def main():
+    parser, args = parse_options()
     args.cache_salt = fresh['stage_salt'](args.cache_salt)
     architecture = args.architecture or ('armv7' if args.target_platform == 'device' else 'i386')
     if (args.target_platform == 'simulator') != (architecture == 'i386'):

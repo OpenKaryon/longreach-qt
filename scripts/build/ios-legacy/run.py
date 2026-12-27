@@ -50,7 +50,7 @@ def ledger(paths):
 def fingerprint(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
 
-def main():
+def parse_options(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('generation', choices=SOURCES)
     parser.add_argument('--stage', choices=['sdk', 'examples', 'all'], default='all')
@@ -70,7 +70,8 @@ def main():
     parser.add_argument('--image')
     parser.add_argument('--native-sdk-path', help='Absolute SDK path on the native Mac; default /Developer platform SDK')
     parser.add_argument('--native-developer-directory', default='/Developer')
-    parser.add_argument('--application-data-version', choices=['4.3', '5.0'], default='4.3')
+    parser.add_argument('--application-data-version', choices=['3.2', '4.0', '4.3', '5.0'],
+                        help='Application data directory version on the Mac (default: selected Simulator runtime)')
     parser.add_argument('--jobs', type=int, default=3)
     parser.add_argument('--apps', help='Comma-separated existing common app names; default all eight')
     parser.add_argument('--cache-salt', default='', help='Fresh SDK namespace; use the same value for both stages')
@@ -79,16 +80,22 @@ def main():
     parser.add_argument('--memory-gb', type=int,
                         help='Defaults to 28 for RAM, 10 for volumes; RAM state is saved to --output')
     parser.add_argument('--license-profile', choices=['gpl-enabled'], default='gpl-enabled')
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
+    try:
+        target = select_profile(args.generation, args.sdk_version, args.target_platform, args.architecture)
+    except ValueError as error:
+        parser.error(str(error))
+    args.application_data_version = args.application_data_version or target['version']
+    return parser, args, target
+
+
+def main():
+    parser, args, target = parse_options()
     args.cache_salt = fresh['stage_salt'](args.cache_salt)
     memory = args.memory_gb or (28 if args.storage == 'ram' else 10)
     minimum_memory = 12 if args.storage == 'ram' else 8
     if not 1 <= args.jobs <= 32 or not minimum_memory <= memory <= 128:
         parser.error('Jobs must be 1..32; memory 8..128 GiB (at least 12 for RAM)')
-    try:
-        target = select_profile(args.generation, args.sdk_version, args.target_platform, args.architecture)
-    except ValueError as error:
-        parser.error(str(error))
     sdk_version = target['version']
     device = target['platform'] == 'device'
     if device and any([args.host_archive, args.host_manifest, args.sdk50, args.native_sdk_path]):

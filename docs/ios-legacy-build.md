@@ -163,8 +163,10 @@ manifests, licenses and the shared native collector. App counts are pinned to
 the previous native baseline; changes fail instead of silently updating it.
 Configure the native Mac paths with `--native-sdk-path`,
 `--native-developer-directory` and `--application-data-version` when exporting.
-Defaults use the Xcode3.2.6 session framework and its4.3 data directory; Qt6's
-actual runtime is still5.0 and requires original framework/SpringBoard hashes.
+The application data directory follows the selected Simulator runtime by
+default (4.0 or 4.3 for Qt5, 5.0 for Qt6). The Xcode 3.2.6 session framework
+and the Qt6 build input from SDK 4.3 do not select this directory. The
+original framework and SpringBoard hashes remain mandatory for 5.0.
 
 Before changing the requested runtime, quit the existing Simulator session.
 On the Snow/Xcode3.2.6 lab host, start the original Simulator UI without

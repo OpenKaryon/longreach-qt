@@ -211,8 +211,9 @@ python scripts/build/ios-qt4/run.py --stage all --downloads /path/downloads --sd
 the default remains 4.3. The 3.2 profile selects iPad family 2 and records the
 original runtime build and framework/SpringBoard hashes. Set
 `--native-sdk-path /absolute/path/iPhoneSimulator3.2.sdk` when the native copy
-is outside `/Developer`. The Apple application data directory is a separate
-`--application-data-version` input, default 4.3 on Xcode3.2.6.
+is outside `/Developer`. The application data directory defaults to the selected Simulator version
+(3.2 or 4.3). For a different Mac layout, pass `--application-data-version`
+or set `IOS4_APPLICATION_DATA_VERSION`.
 
 For limited Docker disk space, `--storage ram --output /local/artifacts`
 builds in an executable RAM filesystem (28 GiB container limit by default).

@@ -63,7 +63,7 @@ manifest['simulator_profile']={
     'sdk_version':version,'runtime_build':runtime['ProductBuildVersion'],
     'sdk_path':os.environ.get('IOS_NATIVE_SDK_PATH','/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator'+version+'.sdk'),
     'developer_directory':os.environ.get('IOS_NATIVE_DEVELOPER_DIRECTORY','/Developer'),
-    'application_data_version':os.environ.get('IOS_APPLICATION_DATA_VERSION','4.3'),
+    'application_data_version':os.environ.get('IOS_APPLICATION_DATA_VERSION',version),
     'device_family':2 if version=='3.2' else 1,
     'runtime_service_sha256':{'SpringBoard':hashlib.sha256((sdk/'System/Library/CoreServices/SpringBoard.app/SpringBoard').read_bytes()).hexdigest()},
     'runtime_framework_sha256':{name:hashlib.sha256((sdk/('System/Library/Frameworks/'+name+'.framework/'+name)).read_bytes()).hexdigest()

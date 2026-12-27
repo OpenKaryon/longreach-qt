@@ -121,7 +121,17 @@ import importlib.util, sys
 spec = importlib.util.spec_from_file_location('qt4_fixture_manifest', sys.argv[1])
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
-# Keep real generation/ZIP/lease checks; replace the host-tool snapshot only.
+# The fixture SDK has no build tools. Keep the real SDK parser and ZIP checks.
+from pathlib import Path
+import subprocess
+real_output = subprocess.check_output
+def recorded_output(argv, **kwargs):
+    if Path(argv[0]).name in ('aapt', 'aapt.exe'):
+        if len(argv) != 4 or argv[1:3] != ['dump', 'badging'] or not Path(argv[3]).is_file():
+            raise ValueError('Expected aapt dump badging on a packaged fixture')
+        return "sdkVersion:'21'\ntargetSdkVersion:'21'\n"
+    return real_output(argv, **kwargs)
+subprocess.check_output = recorded_output
 module.common.packaging_inputs = lambda *args: {'fixture': 'recording host tools'}
 try:
     module.main(sys.argv[2:])
@@ -207,6 +217,8 @@ Add-Content $env:LONGREACH_MODE_TEST_LOG "package|$Abi|$Profile"
     Complete-ModeGeneration
     Reset-Calls
     Invoke-Mode ($entry+@{Mode='package'})
+    $levels=(Get-Content -LiteralPath "$output/apk-manifest.json" -Raw | ConvertFrom-Json).apk_sdk
+    Assert-Mode ($levels.min_sdk -eq 21 -and $levels.target_sdk -eq 21) 'Wrong default APK SDK receipt'
     Assert-Mode (@(Calls).Count -eq 12 -and @((Calls) | Where-Object { $_ -notlike 'package|x86_64|*' }).Count -eq 0) 'Package mode entered another phase'
     Assert-Mode (@(Get-Content "$output/apk-packages.json" -Raw | ConvertFrom-Json).Count -eq 12) 'Package manifest is incomplete'
     Reset-Calls
@@ -229,6 +241,8 @@ Add-Content $env:LONGREACH_MODE_TEST_LOG "package|$Abi|$Profile"
     $global:Qt4ModeFailPackage=''
     Remove-Item -LiteralPath "$output/apk-in-progress.json"
     Invoke-Mode ($entry+@{Mode='package'})
+    $levels=(Get-Content -LiteralPath "$output/apk-manifest.json" -Raw | ConvertFrom-Json).apk_sdk
+    Assert-Mode ($levels.min_sdk -eq 21 -and $levels.target_sdk -eq 21) 'Wrong default APK SDK receipt'
     [IO.File]::WriteAllText("$output/native/gl.so",'changed')
     Reset-Calls
     Expect-Failure ($entry+@{Mode='package'}) 'Native artifact differs'

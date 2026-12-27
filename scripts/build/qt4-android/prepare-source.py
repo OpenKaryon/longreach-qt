@@ -37,6 +37,7 @@ def selected_patches(repo, profile, api):
         result.append(repo / 'patches/qt4/linux-sarge-llvm/01-xmlpatterns-color-mask.patch')
     else:
         result.append(repo / 'patches/android/donut/qt-armv5-cxx17-register.patch')
+        result.append(repo / 'patches/qt4/android/06-font-family-fallbacks.patch')
     return result
 
 

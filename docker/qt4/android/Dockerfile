@@ -165,6 +165,7 @@ COPY scripts/build/qt4-android/build-native.sh \
      scripts/build/qt4-android/crt-donut.c \
      scripts/build/qt4-android/tmpfile-donut.c /repo/scripts/build/qt4-android/
 COPY patches/android/donut /repo/patches/android/donut
+COPY patches/qt4/android/06-font-family-fallbacks.patch /repo/patches/qt4/android/
 COPY patches/qt4/all/03-static-gui-animation-registration.patch \
      patches/qt4/all/04-script-tagged-frame-pointers.patch /repo/patches/qt4/all/
 COPY scripts/tests/qt6-llvm-probes /repo/scripts/tests/qt6-llvm-probes

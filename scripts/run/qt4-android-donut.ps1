@@ -150,11 +150,21 @@ function Invoke-DonutRun([string] $Profile) {
             if ($devices -match "^$serial\s+device") {
                 $budget=[Math]::Max(1,[Math]::Min(5000,120000-[int]$bootTimer.ElapsedMilliseconds))
                 $pm=@(Invoke-DonutAdb @('-s',$serial,'shell','pm','path','android') -TimeoutMilliseconds $budget -AllowNonzero)
-                if ($pm -match '^package:') { $ready = $true; break }
+                # Donut exposes the package manager before the display is ready.
+                # Launching during boot can recreate ProbeActivity and run JNI twice.
+                if ($pm -match '^package:' -and $bootTimer.ElapsedMilliseconds -lt 120000) {
+                    $budget=[Math]::Max(1,[Math]::Min(5000,120000-[int]$bootTimer.ElapsedMilliseconds))
+                    $boot=@(Invoke-DonutAdb @('-s',$serial,'shell','logcat','-d','-v','brief','SurfaceFlinger:I','*:S') -TimeoutMilliseconds $budget -AllowNonzero)
+                    if ($boot -match '^I/SurfaceFlinger\(\s*\d+\): Boot is finished\b') {
+                        $boot | Set-Content -LiteralPath "$run/boot-display.log" -Encoding utf8
+                        $ready = $true
+                        break
+                    }
+                }
             }
             Start-Sleep -Seconds 2
         }
-        if (!$ready) { throw 'Android package manager did not become ready.' }
+        if (!$ready) { throw 'Android package manager or display did not become ready.' }
         Assert-DonutOwner $owner
         $release = Read-DonutProperty 'ro.build.version.release'
         $api = Read-DonutProperty 'ro.build.version.sdk'

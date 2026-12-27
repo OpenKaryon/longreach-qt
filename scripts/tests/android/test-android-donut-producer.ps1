@@ -357,6 +357,11 @@ function Invoke-AndroidAdb {
         return ('emulator-5580' + [char]9 + 'device')
     }
     if ($command -eq 'shell|pm|path|android') { return 'package:/system/framework/framework-res.apk' }
+    if ($command -eq 'shell|logcat|-d|-v|brief|SurfaceFlinger:I|*:S') {
+        if (!$AllowNonzero -or $TimeoutMilliseconds -lt 1 -or $TimeoutMilliseconds -gt 5000) { throw 'Unbounded display poll' }
+        if ($context.Mode -eq 'boot-nonzero' -and $context.DisplayPolls++ -eq 0) { return 'I/Other(  72): Boot is finished' }
+        return 'I/SurfaceFlinger(  72): Boot is finished (22329 ms)'
+    }
     if ($command -like 'shell|getprop|*') {
         switch ($values[2]) {
             'ro.build.version.release' { return '1.6' }
@@ -440,7 +445,7 @@ function Invoke-AndroidExitQuery {
         'strict-missing','strict-nonzero','late-debuggerd','report-replace','media-change','working-media-change','launch-change','owner-rewrite',
         'host-active','cleanup-lookup','unused-native','server-timeout','final-query-failed','final-query-empty')
     foreach ($mode in @('full-ready','focused-ready','boot-nonzero')+$faults) {
-        $context.Mode=$mode;$context.StopCalls=0;$context.CurrentRun='';$context.DevicePolls=0;$context.Calls.Clear()
+        $context.Mode=$mode;$context.StopCalls=0;$context.CurrentRun='';$context.DevicePolls=0;$context.DisplayPolls=0;$context.Calls.Clear()
         $beforeNames=@(Get-ChildItem "$root/run" -Directory | Select-Object -ExpandProperty Name)
         $before=$beforeNames.Count
         foreach ($name in @('final-results.json','final-results-table.md','apk-native-abi-check.json','apk-architecture-final.json','screenshots.json')) {
@@ -460,6 +465,9 @@ function Invoke-AndroidExitQuery {
                 Get-ChildItem $context.CurrentRun -Filter '*guest.stdout' | ForEach-Object { Get-Content $_.FullName -Tail 2 | Write-Output }
             }
             Assert-DonutProducer (!$message) ("Normal API4 runner failed for {0}: {1}" -f $mode,$message)
+            if ($mode -eq 'boot-nonzero') {
+                Assert-DonutProducer ($context.DisplayPolls -eq 2) 'Package manager alone must not start a Donut probe'
+            }
             $expected=if ($mode -eq 'full-ready') { 8 } else { 1 }
             Assert-DonutProducer ($newRuns.Count -eq $before+$expected -and $context.StopCalls -eq $expected) 'Runner coverage or cleanup count changed'
             foreach ($directory in @($newRuns | Where-Object { $_.Name -notin $beforeNames })) {

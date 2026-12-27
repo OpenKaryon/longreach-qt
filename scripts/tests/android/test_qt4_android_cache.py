@@ -172,6 +172,21 @@ class CacheInputs(unittest.TestCase):
 
 
 class SourceRefresh(unittest.TestCase):
+    def test_android_gui_profiles_share_the_system_font_fallback(self):
+        font_patch = ROOT / 'patches/qt4/android/06-font-family-fallbacks.patch'
+        text = font_patch.read_text(encoding="utf-8")
+        # Prefer legacy Android's fallback and retain both Noto formats for newer images.
+        faces = ('Droid Sans Fallback', 'Noto Sans CJK JP', 'Noto Serif CJK JP')
+        positions = [text.index(f'QLatin1String("{face}")') for face in faces]
+        self.assertEqual(positions, sorted(positions))
+        for api in (4, 10, 21):
+            with self.subTest(api=api):
+                patches = source.selected_patches(ROOT, 'quick', api)
+                self.assertEqual(patches.count(font_patch), 1)
+                self.assertNotIn(font_patch, source.selected_patches(ROOT, 'core', api))
+                if api == 4:
+                    self.assertEqual([p for p in patches if p.parent == font_patch.parent], [font_patch])
+
     def setup_source(self, root):
         repo, tree, archive = root / 'repo', root / 'tree', root / 'qt.tar.gz'
         helper = repo / 'scripts/build/qt4-android'

@@ -2,7 +2,7 @@
 
 --- a/src/plugins/platforms/fontdatabases/basicunix/qbasicunixfontdatabase.cpp
 +++ b/src/plugins/platforms/fontdatabases/basicunix/qbasicunixfontdatabase.cpp
-@@ -241,9 +241,17 @@
+@@ -241,9 +241,24 @@
  {
      Q_UNUSED(family);
      Q_UNUSED(style);
@@ -18,6 +18,13 @@
 +    else if (styleHint == QFont::Courier || styleHint == QFont::Monospace)
 +        families << QLatin1String("Droid Sans Mono");
 +    families << QLatin1String("Roboto") << QLatin1String("Droid Sans");
++    // Keep the system CJK face after the primary Latin families. QPA
++    // filters unavailable names and caches the list across scripts.
++    families << QLatin1String("Droid Sans Fallback");
++    // Recent Android images ship Noto collections instead of Droid.
++    // The serif collection can still use CFF when sans requires CFF2.
++    families << QLatin1String("Noto Sans CJK JP") << QLatin1String("Noto Sans CJK SC")
++             << QLatin1String("Noto Serif CJK JP") << QLatin1String("Noto Serif CJK SC");
 +    return families;
  }
  

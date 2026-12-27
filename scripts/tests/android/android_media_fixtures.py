@@ -32,6 +32,10 @@ def archives(repo, abi, profile="default"):
     downloads.mkdir(parents=True, exist_ok=True)
     records = []
     for name, files in inputs:
+        if name == 'tools_r25.2.5-windows.zip':
+            directory = 'lib' if profile == 'classic25' else 'lib64'
+            for dll in ('libEGL.dll', 'libGLES_CM.dll', 'libGLESv2.dll'):
+                files[f'tools/{directory}/gles_swiftshader/{dll}'] = b'synthetic SwiftShader'
         path = downloads / name
         with zipfile.ZipFile(path, 'w') as package:
             for relative, data in files.items():

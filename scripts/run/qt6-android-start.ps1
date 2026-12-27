@@ -87,6 +87,9 @@ if ($LASTEXITCODE) { throw 'Cannot bind API21 launch to prepared emulator/media'
 $previousPath = $env:PATH
 $previousAvdHome = $env:ANDROID_AVD_HOME
 $previousSdkRoot = $env:ANDROID_SDK_ROOT
+$previousEgl = $env:ANDROID_EGL_LIB
+$previousGles1 = $env:ANDROID_GLESv1_LIB
+$previousGles2 = $env:ANDROID_GLESv2_LIB
 try {
     $env:ANDROID_AVD_HOME = $avdHome
     $env:ANDROID_SDK_ROOT = $sdkRoot
@@ -95,11 +98,28 @@ try {
     if ($EmulatorProfile -eq 'classic25') {
         $env:PATH = "$(Split-Path -Parent $emulator)/lib/qt/lib;" + $env:PATH
     }
+    if ($Gpu -eq 'swiftshader') {
+        # Tools 25 can report swiftshader while loading host GL translators.
+        # Bind EGL and both GLES versions from the verified emulator kit.
+        $libDir = if ($EmulatorProfile -eq 'classic25') { 'lib' } else { 'lib64' }
+        $gles = Join-Path $root "media/emulator-25.2.5/tools/$libDir/gles_swiftshader"
+        $env:ANDROID_EGL_LIB = Join-Path $gles 'libEGL.dll'
+        $env:ANDROID_GLESv1_LIB = Join-Path $gles 'libGLES_CM.dll'
+        $env:ANDROID_GLESv2_LIB = Join-Path $gles 'libGLESv2.dll'
+        foreach ($library in @($env:ANDROID_EGL_LIB,$env:ANDROID_GLESv1_LIB,$env:ANDROID_GLESv2_LIB)) {
+            if (![IO.File]::Exists($library)) { throw "Missing Tools 25 SwiftShader library: $library" }
+        }
+    }
     $emulatorOwner=Start-AndroidOwnedProcess -Program $emulator -Arguments $arguments -Directory $run -ArtifactRoot $root -ArtifactLease (Get-AndroidArtifactLockStream $root) -AdbEndpoint (Get-AndroidAdbEndpoint)
 } finally {
     $env:PATH = $previousPath
     $env:ANDROID_AVD_HOME = $previousAvdHome
     $env:ANDROID_SDK_ROOT = $previousSdkRoot
+    if ($Gpu -eq 'swiftshader') {
+        $env:ANDROID_EGL_LIB = $previousEgl
+        $env:ANDROID_GLESv1_LIB = $previousGles1
+        $env:ANDROID_GLESv2_LIB = $previousGles2
+    }
 }
 if ($PassThru) { return $emulatorOwner }
 Write-Output "Started API21 emulator PID $($emulatorOwner.Owner.frontend_pid), supervisor $($emulatorOwner.Owner.supervisor_pid), emulator-5582"

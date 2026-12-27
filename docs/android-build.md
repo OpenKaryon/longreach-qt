@@ -103,6 +103,24 @@ reported SwiftShader on that host. Keep both failures in the report even
 when the particle count passes. The API21 runner options below apply only
 to their pinned emulator versions.
 
+For a controlled Qt6 gallery comparison on Android 15 x86_64 with
+Emulator 37.1.11, use a fresh AVD per run. Keep the APK, system image,
+screen geometry, CPU count and RAM unchanged. Compare `-gpu swiftshader`
+with `-gpu swiftshader -feature -GLESDynamicVersion`. The latter requested
+OpenGL ES 2.0 in the guest. Confirm the effective version using
+`adb -s <serial> shell dumpsys SurfaceFlinger` and inspect the first
+OpenGL ES version in the GLES line. The underlying translator can
+advertise a different version in parentheses.
+
+The comparison used a target 24 APK built before the native texture
+fix (SHA-256 `0126caeaf6a1d5cece563b691ec6942bf086cd2d666a430a2f3b0315a8bcd4c6`).
+Repeat it with the release APK. The earlier APK passed all 50 checks
+with host graphics and with SwiftShader 4.0.0.1 on ES 2.0.
+SwiftShader on ES 3.0 failed both shader
+checks (pages 08 and 09) and lost triangles on all 14 screenshots.
+The particle check passed in all three runs. Keep ES 2.0 as a diagnostic
+comparison. It cannot qualify the failing ES 3.0 path.
+
 Run saved APKs through the existing runners, independently of make:
 
 ```powershell
@@ -143,6 +161,15 @@ For Qt6 API21 ARMv7 and ARM64, `-Gpu swiftshader` selects the pinned
 SDK Tools 25.2.5 emulator with software GLES. Leave the Qt Quick backend
 at its default so the shader and particle pixel checks still run.
 This diagnostic does not qualify the default GPU route or a physical GPU.
+
+On Windows the launcher binds the emulator's EGL, GLES 1 and GLES 2
+libraries from the verified Tools 25.2.5 kit for this option only.
+The classic ARMv7 engine uses `lib/gles_swiftshader` and ARM64 uses
+`lib64/gles_swiftshader`. The launcher restores the caller's environment
+after starting the emulator. On ARMv7, the emulator banner and
+`hw.gpu.mode` both reported SwiftShader even when the host NVIDIA driver
+crashed. For diagnosis, check the loaded modules in the emulator process
+against the prepared media inventory.
 
 ```powershell
 ./scripts/run/qt6-android-suite.ps1 -Abi armeabi-v7a -Gpu swiftshader -CaseNames qml-gui -RunName particles-1

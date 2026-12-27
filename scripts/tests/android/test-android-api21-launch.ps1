@@ -33,7 +33,8 @@ function python {
 function Start-Process {
     param($FilePath,[string[]]$ArgumentList,$WindowStyle,[switch]$PassThru,$RedirectStandardOutput,$RedirectStandardError)
     if (!(Test-Path -LiteralPath ((Split-Path $RedirectStandardOutput)+'/emulator-identity.json'))) { throw 'Emulator started before identity capture' }
-    $global:AndroidLaunchCalls.Add(@{file=$FilePath;arguments=@($ArgumentList);window=$WindowStyle;path=$env:PATH})
+    $global:AndroidLaunchCalls.Add(@{file=$FilePath;arguments=@($ArgumentList);window=$WindowStyle;path=$env:PATH
+        gles=@($env:ANDROID_EGL_LIB,$env:ANDROID_GLESv1_LIB,$env:ANDROID_GLESv2_LIB)})
     return [pscustomobject]@{Id=4242;HasExited=$false;ExitCode=0}
 }
 function Refuse-Launch([scriptblock]$Action,[string]$Message) {
@@ -89,6 +90,7 @@ try {
             }
             $global:AndroidLaunchBusyProcess=''
             $originalPath=$env:PATH
+            $originalGles=@($env:ANDROID_EGL_LIB,$env:ANDROID_GLESv1_LIB,$env:ANDROID_GLESv2_LIB)
             $owned=& "$fixture/scripts/run/qt6-android-start.ps1" -Abi $abi -Gpu $gpu -OutputDirectory $root -Emulator $emulator -RunName $runName -EmulatorProfile $profile -PassThru
             if (Test-Path "$root/final-results.json") { throw 'Direct starter kept the prior aggregate PASS' }
             if ($global:AndroidLaunchCalls.Count -eq 1) {
@@ -101,6 +103,15 @@ try {
             $receipt=Get-Content -LiteralPath "$root/$runName/emulator-launch.json" -Raw | ConvertFrom-Json
             $actual=$global:AndroidLaunchCalls[$global:AndroidLaunchCalls.Count-1]
             if ($env:PATH -cne $originalPath) { throw 'Launcher leaked DLL search paths' }
+            $restored=@($env:ANDROID_EGL_LIB,$env:ANDROID_GLESv1_LIB,$env:ANDROID_GLESv2_LIB)
+            if (($restored -join [char]0) -cne ($originalGles -join [char]0)) { throw 'Launcher leaked GLES bindings' }
+            $expectedGles=$originalGles
+            if ($gpu -eq 'swiftshader') {
+                $libraryDir=if ($abi -eq 'armeabi-v7a') { 'lib' } else { 'lib64' }
+                $folder=Join-Path $root "media/emulator-25.2.5/tools/$libraryDir/gles_swiftshader"
+                $expectedGles=@('libEGL.dll','libGLES_CM.dll','libGLESv2.dll') | ForEach-Object { Join-Path $folder $_ }
+            }
+            if (($actual.gles -join [char]0) -cne ($expectedGles -join [char]0)) { throw 'Wrong GLES bindings' }
             if ($profile -eq 'classic25') {
                 $dlls="$(Split-Path -Parent $emulator)/lib/qt/lib;"
                 if (!$actual.path.StartsWith($dlls)) { throw 'Missing 32-bit Qt dependencies for classic Tools 25' }

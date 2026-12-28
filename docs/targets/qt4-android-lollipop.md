@@ -53,9 +53,13 @@ clients relink when actual installed archives, CRT/builtins, runtime libraries,
 platform link inputs or the linker change, even when cache timestamps are newer
 than those inputs; unchanged compilation objects remain reusable.
 
+For a separate Android 15 installation check on a 64-bit ABI, see
+[packaging with `-TargetSdk24`](../android-build.md#reusing-native-outputs-and-running-apks).
+Keep the default API 21 APKs and results separate.
+
 `package` requires matching SDK/example IDs and all twelve recorded native
 hashes before replacing any APK. It uses host Java/Android tools, the pinned
-platform 35 jar, manifest minimum/target API 21, and local development v1 signing.
+platform 35 jar, default minimum and target API 21, and local development v1 signing.
 The native generation is reserved before compilation and sealed only after
 all twelve recorded libraries match. Packaging captures its Java/tool inputs
 and an already-created signing key, then compares the embedded JNI/runtime

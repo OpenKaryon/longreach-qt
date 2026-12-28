@@ -50,7 +50,9 @@ try {
         $global:AndroidExitIndex=0
         Expect-ExitFailure { Wait-AndroidApplicationExit @options } 'exit was not confirmed'
     }
-    foreach ($failure in @('F/DEBUG( 42): *** *** *** ***',"F/DEBUG( 42): pid: 42 >>> $package <<<",'F/libc( 42): Fatal signal 11')) {
+    foreach ($failure in @('F/DEBUG( 42): *** *** *** ***',"F/DEBUG( 42): pid: 42 >>> $package <<<",'F/libc( 42): Fatal signal 11',
+                           'F/libc    ( 42): Fatal signal 6 (SIGABRT) in tid 45 (qtMainLoopThrea)',
+                           'F/libc    ( 88): Fatal signal 11 (SIGSEGV) in tid 91 (Binder_2)')) {
         $global:AndroidExitFrames=@((Frame @($start,$death)),(Frame @($start,$death,$failure)))
         $global:AndroidExitIndex=0
         Expect-ExitFailure { Wait-AndroidApplicationExit @options } 'Fatal cleanup error'

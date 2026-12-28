@@ -157,6 +157,7 @@ def build_sources(qt):
         paths.update(path for path in (REPO / directory).rglob('*')
                      if path.is_file() and '__pycache__' not in path.parts and path.suffix not in ('.pyc', '.java'))
     paths.add(REPO / 'scripts/build/android-api21/sdk-reports.py')
+    paths.add(REPO / 'scripts/build/cmake_cache.py')
     for name in ('build-examples.sh', 'deploy-examples.py', 'toolchain.cmake', 'target-config.sh', 'mkspec/qmake.conf'):
         path = REPO / f'scripts/build/qt{qt}-android' / name
         if path.is_file():

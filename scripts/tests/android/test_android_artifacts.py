@@ -217,6 +217,22 @@ class ArtifactTests(unittest.TestCase):
             self.assertTrue((root / 'examples-in-progress.json').is_file())
             self.assertFalse((root / 'examples-manifest.json').exists())
 
+    def test_deployment_helper_is_a_native_build_input(self):
+        for qt in (5, 6):
+            with self.subTest(qt=qt), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                helper = root / 'scripts/build/cmake_cache.py'
+                reports = root / 'scripts/build/android-api21/sdk-reports.py'
+                reports.parent.mkdir(parents=True)
+                reports.write_text('fixture')
+                helper.write_text('before')
+                with patch.object(artifacts, 'REPO', root):
+                    artifacts.begin(root, qt, 'arm64-v8a', SDK)
+                    helper.write_text('after')
+                    with self.assertRaisesRegex(ValueError, 'inputs changed'):
+                        artifacts.finish(root, qt, 'arm64-v8a', SDK)
+                self.assertFalse((root / 'examples-manifest.json').exists())
+
     def test_incomplete_generation_cannot_be_overwritten(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

@@ -155,9 +155,13 @@ ARMv7 outputs default to `artifacts/qt6-android-lollipop/`; ARM64 defaults to
 to both wrappers to select another location. `deployment/` holds Qt-generated
 dependency/QML staging; `sdk-packaging/` holds Java packaging files; `apk/`
 contains locally signed v1 APKs and their SHA256 manifest. Packaging compiles
-Java against API35 and uses minimum/target SDK21 for these legacy examples.
+Java against API 35 and sets both the minimum and target to API 21 by default.
 The certificates are development-only. Compiler/runtime provenance, module inventory, qmake
 queries and API21 ELF-loader checks are exported alongside them.
+
+For a separate Android 15 installation check on a 64-bit ABI, see
+[packaging with `-TargetSdk24`](../android-build.md#reusing-native-outputs-and-running-apks).
+Keep the default API 21 APKs and results separate.
 
 The suite creates a fresh task-owned headless emulator, runs strict C++23
 first, all eight ordinary examples, then Widgets and QML gallery rendering.

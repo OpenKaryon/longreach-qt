@@ -80,9 +80,13 @@ Qt source builds use C++17; strict example clients select C++23.
 
 Qt 5 source/LLVM/OpenSSL archives are pinned in the Qt 5 Android input lock; API 21
 platform and emulator inputs use the shared API 21 lock. SDK and test fetch scopes
-remain separate. The compiled Java manifest declares minimum/target API 21, with
+remain separate. The default APK manifest declares minimum and target API 21, with
 API 35 compile declarations and local development v1 signing. Packaging uses
 Qt's dependency/QML deployer plus aapt/D8/JDK, without Gradle.
+
+For a separate Android 15 installation check on a 64-bit ABI, see
+[packaging with `-TargetSdk24`](../android-build.md#reusing-native-outputs-and-running-apks).
+Keep the default API 21 APKs and results separate.
 
 The common API 21 runner retains all thirteen Qt 5 cases: two strict C++23 runs,
 eight ordinary examples, the extended ordinary selftest, and Widgets/QML GUI

@@ -47,7 +47,7 @@ def archives(repo, abi, profile="default"):
     return roles
 
 
-def launch(root, abi, run_name='fixture-run', profile='default'):
+def launch(root, abi, run_name='fixture-run', profile='default', single_core=False):
     repo = root / 'fixture-media-repo'
     archives(repo, abi, profile)
     ready = media.prepare(repo, root, abi, profile)
@@ -61,6 +61,8 @@ def launch(root, abi, run_name='fixture-run', profile='default'):
             '-ramdisk', str(root / 'media' / roles['ramdisk']), '-data', str(run / 'userdata-qemu.img'),
             '-initdata', str(root / 'media' / roles['userdata']), '-gpu', gpu]
     cpu, cores, arch = identity.CPU[abi]
+    if single_core:
+        cores = 1
     avd = run / 'avd' / ('longreach-api21-' + abi + '.avd')
     avd.mkdir(parents=True)
     (avd.parent / ('longreach-api21-' + abi + '.ini')).write_text(f'path={avd}\ntarget=android-21\n')
@@ -73,6 +75,7 @@ def launch(root, abi, run_name='fixture-run', profile='default'):
         if abi in ('x86', 'x86_64'):
             argv += ['-qemu', '-cpu', cpu]
     (run / 'emulator-launch.json').write_text(json.dumps({'schema_version': 2, 'abi': abi,
+        **({'single_core': True} if single_core else {}),
         'emulator_profile': profile, 'gpu_requested': 'on', 'gpu_effective': gpu, 'arguments': argv, 'emulator': str(root / 'media' / roles['emulator'])}))
     identity.capture(root, run, abi, repo)
     return identity.validate(root, run, abi, repo)

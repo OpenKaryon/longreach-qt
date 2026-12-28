@@ -49,6 +49,11 @@ def check_launch(root, run, abi, launch, ready, config, avd_index):
         if not same_path(argument(flag), path):
             raise ValueError('API21 emulator uses unexpected media argument: ' + flag)
     cpu, cores, arch = CPU[abi]
+    single_core = launch.get('single_core', False)
+    if type(single_core) is not bool or (single_core and abi != 'x86_64'):
+        raise ValueError('Invalid API21 single-core emulator profile')
+    if single_core:
+        cores = 1
     if argument('-avd') != 'longreach-api21-' + abi:
         raise ValueError('Unexpected API21 AVD name')
     index = dict(line.split('=', 1) for line in avd_index.splitlines() if '=' in line)

@@ -75,7 +75,9 @@ recompiling them:
 ./scripts/build/qt4-android.ps1 -Abi arm64-v8a -Mode package
 ```
 
-For a separate current-OS installation check, pass `-TargetSdk24` with
+The Android 15 x86_64 emulator rejected the default target 21 APKs during
+ordinary installation. Compiling against API 35 does not change the APK
+target. For a separate installation check, pass `-TargetSdk24` with
 `-Mode package` on a 64-bit API21 profile. This keeps minSdkVersion 21,
 uses targetSdkVersion 24 and checks both values with aapt. The default
 target still matches the minimum. Package in a separate copy of the
@@ -93,15 +95,24 @@ store the common pair in `apk-manifest.json` under `apk_sdk`. A mixed set
 cannot finish packaging. The API21 collectors preserve the case outcomes
 but set `qualification` to false for target 24 and for older manifests
 without recorded SDK levels. The target 24 option does not establish store
-compatibility or replace testing the default APKs.
+compatibility or replace testing the default APKs. For comparisons between
+API 21 and 35, match each APK by SHA-256 and compare named results and
+process outcomes. A matching total can hide a change from PASS to SKIP.
+For example, the Qt5 Vulkan check passed on API 35 while its speech backend
+check changed to SKIP, leaving the total number of passes unchanged.
+
+The Qt6 example Activity sets `QT_ANDROID_NO_EXIT_CALL` before Qt starts.
+After native main returns, QtActivity waits for the Qt thread and calls
+`System.exit()`. Calling C `exit()` from the Qt thread can run ART finalizers
+while other runtime threads still hold locks. On API 35 this aborted Network
+GUI after all seven checks passed. Require the native result file, the
+test report, a clean log and confirmed process exit. The Java exit code
+alone cannot establish success.
 
 For API 35 x86_64, record the renderer reported by SurfaceFlinger alongside
 the emulator GPU option. Compare the same gallery APK on each renderer.
-In the Android 15 diagnostic run, Qt6 passed both shader pixel checks with
-host graphics but failed them with SwiftShader. Requesting `swangle` still
-reported SwiftShader on that host. Keep both failures in the report even
-when the particle count passes. The API21 runner options below apply only
-to their pinned emulator versions.
+The emulator can report SwiftShader even when started with `-gpu swangle`.
+The API21 runner options below apply only to their pinned emulator versions.
 
 For a controlled Qt6 gallery comparison on Android 15 x86_64 with
 Emulator 37.1.11, use a fresh AVD per run. Keep the APK, system image,
@@ -112,14 +123,31 @@ OpenGL ES 2.0 in the guest. Confirm the effective version using
 OpenGL ES version in the GLES line. The underlying translator can
 advertise a different version in parentheses.
 
-The comparison used a target 24 APK built before the native texture
-fix (SHA-256 `0126caeaf6a1d5cece563b691ec6942bf086cd2d666a430a2f3b0315a8bcd4c6`).
-Repeat it with the release APK. The earlier APK passed all 50 checks
-with host graphics and with SwiftShader 4.0.0.1 on ES 2.0.
-SwiftShader on ES 3.0 failed both shader
-checks (pages 08 and 09) and lost triangles on all 14 screenshots.
-The particle check passed in all three runs. Keep ES 2.0 as a diagnostic
-comparison. It cannot qualify the failing ES 3.0 path.
+Qt 6.8.5 uses fixed-index primitive restart on OpenGL ES 3.0. With
+`Android Emulator OpenGL ES Translator (Google SwiftShader)` and
+`OpenGL ES 3.0 (OpenGL ES 3.0 SwiftShader 4.0.0.1)`, this dropped triangles
+from the header and Canvas. Both shader checks failed (pages 08 and 09).
+Android patch 19 disables that feature in the GLES backend and its QRhi
+capability report for this exact renderer and version. Other drivers keep
+Qt's original settings.
+
+On API 35 x86_64 the target 24 gallery went from 48/50 to 50/50 with
+SwiftShader ES 3.0 after rebuilding QtGui. Check both shader outputs,
+particles and all 14 screenshots with the release APK. The header should
+have no diagonal gaps. A pass with ES 2.0 alone does not cover ES 3.0.
+
+Android patch 20 disables tracked vertex arrays that the next graphics
+pipeline no longer uses. The GLES encoder can otherwise read stale buffers
+even when the active shader ignores them. Qt tracks locations 0 through
+15. When a slot is disabled, the backend invalidates its cached vertex
+buffer binding so returning to the earlier pipeline re-enables that slot.
+It also disables the remaining tracked arrays at the end of a submission.
+
+Run `python3 scripts/tests/android/test_android_gles.py` with g++ available
+to check both patch bodies on the host. For the emulator run, record the
+actual renderer, check the gallery frames and inspect the GLES encoder
+log for out-of-bounds vertex reads. Confirm the application and emulator
+exit status separately. A clean host run cannot establish emulator stability.
 
 Run saved APKs through the existing runners, independently of make:
 
@@ -128,6 +156,10 @@ Run saved APKs through the existing runners, independently of make:
 ./scripts/run/qt5-android-suite.ps1 -Abi x86 -RunName intel-run-1 -Emulator 'C:/path/to/ready/emulator-x86.exe'
 ./scripts/run/qt6-android-suite.ps1 -Abi x86_64 -RunName intel-run-1
 ```
+
+For API 21 x86_64, the Qt5 and Qt6 runners also accept
+[`-SingleCore` for Binder diagnostics](targets/android-artifacts.md#single-core-binder-diagnostic).
+Use a distinct run name. The default uses two cores.
 
 Runners accept Android ABI names from the table. Pass `-OutputDirectory`
 when using a custom application output directory. Qt 4 uses `-Profiles`

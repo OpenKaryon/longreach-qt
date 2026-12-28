@@ -156,7 +156,7 @@ def packaged(root, qt, artifacts, abi='x86_64', target_sdk=21):
         artifacts.record_apks(root, qt, abi, 'fixture-sdk')
 
 
-def api21(root, qt, artifacts, abi='x86_64', target_sdk=21):
+def api21(root, qt, artifacts, abi='x86_64', target_sdk=21, single_core=False):
     packaged(root, qt, artifacts, abi, target_sdk)
     manifest = digest(root / 'apk-manifest.json')
     cases = [('strict-cxx23', 'qt-selftest', False)]
@@ -165,10 +165,11 @@ def api21(root, qt, artifacts, abi='x86_64', target_sdk=21):
         cases += [('strict-cxx23-extended', 'qt-selftest', True), ('qt-selftest-extended', 'qt-selftest', True)]
     cases += [('widgets-gui', 'widgets-gallery', False), ('qml-gui', 'quick-qml-gallery', False)]
     gpu = 'swiftshader_indirect' if abi in ('x86', 'x86_64') else 'on'
-    identity = media_fixtures.launch(root, abi)
+    identity = media_fixtures.launch(root, abi, single_core=single_core)
     launch = json.loads((root / 'fixture-run/emulator-launch.json').read_text())
     host_evidence = host_fixtures.capture(root / 'fixture-run', launch['emulator'], launch['arguments'], artifact_root=root)
     write(root, 'fixture-run/run-options.json', json.dumps({'schema_version': 1, 'qt_major': qt, 'abi': abi,
+          **({'single_core': True} if single_core else {}),
           'gpu_requested': 'on', 'debug_qt_plugins': False, 'qt_quick_backend': 'default'}))
     options_sha, emulator_sha = digest(root / 'fixture-run/run-options.json'), digest(root / 'fixture-run/emulator-launch.json')
     cpu_evidence = cpu_fixtures.capture(root / 'fixture-run', abi)

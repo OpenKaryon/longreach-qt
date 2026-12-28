@@ -48,6 +48,57 @@ def collect(root, qt, abi='x86_64'):
 
 
 class Api21Exit(unittest.TestCase):
+    def test_single_core_binder_diagnostic(self):
+        for qt in (5, 6):
+            with self.subTest(qt=qt), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                fixture.api21(root, qt, collector._artifacts, single_core=True)
+                report = collect(root, qt)
+                self.assertFalse(report['qualification'])
+                self.assertTrue(report['launch_options']['single_core'])
+                self.assertEqual(report['emulator_identity']['cpu_cores'], 1)
+                self.assertEqual(report['guest_cpu_baseline']['processor_ids'], [0])
+                self.assertEqual(report['required_cases'], 13 if qt == 5 else 11)
+                self.assertIn('Single-core', report['diagnostic_reasons'][0])
+
+    def test_single_core_requires_matching_options_avd_and_guest(self):
+        for fault in ('missing', 'integer', 'avd', 'guest', 'abi'):
+            with self.subTest(fault=fault), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                if fault == 'abi':
+                    with self.assertRaisesRegex(ValueError, 'single-core emulator profile'):
+                        fixture.api21(root, 6, collector._artifacts, 'arm64-v8a', single_core=True)
+                    continue
+                fixture.api21(root, 6, collector._artifacts, single_core=True)
+                run = root / 'fixture-run'
+                if fault == 'guest':
+                    info = run / 'guest-cpuinfo.txt'
+                    data = info.read_bytes()
+                    info.write_bytes(data + data.replace(b'processor\t: 0', b'processor\t: 1'))
+                    baseline = collector._cpu.inspect(info.read_bytes(), 'x86_64')
+                    (run / 'guest-cpu-baseline.json').write_text(json.dumps(baseline))
+                    error = 'exactly CPU 0'
+                elif fault == 'avd':
+                    config = (run / 'emulator-config-input.ini').read_text().replace('ncore=1', 'ncore=2')
+                    with self.assertRaisesRegex(ValueError, 'AVD CPU configuration'):
+                        collector._identity.check_launch(root, run, 'x86_64',
+                            json.loads((run / 'emulator-launch.json').read_text()),
+                            json.loads((run / 'emulator-media.json').read_text()), config,
+                            (run / 'emulator-avd-input.ini').read_text())
+                    continue
+                else:
+                    path = run / 'run-options.json'
+                    options = json.loads(path.read_text())
+                    if fault == 'missing':
+                        del options['single_core']
+                    else:
+                        options['single_core'] = 1
+                    path.write_text(json.dumps(options))
+                    error = 'single-core launch options'
+                with self.assertRaisesRegex(ValueError, error):
+                    collect(root, 6)
+                self.assertFalse((root / 'final-results.json').exists())
+
     def test_explicit_x86_helper_cannot_relabel_an_arm64_guest(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -140,6 +191,8 @@ class Api21Exit(unittest.TestCase):
                     report = collect(root, qt, abi)
                     self.assertTrue(report['qualification'])
                     self.assertTrue(report['all_observed_exits_clean'])
+                    if abi == 'x86_64':
+                        self.assertEqual(report['emulator_identity']['cpu_cores'], 2)
                     self.assertEqual(report['qualification_conditions'], [])
                     self.assertEqual(report['required_cases'], 13 if qt == 5 else 11)
                     self.assertEqual(len(report['case_cleanup_evidence']), report['required_cases'])

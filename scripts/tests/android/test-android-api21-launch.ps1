@@ -66,9 +66,10 @@ try {
 . "$RepoRoot/scripts/tests/android/android-owned-process-mock.ps1"
 . "$RepoRoot/scripts/build/android-api21/artifact-lock.ps1"
     $root=(New-Item -ItemType Directory -Force "$fixture/output with spaces").FullName
-    foreach ($selection in @('armeabi-v7a','arm64-v8a','x86','x86_64','stock32','classic25')) {
+    foreach ($selection in @('armeabi-v7a','arm64-v8a','x86','x86_64','single-core','stock32','classic25')) {
         $profile=if ($selection -in @('stock32','classic25')) { $selection } else { 'default' }
-        $abi=if ($selection -eq 'stock32') { 'arm64-v8a' } elseif ($selection -eq 'classic25') { 'armeabi-v7a' } else { $selection }
+        $singleCore=$selection -eq 'single-core'
+        $abi=if ($singleCore) { 'x86_64' } elseif ($selection -eq 'stock32') { 'arm64-v8a' } elseif ($selection -eq 'classic25') { 'armeabi-v7a' } else { $selection }
         & $global:AndroidLaunchPython -c 'import sys; from pathlib import Path; sys.path.insert(0,str(Path(sys.argv[1])/"scripts/tests/android")); import android_media_fixtures as fixture; fixture.archives(Path(sys.argv[2]),sys.argv[4],sys.argv[5]); fixture.media.prepare(Path(sys.argv[2]),Path(sys.argv[3]),sys.argv[4],sys.argv[5])' $RepoRoot $global:AndroidLaunchMediaRepo $root $abi $profile
         if ($LASTEXITCODE) { throw 'Could not create small prepared-media fixture' }
         $emulator=switch ($abi) {
@@ -91,7 +92,7 @@ try {
             $global:AndroidLaunchBusyProcess=''
             $originalPath=$env:PATH
             $originalGles=@($env:ANDROID_EGL_LIB,$env:ANDROID_GLESv1_LIB,$env:ANDROID_GLESv2_LIB)
-            $owned=& "$fixture/scripts/run/qt6-android-start.ps1" -Abi $abi -Gpu $gpu -OutputDirectory $root -Emulator $emulator -RunName $runName -EmulatorProfile $profile -PassThru
+            $owned=& "$fixture/scripts/run/qt6-android-start.ps1" -Abi $abi -Gpu $gpu -OutputDirectory $root -Emulator $emulator -RunName $runName -EmulatorProfile $profile -SingleCore:$singleCore -PassThru
             if (Test-Path "$root/final-results.json") { throw 'Direct starter kept the prior aggregate PASS' }
             if ($global:AndroidLaunchCalls.Count -eq 1) {
                 [IO.File]::WriteAllText("$root/final-results.json",'current active owner report')
@@ -120,6 +121,12 @@ try {
             }
             $expectedGpu=if ($abi -in @('x86','x86_64') -or $profile -eq 'stock32') { 'swiftshader_indirect' } else { $gpu }
             if ($receipt.emulator_profile -cne $profile -or $receipt.abi -ne $abi -or $receipt.gpu_requested -ne $gpu -or $receipt.gpu_effective -ne $expectedGpu) { throw 'Wrong GPU receipt' }
+            if ([bool]$receipt.single_core -ne $singleCore) { throw 'Wrong single-core receipt' }
+            if ($abi -eq 'x86_64') {
+                $expectedCores=if ($singleCore) { 1 } else { 2 }
+                $identity=Get-Content -Raw "$root/$runName/emulator-identity.json" | ConvertFrom-Json
+                if ($identity.cpu_cores -ne $expectedCores -or $identity.cpu_model -ne 'Nehalem') { throw 'Wrong x86_64 CPU' }
+            }
             $index=[Array]::IndexOf($receipt.arguments,'-gpu')
             if ($index -lt 0 -or $receipt.arguments[$index+1] -ne $expectedGpu) { throw 'Receipt differs from actual GPU arguments' }
             $quoted=@($receipt.arguments)
@@ -143,8 +150,8 @@ try {
     $free=Enter-AndroidArtifactLock $root
     if (!$free) { throw 'Failed startup retained its parent lease' }
     $free.Dispose()
-    if ($global:AndroidLaunchCalls.Count -ne 13) { throw 'Not all ABI/GPU combinations were exercised' }
-    Write-Output 'PASS: actual API21 identity capture precedes recorded launch; default ABIs, ARM64 stock32 and both ARM SwiftShader routes'
+    if ($global:AndroidLaunchCalls.Count -ne 15) { throw 'Not all ABI/GPU combinations were exercised' }
+    Write-Output 'PASS: actual API21 identity capture precedes recorded launch; default ABIs, single-core x86_64, ARM64 stock32 and both ARM SwiftShader routes'
 } finally {
     if ($global:AndroidOwnedMockControls) {
         foreach ($control in $global:AndroidOwnedMockControls.Values) {

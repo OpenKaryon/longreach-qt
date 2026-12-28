@@ -229,6 +229,23 @@ AM64 and general AM32 reliability are unqualified. Intel `on` and `mesa`
 both use SwiftShader GLES, but the nondefault request keeps its diagnostic
 classification. API10's software Qt Quick baseline remains ordinary there.
 
+### Single-core Binder diagnostic
+
+For Qt5 or Qt6 on API 21 x86_64, use a separate run name and keep the
+same APKs, GPU and Activity Manager helper as in the two-core comparison.
+
+```powershell
+./scripts/run/qt6-android-suite.ps1 -Abi x86_64 -SingleCore -RunName binder-one
+```
+
+The Qt5 wrapper accepts the same options. The launcher retains Nehalem,
+sets `hw.cpu.ncore=1` and records `single_core=true` in both launch files.
+The runner checks that only CPU 0 is visible in `/proc/cpuinfo`. The full
+collector checks the AVD and guest evidence again and reports
+`qualification=false` even if every case passes. A clean run helps isolate
+intermittent Binder crashes in the guest's `am` and `pm` processes.
+The default stays at two cores. Older launch files omit the flag.
+
 ### Aggregate result fields
 
 A completed Qt5/Qt6 API21 `final-results.json` separates passing the required

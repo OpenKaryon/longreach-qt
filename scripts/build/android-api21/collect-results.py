@@ -63,6 +63,8 @@ def _collect(args):
     launch = _launch.validate(run, args.qt_major, args.abi, records)
     identity = _identity.validate(root, run, args.abi)
     cpu_evidence = _cpu.validate(run, args.abi)
+    if launch['launch_options'].get('single_core') and cpu_evidence['guest_cpu_baseline']['processor_ids'] != [0]:
+        raise ValueError('Single-core diagnostic requires exactly CPU 0 in guest /proc/cpuinfo')
     host_evidence = _owned.validate_emulator(run, artifact_root=root)
     for record in records:
         if any(record.get(key) != host_evidence[key] for key in host_evidence):

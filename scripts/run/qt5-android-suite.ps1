@@ -9,10 +9,12 @@ param(
     [ValidateSet('default','software')][string]$QtQuickBackend = 'default',
     [string] $AndroidSdk = $env:ANDROID_HOME,
     [string] $OutputDirectory,
-    [string] $Emulator
+    [string] $Emulator,
+    [switch] $SingleCore
 )
 
 $ErrorActionPreference = 'Stop'
+if ($SingleCore -and $Abi -ne 'x86_64') { throw 'SingleCore requires API21 x86_64' }
 if ($Emulator -and $Abi -ne 'x86') { throw '-Emulator is only supported for the API10 x86 suite' }
 if ($Emulator) { $Emulator=(Get-Item -LiteralPath $Emulator).FullName }
 if ($Abi -notin @('armeabi-v7a','x86')) {

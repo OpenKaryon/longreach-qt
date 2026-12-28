@@ -95,6 +95,10 @@ def validate(run, qt, abi, records):
     elif 'activity_manager_helper_sha256' in options:
         raise ValueError('Default Activity Manager cannot claim an explicit helper witness')
     diagnostic = options.get('diagnostic', 'none')
+    single_core = options.get('single_core', False)
+    if (type(single_core) is not bool or emulator.get('single_core', False) is not single_core or
+            (single_core and (abi != 'x86_64' or diagnostic != 'none'))):
+        raise ValueError('Invalid or inconsistent API21 single-core launch options')
     if diagnostic not in ('none', 'qt5-sound-cache-teardown', 'qt6-sound-cache-teardown', 'qt5-api10-on-api21', 'qt5-tts-behavior', 'qt6-tts-behavior', 'qt5-android-extras', 'qt5-plugin-tls-owner', 'qt6-plugin-tls-owner', 'qt5-compass-heading'):
         raise ValueError('Invalid API21 diagnostic mode')
     if diagnostic in ('qt5-sound-cache-teardown', 'qt6-sound-cache-teardown') and (qt not in (5, 6) or diagnostic != f'qt{qt}-sound-cache-teardown' or len(records) != 1 or records[0].get('name') != 'sound-cache-teardown'):
@@ -143,6 +147,8 @@ def validate(run, qt, abi, records):
         if case.get('gpu') != gpu or case.get('launch_arguments') != application_arguments(qt, case, options):
             raise ValueError('Recorded API21 application launch differs from its options: ' + case['name'])
     reasons = []
+    if single_core:
+        reasons.append('Single-core x86_64 Binder diagnostic; default two-core launch unqualified')
     if emulator.get('emulator_profile') == 'stock32':
         reasons.append('Explicit stock32 diagnostic frontend; no default-suite qualification')
     if diagnostic == 'qt5-compass-heading':

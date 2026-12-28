@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 param([ValidateSet('armeabi-v7a','arm64-v8a','x86','x86_64')][string]$Abi = 'armeabi-v7a', [Parameter(Mandatory)][string]$OutputDirectory, [Parameter(Mandatory)][string]$Emulator,
-      [string]$RunName='sdk-suite', [ValidateSet('on','mesa','swiftshader')][string]$Gpu='on',[switch]$PassThru, [ValidateSet('default','stock32','classic25')][string]$EmulatorProfile='default')
+      [string]$RunName='sdk-suite', [ValidateSet('on','mesa','swiftshader')][string]$Gpu='on',[switch]$PassThru, [ValidateSet('default','stock32','classic25')][string]$EmulatorProfile='default', [switch]$SingleCore)
 $ErrorActionPreference='Stop'
+if ($SingleCore -and $Abi -ne 'x86_64') { throw 'SingleCore requires API21 x86_64' }
 . "$PSScriptRoot/android/android-emulator-state.ps1"
 . "$PSScriptRoot/android/android-owned-process.ps1"
 . "$PSScriptRoot/../build/android-api21/artifact-lock.ps1"
@@ -61,7 +62,7 @@ if ($Abi -eq 'armeabi-v7a') {
     $cpuModel = switch ($Abi) { 'x86' { 'Conroe' }; 'x86_64' { 'Nehalem' }; default { 'cortex-a57' } }
     # The archived 32-bit kernel panicked during a normal two-core TCG boot.
     # Keep this legacy guest single-core; native threads remain enabled.
-    $guestCores = if ($Abi -eq 'x86') { 1 } else { 2 }
+    $guestCores = if ($Abi -eq 'x86' -or $SingleCore) { 1 } else { 2 }
     $avdPath = "$avdHome/$avdName.avd"
     New-Item -ItemType Directory -Path $avdPath -Force | Out-Null
     @('avd.ini.encoding=UTF-8', "path=$avdPath", 'target=android-21') |
@@ -80,8 +81,9 @@ if ($Abi -eq 'armeabi-v7a') {
 }
 if ($Abi -in @('x86','x86_64')) { $arguments += @('-qemu','-cpu',$cpuModel) }
 # Save the unquoted argv used to construct this process invocation.
-@{schema_version=2;abi=$Abi;emulator_profile=$EmulatorProfile;emulator=$Emulator;gpu_requested=$Gpu;gpu_effective=$gpuMode;arguments=@($arguments)} |
-    ConvertTo-Json -Depth 5 | Set-Content -LiteralPath "$run/emulator-launch.json" -Encoding utf8
+$launch=@{schema_version=2;abi=$Abi;emulator_profile=$EmulatorProfile;emulator=$Emulator;gpu_requested=$Gpu;gpu_effective=$gpuMode;arguments=@($arguments)}
+if ($SingleCore) { $launch.single_core=$true }
+$launch | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath "$run/emulator-launch.json" -Encoding utf8
 & python "$PSScriptRoot/android/android-api21-identity.py" capture --root $root --run $run --abi $Abi
 if ($LASTEXITCODE) { throw 'Cannot bind API21 launch to prepared emulator/media' }
 $previousPath = $env:PATH

@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
+# Avoid stale vertex arrays in the Android GLES encoder across pipeline changes.
+--- a/qtbase/src/gui/rhi/qrhigles2.cpp
++++ b/qtbase/src/gui/rhi/qrhigles2.cpp
+@@ -3310,6 +3310,27 @@
+         }
+             break;
+         case QGles2CommandBuffer::Command::BindGraphicsPipeline:
++#ifdef Q_OS_ANDROID
++            // The emulated GLES transport reads every enabled array, even
++            // locations the new shader does not use. Retire only stale slots.
++            {
++                auto *ps = QRHI_RES(QGles2GraphicsPipeline, cmd.args.bindGraphicsPipeline.ps);
++                bool used[CommandBufferExecTrackedState::TRACKED_ATTRIB_COUNT] = {};
++                for (auto attr = ps->m_vertexInputLayout.cbeginAttributes();
++                     attr != ps->m_vertexInputLayout.cendAttributes(); ++attr) {
++                    const uint loc = uint(attr->location());
++                    if (loc < CommandBufferExecTrackedState::TRACKED_ATTRIB_COUNT)
++                        used[loc] = true;
++                }
++                for (int i = 0; i < CommandBufferExecTrackedState::TRACKED_ATTRIB_COUNT; ++i) {
++                    if (state.enabledAttribArrays[i] && !used[i]) {
++                        f->glDisableVertexAttribArray(GLuint(i));
++                        state.enabledAttribArrays[i] = false;
++                        state.lastBindVertexBuffer.ps = nullptr;
++                    }
++                }
++            }
++#endif
+             executeBindGraphicsPipeline(cbD, QRHI_RES(QGles2GraphicsPipeline, cmd.args.bindGraphicsPipeline.ps));
+             break;
+         case QGles2CommandBuffer::Command::BindShaderResources:
+@@ -3784,6 +3805,13 @@
+             break;
+         }
+     }
++#ifdef Q_OS_ANDROID
++    // State is local to this submission. A flush can precede EndFrame.
++    for (int i = 0; i < CommandBufferExecTrackedState::TRACKED_ATTRIB_COUNT; ++i) {
++        if (state.enabledAttribArrays[i])
++            f->glDisableVertexAttribArray(GLuint(i));
++    }
++#endif
+     if (state.instancedAttributesUsed) {
+         for (int i = 0; i < CommandBufferExecTrackedState::TRACKED_ATTRIB_COUNT; ++i) {
+             if (state.nonzeroAttribDivisor[i])

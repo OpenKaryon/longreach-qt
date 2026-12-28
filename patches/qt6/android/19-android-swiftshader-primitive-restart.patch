@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
+# Keep triangle strips intact on the Android Emulator with SwiftShader 4.0.0.1.
+--- a/qtbase/src/gui/rhi/qrhigles2.cpp
++++ b/qtbase/src/gui/rhi/qrhigles2.cpp
+@@ -875,6 +875,15 @@
+     else
+         caps.fixedIndexPrimitiveRestart = caps.ctxMajor > 4 || (caps.ctxMajor == 4 && caps.ctxMinor >= 3); // 4.3
+ 
++#ifdef Q_OS_ANDROID
++    // This emulator translator drops triangles with fixed-index restart enabled.
++    // Keep the advertised QRhi feature in sync with the GL state.
++    if (caps.gles && caps.ctxMajor == 3 && caps.ctxMinor == 0 && renderer && version
++            && qstrcmp(renderer, "Android Emulator OpenGL ES Translator (Google SwiftShader)") == 0
++            && qstrcmp(version, "OpenGL ES 3.0 (OpenGL ES 3.0 SwiftShader 4.0.0.1)") == 0) {
++        caps.fixedIndexPrimitiveRestart = false;
++    }
++#endif
+     if (caps.fixedIndexPrimitiveRestart) {
+ #ifdef Q_OS_WASM
+         // WebGL 2 behaves as if GL_PRIMITIVE_RESTART_FIXED_INDEX was always

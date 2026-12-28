@@ -29,6 +29,12 @@
 #include <QQuickWindow>
 #include <QSGRendererInterface>
 #include <QQuickItem>
+#if defined(Q_OS_IOS)
+#include "../common/artifacts.h"
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QScreen>
+#endif
 #include <QTimer>
 #include <QOperatingSystemVersion>
 #include <QQmlApplicationEngine>
@@ -68,6 +74,74 @@ static QQuickItem *findVisualItem(QQuickItem *root, const QString &name)
         if (QQuickItem *found = findVisualItem(child, name)) return found;
     return nullptr;
 }
+
+#if defined(Q_OS_IOS)
+// Only the optional interactive run writes these transitions. Do not retain
+// delegate pointers: TableView may recycle them when the viewport changes.
+class GalleryLifecycle final : public QObject
+{
+public:
+    explicit GalleryLifecycle(QQuickWindow *window)
+        : QObject(window), view(window), runId(QString::fromLatin1(qgetenv("LONGREACH_ARTIFACT_RUN")))
+    {
+        const QDir dir = smokeArtifactDirectory();
+        if (runId.size() != 32 || dir.dirName() != runId)
+            return;
+        file.setFileName(dir.filePath(QStringLiteral("gallery-lifecycle.jsonl")));
+        if (!file.open(QIODevice::WriteOnly | QIODevice::NewOnly))
+            return;
+#if QT_VERSION_MAJOR < 6
+        if (view->screen())
+            view->screen()->setOrientationUpdateMask(Qt::PortraitOrientation | Qt::LandscapeOrientation
+                | Qt::InvertedPortraitOrientation | Qt::InvertedLandscapeOrientation);
+#endif
+        connect(qGuiApp, &QGuiApplication::applicationStateChanged, this, &GalleryLifecycle::sample);
+        connect(&timer, &QTimer::timeout, this, &GalleryLifecycle::sample);
+        timer.start(150);
+        sample();
+    }
+
+private:
+    void sample()
+    {
+        if (!file.isOpen())
+            return;
+        const int page = view->property("currentSection").toInt();
+        QJsonObject state{
+            {QStringLiteral("state"), int(QGuiApplication::applicationState())},
+            {QStringLiteral("section"), page},
+            {QStringLiteral("orientation"), view->screen() ? int(view->screen()->orientation()) : 0},
+            {QStringLiteral("width"), view->width()}, {QStringLiteral("height"), view->height()}
+        };
+        if (page == 6) {
+            auto *box = findVisualItem(view->contentItem(), QStringLiteral("gallery-table-check-0"));
+            if (box && box->isVisible() && box->isEnabled()
+                    && box->width() > 0 && box->height() > 0
+                    && QRectF(view->contentItem()->boundingRect()).contains(
+                        box->mapToScene(box->boundingRect().center())))
+                state.insert(QStringLiteral("checked"), box->property("checked").toBool());
+        }
+        if (state == previous)
+            return;
+        previous = state;
+        state.insert(QStringLiteral("run"), runId);
+        state.insert(QStringLiteral("pid"), int(QCoreApplication::applicationPid()));
+        state.insert(QStringLiteral("index"), count++);
+        const QByteArray line = QJsonDocument(state).toJson(QJsonDocument::Compact) + '\n';
+        if (file.write(line) != line.size() || !file.flush() || count >= 512) {
+            timer.stop();
+            file.close();
+        }
+    }
+
+    QQuickWindow *view;
+    const QString runId;
+    QTimer timer;
+    QFile file;
+    QJsonObject previous;
+    int count = 0;
+};
+#endif
 
 static void collectVisualItems(QQuickItem *root, const QString &name, QList<QQuickItem *> &items)
 {
@@ -425,6 +499,12 @@ int main(int argc, char *argv[])
         return 1;
     if (app.arguments().contains(QStringLiteral("--gallery-selftest")))
         return runGallerySelftest(app, engine);
+#if defined(Q_OS_IOS)
+    if (qgetenv("LONGREACH_GALLERY_LIFECYCLE") == "1") {
+        if (auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first()))
+            new GalleryLifecycle(window);
+    }
+#endif
 #else
     // QDeclarativeView is a QGraphicsView that owns the engine, so there is no
     // separate root-object check: a QML error leaves the view without a root

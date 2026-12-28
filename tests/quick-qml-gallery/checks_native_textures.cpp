@@ -29,7 +29,7 @@
 #include <cstdio>
 #include <cstdlib>
 
-int runNativeTextureProbe(const QByteArray &backend);
+static int probeNativeTexture(const QByteArray &backend, SmokeReporter *reporter);
 
 namespace {
 
@@ -43,6 +43,22 @@ static QSGRendererInterface::GraphicsApi graphicsApiFor(const QByteArray &backen
     return QSGRendererInterface::Unknown;
 }
 
+static QString graphicsApiName(int api)
+{
+    switch (api) {
+    case -1: return QStringLiteral("uninitialized");
+    case QSGRendererInterface::Software: return QStringLiteral("software");
+    case QSGRendererInterface::OpenVG: return QStringLiteral("openvg");
+    case QSGRendererInterface::OpenGL: return QStringLiteral("opengl");
+    case QSGRendererInterface::Vulkan: return QStringLiteral("vulkan");
+    case QSGRendererInterface::Metal: return QStringLiteral("metal");
+    case QSGRendererInterface::Direct3D11: return QStringLiteral("d3d11");
+    case QSGRendererInterface::Direct3D12: return QStringLiteral("d3d12");
+    case QSGRendererInterface::Null: return QStringLiteral("null");
+    default: return QStringLiteral("unknown");
+    }
+}
+
 class SmokeNativeTextureItem : public QQuickItem
 {
 public:
@@ -54,6 +70,7 @@ public:
         setHeight(32);
     }
 
+    int paintedApi() const { return m_paintedApi.load(); }
     bool complete() const { return m_complete.load(); }
     bool succeeded() const { return m_succeeded.load(); }
 
@@ -62,9 +79,12 @@ protected:
     {
         // A compiled native interface may expose the *active* backend's
         // handle even for a different API. Never interpret a GL name as a
-        // Metal texture (or vice versa). The probe still classifies the
-        // result using the API observed at scene graph initialization.
-        if (window()->rendererInterface()->graphicsApi() != graphicsApiFor(m_backend)) {
+        // Metal texture (or vice versa). Reusing a scene graph can skip the
+        // per-window initialization signal, so record the actual draw API.
+        const auto actual = window()->rendererInterface()->graphicsApi();
+        m_paintedApi = int(actual);
+        if (actual != graphicsApiFor(m_backend)) {
+            m_succeeded = false;
             m_complete = true;
             return oldNode;
         }
@@ -129,6 +149,7 @@ protected:
 private:
     QByteArray m_backend;
     QSGTexture *m_texture = nullptr;
+    std::atomic<int> m_paintedApi { -1 };
     std::atomic_bool m_complete { false };
     std::atomic_bool m_succeeded { false };
 };
@@ -146,7 +167,7 @@ static void addBackendCheck(SmokeReporter &r, const QByteArray &backend,
 #if defined(LONGREACH_ANDROID_APK) || defined(Q_OS_IOS)
         // An installed mobile application cannot spawn itself. Exercise the
         // same renderer probe in this initialized application.
-        const int result = runNativeTextureProbe(backend);
+        const int result = probeNativeTexture(backend, &r);
         if (result == 77) {
             r.skip(d, QStringLiteral("selected graphics API is unavailable at runtime"));
             return false;
@@ -193,11 +214,12 @@ bool configureNativeTextureProbe(const QByteArray &backend)
     return true;
 }
 
-int runNativeTextureProbe(const QByteArray &backend)
+static int probeNativeTexture(const QByteArray &backend, SmokeReporter *reporter)
 {
 #if defined(LONGREACH_ANDROID_APK) || defined(Q_OS_IOS)
     QEventLoop eventLoop;
 #endif
+    std::atomic<int> observedApi { -1 };
     std::atomic_bool active { false };
     std::atomic_bool graphError { false };
     QQuickWindow window;
@@ -205,7 +227,9 @@ int runNativeTextureProbe(const QByteArray &backend)
     const auto requested = graphicsApiFor(backend);
     QObject::connect(&window, &QQuickWindow::sceneGraphInitialized, &window, [&, requested] {
         // On mobile the active renderer is shared by every probe.
-        if (window.rendererInterface()->graphicsApi() == requested)
+        const auto actual = window.rendererInterface()->graphicsApi();
+        observedApi = int(actual);
+        if (actual == requested)
             active = true;
     }, Qt::DirectConnection);
     // Without a handler Qt Quick stops on qFatal when the graphics API cannot
@@ -249,8 +273,28 @@ int runNativeTextureProbe(const QByteArray &backend)
 #else
     const int eventResult = qApp->exec();
 #endif
-    return nativeTextureResult(active, graphError || eventResult != 0,
-                               item.complete(), item.succeeded());
+    const int painted = item.paintedApi();
+    if (painted != -1) {
+        observedApi = painted;
+        if (painted == int(requested))
+            active = true;
+    }
+    const bool complete = item.complete();
+    const bool succeeded = item.succeeded();
+    const bool error = graphError || eventResult != 0;
+    const int result = nativeTextureResult(active, error, complete, succeeded);
+    if (reporter) {
+        // Report on the application thread, never from sceneGraphInitialized.
+        reporter->observe(QStringLiteral("scenegraph/texture-probe/") + QString::fromLatin1(backend),
+            QStringLiteral("observed=%1 complete=%2 handle=%3 error=%4 result=%5")
+                .arg(graphicsApiName(observedApi.load())).arg(complete).arg(succeeded).arg(error).arg(result));
+    }
+    return result;
+}
+
+int runNativeTextureProbe(const QByteArray &backend)
+{
+    return probeNativeTexture(backend, nullptr);
 }
 
 void checkNativeTextures(SmokeReporter &r)

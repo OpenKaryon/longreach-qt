@@ -43,7 +43,7 @@ ApplicationWindow {
             SplitView.preferredHeight: root.compact ? 48 : 0
             SplitView.minimumHeight: root.compact ? 48 : 0
             SplitView.maximumHeight: root.compact ? 48 : 100000
-            SplitView.fillHeight: !root.compact
+            // Only the viewport may fill the split axis, including during rotation.
             padding: 0
 
             ComboBox {

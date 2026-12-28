@@ -69,6 +69,48 @@ def parse_selftest(result, expected):
     return verdict
 
 
+GALLERY = "quick-qml-gallery"
+GALLERY_FRAMES = ["quick-gallery.png"] + [f"quick-gallery-{i:02}.png" for i in range(1, 14)]
+
+
+def gallery_evidence(verdict, text, artifacts):
+    # The API selftest can pass without ever opening the gallery window.
+    checks = {"qml/gallery-" + name for name in (
+        "section-count", "first-frame", "controls-fit", "popup-controls-fit",
+        "table-delegates", "shader/08", "shader/09", "particle-pixels")}
+    checks.update(f"qml/gallery-{kind}/{i:02}" for i in range(14)
+                  for kind in ("layout", "pixels", "artifact"))
+    missing = sorted(name for name in checks if verdict["named_checks"].get(name) != "PASS")
+    images = {a["name"] for a in artifacts if a["bytes"] > 0}
+    missing_frames = sorted(set(GALLERY_FRAMES) - images)
+
+    def observation(key):
+        values = re.findall(r"^OBSERVE: " + re.escape(key) + r" - (.*)$", text, re.M)
+        return values[0] if len(values) == 1 else ""
+
+    # Keep the application thresholds. Qt5 can draw correctly even when
+    # ShaderEffect reports Error, so record status without reinterpreting it.
+    renderer = observation("qml/gallery-renderer")
+    shaders = {}
+    for page in ("08", "09"):
+        value = observation("qml/shader-output/" + page)
+        match = re.match(r"status=(-?\d+) shader pixels=(\d+) green=(\d+) blue=(\d+)\b", value)
+        if match:
+            shaders[page] = dict(zip(("status", "pixels", "green", "blue"), map(int, match.groups())))
+    particle = re.fullmatch(r"cyan particle pixels=(\d+)", observation("qml/particle-pixels"))
+    cyan = int(particle[1]) if particle else None
+    passed = (verdict["passed"] and verdict.get("suite") == "quick-qml-gallery-render"
+              and verdict["summary"] == dict(passed=len(checks), failed=0, skipped=0)
+              and not missing and len(verdict["named_checks"]) == len(checks)
+              and not missing_frames and renderer == "backend=graphics"
+              and len(shaders) == 2 and all(s["pixels"] > 50 for s in shaders.values())
+              and shaders["08"]["green"] > 50 and shaders["08"]["blue"] > 50
+              and cyan is not None and cyan > 3)
+    return dict(passed=passed, missing_passes=missing, missing_frames=missing_frames,
+                renderer=renderer, shaders=shaders, particle_state=observation("qml/particle-state"),
+                cyan_particle_pixels=cyan)
+
+
 def local_socket_environment(environment):
     # Foundation may ignore TMPDIR in a Simulator app. Pass an explicit Unix
     # socket directory to the shared examples without changing their temp root.
@@ -126,6 +168,81 @@ def installed_identity(device, item, executable):
     return identity
 
 
+def lifecycle_verdict(data, run_id, pid):
+    """Match the interactive TableView sequence without inferring pixels or physical input."""
+    if not data.endswith(b"\n") or len(data.splitlines()) >= 512:
+        raise ValueError("Missing, incomplete or capped lifecycle trace")
+    milestones = {}
+    landscapes = set()
+    for i, line in enumerate(data.splitlines()):
+        event = json.loads(line)
+        if (not isinstance(event, dict) or event.get("run") != run_id or event.get("pid") != pid
+                or event.get("index") != i or any(type(event.get(k)) is not int for k in
+                ("pid", "index", "section", "state", "orientation", "width", "height"))
+                or ("checked" in event and type(event["checked"]) is not bool)):
+            raise ValueError(f"Lifecycle identity, sequence or field mismatch at event {i}")
+        active = event["state"] == 4  # Qt::ApplicationActive
+        width, height = event["width"], event["height"]
+        orientation = event["orientation"]
+        portrait = orientation == 1 and 0 < width < height
+        check = event.get("checked")
+        if "controls" not in milestones:
+            if active and portrait and event["section"] == 0:
+                milestones["controls"] = i
+            continue
+        if event["section"] != 6:
+            if "table" in milestones:
+                raise ValueError(f"TableView selection lost at event {i}")
+            continue
+        if "table" not in milestones:
+            if active and portrait and check is True:
+                milestones["table"] = i
+        elif "edit" not in milestones:
+            if active and portrait and check is False:
+                milestones["edit"] = i
+        elif check is True and "resume" not in milestones:
+            raise ValueError(f"Checkbox reset before resume at event {i}")
+        elif event["state"] == 0:  # Both iOS plugins map background to ApplicationSuspended.
+            if "portrait" not in milestones or "resume" in milestones:
+                raise ValueError("Unexpected suspension")
+            milestones["suspend"] = i
+        elif active and check is False:
+            if "suspend" in milestones and portrait:
+                milestones.setdefault("resume", i)
+            elif orientation in (2, 8) and 0 < height < width:
+                landscapes.add(orientation)
+                milestones.setdefault(f"landscape_{orientation}", i)
+            elif portrait and len(landscapes) == 2:
+                milestones.setdefault("portrait", i)
+        elif active and portrait and check is True and "resume" in milestones:
+            milestones["edited_again"] = i
+    return dict(passed="edited_again" in milestones, milestones=milestones, events=i + 1)
+
+
+def collect_lifecycle(output, probe, launch, run_id):
+    receipt = dict(passed=False, run_id=run_id)
+    match = re.fullmatch(re.escape(probe["bundle_id"]) + r": ([1-9][0-9]*)", launch["output"].strip())
+    container = probe.get("data_container", {})
+    if not match or container.get("exit_code") != 0 or not Path(container["output"].strip()).is_absolute():
+        return dict(receipt, error="Missing visual PID or application container")
+    receipt["pid"] = int(match[1])
+    path = Path(container["output"].strip()) / "Documents" / "longreach" / run_id / "gallery-lifecycle.jsonl"
+    try:
+        input("Portrait: TableView, uncheck Alpha. Rotate both ways, return to portrait. "
+              "Background, resume, check Alpha, then press Enter here: ")
+        with path.open("rb") as stream:
+            data = stream.read(128 * 1024 + 1)
+        if len(data) > 128 * 1024:
+            raise ValueError("Oversized lifecycle trace")
+        with (output / path.name).open("xb") as stream:
+            stream.write(data)
+        receipt["sha256"] = hashlib.sha256(data).hexdigest()
+        receipt.update(lifecycle_verdict(data, run_id, receipt["pid"]))
+    except (OSError, EOFError, ValueError) as error:
+        receipt["error"] = str(error) or "Interactive confirmation missing"
+    return receipt
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", type=Path, required=True)
@@ -135,7 +252,13 @@ def main():
     parser.add_argument("--env", action="append", default=[], metavar="KEY=VALUE",
                         help="Environment for the example, passed through SIMCTL_CHILD_")
     parser.add_argument("--open-after", help="Manifest app name to leave open for visual checks")
+    parser.add_argument("--qml-gallery", action="store_true",
+                        help="Run only the Qt5/6 rendering check, with all fourteen gallery frames")
+    parser.add_argument("--trace-lifecycle", action="store_true",
+                        help="Wait for a manual rotation and resume check in the reopened gallery")
     args = parser.parse_args()
+    if args.trace_lifecycle and not (args.qml_gallery and args.open_after == GALLERY):
+        parser.error("--trace-lifecycle requires --qml-gallery --open-after quick-qml-gallery")
     if args.timeout <= 0 or args.timeout > 1800:
         parser.error("--timeout must be between 1 and 1800 seconds")
     if args.output.exists():
@@ -145,6 +268,16 @@ def main():
     apps = manifest["apps"]
     if not apps or len({item["name"] for item in apps}) != len(apps):
         parser.error("Manifest must name at least one distinct example")
+    if args.qml_gallery:
+        apps = [item for item in apps if item["name"] == GALLERY]
+        if not apps or apps[0].get("result_artifact") != RESULT_ARTIFACT or not (
+                apps[0].get("qt_version", "").startswith(("5.", "6."))
+                and apps[0].get("platform") == "iPhoneSimulator"
+                and apps[0].get("architecture") == "x86_64"):
+            parser.error("--qml-gallery requires the exported Qt5/6 x86_64 Simulator gallery with a report")
+        # Retain identity and all existing requirements from the original manifest.
+        apps = [dict(apps[0], arguments=["--gallery-selftest"],
+                     required_artifacts=apps[0].get("required_artifacts", []) + GALLERY_FRAMES)]
     if args.open_after and args.open_after not in {item["name"] for item in apps}:
         parser.error("--open-after must name a manifest example")
     prepared = []
@@ -169,17 +302,21 @@ def main():
             parser.error("Invalid example name")
         prepared.append((item, app, executable))
     environment = os.environ.copy()
+    environment.pop("SIMCTL_CHILD_LONGREACH_GALLERY_LIFECYCLE", None)
     for setting in args.env:
         key, separator, value = setting.partition("=")
         if not separator or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", key):
             parser.error("--env must be KEY=VALUE")
-        if key in ("LONGREACH_ARTIFACT_RUN", "LONGREACH_LOCAL_SOCKET_DIR", "LONGREACH_SELFTEST_REPORT"):
+        if key in ("LONGREACH_ARTIFACT_RUN", "LONGREACH_LOCAL_SOCKET_DIR",
+                    "LONGREACH_SELFTEST_REPORT", "LONGREACH_GALLERY_LIFECYCLE"):
             parser.error(key + " is generated by the runner")
         environment["SIMCTL_CHILD_" + key] = value
     args.output.mkdir(parents=True)
     report = dict(device=args.device, manifest_sha256=sha256(manifest_path),
                   environment=args.env, probes=[], passed=False,
                   boot=run(["xcrun", "simctl", "bootstatus", args.device, "-b"], 300))
+    if args.qml_gallery:
+        report["mode"] = "qml-gallery"
     if report["boot"]["exit_code"] == 0:
         for item, app, executable in prepared:
             run_id = uuid.uuid4().hex
@@ -243,6 +380,10 @@ def main():
                     missing = sorted(required - names)
                     entry["missing_artifacts"] = missing
                     entry["passed"] = entry["passed"] and not missing
+                    if args.qml_gallery and "result_report" in entry:
+                        entry["gallery"] = gallery_evidence(
+                            entry["verdict"], entry["result_report"]["output"], entry["artifacts"])
+                        entry["passed"] = entry["passed"] and entry["gallery"]["passed"]
             report["probes"].append(entry)
             write_json(args.output / (item["name"] + ".json"), entry)
             print(item["name"], "PASS" if entry["passed"] else "FAIL", flush=True)
@@ -257,7 +398,10 @@ def main():
             visual = installed_identity(args.device, item, executable)
         report["visual_install"] = visual
         if visual["verified"]:
-            environment["SIMCTL_CHILD_LONGREACH_ARTIFACT_RUN"] = uuid.uuid4().hex
+            visual_run = uuid.uuid4().hex
+            environment["SIMCTL_CHILD_LONGREACH_ARTIFACT_RUN"] = visual_run
+            if args.trace_lifecycle:
+                environment["SIMCTL_CHILD_LONGREACH_GALLERY_LIFECYCLE"] = "1"
             with local_socket_scope(environment) as (visual_environment, socket_directory):
                 report["opened_for_visual_local_socket_directory"] = socket_directory
                 socket_directory["retain_reason"] = "Visual application may still be running"
@@ -266,6 +410,10 @@ def main():
                      item["bundle_id"]], 30, visual_environment)
             if report["opened_for_visual_check"]["exit_code"] != 0:
                 report["passed"] = False
+            elif args.trace_lifecycle:
+                report["lifecycle"] = collect_lifecycle(
+                    args.output, probe, report["opened_for_visual_check"], visual_run)
+                report["passed"] = report["passed"] and report["lifecycle"]["passed"]
         else:
             report["passed"] = False
     write_json(args.output / "results.json", report)

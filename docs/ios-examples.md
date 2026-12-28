@@ -36,8 +36,8 @@ Missing, incomplete or failed declared reports cannot fall back to a passing
 console. Historical manifests without this field retain their console route.
 
 This changes collection of results, not checks, timeouts, SKIP rules or renderer
-selection. A populated gray particle field in the current Qt5 modern QML run
-still has a genuine pixel FAIL; the isolated report does not qualify or hide it.
+selection. The earlier Qt5 run with gray particles retains its pixel FAIL.
+The later color check below applies only to the rebuilt gallery.
 Channel qualification requires current-client reports, exact names and actual installed hashes.
 Both modern Qt5/Qt6 API-only controls pass; see the [isolated-report proof](results/ios-isolated-reports-20261210.md).
 
@@ -245,12 +245,76 @@ report explicit capabilities rather than fabricated results. Shut down the
 selected Simulator when finished with `xcrun simctl shutdown <uuid>`.
 
 
-To repeat the QML window check separately, copy `apps.json`, retain its
-`quick-qml-gallery` entry and set its `arguments` to `["--gallery-selftest"]`.
-Set `required_artifacts` to `quick-gallery.png` and `quick-gallery-01.png`
-through `quick-gallery-13.png`, preserving the bundle identity and executable
-hash. Run the same native runner with that manifest and a fresh output directory.
-The API suite and window-render suite report separate summaries.
+## Check the QML window separately
+
+Use the original `apps.json` from the Qt5 or Qt6 x86_64 Simulator export
+and a fresh output directory. With an earlier export that declares
+`selftest-results.txt`, use the current runner from `scripts/run/`.
+
+```sh
+python3 ios-simulator.py --manifest ./apps.json --device <uuid> --output ./qml-run-001 --qml-gallery
+```
+
+This mode selects only `quick-qml-gallery` and passes `--gallery-selftest`.
+The original manifest hash and executable identity stay in the report.
+A successful render run requires 50 named passes, graphics rendering,
+both shader outputs, more than three cyan particle pixels, and all 14
+nonempty captures from `quick-gallery.png` through `quick-gallery-13.png`.
+Inspect page 09 alongside the `gallery` measurements in the probe.
+The ordinary API run still reports each native texture interface separately.
+A graphics renderer alone does not identify OpenGL or Metal.
+
+In a newly built Qt6 mobile example, the API run records
+`OBSERVE: scenegraph/texture-probe/<requested>` for each compiled backend.
+The probe records the renderer during scene graph initialization and again
+when painting. A later window can reuse a scene graph without another
+initialization signal. Compare `observed` with the requested API, then inspect `complete`,
+`handle`, `error` and `result`. An uninitialized scene graph or a different
+active renderer cannot demonstrate that the requested API works. A result
+of 77 remains a SKIP. Check the original named result for backends that
+were not compiled into the SDK.
+
+For a manual check, `--open-after quick-qml-gallery` leaves the app running.
+With a matching new Qt5/6 x86_64 gallery and runner, request a separate
+interactive journal as well. Use a terminal and a fresh output directory.
+
+```sh
+python3 ios-simulator.py --manifest ./apps.json --device <uuid> --output ./qml-run-002 \
+  --qml-gallery --open-after quick-qml-gallery --trace-lifecycle
+```
+
+Start in portrait on Controls. After the render check the runner opens a new
+visual session and waits for Enter. Pause for a second after each step.
+
+1. Select TableView, confirm Alpha is checked, then uncheck it.
+2. Rotate to landscape in both directions, returning to portrait each time.
+3. Go Home and resume from the app switcher. Check the same tab is selected
+   and Alpha is still unchecked. Check it again and press Enter in the terminal.
+
+The journal records changes sampled every 150 ms and application state signals.
+The runner checks the launch PID, run ID, event order, reported screen orientations,
+window geometry, tab, checkbox and suspended-to-active transition. Losing focus
+alone does not qualify. A missing, incomplete or capped journal fails the check.
+Inspect `lifecycle` in `results.json` alongside `gallery-lifecycle.jsonl`.
+Record any clipping and input issues separately. The journal cannot establish
+pixel correctness or the source of the interaction. The app stays open.
+
+### Gallery rotation check on Simulator 17.2
+
+In the shared Qt5/6 example, only the page viewport should fill the split
+axis. When the navigation frame also requested the free height, the viewport
+could collapse on rotation even though the selected tab and checkbox state
+survived. Check that the table remains visible at each step, including the
+first landscape frame. Static portrait captures alone missed this regression.
+
+On 2026-12-28 the rebuilt x86_64 galleries ran on an iPhone SE (3rd generation)
+Simulator, iOS 17.2 (21C62), Xcode 15.2. Both passed 50 render checks with
+14 frames and colored particles. XCTest exercised both rotations, Home,
+resume and a second edit of Alpha. The journal verified the same PID and
+run ID across the interaction. The separate API counts were 24/0/10 for Qt5
+and 30/0/6 for Qt6 (PASS/FAIL/SKIP). Qt6 confirmed an OpenGL handle.
+The Metal request observed OpenGL and returned 77. The Simulator's default
+Metal device was nil. This checkpoint covers only the gallery.
 
 For the separate Qt6/original SDK5.0 experiment, see
 [Qt6 legacy GUI and the same eight common examples](ios-qt6-legacy-gui.md).

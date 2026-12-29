@@ -99,7 +99,7 @@ class SimulatorFixtureTests(unittest.TestCase):
                 self.assertFalse(check(log.replace(before, after), frames)['passed'])
 
     def test_visual_launch_requires_current_install(self):
-        for fault in ('bootstatus', 'install', 'mismatch', 'replacement'):
+        for fault in ('bootstatus', 'migration', 'install', 'mismatch', 'replacement'):
             with self.subTest(fault=fault), tempfile.TemporaryDirectory() as work:
                 root = Path(work)
                 app = root / 'fixture.app'
@@ -114,10 +114,15 @@ class SimulatorFixtureTests(unittest.TestCase):
                 manifest = root / 'apps.json'
                 manifest.write_text(json.dumps(dict(apps=[item])))
                 launches = []
+                operations = []
 
                 def command(args, timeout, environment=None):
                     operation = args[2]
+                    operations.append(operation)
                     result = dict(exit_code=int(operation == fault), output='')
+                    if operation == 'bootstatus' and fault == 'migration':
+                        result['output'] = ('Status=3, isTerminal=YES, Elapsed=00:32.\n'
+                                            '\tData Migration Failed\n')
                     if operation == 'get_app_container':
                         if args[-1] == 'data':
                             result['exit_code'] = 1
@@ -138,6 +143,10 @@ class SimulatorFixtureTests(unittest.TestCase):
                         contextlib.redirect_stdout(io.StringIO()):
                     self.assertEqual(runner.main(), 1)
                 result = json.loads((root / 'result/results.json').read_text())
+                if fault in ('bootstatus', 'migration'):
+                    self.assertFalse(result['boot']['passed'])
+                    self.assertEqual(operations, ['bootstatus'])
+                    self.assertEqual(result['probes'], [])
                 self.assertFalse(result['visual_install']['verified'])
                 self.assertNotIn('opened_for_visual_check', result)
                 self.assertEqual(len(launches), int(fault == 'replacement'))
@@ -203,7 +212,10 @@ class SimulatorFixtureTests(unittest.TestCase):
                 result = json.loads((root / 'results/results.json').read_text())
                 self.assertTrue(result['passed'])
                 self.assertEqual(len(result['probes']), 2)
+                self.assertTrue(result['boot']['passed'])
                 first, second = result['probes']
+                self.assertEqual(first['launch']['exit_code_scope'], 'simctl')
+                self.assertEqual(result['opened_for_visual_check']['exit_code_scope'], 'simctl')
                 self.assertEqual(first['result_channel'], 'report-artifact')
                 self.assertFalse(first['console_verdict']['passed'])
                 self.assertEqual(first['verdict']['named_checks'], {'positive-fixture': 'PASS'})

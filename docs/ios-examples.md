@@ -220,8 +220,15 @@ python3 ios-simulator.py --manifest ./apps.json --device <uuid> --output ./nativ
 ```
 
 The runner checks bundle IDs and executable hashes, boots only the selected
-device, installs each app and launches its existing `--selftest`. A native PASS
-requires a successful launch exit, one complete summary, matching PASS/FAIL/SKIP
+device, installs each app and launches its existing `--selftest`. An explicit
+`Data Migration Failed` line from `simctl bootstatus` stops the run before
+installation, even if Xcode returns zero. Check the saved boot transcript and
+confirm that SpringBoard is ready before retrying. An already booted Simulator
+can still be displaying the startup screen.
+
+The `launch.exit_code` field records the status of `simctl`. A separate OS
+observation is needed to establish the application's own exit status.
+A native PASS requires a successful launcher result, one complete summary, matching PASS/FAIL/SKIP
 counts, the expected compiled and runtime Qt versions, no failed checks, and any
 required image artifacts. Named SKIPs remain visible in the report. Timeouts
 are failures; only the selected app is terminated. `--timeout` changes the

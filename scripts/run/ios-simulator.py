@@ -42,6 +42,13 @@ def run(command, timeout, environment=None):
         return dict(command=command, exit_code=None, timed_out=True, output=data)
 
 
+def boot_succeeded(boot):
+    # Xcode 15.2 can return zero even after a terminal migration failure.
+    # Preserve the command's status and transcript for diagnosis.
+    return (boot["exit_code"] == 0 and not boot.get("timed_out")
+            and not re.search(r"^[ \t]*Data Migration Failed[ \t\r]*$", boot["output"], re.M))
+
+
 def parse_selftest(result, expected):
     text = result["output"]
     summaries = SUMMARY.findall(text)
@@ -317,7 +324,8 @@ def main():
                   boot=run(["xcrun", "simctl", "bootstatus", args.device, "-b"], 300))
     if args.qml_gallery:
         report["mode"] = "qml-gallery"
-    if report["boot"]["exit_code"] == 0:
+    report["boot"]["passed"] = boot_succeeded(report["boot"])
+    if report["boot"]["passed"]:
         for item, app, executable in prepared:
             run_id = uuid.uuid4().hex
             with local_socket_scope(environment) as (child_environment, socket_directory):
@@ -337,6 +345,7 @@ def main():
                     launch = run(["xcrun", "simctl", "launch", "--console", "--terminate-running-process",
                                   args.device, item["bundle_id"], *item.get("arguments", ["--selftest"])],
                                  args.timeout, child_environment)
+                    launch["exit_code_scope"] = "simctl"
                     entry["launch"] = launch
                     if not launch.get("timed_out"):
                         socket_directory.pop("retain_reason", None)
@@ -408,6 +417,7 @@ def main():
                 report["opened_for_visual_check"] = run(
                     ["xcrun", "simctl", "launch", "--terminate-running-process", args.device,
                      item["bundle_id"]], 30, visual_environment)
+            report["opened_for_visual_check"]["exit_code_scope"] = "simctl"
             if report["opened_for_visual_check"]["exit_code"] != 0:
                 report["passed"] = False
             elif args.trace_lifecycle:

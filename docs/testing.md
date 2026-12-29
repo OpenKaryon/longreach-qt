@@ -187,7 +187,20 @@ An examples image must identify the SDK used to build it. Older unlabelled
 images remain diagnostic inputs. Preserve the export manifest, SHA256SUMS,
 smoke-checksums.log, smoke-report.txt, runner-exit.txt, smoke-release.txt,
 smoke-cpp23.log and result.json together. The guest verifies the files before
-launch (Windows VMware uses a host readback). The release run requires all
+launch. Windows VMware and the Qt 4 legacy Mac bundles over SSH use host
+readback. The latter returns the unpacked files for SHA256 comparison before
+launch, so stock Jaguar and Tiger need no guest SHA256 utility. Other SSH
+targets need sha256sum or shasum. Docker results record the resolved local
+image ID and available repository digests in guest.container. Package
+repositories used inside that image can still change.
+
+The separate Qt 4 Sarge QEMU suite writes sarge-evidence.json after a
+successful full run. Retain qemu.log, cxx23.log, elf-audit.json and the
+export manifest with it. The receipt binds their hashes and the executable
+inventory. A missing manifest leaves the run unbound. This diagnostic
+receipt cannot substitute for a --release result.
+
+The release run requires all
 profile applications and 25 modern C++ checks. Qt 4 uses the strict C++23
 companion. Run gallery probes separately with a single supported application
 and --app-arg=--gallery-selftest. The child saves and decodes a PNG. A valid

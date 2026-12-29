@@ -290,6 +290,22 @@ def password(host, key='password_env', prompt=None):
     return getpass.getpass(prompt or f"password of {host.get('user')} in the guest: ")
 
 
+def container_image(image, platform_args):
+    # Preserve the normal pull-if-missing behavior, then run the immutable
+    # local object even if the tag moves before docker run.
+    inspect = ['docker', 'image', 'inspect', image]
+    result = subprocess.run(inspect, capture_output=True, text=True)
+    if result.returncode:
+        subprocess.run(['docker', 'pull', *platform_args, image], check=True)
+        result = subprocess.run(inspect, capture_output=True, text=True, check=True)
+    metadata, = json.loads(result.stdout)
+    image_id = metadata['Id']
+    if not re.fullmatch('sha256:[0-9a-f]{64}', image_id):
+        raise ValueError(f'Cannot resolve container image {image}')
+    return dict(tag=image, image_id=image_id, repo_digests=metadata.get('RepoDigests') or [],
+                platform=platform_args[-1] if platform_args else None)
+
+
 def run_docker(host, suite, out, runner_args):
     image, family, *platform = DOCKER[host['distro']]
     data = payload(host, suite)
@@ -307,7 +323,9 @@ def run_docker(host, suite, out, runner_args):
               f'DISPLAY=:99 ./smoke-runner {shlex.join(shlex.split(runner_args))} > /out/runner.log 2>&1; echo "$?" > /out/runner-exit.txt\n'
               'cp smoke-*.log smoke-*.txt /out/ || exit 5\n')
     platform_args = ['--platform', platform[0]] if platform else []
-    result = subprocess.run(['docker', 'run', '--rm', *platform_args, '-v', f'{out.resolve()}:/out', image,
+    identity = host['_container'] = container_image(image, platform_args)
+    result = subprocess.run(['docker', 'run', '--rm', *platform_args, '-v', f'{out.resolve()}:/out',
+                             identity['image_id'],
                              'bash', '-c', script],
                             capture_output=True, text=True)
     (out / 'docker.log').write_text(result.stdout + result.stderr, encoding='utf-8')
@@ -367,19 +385,48 @@ def guest_workspace(host):
     return directory, prepare, enter
 
 
+def verify_mac_readback(sent, received):
+    # Old Mac OS X installations may lack both sha256sum and shasum.
+    with tarfile.open(fileobj=io.BytesIO(sent), mode='r:gz') as archive:
+        sums = archive.extractfile('SHA256SUMS').read()
+    expected = {line[66:]: line[:64] for line in sums.decode().splitlines()}
+    actual = {}
+    with tarfile.open(fileobj=io.BytesIO(received), mode='r:') as archive:
+        for entry in archive:
+            name = entry.name.removeprefix('./')
+            if entry.isdir() or name == '.run-id':
+                continue
+            if not entry.isfile() or name in actual:
+                raise ValueError('unexpected legacy Mac readback entry')
+            actual[name] = hashlib.sha256(archive.extractfile(entry).read()).hexdigest()
+    if not expected or actual.pop('SHA256SUMS', None) != hashlib.sha256(sums).hexdigest() or actual != expected:
+        raise ValueError('legacy Mac payload differs from export')
+    return sums
+
+
 def run_ssh(host, suite, out, runner_args):
     ssh = ['ssh', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=20', '-o', 'ServerAliveInterval=30',
            *host.get('ssh_options', []), host['target']]
     data = payload(host, suite)
     _, prepare, enter = guest_workspace(host)
-    subprocess.run(ssh + [prepare + ' || exit 1\n' + enter + 'tar -xzf - && '
-                          '(sha256sum -c SHA256SUMS 2>/dev/null || shasum -a 256 -c SHA256SUMS) > checksums.log 2>&1 && '
-                          'cp SHA256SUMS smoke-checksums.log && chmod -R u+x .'], input=data, check=True)
+    unpack = prepare + ' || exit 1\n' + enter + 'tar -xzf - && '
+    readback = host.get('_legacy_mac') and host.get('os') == 'macos'
+    if readback:
+        subprocess.run(ssh + [unpack + 'chmod -R u+x .'], input=data, check=True)
+        archive = subprocess.run(ssh + [enter + 'tar -cf - .'], capture_output=True, check=True).stdout
+        sums = verify_mac_readback(data, archive)
+    else:
+        subprocess.run(ssh + [unpack +
+                              '(sha256sum -c SHA256SUMS 2>/dev/null || shasum -a 256 -c SHA256SUMS) > checksums.log 2>&1 && '
+                              'cp SHA256SUMS smoke-checksums.log && chmod -R u+x .'], input=data, check=True)
     body = (MACOS_RUN if host.get('os') == 'macos' else LINUX_RUN).replace('{args}', shlex.join(shlex.split(runner_args)))
     subprocess.run(ssh + [enter + 'sh -s'], input=body.encode(), check=True)
     logs = subprocess.run(ssh + [enter + 'tar -czf - *.log *.txt'], capture_output=True, check=True).stdout
     with tarfile.open(fileobj=io.BytesIO(logs), mode='r:gz') as tar:
         tar.extractall(out, filter='data')
+    if readback:
+        (out / 'smoke-checksums.log').write_bytes(sums)
+        return host.get('description', host['target']), 'SSH host SHA256 readback before smoke-runner'
     return host.get('description', host['target']), 'suite copied over SSH and checked by SHA256; smoke-runner over SSH'
 
 
@@ -655,9 +702,12 @@ def main():
         parser.error(f'{out} exists; pass a new --out')
     out.mkdir(parents=True, exist_ok=True)
     host['_payload'], sums = pack(suite, manifest)
+    host['_legacy_mac'] = (manifest or {}).get('image') in desktop_release.LEGACY_ARCHIVES
     runner_args = args.runner_args + (' --release' if args.release else '')
     guest, method = BACKENDS[host['backend']](host, suite, out, runner_args)
     doc = result(out, suite, sums, args.target or suite.name, guest, method, args.runner_args, manifest, args.release)
+    if host['backend'] == 'docker':
+        doc['guest']['container'] = host['_container']
     text = json.dumps(doc, indent=2) + '\n'
     (out / 'result.json').write_text(text, encoding='utf-8', newline='\n')
     if args.json:

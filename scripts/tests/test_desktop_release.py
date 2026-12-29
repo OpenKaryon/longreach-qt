@@ -99,6 +99,63 @@ class ReleaseResultTests(unittest.TestCase):
         return runner['result'](self.out, self.suite, self.sums, 'qt6-linux-amd64', 'test guest', 'mock',
                                 manifest=self.manifest, release=True)
 
+    def test_legacy_readback_checks_actual_bytes(self):
+        def readback():
+            stream = io.BytesIO()
+            with tarfile.open(fileobj=stream, mode='w') as archive:
+                for path in self.suite.iterdir():
+                    if path.name != 'manifest.json':
+                        archive.add(path, arcname='./' + path.name)
+                for name, data in [('.run-id', b'id'), ('SHA256SUMS', self.sums.encode())]:
+                    info = tarfile.TarInfo('./' + name)
+                    info.size = len(data)
+                    archive.addfile(info, io.BytesIO(data))
+            return stream.getvalue()
+
+        verify = runner['verify_mac_readback']
+        self.assertEqual(verify(self.archive, readback()), self.sums.encode())
+        (self.suite / 'qt-selftest').write_bytes(b'changed')
+        with self.assertRaisesRegex(ValueError, 'differs'):
+            verify(self.archive, readback())
+
+    def test_runtime_uses_resolved_container_id(self):
+        identity = 'sha256:' + 'b' * 64
+        inspect = subprocess.CompletedProcess([], 0, json.dumps([dict(Id=identity, RepoDigests=['repo@digest'])]))
+        done = subprocess.CompletedProcess([], 0, '', '')
+        host = dict(distro='ubuntu-16.04-i386', _payload=self.archive)
+        with patch('subprocess.run', side_effect=[subprocess.CompletedProcess([], 1), done, inspect, done]) as run:
+            runner['run_docker'](host, self.suite, self.out, '')
+        calls = [c.args[0] for c in run.call_args_list]
+        self.assertEqual(calls[1][1:4], ['pull', '--platform', 'linux/386'])
+        self.assertIn(identity, calls[-1])
+        self.assertNotIn(host['_container']['tag'], calls[-1])
+        self.assertEqual(host['_container']['repo_digests'], ['repo@digest'])
+
+    def test_sarge_binding_includes_audit_and_manifest(self):
+        verify = runpy.run_path(str(ROOT / 'scripts/build/qt4-sarge/run-llvm-qemu.py'))['verify_examples']
+        folder = self.out / 'bin'
+        folder.mkdir()
+        entries = []
+        for record in self.manifest['artifact']['files'] + [dict(path='qt-selftest-cxx23')]:
+            name = record['path']
+            (folder / name).write_bytes(name.encode())
+            entries.append(dict(binary=name, sha256=hashlib.sha256(name.encode()).hexdigest()))
+        audit = json.dumps(dict(binaries=entries)).encode()
+        (self.out / 'elf-audit.json').write_bytes(audit)
+        rows = [dict(path='bin/' + e['binary'], sha256=e['sha256']) for e in entries]
+        rows.append(dict(path='elf-audit.json', sha256=hashlib.sha256(audit).hexdigest()))
+        self.manifest.update(image='qt4-linux-i386-llvm21', artifact=dict(files=rows))
+        raw = json.dumps(self.manifest).encode()
+        (self.out / 'manifest.json').write_bytes(raw)
+        parser = unittest.mock.Mock()
+        parser.error.side_effect = ValueError
+        self.assertEqual(verify(self.out, 'i386', parser)['manifest_sha256'], hashlib.sha256(raw).hexdigest())
+        with self.assertRaises(ValueError):
+            verify(self.out, 'amd64', parser)
+        (self.out / 'elf-audit.json').write_bytes(audit + b'\n')
+        with self.assertRaises(ValueError):
+            verify(self.out, 'i386', parser)
+
     def test_full_and_incomplete_evidence(self):
         result = self.report()
         self.assertEqual(result['status'], 'PASS')

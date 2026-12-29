@@ -69,7 +69,7 @@ def main():
         if not (output / "bin/cxx23-probe").is_file():
             parser.error("Missing standalone probe in the output directory")
     else:
-        verify_examples(output, args.arch, parser)
+        identity = verify_examples(output, args.arch, parser)
     mounts = [
         "--mount", f"type=bind,source={ROOT},target=/repo,readonly",
         "--mount", f"type=bind,source={output},target=/out",
@@ -89,7 +89,8 @@ def main():
         "--entrypoint", "python3", qemu_image, f"/repo/{Path(__file__).relative_to(ROOT).as_posix()}",
     ], check=True)
 
-    log = (output / "qemu.log").read_text(encoding="utf-8")
+    raw_log = (output / "qemu.log").read_bytes()
+    log = raw_log.decode("utf-8").replace("\r\n", "\n")
     modern = re.search(r"^SARGE_MODERN_BEGIN\n(.*?)^SARGE_MODERN_END$", log, re.M | re.S)
     if not modern:
         raise SystemExit("Missing C++23 guest output")
@@ -103,18 +104,46 @@ def main():
         or "SARGE_SUITE_RESULT=0" not in log.splitlines()
     ):
         raise SystemExit("The Sarge examples failed")
+    if not args.probe_only:
+        if identity != verify_examples(output, args.arch, parser):
+            raise SystemExit("Sarge inputs changed during the run")
+        receipt = dict(identity, schema=1, release=False, target=f"qt4-linux-{args.arch}",
+                       qemu_log_sha256=hashlib.sha256(raw_log).hexdigest(),
+                       cpp23_log_sha256=hashlib.sha256((output / "cxx23.log").read_bytes()).hexdigest(),
+                       checks={"examples": 8, "modern_cpp": "PASS"})
+        (output / "sarge-evidence.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
 
 
 def verify_examples(output, arch, parser):
     try:
-        audit = json.loads((output / "elf-audit.json").read_text(encoding="utf-8"))
+        raw_audit = (output / "elf-audit.json").read_bytes()
+        audit = json.loads(raw_audit)
         binaries = {entry["binary"]: entry["sha256"] for entry in audit["binaries"]}
         actual = {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
                   for p in (output / "bin").iterdir() if p.is_file()}
     except (OSError, ValueError, KeyError, TypeError):
         parser.error(f"Build and audit the examples with make qt4-linux-{arch}-examples first")
-    if "qt-selftest-cxx23" not in binaries or actual != binaries:
+    apps = (ROOT / "tests/expected-apps.txt").read_text(encoding="utf-8").splitlines()
+    expected = {line.strip() for line in apps if line.strip() and not line.startswith("#")}
+    expected.add("qt-selftest-cxx23")
+    if set(actual) != expected or actual != binaries or len(binaries) != len(audit["binaries"]):
         parser.error("Exported examples do not match the ELF audit")
+    audit_hash = hashlib.sha256(raw_audit).hexdigest()
+    identity = dict(elf_audit_sha256=audit_hash, executables_sha256=actual, manifest_sha256=None)
+    manifest_path = output / "manifest.json"
+    if manifest_path.exists():
+        raw = manifest_path.read_bytes()
+        manifest = json.loads(raw)
+        rows = manifest["artifact"]["files"]
+        inventory = {row["path"]: row["sha256"] for row in rows}
+        hashes = {"bin/" + name: digest for name, digest in actual.items()}
+        hashes["elf-audit.json"] = audit_hash
+        if (manifest["image"] != f"qt4-linux-{arch}-llvm21" or len(rows) != len(inventory)
+                or inventory != hashes):
+            parser.error("Sarge export manifest disagrees with the SDK or audited files")
+        identity.update(manifest_sha256=hashlib.sha256(raw).hexdigest(), source=manifest["git"],
+                        image=manifest["image"], image_id=manifest["image_id"])
+    return identity
 
 
 if __name__ == "__main__":

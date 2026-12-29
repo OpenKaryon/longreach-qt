@@ -161,6 +161,9 @@ def _collect(args):
             if name == 'core' and 'QtCore 4.8.7 PASS' not in log:
                 raise RuntimeError('Missing QtCore behavior check')
             counts = (1, 0, 0)
+        if name == 'strict' or name in labels:
+            filename = 'strict-cxx23.log' if name == 'strict' else 'suite.log'
+            record['stdout_sha256'] = _artifacts.digest(case / 'files' / filename)
         if name in labels:
             _baselines.require(4, api, args.abi, name, stdout)
         if tuple(record[field] for field in ('passed', 'failed', 'skipped')) != counts:

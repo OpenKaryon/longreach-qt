@@ -223,6 +223,12 @@ static int runGallerySelftest(QApplication &app, QQmlApplicationEngine &engine)
                 detail + QStringLiteral(" stack=%1x%2 at=%3,%4 window=%5x%6")
                     .arg(pages->width()).arg(pages->height()).arg(pageBounds.x()).arg(pageBounds.y())
                     .arg(window->width()).arg(window->height()));
+            // The page can fit while its canvas or particle controls are clipped.
+            // Check the controls even when the software renderer skips shaders.
+            if ((page == 8 || page == 9) && !current->property("demoFits").toBool()) {
+                detail += QStringLiteral(" demo content clipped");
+                return false;
+            }
             return window->property("currentSection").toInt() == page && current->isVisible()
                 && current->width() > 0 && current->height() > 0
                 && viewport.contains(pageBounds) && viewport.contains(navBounds)

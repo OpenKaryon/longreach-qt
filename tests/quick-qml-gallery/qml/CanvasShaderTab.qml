@@ -9,15 +9,21 @@ Item {
     id: root
     readonly property bool shaderReady: shader.status !== ShaderEffect.Error
     readonly property int shaderStatus: shader.status
+    // Reserve room for the 16 px label at (18, 28), including descenders.
+    readonly property bool demoFits: canvas.width >= 160 && canvas.height >= 32
     readonly property string shaderError: shader.log
 
     ResponsiveRow {
+        // Stacking two group boxes on a short landscape screen can leave
+        // less than one control's height inside each box.
+        compactColumns: width >= 420 && height < 240 ? 2 : 1
         anchors.fill: parent
         anchors.margins: 12
         spacing: 12
 
         GroupBox {
             title: "Canvas"
+            Layout.preferredWidth: 200
             Layout.fillWidth: true
             Layout.fillHeight: true
 
@@ -58,6 +64,7 @@ Item {
 
         GroupBox {
             title: "ShaderEffect and transforms"
+            Layout.preferredWidth: 200
             Layout.fillWidth: true
             Layout.fillHeight: true
 

@@ -12,6 +12,10 @@ Item {
     readonly property bool shaderReady: textureShader.status !== ShaderEffect.Error
     readonly property int shaderStatus: textureShader.status
     readonly property string shaderError: textureShader.log
+    readonly property bool demoFits: actions.width > 0 && actions.height > 0
+                                     && actions.y >= 0 && actions.x >= 0
+                                     && actions.x + actions.width <= particleField.width
+                                     && actions.y + actions.height <= particleField.height
     property bool running: true
     // ImageParticle queues its texture load on the first render pass and
     // selects a colored painter on a later pass. Keep the system running
@@ -38,6 +42,9 @@ Item {
         + " at=" + emitter.x + "," + emitter.y
 
     ResponsiveRow {
+        // Stacking two group boxes on a short landscape screen can leave
+        // less than one control's height inside each box.
+        compactColumns: width >= 420 && height < 240 ? 2 : 1
         anchors.fill: parent
         anchors.margins: 12
         spacing: 12
@@ -116,17 +123,22 @@ Item {
                 }
 
                 Row {
+                    id: actions
+                    readonly property real buttonLimit: Math.max(0,
+                        (particleField.width - 2 * anchors.margins - spacing) / 2)
                     anchors.left: parent.left
                     anchors.bottom: parent.bottom
                     anchors.margins: 12
                     spacing: 8
 
                     Button {
+                        width: Math.min(implicitWidth, actions.buttonLimit)
                         text: root.running ? "Pause" : "Run"
                         onClicked: root.running = !root.running
                     }
                     Button {
                         enabled: root.painterStarted
+                        width: Math.min(implicitWidth, actions.buttonLimit)
                         text: "Burst"
                         onClicked: emitter.burst(180)
                     }
@@ -156,7 +168,11 @@ Item {
                     Text {
                         anchors.centerIn: parent
                         text: "source"
+                        width: parent.width
+                        horizontalAlignment: Text.AlignHCenter
                         font.pixelSize: 22
+                        minimumPixelSize: 8
+                        fontSizeMode: Text.HorizontalFit
                     }
 
                     RotationAnimation on rotation {

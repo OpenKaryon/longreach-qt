@@ -147,7 +147,7 @@ def packaged(root, qt, artifacts, abi='x86_64', target_sdk=21):
         path.parent.mkdir(parents=True, exist_ok=True)
         with zipfile.ZipFile(path, 'w') as archive:
             archive.writestr(f'lib/{abi}/libc++_shared.so', runtime)
-            archive.writestr(f'lib/{abi}/libfixture.so', runtime)
+            archive.writestr(f'lib/{abi}/lib{Path(name).stem}_{abi}.so', runtime)
     for name in ('apk/local-examples.jks', *(['apk/extended/local-examples.jks'] if qt == 5 else [])):
         (root / name).write_text('fixture initial key')
     with patch.object(artifacts, 'packaging_inputs', return_value={'fixture': 'no host tools'}), \

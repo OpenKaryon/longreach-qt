@@ -100,8 +100,11 @@ python -B scripts/build/android_pair.py --target qt6-android-amd64 --check
 ```
 
 The second directory appends `-target24` to the primary output name.
-Start with that path absent. An existing or incomplete alternate output
-must be preserved separately before a retry. The packager copies the
+Start with that path absent. Each attempt writes a separate
+working directory ending in `-target24.partial-<id>`.
+A failed attempt stays there for inspection. Only a verified pair is
+renamed to the final path. Existing final sets are preserved.
+The packager copies the
 verified example inputs and SDK receipts, then invokes `-Mode package -TargetSdk24` without rebuilding Qt. It checks every signed APK with
 aapt, compares the complete APK inventory, generation, SDK identity,
 packaging inputs and each native library by SHA-256. The alternate
@@ -296,8 +299,9 @@ python scripts/build/build-all.py --list --only '*-android-i386'
 `build-all` includes the twelve installed-SDK profiles. `--only` and `--skip`
 match their canonical names. SDK-only mode invokes each bare SDK target;
 batch examples explicitly schedule SDK then `-examples`, producing APKs.
-A failed step fails that target. Guests are never launched. Logs and
-summaries use the existing `artifacts/qt<N>-android-.../` output directories.
+A failed step fails that target. Guests are never launched. Batch logs and summaries default to
+`build/build-all-<timestamp>-<id>/`. Each profile keeps its APKs and reports under
+`artifacts/qt<N>-android-.../`.
 Image tags, installed prefixes and previous result records are unchanged.
 API4 SDK repeats verify and reuse a matching installed generation; forced or
 changed-source rebuilds preserve old metadata and failed attempts under

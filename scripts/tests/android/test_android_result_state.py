@@ -212,7 +212,7 @@ class ResultState(unittest.TestCase):
                 path = root / relative
                 with zipfile.ZipFile(path) as archive:
                     entries = {name: archive.read(name) for name in archive.namelist()}
-                member = 'lib/x86_64/libfixture.so'
+                member = 'lib/x86_64/libqt-selftest_x86_64.so'
                 data = bytearray(entries[member])
                 struct.pack_into('<H', data, 16, 1)
                 entries[member] = data

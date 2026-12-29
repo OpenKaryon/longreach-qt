@@ -2,6 +2,7 @@
 # Copyright (C) 2026 OpenKaryon
 """Check shared-library ELF/ARM ABI metadata before packaging and collection."""
 import argparse
+import hashlib
 import io
 from pathlib import Path
 import struct
@@ -180,7 +181,7 @@ def inspect(path, abi):
         return inspect_stream(stream, abi, str(path))
 
 
-def inspect_apk(path, abi):
+def inspect_apk(path, abi, expected=None):
     try:
         with zipfile.ZipFile(path) as archive:
             libraries = [member for member in archive.infolist()
@@ -189,10 +190,19 @@ def inspect_apk(path, abi):
             if (not names or len(names) != len(set(names))
                     or any(len(name.split('/')) != 3 or name.split('/')[1] != abi for name in names)):
                 raise ValueError('Missing, duplicate or mixed native ABI: ' + str(path))
+            if expected is not None and set(names) != set(expected):
+                raise ValueError(f'Native APK inventory differs from deployment: {path}')
             result = []
             for member in libraries:
                 with archive.open(member) as stream:
                     metadata = inspect_stream(stream, abi, str(path) + ':' + member.filename, member.file_size)
+                if expected is not None:
+                    digest = hashlib.sha256()
+                    with archive.open(member) as stream:
+                        for block in iter(lambda: stream.read(1024 * 1024), b''):
+                            digest.update(block)
+                    if digest.hexdigest() != expected[member.filename]:
+                        raise ValueError(f'Native APK bytes differ from deployment: {path}:{member.filename}')
                 result.append(dict(member=member.filename, **metadata))
             return result
     except zipfile.BadZipFile as error:

@@ -10,6 +10,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import uuid
 import zipfile
 
 from android_targets import ANDROID_TARGETS
@@ -119,14 +120,19 @@ def package(root, target, sdk, powershell):
     with common.artifact_lease(root):
         require_fresh(root)
         inspect(root, target, sdk, 21)
-        copy_inputs(root, sibling, inputs(root, target))
+        # Keep failed attempts for diagnosis without reserving the final name.
+        stage = sibling.with_name(sibling.name + '.partial-' + uuid.uuid4().hex[:12])
+        print(f'Packaging in {stage}', flush=True)
+        copy_inputs(root, stage, inputs(root, target))
         subprocess.run([powershell, '-NoProfile', '-File', str(BUILD / f'qt{target.qt}-android.ps1'),
-                        '-Mode', 'package', '-Abi', target.abi, '-OutputDirectory', str(sibling),
+                        '-Mode', 'package', '-Abi', target.abi, '-OutputDirectory', str(stage),
                         '-AndroidSdk', str(sdk), '-TargetSdk24'], cwd=REPO, check=True)
-        with common.artifact_lease(sibling):
-            result = compare(root, sibling, target, sdk)
-            common.write_json(sibling / 'apk-pair.json', result)
-            return result
+        with common.artifact_lease(stage):
+            result = compare(root, stage, target, sdk)
+            common.write_json(stage / 'apk-pair.json', result)
+        require_fresh(root)
+        stage.rename(sibling)
+        return result
 
 
 def verify(root, target, sdk):

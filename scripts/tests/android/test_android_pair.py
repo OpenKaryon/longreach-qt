@@ -54,6 +54,22 @@ class PackagingTests(unittest.TestCase):
                 pair.package(self.root, self.target, None, 'pwsh')
             command.assert_not_called()
 
+    def test_failure_leaves_retry_path_free(self):
+        root = self.root.parent / 'retry'
+        root.mkdir()
+        sibling = pair.sibling_of(root)
+        with patch.object(pair, 'inspect'), patch.object(pair, 'inputs'), \
+                patch.object(pair, 'copy_inputs', side_effect=lambda src, out, meta: out.mkdir()), \
+                patch.object(pair, 'compare', return_value={'verified': True}), \
+                patch.object(pair.subprocess, 'run', side_effect=[RuntimeError('interrupted'), None]):
+            with self.assertRaisesRegex(RuntimeError, 'interrupted'):
+                pair.package(root, self.target, None, 'pwsh')
+            self.assertFalse(sibling.exists())
+            partial, = root.parent.glob(sibling.name + '.partial-*')
+            pair.package(root, self.target, None, 'pwsh')
+            self.assertTrue(partial.is_dir())
+            self.assertEqual(pair.common.read_json(sibling / 'apk-pair.json'), {'verified': True})
+
     def test_pair_recheck_and_native_identity(self):
         with patch.object(pair, 'inspect', self.inspect):
             result = pair.compare(self.root, self.alt, self.target, None)

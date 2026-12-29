@@ -235,6 +235,30 @@ def native_abi():
     return _native_abi
 
 
+def apk_libraries(examples, qt, abi, relative):
+    app = Path(relative).stem
+    deployment = 'deployment-extended' if relative.startswith('apk/extended/') else 'deployment'
+    prefix = f'{deployment}/{app}/libs/{abi}/'
+    expected = {}
+    for path, digest in examples['files'].items():
+        if not path.startswith(prefix) or not path.endswith('.so'):
+            continue
+        name = path[len(prefix):]
+        if '/' in name:
+            continue
+        # Mirror the API 10 QML gallery's explicit DSO budget in package-suite.ps1.
+        if qt == 5 and abi in ('armeabi-v7a', 'x86') and app == 'quick-qml-gallery':
+            plugin = re.fullmatch(r'libplugins_imageformats_q([a-z0-9]+)_' + re.escape(abi) + r'\.so', name)
+            if plugin and plugin[1] not in ('gif', 'jpeg', 'svg'):
+                continue
+        expected[f'lib/{abi}/{name}'] = digest
+    if f'lib/{abi}/lib{app}_{abi}.so' not in expected:
+        raise ValueError(f'Missing deployed application for {relative}')
+    runtime = 'native/libc++_shared.so' if qt == 5 else 'libc++_shared.so'
+    expected[f'lib/{abi}/libc++_shared.so'] = examples['files'][runtime]
+    return expected
+
+
 def apk_digest(root, relative):
     path = root / relative
     if not path.resolve().is_relative_to(root.resolve()):
@@ -350,7 +374,7 @@ def record_apks(root, qt, abi, android_sdk=None, javac=None):
                   packaging_inputs=pending['packaging_inputs'], signing_inputs=keys, sdk_report_sha256=pending['sdk_report_sha256'])
     result['files'] = {name: apk_digest(root, name) for name in apk_paths(qt)}
     for name in result['files']:
-        native_abi().inspect_apk(root / name, abi)
+        native_abi().inspect_apk(root / name, abi, apk_libraries(examples, qt, abi, name))
     if abi in ('arm64-v8a', 'x86_64'):
         result['apk_sdk'] = apk_sdk_levels(root, android_sdk, result['files'])
     write_json(root / 'apk-manifest.json', result)
@@ -373,7 +397,7 @@ def check_apks(root, qt, abi):
     if apks['files'] != {name: apk_digest(root, name) for name in apk_paths(qt)}:
         raise ValueError('APK bytes changed after packaging')
     for name in apks['files']:
-        native_abi().inspect_apk(root / name, abi)
+        native_abi().inspect_apk(root / name, abi, apk_libraries(examples, qt, abi, name))
     return apks
 
 

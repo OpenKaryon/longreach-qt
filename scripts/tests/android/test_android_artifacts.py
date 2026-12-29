@@ -31,9 +31,9 @@ class ArtifactTests(unittest.TestCase):
                     path = root / relative
                     with zipfile.ZipFile(path) as archive:
                         entries = {name: archive.read(name) for name in archive.namelist()}
-                    data = bytearray(entries['lib/arm64-v8a/libfixture.so'])
+                    data = bytearray(entries['lib/arm64-v8a/libqt-selftest_arm64-v8a.so'])
                     struct.pack_into('<H', data, 16, 1)
-                    entries['lib/arm64-v8a/libfixture.so'] = data
+                    entries['lib/arm64-v8a/libqt-selftest_arm64-v8a.so'] = data
                     if phase == 'record':
                         artifacts.begin_apks(root, qt, 'arm64-v8a', 'fixture-sdk')
                     with zipfile.ZipFile(path, 'w') as archive:
@@ -52,6 +52,27 @@ class ArtifactTests(unittest.TestCase):
                     if phase == 'record':
                         self.assertTrue((root / 'apk-in-progress.json').exists())
                         self.assertFalse((root / 'apk-manifest.json').exists())
+
+    def test_same_abi_wrong_runtime_is_rejected(self):
+        for qt in (5, 6):
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                self.fixture(root, qt)
+                artifacts.begin_apks(root, qt, 'arm64-v8a', 'fixture-sdk')
+                relative = 'apk/extended/qt-selftest.apk' if qt == 5 else 'apk/qt-selftest.apk'
+                with zipfile.ZipFile(root / relative, 'w') as archive:
+                    archive.writestr('lib/arm64-v8a/libqt-selftest_arm64-v8a.so',
+                                     native_fixtures.elf('arm64-v8a', b'qt-selftest'))
+                    archive.writestr('lib/arm64-v8a/libc++_shared.so', native_fixtures.elf('arm64-v8a', b'old'))
+                with self.assertRaisesRegex(ValueError, 'bytes differ'):
+                    artifacts.record_apks(root, qt, 'arm64-v8a', 'fixture-sdk')
+
+    def test_gallery_inventory_preserves_api10_plugin_policy(self):
+        prefix = 'deployment/quick-qml-gallery/libs/x86/'
+        files = {prefix + f'libplugins_imageformats_q{fmt}_x86.so': fmt for fmt in ('jpeg', 'tiff')}
+        files.update({prefix + 'libquick-qml-gallery_x86.so': 'app', 'native/libc++_shared.so': 'rt'})
+        actual = artifacts.apk_libraries({'files': files}, 5, 'x86', 'apk/quick-qml-gallery.apk')
+        self.assertEqual(set(actual.values()), {'jpeg', 'app', 'rt'})
 
     def setUp(self):
         stub = patch.object(artifacts, 'packaging_inputs', return_value={'java': 'fixture', 'tools': 'fixture'})
@@ -81,7 +102,8 @@ class ArtifactTests(unittest.TestCase):
             path = root / name
             path.parent.mkdir(parents=True, exist_ok=True)
             with zipfile.ZipFile(path, 'w') as archive:
-                archive.writestr('lib/arm64-v8a/libfixture.so', native_fixtures.elf('arm64-v8a', name.encode()))
+                app = Path(name).stem
+                archive.writestr(f'lib/arm64-v8a/lib{app}_arm64-v8a.so', native_fixtures.elf('arm64-v8a', app.encode()))
                 archive.writestr('lib/arm64-v8a/libc++_shared.so', runtime.read_bytes())
         for name in ('apk/local-examples.jks', *(['apk/extended/local-examples.jks'] if qt == 5 else [])):
             (root / name).write_text('fixture initial key')

@@ -29,9 +29,34 @@
 #include <cstdio>
 #include <cstdlib>
 
+#ifdef Q_OS_WIN
+#include <windows.h>
+#include <d3d12.h>
+#endif
+
 static int probeNativeTexture(const QByteArray &backend, SmokeReporter *reporter);
 
 namespace {
+
+#if defined(Q_OS_WIN) && defined(__ID3D12Device2_INTERFACE_DEFINED__)
+// Run only in the parent after the child has tried Qt without a preloaded
+// D3D12 module. Match QRhi's minimum feature level and device interface.
+static bool nativeD3D12Available()
+{
+    const HMODULE module = LoadLibraryExW(L"d3d12.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (!module)
+        return false;
+    const auto createDevice = reinterpret_cast<decltype(&D3D12CreateDevice)>(
+            GetProcAddress(module, "D3D12CreateDevice"));
+    ID3D12Device2 *device = nullptr;
+    const bool available = createDevice && SUCCEEDED(createDevice(nullptr, D3D_FEATURE_LEVEL_11_0,
+            __uuidof(ID3D12Device2), reinterpret_cast<void **>(&device)));
+    if (device)
+        device->Release();
+    FreeLibrary(module);
+    return available;
+}
+#endif
 
 static QSGRendererInterface::GraphicsApi graphicsApiFor(const QByteArray &backend)
 {
@@ -192,6 +217,12 @@ static void addBackendCheck(SmokeReporter &r, const QByteArray &backend,
         }
         if (child.exitStatus() == QProcess::NormalExit && child.exitCode() == 77) {
             const QString reason = QString::fromLocal8Bit(child.readAllStandardError()).trimmed();
+#if defined(Q_OS_WIN) && defined(__ID3D12Device2_INTERFACE_DEFINED__)
+            if (backend == "d3d12" && nativeD3D12Available()) {
+                d = QStringLiteral("Direct3D 12 works natively but Qt could not start it. ") + reason;
+                return false;
+            }
+#endif
             r.skip(d, QStringLiteral("selected graphics API is unavailable at runtime")
                           + (reason.isEmpty() ? QString()
                                               : QStringLiteral(": ") + reason.section(QLatin1Char('\n'), -1)));

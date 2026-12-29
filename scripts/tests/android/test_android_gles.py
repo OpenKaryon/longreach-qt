@@ -30,9 +30,11 @@ class GlesPatchTests(unittest.TestCase):
     def test_android_and_non_android(self):
         restart, = additions('19-android-swiftshader-primitive-restart.patch')
         switch, finish = additions('20-android-gles-retire-attributes.patch')
+        external, = additions('21-android-gles-external-storage.patch')
         with tempfile.TemporaryDirectory() as work:
             folder = Path(work)
-            for name, body in [('restart', restart), ('switch', switch), ('finish', finish)]:
+            for name, body in [('restart', restart), ('switch', switch), ('finish', finish),
+                               ('external', external)]:
                 (folder / f'{name}.inc').write_text(body, encoding='utf-8')
             source = Path(__file__).with_name('qt6-android-gles.cpp')
             for platform, flags in [('android', ['-DQ_OS_ANDROID']), ('other', [])]:

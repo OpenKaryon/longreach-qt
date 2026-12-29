@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
+# Let Android SurfaceTexture provide the external image.
+--- a/qtbase/src/gui/rhi/qrhigles2.cpp
++++ b/qtbase/src/gui/rhi/qrhigles2.cpp
+@@ -5728,4 +5728,10 @@
+     if (!isCompressed) {
+         rhiD->f->glBindTexture(target, texture);
++#ifdef Q_OS_ANDROID
++        if (target == GL_TEXTURE_EXTERNAL_OES) {
++            // SurfaceTexture supplies the storage. OES_EGL_image_external
++            // forbids glTexImage2D on this target (GL_INVALID_ENUM).
++        } else
++#endif
+         if (!m_flags.testFlag(UsedWithLoadStore)) {
+             if (is1D) {

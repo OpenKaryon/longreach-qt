@@ -81,8 +81,25 @@ static void transition(unsigned before, unsigned wanted)
     assert(gl.active == (android ? 0u : before));
 }
 
+// Model the two storage branches immediately after glBindTexture.
+static int textureStorage(GLuint target, bool loadStore)
+{
+    constexpr GLuint GL_TEXTURE_EXTERNAL_OES = 0x8D65;
+#include "external.inc"
+    if (!loadStore)
+        return 1; // glTexImage2D
+    else
+        return 2; // immutable storage
+    return 0; // the producer owns the image
+}
+
 int main()
 {
+    for (bool loadStore : {false, true}) {
+        const int ordinary = loadStore ? 2 : 1;
+        assert(textureStorage(0x0DE1, loadStore) == ordinary); // GL_TEXTURE_2D
+        assert(textureStorage(0x8D65, loadStore) == (android ? 0 : ordinary));
+    }
     const char *r = "Android Emulator OpenGL ES Translator (Google SwiftShader)";
     const char *v = "OpenGL ES 3.0 (OpenGL ES 3.0 SwiftShader 4.0.0.1)";
     const Caps base{true, 3, 0, true};

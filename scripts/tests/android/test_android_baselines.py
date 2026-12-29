@@ -395,9 +395,8 @@ class CoverageTests(unittest.TestCase):
         path = ROOT / 'scripts/tests/android/fixtures/qt4-api21-x86_64' / (case + '.stdout')
         return path.read_text(encoding='utf-8-sig')
 
-    def test_qt4_api21_x64_observed_core_xml_and_font_coverage(self):
+    def test_qt4_api21_x64_observed_core_xml_coverage(self):
         self.assertEqual(gate.require(4, 21, 'x86_64', 'selftest', self.observed_qt4_report('selftest')), (116, 0, 118))
-        self.assertEqual(gate.require(4, 21, 'x86_64', 'painting', self.observed_qt4_report('painting')), (16, 0, 1))
         for api, abi in ((10, 'x86'), (21, 'arm64-v8a')):
             rule = gate.policy(4, api, abi, 'selftest')
             self.assertEqual((rule['min_pass'], rule['max_skip']), (114, 120))
@@ -415,20 +414,21 @@ class CoverageTests(unittest.TestCase):
             with self.subTest(check=check), self.assertRaises(ValueError):
                 gate.require(4, 21, 'x86_64', 'selftest', demoted)
 
-    def test_qt4_api21_x64_font_omission_cannot_hide_ordinary_painting_loss(self):
-        text = self.observed_qt4_report('painting')
-        changed = text.replace('PASS: painting/png-roundtrip', 'SKIP: painting/png-roundtrip')
-        changed = changed.replace('SKIP: painting/cjk-font-fallback - installed fonts have no CJK glyphs',
-                                  'PASS: painting/cjk-font-fallback')
-        with self.assertRaisesRegex(ValueError, 'unexpected SKIP'):
-            gate.require(4, 21, 'x86_64', 'painting', changed)
-        changed = text.replace('PASS: painting/png-roundtrip', 'PASS: fixture/replacement')
-        with self.assertRaisesRegex(ValueError, 'missing required PASS'):
-            gate.require(4, 21, 'x86_64', 'painting', changed)
-        available = text.replace('SKIP: painting/cjk-font-fallback - installed fonts have no CJK glyphs',
-                                 'PASS: painting/cjk-font-fallback')
-        available = available.replace('16 passed', '17 passed').replace('1 skipped', '0 skipped')
-        self.assertEqual(gate.require(4, 21, 'x86_64', 'painting', available), (17, 0, 0))
+    def test_qt4_painting_requires_cjk_and_all_ordinary_checks_on_every_abi(self):
+        historical = self.observed_qt4_report('painting')
+        complete = historical.replace('SKIP: painting/cjk-font-fallback - installed fonts have no CJK glyphs',
+                                      'PASS: painting/cjk-font-fallback')
+        complete = complete.replace('16 passed', '17 passed').replace('1 skipped', '0 skipped')
+        for api, abi in ((4, 'armeabi'), (10, 'x86'), (21, 'arm64-v8a'), (21, 'x86_64')):
+            with self.subTest(api=api, abi=abi):
+                target = (4, api, abi, 'painting')
+                self.assertEqual(gate.require(*target, complete), (17, 0, 0))
+                with self.assertRaisesRegex(ValueError, 'coverage'):
+                    gate.require(*target, historical)
+                for name in ('painting/cjk-font-fallback', 'painting/png-roundtrip'):
+                    replaced = complete.replace('PASS: ' + name, 'PASS: fixture/replacement')
+                    with self.assertRaisesRegex(ValueError, 'missing required PASS: ' + name):
+                        gate.require(*target, replaced)
 
 
 if __name__ == '__main__':

@@ -30,8 +30,8 @@
         "max_skip": 0
       },
       "painting": {
-        "min_pass": 16,
-        "max_skip": 0
+        "min_pass": 17,
+        "named_profile": "qt4-painting"
       },
       "multimedia": {
         "min_pass": 9,
@@ -90,29 +90,8 @@
         "max_skip": 0
       },
       "painting": {
-        "min_pass": 16,
-        "max_skip": 1,
-        "allowed_skip": [
-          "painting/cjk-font-fallback"
-        ],
-        "required_pass": [
-          "painting/image-alpha-text",
-          "painting/svg-renderer",
-          "painting/png-roundtrip",
-          "painting/unicode-text-document",
-          "painting/printer-construct",
-          "painting/printer-render",
-          "painting/preview-dialog",
-          "painting/printer-discovery",
-          "painting/preview-pages",
-          "painting/font-selection",
-          "painting/page-render-Painter",
-          "painting/page-render-Text",
-          "painting/page-render-Images/SVG",
-          "painting/page-render-Print Preview",
-          "painting/page-contact-sheet",
-          "painting/event-loop-timer"
-        ]
+        "min_pass": 17,
+        "named_profile": "qt4-painting"
       },
       "multimedia": {
         "min_pass": 9,
@@ -171,8 +150,8 @@
         "max_skip": 0
       },
       "painting": {
-        "min_pass": 16,
-        "max_skip": 0
+        "min_pass": 17,
+        "named_profile": "qt4-painting"
       },
       "multimedia": {
         "min_pass": 9,
@@ -859,8 +838,8 @@
         "max_skip": 0
       },
       "painting": {
-        "min_pass": 16,
-        "max_skip": 0
+        "min_pass": 17,
+        "named_profile": "qt4-painting"
       },
       "network": {
         "min_pass": 2,
@@ -1224,6 +1203,28 @@
         "script/engine-eval",
         "core5compat/regexp-codec-linkedlist",
         "core5compat/sax-reader-and-handlers"
+      ]
+    },
+    "qt4-painting": {
+      "allowed_skip": [],
+      "required_pass": [
+        "painting/image-alpha-text",
+        "painting/svg-renderer",
+        "painting/png-roundtrip",
+        "painting/unicode-text-document",
+        "painting/cjk-font-fallback",
+        "painting/printer-construct",
+        "painting/printer-render",
+        "painting/preview-dialog",
+        "painting/printer-discovery",
+        "painting/preview-pages",
+        "painting/font-selection",
+        "painting/page-render-Painter",
+        "painting/page-render-Text",
+        "painting/page-render-Images/SVG",
+        "painting/page-render-Print Preview",
+        "painting/page-contact-sheet",
+        "painting/event-loop-timer"
       ]
     }
   }

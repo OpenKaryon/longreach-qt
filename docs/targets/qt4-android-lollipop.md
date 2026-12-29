@@ -165,10 +165,8 @@ records its independent qualification.
 
 The API21 x86_64 selftest gate requires the observed Core5Compat regular-expression,
 codec/linked-list and SAX checks: at least 116 PASS and at most 118 named SKIPs.
-Other Qt4 ABI floors retain their previous coverage policy. Painting keeps all
-sixteen ordinary checks mandatory; its CJK glyph-availability check may report
-one explicitly named SKIP. That omission records unqualified font fallback,
-with the actual native counters retained in the report.
+The other Qt4 selftest baselines keep their own thresholds. Painting Lab
+requires the same 17 named checks across all four Qt4 Android profiles.
 
 See [Android artifact generations and coverage](android-artifacts.md) for phase
 ownership, packaging receipts, ABI preflight, per-target coverage limits and
@@ -184,11 +182,14 @@ These source/fixture changes do not requalify the historical target results.
 
 ## Release scope: CJK fonts
 
-CJK font fallback is outside this release's Qt4 Android coverage. On the
-measured API21 x86_64 profile, `painting/cjk-font-fallback` is an expected
-named SKIP: the font metrics do not find the tested glyphs. The sixteen
-ordinary painting checks remain required. This does not establish that the
-guest has no CJK font files. Other Qt4 ABIs retain their existing gates;
-additional omissions require their own measured evidence.
+The historical API21 x86_64 run skipped `painting/cjk-font-fallback`.
+With the updated fallback list, Qt4 Painting Lab passed all 17 checks on
+API4 ARM, API10 x86 and API21 ARM64, and on API21 and API35 x86_64
+with the same min 21 / target 24 APK. The gate now rejects the historical
+skip and requires each named PASS even when the totals stay unchanged.
+
+The check calls `QFontMetrics::inFont` for U+4E16 and U+754C in the
+application font. It does not identify which font supplied the glyphs
+or test their appearance, other characters or input methods.
 
 See the [next release scope](../releases/next.md#scope-and-limits).

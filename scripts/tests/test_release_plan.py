@@ -80,6 +80,15 @@ class PlanTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             plan.graph(self.args, batch.steps_for)
 
+    def test_qt5_ios_waits_for_the_source_archive(self):
+        names = [name for name in self.tasks if name.startswith('qt5-ios-')]
+        self.assertEqual(len(names), 3)
+        for name in names:
+            self.assertIn('qt5-macos-amd64', self.tasks[name].needs)
+            self.assertIsNone(plan.select(self.args, self.tasks, [name], [], [plan.IOS4]))
+            ready = [plan.IOS4, 'qt5-macos-amd64']
+            self.assertEqual(plan.select(self.args, self.tasks, [name], [], ready), name)
+
     def test_selection(self):
         def choose(target, running=(), passed=()):
             return plan.select(self.args, self.tasks, [target], running, passed)

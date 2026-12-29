@@ -180,10 +180,12 @@ def graph(args, steps_for, inputs=None):
         family, name = row[:2]
         if family != 'ios':
             continue
-        parent = IOS6 if name.startswith('qt6-') else IOS4
-        if name.startswith('qt5-') and row[3] == 'x86_64':
-            parent = 'qt5-macos-amd64'
-        tasks[name] = Task(family, ios, (parent,), [ios_command(row, inputs, ios)])
+        needs = (IOS6 if name.startswith('qt6-') else IOS4,)
+        if name.startswith('qt5-'):
+            # The macOS recipe stages the shared 5.15.19 source archive.
+            # Only legacy iOS profiles also need the Qt4 host toolchain.
+            needs = ('qt5-macos-amd64',) if row[3] == 'x86_64' else (IOS4, 'qt5-macos-amd64')
+        tasks[name] = Task(family, ios, needs, [ios_command(row, inputs, ios)])
 
     # Prioritize the mobile lanes and their parents. One Android and one iOS
     # recipe may overlap, but never two writers to either family's shared state.

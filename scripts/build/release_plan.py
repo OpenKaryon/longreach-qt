@@ -13,6 +13,7 @@ import subprocess
 import sys
 import time
 
+from android_targets import ANDROID_TARGETS
 from desktop_targets import TARGETS
 from fresh_run import resource_flags
 from release_matrix import profiles
@@ -194,6 +195,8 @@ def graph(args, steps_for, inputs=None):
         spec = limits[family]
         variables = ['LICENSE_PROFILE=gpl-enabled', f'PARALLEL_JOBS={spec.cpu}',
                      f'ANDROID_PARALLEL_JOBS={spec.cpu}', 'DOCKER_BUILD_FLAGS=' + ' '.join(spec.flags())]
+        if family == 'android' and ANDROID_TARGETS[name].dual_apk:
+            variables.append('ANDROID_PACKAGE_PAIR=1')
         if args.powershell:
             variables.append('POWERSHELL=' + args.powershell)
         needs = ()
@@ -236,6 +239,9 @@ def preview(args, tasks):
     print(f'{len(tasks) - len(SUPPORT)} profiles + {len(SUPPORT)} prerequisites, '
           f'{args.jobs} slots, {args.cpu_budget} CPUs, {args.memory_gb} GiB, '
           f'host reserve {args.min_free_gb:g} GiB')
+    android = [task for task in tasks.values() if task.family == 'android']
+    extra = sum('ANDROID_PACKAGE_PAIR=1' in task.steps[-1] for task in android)
+    print(f'Android: {len(android)} SDKs, {len(android) + extra} APK sets including {extra} target 24 variants')
     while pending:
         batch = []
         while len(batch) < args.jobs and (name := select(args, tasks, pending, batch, passed)):

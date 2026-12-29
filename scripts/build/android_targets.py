@@ -16,6 +16,10 @@ class AndroidTarget(NamedTuple):
     profile: str
 
     @property
+    def dual_apk(self) -> bool:
+        return self.api == 21 and self.abi in ('x86_64', 'arm64-v8a')
+
+    @property
     def image(self) -> str:
         return f'longreach-qt{self.qt}-android-{self.profile}:llvm21'
 

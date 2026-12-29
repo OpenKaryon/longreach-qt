@@ -18,6 +18,7 @@ ANDROID_SDK ?= $(ANDROID_HOME)
 ANDROID_OUTPUT ?=
 ANDROID_SDK_IMAGE ?=
 ANDROID_HOST_IMAGE ?=
+ANDROID_PACKAGE_PAIR ?= 0
 ANDROID_INPUT ?=
 # Standalone example containers default to two CPUs and 3 GiB.
 ANDROID_PARALLEL_JOBS ?= 2
@@ -30,12 +31,16 @@ ANDROID_SDK_OPTIONS = --host-image "$(ANDROID_HOST_IMAGE)" $(if $(filter 1,$(NO_
 
 # Direct -examples consumes a ready SDK, then packages the applications as APKs.
 # Only explicit SDK mode builds Qt; build-all schedules SDK then examples.
+android-pair = $(if $(filter 1,$(ANDROID_PACKAGE_PAIR)),$(PYTHON) scripts/build/android_pair.py $(2) --target "$(1)" --root "$(ANDROID_OUTPUT)" --android-sdk "$(ANDROID_SDK)" --powershell "$(POWERSHELL)")
+
 define android-target
 .PHONY: $(1) $(1)-examples
 $(1):
 	$$(PYTHON) scripts/build/android.py --target "$(1)" --mode sdk --qt-version "$$(QT$(2)_VERSION)" $$(ANDROID_OPTIONS) $$(ANDROID_SDK_OPTIONS)
 $(1)-examples:
+	$$(call android-pair,$(1),--preflight)
 	$$(PYTHON) scripts/build/android.py --target "$(1)" --mode examples --qt-version "$$(QT$(2)_VERSION)" $$(ANDROID_OPTIONS)
+	$$(call android-pair,$(1),)
 endef
 $(foreach t,$(ANDROID_TARGETS),$(eval $(call android-target,$(t),$(patsubst qt%,%,$(firstword $(subst -, ,$(t)))))))
 

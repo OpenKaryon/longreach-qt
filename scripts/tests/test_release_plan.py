@@ -41,6 +41,7 @@ class PlanTests(unittest.TestCase):
         for row in plan.profiles():
             self.assertEqual(lines.split().count(row[1]), 1)
         self.assertIn('41 profiles', lines)
+        self.assertIn('12 SDKs, 18 APK sets including 6 target 24 variants', lines)
 
     def test_release_limits_never_silently_run_the_default_builder(self):
         for option, value in (('--cpu-budget', '18'), ('--memory-gb', '28'), ('--ios-jobs', '1')):
@@ -62,6 +63,7 @@ class PlanTests(unittest.TestCase):
             if task.family == 'android':
                 self.assertIn(f'ANDROID_PARALLEL_JOBS={task.limits.cpu}', task.steps[0])
                 self.assertEqual(len(task.steps), 2)
+                self.assertEqual('ANDROID_PACKAGE_PAIR=1' in task.steps[1], name.endswith(('-amd64', '-arm64')))
         with patch.dict('os.environ', LONGREACH_FRESH_RUN='a'*32, LONGREACH_BUILDS_COORDINATED='1',
                         LONGREACH_JOB_CPUS='4', LONGREACH_JOB_MEMORY_GB='10'):
             self.assertEqual(fresh_run.build_flags()[1:], self.tasks[plan.IOS4].limits.flags())

@@ -22,6 +22,7 @@ common = pair.common
 gate = pair.load('coverage35', HERE / 'android-baselines.py')
 modern = pair.load('cpp35', HERE.parents[1] / 'tests/require-modern-cpp.py')
 gallery = pair.load('gallery35', HERE / 'android-gallery.py')
+process = pair.load('exit35', HERE / 'android-process-exit.py')
 TARGETS = {k: v for k, v in pair.TARGETS.items() if v.abi == 'x86_64'}
 SPEECH = 'speech/platform-backend-and-voices'
 VULKAN = 'vulkan/instance-window-and-functions'
@@ -219,7 +220,7 @@ class Emulator:
             raise RuntimeError('Could not establish installed package inventory')
         if 'package:' + pkg in packages:
             raise RuntimeError(f'{pkg} already exists. Use a disposable clean AVD.')
-        marker = 'START-' + uuid.uuid4().hex
+        marker = 'BEGIN-' + uuid.uuid4().hex
         self.shell('log', '-t', 'LongreachCase', marker)
         receipt = folder / 'install.txt'
         try:
@@ -239,22 +240,55 @@ class Emulator:
             digest = self.shell('sha256sum', path).split()
             if not digest or digest[0] != common.digest(apk):
                 raise RuntimeError('Installed APK bytes differ')
-            result = self.launch(qt, case, folder, floor, pkg)
+            try:
+                result = self.launch(qt, case, folder, floor, pkg)
+            except Exception:
+                self.capture(marker, folder)
+                raise
             result['installed_sha256'] = digest[0]
+            result['lifecycle'] = self.confirm_process(qt, pkg, marker, folder)
+            return result
         finally:
             self.check()
             if self.call('uninstall', pkg) != 'Success':
                 raise RuntimeError(f'{pkg}: cleanup failed')
-            raw = self.call('logcat', '-d', '-v', 'brief')
-            boundary = list(re.finditer(r'^I/LongreachCase\s*\(\s*\d+\):\s*' + marker + r'\s*$', raw, re.M))
-            if len(boundary) != 1:
-                raise RuntimeError('Lost diagnostic log boundary')
-            scoped = raw[boundary[0].end():]
-            (folder / 'logcat.log').write_text(scoped, encoding='utf-8')
-            if re.search(r'FATAL EXCEPTION|Fatal signal|UnsatisfiedLinkError|Native probe failed|VM aborting|ANR in '
-                         + re.escape(pkg), scoped):
-                raise RuntimeError(f'{case}: fatal diagnostic in scoped log')
-        return result
+
+    def capture(self, marker, folder):
+        raw = self.call('logcat', '-d', '-v', 'brief')
+        lines = process.scoped(raw.splitlines(), marker)
+        (folder / 'logcat.log').write_text('\n'.join(lines) + '\n', encoding='utf-8')
+        return lines
+
+    def confirm_process(self, qt, pkg, marker, folder):
+        # Observe termination before uninstall can kill a still-running app.
+        for attempt in range(16):
+            if attempt:
+                time.sleep(1)
+            lines = self.capture(marker, folder)
+            if any(re.search(r'UnsatisfiedLinkError|Native probe failed|ANR in ' + re.escape(pkg), line)
+                   for line in lines):
+                raise RuntimeError(f'{pkg}: fatal diagnostic in scoped log')
+            proof = process.lifecycle(lines, pkg)
+            if not proof:
+                continue
+            pid = proof['process_id']
+            if qt == 4:
+                if proof['death_line'] or self.shell('pidof', pkg) != str(pid):
+                    raise RuntimeError(f'{pkg}: expected the original resident process')
+                return proof
+            exits = [line for line in lines if re.search(
+                rf'^[VDIWEF]/Zygote\s*\(\s*\d+\):\s*Process {pid} (?:exited|terminated|was killed)', line)]
+            if exits and (len(exits) != 1 or not exits[0].rstrip().endswith(' exited cleanly (0)')):
+                raise RuntimeError(f'{pkg}: invalid Zygote exit for PID {pid}')
+            if not proof['death_line'] or not exits:
+                continue
+            snapshot = self.shell('ps', '-A', '-o', 'PID,NAME')
+            if process.present(snapshot.splitlines(), pkg, pid):
+                raise RuntimeError(f'{pkg}: process remains after recorded exit')
+            path = folder / 'processes.txt'
+            path.write_text(snapshot, encoding='utf-8')
+            return dict(proof, exit_line=exits[0], ps_sha256=common.digest(path))
+        raise RuntimeError(f'{pkg}: no complete lifecycle in the launch log')
 
     def launch(self, qt, case, folder, floor, pkg):
         activity = '.ProbeActivity' if qt == 4 else 'org.longreachqt.examples.SmokeActivity'
@@ -279,13 +313,6 @@ class Emulator:
             raise RuntimeError(f'{case}: no native result')
         if value != '0':
             raise RuntimeError(f'{case}: native result {value}')
-        for _ in range(16):
-            pids = self.shell('pidof', pkg, allow=(1,))
-            if qt == 4 or not pids:
-                break
-            time.sleep(1)
-        if (qt == 4 and not re.fullmatch(r'[1-9][0-9]*', pids)) or (qt > 4 and pids):
-            raise RuntimeError(f'{case}: expected resident Qt4 or natural Qt5/6 exit')
         log = 'selftest.stdout'
         if qt == 4:
             log = {'strict': 'strict-cxx23.log', 'painting': 'painting-selftest.log'}.get(case, 'suite.log')

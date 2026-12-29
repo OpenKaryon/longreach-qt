@@ -61,7 +61,12 @@ class ComparisonTests(unittest.TestCase):
             if args[:2] == ('shell', 'sha256sum'):
                 return installed + '  /data/app/test/base.apk'
             if args[0] == 'logcat':
-                return 'I/LongreachCase( 1234): ' + next(c[-1] for c in calls if c[:2] == ('shell', 'log'))
+                marker = next(c[-1] for c in calls if c[:2] == ('shell', 'log'))
+                return (f'I/LongreachCase( 1234): {marker}\nI/ActivityManager( 201): Start proc 79:{pkg}/u0\n'
+                        f'I/ActivityManager( 201): Process {pkg} (pid 79) has died\n'
+                        'I/Zygote  ( 101): Process 79 exited cleanly (0)')
+            if args[:2] == ('shell', 'ps'):
+                return 'PID NAME\n1 init'
             return 'Success'
 
         with tempfile.TemporaryDirectory() as tmp, patch.object(emulator, 'call', adb), \
@@ -94,6 +99,27 @@ class ComparisonTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, 'already exists'):
                 probe()
             self.assertFalse(any(c[0] in ('install', 'uninstall') for c in calls))
+
+    def test_no_exit_on_query_error_signal_or_missing_death(self):
+        emulator = object.__new__(api35.Emulator)
+        lines = ['I/ActivityManager( 1): Start proc 22:app/u0',
+                 'I/ActivityManager( 1): Process app (pid 22) has died',
+                 'I/Zygote ( 2): Process 22 exited cleanly (0)']
+        with tempfile.TemporaryDirectory() as tmp, patch.object(api35.time, 'sleep'), \
+                patch.object(emulator, 'capture') as capture, patch.object(emulator, 'shell') as shell:
+            for log in (lines[:-1], lines[::2], lines[:-1] + ['I/Zygote ( 2): Process 22 exited due to signal 9'],
+                        lines + ['F/libc ( 22): Fatal signal 11']):
+                capture.return_value = log
+                with self.assertRaises((ValueError, RuntimeError)):
+                    emulator.confirm_process(6, 'app', 'marker', Path(tmp))
+            capture.return_value = lines
+            shell.side_effect = RuntimeError('adb ps failed')
+            with self.assertRaisesRegex(RuntimeError, 'adb ps failed'):
+                emulator.confirm_process(5, 'app', 'marker', Path(tmp))
+            shell.side_effect = None
+            shell.return_value = '22'
+            capture.return_value = lines[:1]
+            self.assertEqual(emulator.confirm_process(4, 'app', 'marker', Path(tmp))['process_id'], 22)
 
     def test_permission_dialog_is_scoped(self):
         xml = ('<hierarchy><node package="com.android.permissioncontroller" text="Allow qt-selftest to record audio?"/>'

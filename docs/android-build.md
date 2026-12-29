@@ -144,7 +144,10 @@ AVD. Save `api35.json`, scoped logs and gallery captures outside Git.
 Qt4 runs eight resident suites plus strict C++23. Bootstrap, Core and
 the interactive Quick probe remain in the 12-case API 21 control.
 Qt5 runs 13 cases and Qt6 runs 11, including natural process exit and
-both galleries. The comparison preserves named outcomes except for
+both galleries. Before uninstall, the runner links Activity Manager
+launch and death events to a clean Zygote exit for the same PID and
+checks the process list. Qt4 requires the original PID to remain alive.
+The comparison preserves named outcomes except for
 the documented Qt5 Vulkan improvement and the specific Qt5/6 speech
 skip below. It records those changes. The ARM64 pair has an API 21
 control only. Record results in the [package index](releases/android-packages.csv).

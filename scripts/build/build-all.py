@@ -75,7 +75,8 @@ TARGETS.update({name: (False, False) for name in ANDROID_TARGETS})
 STOP_GRACE = 60
 # Binary audits run after the examples where the Makefile has them.
 AUDITS = {'qt6-win-amd64': 'qt6-win-amd64-audit', 'qt6-macos-amd64': 'qt6-macos-amd64-audit',
-          'qt6-macos-arm64': 'qt6-macos-arm64-audit'}
+          'qt6-macos-arm64': 'qt6-macos-arm64-audit', 'qt6-win-arm64': 'qt6-win-arm64-audit',
+          'qt5-macos-arm64': 'qt5-macos-arm64-audit', 'qt5-win-arm64': 'qt5-win-arm64-audit'}
 
 
 def free_memory_gb() -> float | None:

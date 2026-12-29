@@ -286,6 +286,12 @@ qt5-extract-tests:
 		$(QT5_TESTS_IMAGE) "bash /scripts/tests/extract.sh"
 	@echo "-> $(QT5_TESTS_OUT)"
 
+.PHONY: qt5-win-arm64-audit qt5-macos-arm64-audit
+qt5-win-arm64-audit: ARM64_IMAGE := $(QT5_WIN_ARM64_IMAGE)
+qt5-macos-arm64-audit: ARM64_IMAGE := $(QT5_MACOS_ARM64_IMAGE)
+qt5-win-arm64-audit qt5-macos-arm64-audit:
+	$(PYTHON) scripts/audit/arm64_apps.py "$(ARTIFACTS_DIR)/tests-$(subst :,-,$(ARM64_IMAGE))" "$(ARM64_IMAGE)"
+
 qt5-package-tests: qt5-extract-tests
 	$(PYTHON) scripts/tests/export_suite.py --package "$(QT5_TESTS_OUT)"
 	@echo "-> $(QT5_TESTS_PACKAGE)"

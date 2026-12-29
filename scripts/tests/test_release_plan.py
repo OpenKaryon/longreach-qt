@@ -51,6 +51,12 @@ class PlanTests(unittest.TestCase):
                 batch.main()
             self.assertEqual(stopped.exception.code, 2)
 
+    def test_all_audit_only_profiles_check_exported_apps(self):
+        names = {row[1] for row in plan.profiles() if row[7] == 'build + audit only'}
+        self.assertEqual(len(names), 4)
+        for name in names:
+            self.assertEqual([s[2] for s in self.tasks[name].steps], [name + '-examples', name + '-audit'])
+
     def test_resources(self):
         self.assertEqual(len(self.tasks.keys() - plan.SUPPORT), 41)
         for name, task in self.tasks.items():

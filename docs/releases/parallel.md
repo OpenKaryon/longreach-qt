@@ -91,5 +91,10 @@ therefore gets one active mobile recipe and both can overlap with desktop
 builds. Failed prerequisites block only their dependents. By default one
 serial retry pass follows. Per-profile iOS exports go under
 `artifacts/ios/<profile>`. The build summary covers compilation and
-packaging. Runtime, audit coverage, and device qualification still require
+packaging. The four audit-only desktop ARM64 profiles also check all nine
+exported programs against their manifest, architecture and import baseline.
+Windows PE loader requirements must fit Windows 10 (production LLD emits
+6.0), and Mach-O files must target macOS 11.0. These checks do not prove
+that every imported symbol exists on the minimum OS. Save the audit output
+alongside the candidate. Runtime, audit coverage, and device qualification still require
 separate evidence in the [release matrix](next.md).

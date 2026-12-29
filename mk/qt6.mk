@@ -238,6 +238,11 @@ qt6-win-amd64-audit: QT6_SMOKE_IMAGE := $(QT6_WIN_AMD64_IMAGE)
 qt6-win-amd64-audit:
 	docker run --rm --entrypoint sh -v "$(CURDIR)/$(QT6_SMOKE_OUT):/in:ro" -v "$(CURDIR)/scripts/audit/qt6-win7-audit.sh:/audit.sh:ro" $(QT6_WIN_AMD64_IMAGE) -c 'sh /audit.sh /in/*.exe'
 
+.PHONY: qt6-win-arm64-audit
+qt6-win-arm64-audit: QT6_SMOKE_IMAGE := $(QT6_WIN_ARM64_IMAGE)
+qt6-win-arm64-audit:
+	$(PYTHON) scripts/audit/arm64_apps.py "$(QT6_SMOKE_OUT)" "$(QT6_SMOKE_IMAGE)"
+
 qt6-win-arm64-smoke: QT6_SMOKE_IMAGE := $(QT6_WIN_ARM64_IMAGE)
 qt6-win-arm64-smoke: QT6_SMOKE_QT_DIR := /opt/qt6-arm64
 qt6-win-arm64-smoke: QT6_SMOKE_COLLECT := $(QT6_COLLECT_EXE)
@@ -283,6 +288,7 @@ qt6-macos-arm64-smoke:
 
 qt6-macos-arm64-audit: QT6_SMOKE_IMAGE := $(QT6_MACOS_ARM64_IMAGE)
 qt6-macos-arm64-audit:
+	$(PYTHON) scripts/audit/arm64_apps.py "$(QT6_SMOKE_OUT)" "$(QT6_SMOKE_IMAGE)"
 	docker run --rm --entrypoint sh -v "$(CURDIR)/$(QT6_SMOKE_OUT):/in:ro" -v "$(CURDIR)/scripts/audit/qt6-macos-audit.sh:/audit.sh:ro" $(QT6_MACOS_ARM64_IMAGE) -c 'MACHO_AUDIT_ARCH=arm64 sh /audit.sh $(QT6_MACOS_ARM64_DEPLOYMENT_TARGET) /in/*'
 
 

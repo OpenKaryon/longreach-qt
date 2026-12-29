@@ -581,10 +581,6 @@ void checkNetworkExtras(SmokeReporter &r)
     });
 #elif QT_CONFIG(opengl)
     r.check("qtbase/opengl-api-shells", [&](QString &d) {
-#if defined(Q_OS_LINUX) && defined(Q_PROCESSOR_X86_32)
-        r.skip(d, QStringLiteral("OpenGL shell destructors are not crash-safe on 32-bit Linux/X11 in this static build"));
-        return false;
-#endif
         QOpenGLBuffer buffer(QOpenGLBuffer::VertexBuffer);
         QOpenGLContext context;
         QOpenGLDebugLogger debugLogger;
@@ -600,11 +596,8 @@ void checkNetworkExtras(SmokeReporter &r)
         QOpenGLTexture texture(QOpenGLTexture::Target2D);
         QOpenGLTextureBlitter textureBlitter;
 
-        // QOpenGLTimerQuery: Qt 5.15.19 never initialises QOpenGLTimerQueryPrivate::core
-        // but deletes it, so the object may exist only once create() has assigned it,
-        // which needs a current, non-ES context. QOpenGLTimeMonitor likewise: its
-        // destructor calls makeCurrent() on a context create() has not set yet, which
-        // crashes whenever some context is current.
+        // Exercise both timer types with a current desktop context. Keep it
+        // current until their destructors have released any query objects.
         QOpenGLContext liveContext;
         QOffscreenSurface surface;
         bool haveLiveContext = liveContext.create();
@@ -620,13 +613,10 @@ void checkNetworkExtras(SmokeReporter &r)
         }
 
         QOpenGLTimeMonitor timeMonitor;
-        // Not optional, for the reason spelled out above: create() is what gives
-        // d->context a value, and without one the destructor dereferences null.
+        // Drivers without timer-query support may return false. Check that
+        // isCreated() agrees with create() in either case.
         const bool timeMonitorCreated = timeMonitor.create();
         QOpenGLTimerQuery timerQuery;
-        // Not optional: this is what makes the object safe to destroy. Whether
-        // it succeeds depends on the driver supporting timer queries - software
-        // rasterisers often do not - and either answer is fine here.
         const bool timerQueryCreated = timerQuery.create();
         QOpenGLVersionProfile versionProfile;
         versionProfile.setVersion(2, 1);

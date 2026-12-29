@@ -98,12 +98,20 @@ Check `apk_sdk.target_sdk` against the matrix before recording a result.
 Older API21 reports could set `qualification` based on launch options alone.
 Use the archived APK hashes and aapt output to identify their actual target.
 
-A follow-up on API 35 with target 24 packages verified Qt4 Painting Lab
-(17/17 with system Noto CJK fallback) and both Qt5 and Qt6 QML galleries
-(50/50 with host graphics). Keep the Qt6 SwiftShader shader failures on
-the earlier gallery APK separate. The full ARM runs remain incomplete.
-The older API4, API10 and ARM64 CJK passes used the Droid fallback before
-the Noto additions.
+On API 35 with target 24 packages, Qt4 Painting Lab passed 17/17 with
+the updated font fallback list. Both Qt5 and Qt6 QML galleries passed
+50/50 with host graphics. The Qt6 gallery also passed on SwiftShader
+after the GLES changes. With Vulkan disabled on the host GPU, all 11
+Qt6 scenarios exited successfully. The 634 passes and 54 skips matched
+the previous full run by name. Multimedia Lab still skipped speech
+synthesis. The earlier GLES error during video output creation did not
+recur. Both the QtGui build and emulator settings changed, so this run
+cannot establish the cause of the earlier emulator crashes.
+
+On API 21, the diagnostic ARMv7 and ARM64 Qt6 builds each completed
+11 scenarios, including 50/50 QML rendering checks. On x86_64 the
+single-core control passed. System commands still crashed intermittently
+in the two-core configuration, including in runs without Qt.
 
 ### Historical emulator results from December 14–16
 
@@ -158,11 +166,13 @@ predates the sensor lifetime change.
 
 ### Known failures and limits
 
-- The [Qt5 QML gray-particle failure](../results/ios-isolated-reports-20261210.md)
-  on iOS 17.2 remains open (49 passed, one failed, zero skipped).
-  API-only checks do not resolve a pixel failure. Keep the rendering
-  threshold unchanged. Modern playback, Qt4 audio input, CJK/IME,
-  touch, rotation and background/resume need separate evidence.
+- The [earlier Qt5 QML gray-particle failure](../results/ios-isolated-reports-20261210.md)
+  on iOS 17.2 remains in the historical record. Follow-up Qt5 and Qt6
+  Simulator runs passed 50/50 rendering checks and preserved the gallery
+  selection across rotation and backgrounding. A Qt5 selftest timed out
+  during local TLS negotiation and passed on repeat with the same binary.
+  The cause remains open. Modern playback, Qt4 audio input, CJK/IME and
+  physical touch need separate evidence.
 - Physical sensors, compass accuracy, audible output, signed iOS
   packages and device execution remain unqualified. A captured scene
   establishes only what its pixel checks cover.
@@ -170,10 +180,10 @@ predates the sensor lifetime change.
   unverified. Qt5 API10 x86 used a corrected classic emulator for atomic
   COW. Only the separate WAV series used the stock emulator.
 
-- Qt4 Android CJK font fallback is outside this release's coverage. The
-  measured API21 x86_64 painting profile permits only the named
-  `painting/cjk-font-fallback` omission; the sixteen ordinary painting checks
-  remain mandatory. Gates for other Qt4 ABIs are not expanded in advance.
+- All four Qt4 Android profiles now require 17 named Painting Lab passes.
+  The two tested CJK glyphs were available on the emulator images used
+  for the follow-ups. Font selection, full CJK coverage and IME behavior
+  remain unqualified.
   [Qt4 Android scope](../targets/qt4-android-lollipop.md#release-scope-cjk-fonts).
 - The stock API21 x86_64 emulator's Pico TTS provider crashes at shutdown.
   This is an emulator-provider limitation, not the location of a Qt or

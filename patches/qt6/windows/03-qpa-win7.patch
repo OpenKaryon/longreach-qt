@@ -328,20 +328,22 @@ index 88e9da5..7df5879 100644
          qCWarning(lcQpaWindow).noquote().nospace()
              << "SetProcessDpiAwarenessContext() failed: "
              << QSystemError::windowsString()
-@@ -868,9 +981,9 @@ void QWindowsContext::forceNcCalcSize(HWND hwnd)
+@@ -868,9 +981,11 @@ void QWindowsContext::forceNcCalcSize(HWND hwnd)
  bool QWindowsContext::systemParametersInfo(unsigned action, unsigned param, void *out,
                                             unsigned dpi)
  {
 -    const BOOL result = dpi != 0
 -        ? SystemParametersInfoForDpi(action, param, out, 0, dpi)
 -        : SystemParametersInfo(action, param, out, 0);
-+    const BOOL result = (QWindowsContext::user32dll.systemParametersInfoForDpi != nullptr && dpi != 0)
++    if (dpi == 0)
++        return SystemParametersInfo(action, param, out, 0) != FALSE;
++    const BOOL result = QWindowsContext::user32dll.systemParametersInfoForDpi != nullptr
 +        ? QWindowsContext::user32dll.systemParametersInfoForDpi(action, param, out, 0, dpi)
 +        : vxkex::SystemParametersInfoForDpi(action, param, out, 0, dpi);
      return result == TRUE;
  }
  
-@@ -957,7 +1070,10 @@ static bool enableNonClientDpiScaling(HWND hwnd)
+@@ -957,7 +1072,10 @@ static bool enableNonClientDpiScaling(HWND hwnd)
  {
      bool result = false;
      if (QWindowsContext::windowDpiAwareness(hwnd) == QtWindows::DpiAwareness::PerMonitor) {

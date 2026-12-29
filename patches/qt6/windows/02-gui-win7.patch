@@ -275,22 +275,28 @@ diff --git a/qtbase/src/gui/rhi/qrhid3d12.cpp b/qtbase/src/gui/rhi/qrhid3d12.cpp
 index 3cef568..cd042b9 100644
 --- a/qtbase/src/gui/rhi/qrhid3d12.cpp
 +++ b/qtbase/src/gui/rhi/qrhid3d12.cpp
-@@ -203,19 +203,35 @@ static inline QD3D12RenderTargetData *rtData(QRhiRenderTarget *rt)
+@@ -203,19 +203,41 @@ static inline QD3D12RenderTargetData *rtData(QRhiRenderTarget *rt)
  
++// Keep the system module loaded for the lifetime of the resolved entry points.
++static FARPROC resolveD3D12(const char *name)
++{
++    static const HMODULE module = ::LoadLibraryExW(L"d3d12.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
++    return module ? ::GetProcAddress(module, name) : nullptr;
++}
++
  bool QRhiD3D12::create(QRhi::Flags flags)
  {
 +    typedef HRESULT(WINAPI* CreateDXGIFactory2Func) (UINT flags, REFIID riid, void** factory);
 +    typedef HRESULT(WINAPI* D3D12CreateDeviceFunc) (IUnknown *, D3D_FEATURE_LEVEL, REFIID, void **);
 +    typedef HRESULT(WINAPI* D3D12GetDebugInterfaceFunc) (REFIID, void **);
 +
-+    static CreateDXGIFactory2Func myCreateDXGIFactory2 =
-+        (CreateDXGIFactory2Func)::GetProcAddress(::GetModuleHandle(L"dxgi"), "CreateDXGIFactory2");
++    static const HMODULE dxgi = ::LoadLibraryExW(L"dxgi.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
++    static const auto myCreateDXGIFactory2 = dxgi
++        ? reinterpret_cast<CreateDXGIFactory2Func>(::GetProcAddress(dxgi, "CreateDXGIFactory2")) : nullptr;
 +
-+    static D3D12CreateDeviceFunc myD3D12CreateDevice =
-+        (D3D12CreateDeviceFunc)::GetProcAddress(::GetModuleHandle(L"D3d12"), "D3D12CreateDevice");
++    static const auto myD3D12CreateDevice = reinterpret_cast<D3D12CreateDeviceFunc>(resolveD3D12("D3D12CreateDevice"));
 +
-+    static D3D12GetDebugInterfaceFunc myD3D12GetDebugInterface =
-+        (D3D12GetDebugInterfaceFunc)::GetProcAddress(::GetModuleHandle(L"D3d12"), "D3D12GetDebugInterface");
++    static const auto myD3D12GetDebugInterface = reinterpret_cast<D3D12GetDebugInterfaceFunc>(resolveD3D12("D3D12GetDebugInterface"));
 +
 +    if (!myCreateDXGIFactory2 || !myD3D12CreateDevice || !myD3D12GetDebugInterface)
 +        return false;
@@ -313,7 +319,7 @@ index 3cef568..cd042b9 100644
          }
          if (SUCCEEDED(hr)) {
              debugLayer = false;
-@@ -242,7 +258,7 @@ bool QRhiD3D12::create(QRhi::Flags flags)
+@@ -242,7 +264,7 @@ bool QRhiD3D12::create(QRhi::Flags flags)
  
      if (debugLayer) {
          ID3D12Debug1 *debug = nullptr;
@@ -322,7 +328,7 @@ index 3cef568..cd042b9 100644
              qCDebug(QRHI_LOG_INFO, "Enabling D3D12 debug layer");
              debug->EnableDebugLayer();
              debug->Release();
-@@ -310,7 +326,7 @@ bool QRhiD3D12::create(QRhi::Flags flags)
+@@ -310,7 +332,7 @@ bool QRhiD3D12::create(QRhi::Flags flags)
          if (minimumFeatureLevel == 0)
              minimumFeatureLevel = MIN_FEATURE_LEVEL;
  
@@ -331,24 +337,26 @@ index 3cef568..cd042b9 100644
                                 minimumFeatureLevel,
                                 __uuidof(ID3D12Device2),
                                 reinterpret_cast<void **>(&dev));
-@@ -2767,6 +2783,9 @@ QD3D12Descriptor QD3D12SamplerManager::getShaderVisibleDescriptor(const D3D12_SA
+@@ -2767,6 +2789,14 @@ QD3D12Descriptor QD3D12SamplerManager::getShaderVisibleDescriptor(const D3D12_SA
      return descriptor;
  }
  
 +typedef HRESULT(WINAPI* D3D12SerializeVersionedRootSignatureFunc) (const D3D12_VERSIONED_ROOT_SIGNATURE_DESC *, ID3DBlob **, ID3DBlob **);
-+D3D12SerializeVersionedRootSignatureFunc myD3D12SerializeVersionedRootSignature = nullptr;
++static D3D12SerializeVersionedRootSignatureFunc rootSignatureSerializer()
++{
++    static const auto serialize = reinterpret_cast<D3D12SerializeVersionedRootSignatureFunc>(
++            resolveD3D12("D3D12SerializeVersionedRootSignature"));
++    return serialize;
++}
 +
  bool QD3D12MipmapGenerator::create(QRhiD3D12 *rhiD)
  {
      this->rhiD = rhiD;
-@@ -2812,8 +2831,15 @@ bool QD3D12MipmapGenerator::create(QRhiD3D12 *rhiD)
+@@ -2812,8 +2842,12 @@ bool QD3D12MipmapGenerator::create(QRhiD3D12 *rhiD)
      rsDesc.Desc_1_1.NumStaticSamplers = 1;
      rsDesc.Desc_1_1.pStaticSamplers = &samplerDesc;
  
-+    if (!myD3D12SerializeVersionedRootSignature)
-+        myD3D12SerializeVersionedRootSignature =
-+        (D3D12SerializeVersionedRootSignatureFunc)::GetProcAddress(::GetModuleHandle(L"D3d12"), "D3D12SerializeVersionedRootSignature");
-+
++    const auto myD3D12SerializeVersionedRootSignature = rootSignatureSerializer();
 +    if (!myD3D12SerializeVersionedRootSignature)
 +        return false;
 +
@@ -358,7 +366,7 @@ index 3cef568..cd042b9 100644
      if (FAILED(hr)) {
          qWarning("Failed to serialize root signature: %s", qPrintable(QSystemError::windowsComString(hr)));
          return false;
-@@ -4224,7 +4250,7 @@ bool QD3D12Texture::prepareCreate(QSize *adjustedSize)
+@@ -4224,7 +4258,7 @@ bool QD3D12Texture::prepareCreate(QSize *adjustedSize)
          else
              srvFormat = toD3DTextureFormat(m_readViewFormat.format, m_readViewFormat.srgb ? sRGB : Flags());
      }
@@ -367,17 +375,18 @@ index 3cef568..cd042b9 100644
      mipLevelCount = uint(hasMipMaps ? rhiD->q->mipLevelsForSize(size) : 1);
      sampleDesc = rhiD->effectiveSampleDesc(m_sampleCount, dxgiFormat);
      if (sampleDesc.Count > 1) {
-@@ -5006,6 +5032,9 @@ QD3D12ObjectHandle QD3D12ShaderResourceBindings::createRootSignature(const QD3D1
+@@ -5006,6 +5040,10 @@ QD3D12ObjectHandle QD3D12ShaderResourceBindings::createRootSignature(const QD3D1
  {
      QRHI_RES_RHI(QRhiD3D12);
  
++    const auto myD3D12SerializeVersionedRootSignature = rootSignatureSerializer();
 +    if (!myD3D12SerializeVersionedRootSignature)
 +        return {};
 +
      // It's not just that the root signature has to be tied to the pipeline
      // (cannot just freely create it like e.g. with Vulkan where one just
      // creates a descriptor layout 1:1 with the QRhiShaderResourceBindings'
-@@ -5090,7 +5119,7 @@ QD3D12ObjectHandle QD3D12ShaderResourceBindings::createRootSignature(const QD3D1
+@@ -5090,7 +5128,7 @@ QD3D12ObjectHandle QD3D12ShaderResourceBindings::createRootSignature(const QD3D1
      rsDesc.Desc_1_1.Flags = D3D12_ROOT_SIGNATURE_FLAGS(rsFlags);
  
      ID3DBlob *signature = nullptr;

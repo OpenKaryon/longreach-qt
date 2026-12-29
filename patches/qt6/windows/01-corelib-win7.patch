@@ -11,7 +11,7 @@ diff --git a/qtbase/src/corelib/io/qstandardpaths_win.cpp b/qtbase/src/corelib/i
 index c6471bf..caab950 100644
 --- a/qtbase/src/corelib/io/qstandardpaths_win.cpp
 +++ b/qtbase/src/corelib/io/qstandardpaths_win.cpp
-@@ -61,20 +61,47 @@ static inline void appendTestMode(QString &path)
+@@ -61,20 +61,46 @@ static inline void appendTestMode(QString &path)
  
  static bool isProcessLowIntegrity()
  {
@@ -45,19 +45,16 @@ index c6471bf..caab950 100644
      QVarLengthArray<char,256> token_info_buf(256);
      auto* token_info = reinterpret_cast<TOKEN_MANDATORY_LABEL*>(token_info_buf.data());
      DWORD token_info_length = token_info_buf.size();
--    if (!GetTokenInformation(process_token, TokenIntegrityLevel, token_info, token_info_length, &token_info_length)) {
-+    if (!GetTokenInformation(process_token, TokenIntegrityLevel, token_info, token_info_length, &token_info_length)
-+        && GetLastError() == ERROR_INSUFFICIENT_BUFFER) {
+     if (!GetTokenInformation(process_token, TokenIntegrityLevel, token_info, token_info_length, &token_info_length)) {
++        if (GetLastError() != ERROR_INSUFFICIENT_BUFFER)
++            return false;
          // grow buffer and retry GetTokenInformation
          token_info_buf.resize(token_info_length);
          token_info = reinterpret_cast<TOKEN_MANDATORY_LABEL*>(token_info_buf.data());
          if (!GetTokenInformation(process_token, TokenIntegrityLevel, token_info, token_info_length, &token_info_length))
              return false; // assume "normal" process
      }
--
-+    else
-+        return false;
-+    
+ 
      // The GetSidSubAuthorityCount return-code is undefined on failure, so
      // there's no point in checking before dereferencing
      DWORD integrity_level = *GetSidSubAuthority(token_info->Label.Sid, *GetSidSubAuthorityCount(token_info->Label.Sid) - 1);

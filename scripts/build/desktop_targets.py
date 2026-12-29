@@ -43,6 +43,9 @@ def output_of(target: str, profile: str) -> str:
     return f'artifacts/tests-{image_of(target, profile)}'
 
 
+BIN_TARGETS = {'qt4-linux-i386', 'qt4-linux-amd64', 'qt4-win-amd64'}
+
+
 def suite_dir(target: str, profile: str) -> str:
     root = output_of(target, profile)
-    return root + '/bin' if target in {'qt4-linux-i386', 'qt4-linux-amd64', 'qt4-win-amd64'} else root
+    return root + '/bin' if target in BIN_TARGETS else root

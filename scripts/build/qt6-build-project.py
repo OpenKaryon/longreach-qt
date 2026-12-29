@@ -116,6 +116,11 @@ def check_docker():
         print_error("Docker is not responding. Please restart Docker and try again.")
 
 
+def require_empty_output(output_dir: Path):
+    if output_dir.exists() and (not output_dir.is_dir() or any(output_dir.iterdir())):
+        print_error(f"Choose an empty export directory to preserve previous results: {output_dir}")
+
+
 def build_project(
     project_dir: Path, output_dir: Path, platform_name: str, config: dict, image_name: str, jobs: int = 0
 ):
@@ -124,6 +129,7 @@ def build_project(
 
     qt_path = config["qt_path"]
 
+    require_empty_output(output_dir)
     # Create output directory
     output_dir.mkdir(parents=True, exist_ok=True)
 
@@ -146,6 +152,10 @@ def build_project(
     else:
         predicate = ('-type f -executable ! -name "*.so" ! -name "*.so.*" '
                      '! -name "*.a" ! -name "a.out"')
+    # Linux helpers may also be executable. Only ELF applications are exports.
+    check_elf = ''
+    if platform_name.startswith('linux-'):
+        check_elf = '[[ "$(od -An -tx1 -N4 "$artifact" | tr -d " [:space:]")" == 7f454c46 ]] || continue'
     find_cmd = (r'find /tmp/build -path "*/CMakeFiles" -prune -o \( '
                 + predicate + r' \) -print0 > /tmp/artifact-list')
     parallel = f" --parallel {jobs}" if jobs else ""
@@ -163,6 +173,7 @@ def build_project(
         mkdir /tmp/exported-artifacts
         found=0
         while IFS= read -r -d '' artifact; do
+            {check_elf}
             name=$(basename "$artifact")
             if [ -e "/tmp/exported-artifacts/$name" ]; then
                 echo "Duplicate artifact name: $name" >&2
@@ -292,6 +303,7 @@ Examples:
     print(f"  Kit:        {kit_dir}")
     print(f"  Image:      {image_name}")
 
+    require_empty_output(output_dir)
     # Check Docker
     print_step("Checking Docker...")
     check_docker()

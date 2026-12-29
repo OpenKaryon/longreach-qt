@@ -73,6 +73,20 @@ class ReleaseMatrixTests(unittest.TestCase):
             with self.subTest(mismatch=mismatch), self.assertRaises(ValueError):
                 matrix.check([dict(rows[0], **mismatch)] + rows[1:])
 
+    def test_checkpoint_counts_are_independent_of_current_os(self):
+        rows = list(matrix.blank_rows())
+        row = rows[0]
+        row.update(build='PASS', audit='PASS', runtime='FAIL', current_os='PASS', apps_pass_fail='7/1',
+                   checks_pass_fail_skip='201/1/13', cpp23='24/25', guest='floor + current',
+                   exceptions='one floor app failed', evidence='../results/ios-qualification-20261207.json',
+                   recipe_commit='a'*40, sdk_image_id='sha256:' + 'b'*64, suite_sha256='e'*64)
+        matrix.check(rows)
+        row.update(runtime='PASS', current_os='FAIL', exceptions='one current app failed')
+        with self.assertRaises(ValueError):
+            matrix.check(rows)
+        row.update(apps_pass_fail='8/0', checks_pass_fail_skip='210/0/13', cpp23='25/25')
+        matrix.check(rows)
+
     def test_partial_suite_cannot_qualify(self):
         rows = list(matrix.blank_rows())
         rows[0].update(build='PASS', audit='PASS', runtime='PASS', apps_pass_fail='8/0',

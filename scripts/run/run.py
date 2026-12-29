@@ -63,7 +63,7 @@ import uuid
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts/build'))
 sys.path.insert(0, str(ROOT / 'scripts/run'))
-from desktop_targets import TARGETS, image_of
+from desktop_targets import BIN_TARGETS, TARGETS, image_of
 import desktop_release
 from desktop_report import expected_apps, parse_report
 
@@ -205,8 +205,19 @@ def suite_files(suite):
         yield path
 
 
+def suite_path(suite, manifest):
+    if (manifest or {}).get('image') in {image_of(name, 'qt4-fixed') for name in BIN_TARGETS}:
+        if suite.name != 'bin':
+            child = suite / 'bin'
+            if child.is_symlink() or not child.is_dir() or child.resolve().parent != suite.resolve():
+                raise ValueError('Missing or linked Qt4 suite directory')
+            return child
+    return suite
+
+
 def pack(suite, manifest=None):
     """Hash the bytes sent to each guest, including regular files inside bundles."""
+    suite = suite_path(suite, manifest)
     sums = []
     buffer = io.BytesIO()
     if (manifest or {}).get('image') in desktop_release.LEGACY_ARCHIVES:
@@ -625,6 +636,7 @@ def main():
         host = dict(hosts[args.host])
     suite = args.suite.resolve()
     manifest = suite_manifest(suite)
+    suite = suite_path(suite, manifest)
     if args.release:
         try:
             actual = desktop_release.validate_export(manifest, args.runner_args)
@@ -638,7 +650,7 @@ def main():
             parser.error('Release JSON already exists, choose a fresh path')
     elif '--release' in shlex.split(args.runner_args):
         parser.error('Pass --release to run.py directly')
-    out = (args.out or ROOT / 'build' / 'runs' / f'{suite.name}__{args.host.replace(":", "-")}').resolve()
+    out = (args.out or ROOT / 'build' / 'runs' / f'{args.suite.resolve().name}__{args.host.replace(":", "-")}').resolve()
     if out.exists() and any(out.iterdir()):
         parser.error(f'{out} exists; pass a new --out')
     out.mkdir(parents=True, exist_ok=True)

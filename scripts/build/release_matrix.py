@@ -110,6 +110,9 @@ def check(rows):
         if any(row[k] == 'PASS' for k in STAGES[2:]):
             if row['audit'] != 'PASS' or not row['guest'].strip():
                 raise ValueError(f'{name}: runtime needs an audit and guest identity')
+        # The CSV counters describe only the floor. A current-OS pass
+        # has its own counts in the linked report.
+        if row['runtime'] == 'PASS':
             if not re.fullmatch(r'[1-9]\d*/0', row['apps_pass_fail']) or not re.fullmatch(
                     r'[1-9]\d*/0/\d+', row['checks_pass_fail_skip']):
                 raise ValueError(f'{name}: missing counts or failed checks')

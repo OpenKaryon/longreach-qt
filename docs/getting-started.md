@@ -103,9 +103,10 @@ Qt 4 and Qt 5 SDKs carry qmake (configured for the target: `qmake` in the
 image cross-compiles); Qt 5 and Qt 6 SDKs work with CMake through the
 toolchain files under `cmake/`. `scripts/build/qt6-build-project.py` builds a
 CMake project against a Qt 6 image. Its `--jobs N` limits both SDK
-preparation and the application build. Linux executables and macOS
-bundles are exported from nested CMake directories as well as the
-root; no application output or duplicate export names are errors.
+preparation and the application build. Use an empty output directory
+for each invocation. Linux ELF executables and macOS bundles are exported
+from nested CMake directories as well as the root. Missing applications
+and duplicate export names stop the export.
 
 Qt libraries and the selected plugins are linked statically. Applications
 still depend on the target system libraries. The [Qt 5 Windows SDKs](targets/qt5-windows.md)

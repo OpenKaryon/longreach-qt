@@ -386,6 +386,10 @@ class ExportTests(unittest.TestCase):
             names = set(package.getnames())
         apps = self.exporter.expected(self.image, self.profile) | {'qt-selftest-cxx23'}
         self.assertEqual(names, {'bin/' + app for app in apps} | {'manifest.json', 'elf-audit.json'})
+        self.assertEqual(runner.suite_path(self.out, manifest), self.out / 'bin')
+        for target in ('qt4-win-amd64', 'qt4-linux-amd64', 'qt4-linux-i386'):
+            info = dict(manifest, image=target + '-llvm21')
+            self.assertEqual(runner.pack(self.out, info)[1], runner.pack(self.out / 'bin', info)[1])
         data, _ = runner.pack(self.out / 'bin', manifest)
         with tarfile.open(fileobj=io.BytesIO(data)) as package:
             self.assertEqual(set(package.getnames()), apps | {'SHA256SUMS'})
@@ -511,6 +515,27 @@ class BatchResultTests(unittest.TestCase):
 
 
 class ConsumerBuildTests(unittest.TestCase):
+    def test_nonempty_export_is_preserved(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(builder.subprocess, 'run') as run:
+            old = Path(tmp) / 'old.exe'
+            old.write_bytes(b'old')
+            with self.assertRaises(SystemExit):
+                builder.build_project(Path(tmp), Path(tmp), 'win-amd64',
+                                      builder.PLATFORM_CONFIG['win-amd64'], 'existing-image')
+            run.assert_not_called()
+            self.assertEqual(old.read_bytes(), b'old')
+
+    @unittest.skipUnless(sys.platform.startswith('linux'), 'requires an ELF host')
+    def test_linux_helper_script_is_not_an_application(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(builder.subprocess, 'run') as run:
+            run.return_value.returncode = 0
+            builder.build_project(Path(tmp), Path(tmp) / 'out', 'linux-amd64',
+                                  builder.PLATFORM_CONFIG['linux-amd64'], 'existing-image')
+            line, = [s for s in run.call_args.args[0][-1].splitlines() if '7f454c46' in s]
+        command = 'for artifact in "$@"; do\n' + line + '\necho "$artifact"\ndone'
+        self.assertEqual(subprocess.check_output(
+            ['bash', '-c', command, 'test', __file__, sys.executable], text=True).splitlines(), [sys.executable])
+
     def test_explicit_jobs_reaches_consumer_build(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(builder.platform, 'system', return_value='Linux'), \
                 patch.object(builder.subprocess, 'run') as run:
@@ -520,6 +545,7 @@ class ConsumerBuildTests(unittest.TestCase):
             script = run.call_args.args[0][-1]
             self.assertIn('cmake --build . --parallel 1', script)
             self.assertNotIn('-maxdepth 1', script)
+            self.assertIn('7f454c46', script)
 
 
 class GuestRunnerTests(unittest.TestCase):

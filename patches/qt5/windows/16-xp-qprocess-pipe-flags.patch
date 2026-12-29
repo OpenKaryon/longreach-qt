@@ -32,8 +32,8 @@
 # runtime the way patches/qt5/windows/06 does for CancelIoEx and friends: pass the
 # flag, and if that is what the call objected to, drop it for the rest of the
 # process and retry once. Vista and later take it on the first attempt and keep
-# it, so the modern path is unchanged and the cost on XP is one failed call per
-# process. The retry is deliberately not counted against the ERROR_PIPE_BUSY
+# it. Concurrent first uses may each discover the unsupported flag on XP.
+# The retry is deliberately not counted against the ERROR_PIPE_BUSY
 # attempt budget - it is a different failure with a different cure.
 #
 # What is given up on XP is what the flag buys: remote clients can connect to
@@ -50,7 +50,12 @@
 diff --git a/qtbase/src/corelib/io/qprocess_win.cpp b/qtbase/src/corelib/io/qprocess_win.cpp
 --- a/qtbase/src/corelib/io/qprocess_win.cpp
 +++ b/qtbase/src/corelib/io/qprocess_win.cpp
-@@ -114,7 +114,22 @@ static void qt_create_pipe(Q_PIPE *pipe, bool isInputPipe)
+@@ -47,3 +47,4 @@
++#include <qatomic.h>
+ #include <qdatetime.h>
+ #include <qdir.h>
+ #include <qelapsedtimer.h>
+@@ -114,7 +115,22 @@ static void qt_create_pipe(Q_PIPE *pipe, bool isInputPipe)
              dwOpenMode |= PIPE_ACCESS_INBOUND;
              dwInputBufferSize = dwPipeBufferSize;
          }
@@ -63,9 +68,9 @@ diff --git a/qtbase/src/corelib/io/qprocess_win.cpp b/qtbase/src/corelib/io/qpro
 +        // the system the only way a flag allows: use it, and if that is what was
 +        // rejected, drop it for the rest of the process and try again. Vista and
 +        // later take the flag on the first attempt and keep it.
-+        static bool rejectRemoteClients = true;
++        static QBasicAtomicInt rejectRemoteClients = Q_BASIC_ATOMIC_INITIALIZER(1);
 +        DWORD dwPipeFlags = PIPE_TYPE_BYTE | PIPE_WAIT;
-+        if (rejectRemoteClients)
++        if (rejectRemoteClients.loadRelaxed())
 +            dwPipeFlags |= PIPE_REJECT_REMOTE_CLIENTS;
 +#else
          DWORD dwPipeFlags = PIPE_TYPE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS;
@@ -78,10 +83,10 @@ diff --git a/qtbase/src/corelib/io/qprocess_win.cpp b/qtbase/src/corelib/io/qpro
              break;
          DWORD dwError = GetLastError();
 +#if defined(Q_CC_MINGW) && (_WIN32_WINNT < 0x0600)
-+        if (dwError == ERROR_INVALID_PARAMETER && rejectRemoteClients) {
++        if (dwError == ERROR_INVALID_PARAMETER && (dwPipeFlags & PIPE_REJECT_REMOTE_CLIENTS)) {
 +            // Pre-Vista: the flag above is what it objected to. Retry without
-+            // it, and stop asking. This costs one failed call per process.
-+            rejectRemoteClients = false;
++            // it, even if another thread has already updated the cache.
++            rejectRemoteClients.storeRelaxed(0);
 +            continue;
 +        }
 +#endif

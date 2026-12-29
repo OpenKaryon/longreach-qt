@@ -10,7 +10,8 @@
 # Changes:
 #   qtbase/src/network/kernel/qnetworkinterface_win.cpp
 #       ConvertInterface*/NET_LUID and OnLinkPrefixLength are Vista+: use the numeric
-#       interface index as the name and skip the prefix length
+#       index or AdapterName for lookups and GetIpAddrTable for IPv4 masks.
+#       IPv6 prefixes are unavailable through the XP unicast address structure.
 #   qtbase/src/plugins/bearer/generic/qgenericengine.cpp
 #       resolve ConvertInterfaceNameToLuidW dynamically; report BearerUnknown on XP
 #
@@ -19,17 +20,57 @@ diff --git a/qtbase/src/network/kernel/qnetworkinterface_win.cpp b/qtbase/src/ne
 index a8d56a9b1..88894d7f8 100644
 --- a/qtbase/src/network/kernel/qnetworkinterface_win.cpp
 +++ b/qtbase/src/network/kernel/qnetworkinterface_win.cpp
-@@ -90,16 +90,29 @@ static QHostAddress addressFromSockaddr(sockaddr *sa)
+@@ -90,16 +90,75 @@ static QHostAddress addressFromSockaddr(sockaddr *sa)
  
++#if defined(Q_CC_MINGW) && (_WIN32_WINNT < 0x0600)
++// interfaceListing() asks for IPv6 scope names, so do not recurse into it.
++static QByteArray xpAdapters()
++{
++    const ULONG flags = GAA_FLAG_SKIP_UNICAST | GAA_FLAG_SKIP_ANYCAST
++            | GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_DNS_SERVER;
++    ULONG size = 0;
++    if (GetAdaptersAddresses(AF_UNSPEC, flags, nullptr, nullptr, &size) != ERROR_BUFFER_OVERFLOW
++            || size > INT_MAX)
++        return {};
++    QByteArray data(int(size), Qt::Uninitialized);
++    auto adapters = reinterpret_cast<PIP_ADAPTER_ADDRESSES>(data.data());
++    if (GetAdaptersAddresses(AF_UNSPEC, flags, nullptr, adapters, &size) != NO_ERROR)
++        return {};
++    return data;
++}
++
++static uint xpIndex(const IP_ADAPTER_ADDRESSES *adapter)
++{
++    return adapter->Ipv6IfIndex ? adapter->Ipv6IfIndex : adapter->IfIndex;
++}
++
++static QByteArray xpIPv4Table()
++{
++    ULONG size = 0;
++    if (GetIpAddrTable(nullptr, &size, FALSE) != ERROR_INSUFFICIENT_BUFFER || size > INT_MAX)
++        return {};
++    QByteArray data(int(size), Qt::Uninitialized);
++    if (GetIpAddrTable(reinterpret_cast<PMIB_IPADDRTABLE>(data.data()), &size, FALSE) != NO_ERROR)
++        return {};
++    return data;
++}
++#endif
++
  uint QNetworkInterfaceManager::interfaceIndexFromName(const QString &name)
  {
 +#if defined(Q_CC_MINGW) && (_WIN32_WINNT < 0x0600)
-+    // XP backport: the ConvertInterface*/NET_LUID APIs are Vista+. On XP the
-+    // interface "name" is its numeric index (see interfaceNameFromIndex), so
-+    // parse it back to an index.
 +    bool ok = false;
 +    const uint id = name.toUInt(&ok);
-+    return ok ? id : 0u;
++    if (ok)
++        return id;
++    const QByteArray data = xpAdapters();
++    if (!data.isEmpty()) {
++        auto ptr = reinterpret_cast<const IP_ADAPTER_ADDRESSES *>(data.constData());
++        for (; ptr; ptr = ptr->Next)
++            if (name == QString::fromLocal8Bit(ptr->AdapterName))
++                return xpIndex(ptr);
++    }
++    return 0;
 +#else
      NET_IFINDEX id;
      NET_LUID luid;
@@ -43,13 +84,19 @@ index a8d56a9b1..88894d7f8 100644
  QString QNetworkInterfaceManager::interfaceNameFromIndex(uint index)
  {
 +#if defined(Q_CC_MINGW) && (_WIN32_WINNT < 0x0600)
-+    // XP backport: no LUID-to-name API on XP; use the numeric index as the name.
++    const QByteArray data = xpAdapters();
++    if (!data.isEmpty()) {
++        auto ptr = reinterpret_cast<const IP_ADAPTER_ADDRESSES *>(data.constData());
++        for (; ptr; ptr = ptr->Next)
++            if (xpIndex(ptr) == index && ptr->AdapterName)
++                return QString::fromLocal8Bit(ptr->AdapterName);
++    }
 +    return QString::number(index);
 +#else
      NET_LUID luid;
      if (ConvertInterfaceIndexToLuid(index, &luid) == NO_ERROR) {
          WCHAR buf[IF_MAX_STRING_SIZE + 1];
-@@ -107,6 +120,7 @@ QString QNetworkInterfaceManager::interfaceNameFromIndex(uint index)
+@@ -107,6 +166,7 @@ QString QNetworkInterfaceManager::interfaceNameFromIndex(uint index)
              return QString::fromWCharArray(buf);
      }
      return QString::number(index);
@@ -57,7 +104,15 @@ index a8d56a9b1..88894d7f8 100644
  }
  
  static QList<QNetworkInterfacePrivate *> interfaceListing()
-@@ -140,8 +154,10 @@ static QList<QNetworkInterfacePrivate *> interfaceListing()
+@@ -136,12 +196,17 @@ static QList<QNetworkInterfacePrivate *> interfaceListing()
+     }
+-
++#if defined(Q_CC_MINGW) && (_WIN32_WINNT < 0x0600)
++    const QByteArray ipv4Table = xpIPv4Table();
++#endif
++
+     // iterate over the list and add the entries to our listing
+     for (PIP_ADAPTER_ADDRESSES ptr = pAdapter; ptr; ptr = ptr->Next) {
          // the structure grows over time, so let's make sure the fields
          // introduced in Windows Vista are present (Luid is the furthest
          // field we access from IP_ADAPTER_ADDRESSES_LH)
@@ -68,7 +123,7 @@ index a8d56a9b1..88894d7f8 100644
  
          QNetworkInterfacePrivate *iface = new QNetworkInterfacePrivate;
          interfaces << iface;
-@@ -202,9 +218,13 @@ static QList<QNetworkInterfacePrivate *> interfaceListing()
+@@ -202,9 +267,13 @@ static QList<QNetworkInterfacePrivate *> interfaceListing()
  
          // use ConvertInterfaceLuidToNameW because that returns a friendlier name, though not
          // as "friendly" as FriendlyName below
@@ -82,7 +137,7 @@ index a8d56a9b1..88894d7f8 100644
          if (iface->name.isEmpty())
              iface->name = QString::fromLocal8Bit(ptr->AdapterName);
  
-@@ -215,7 +235,9 @@ static QList<QNetworkInterfacePrivate *> interfaceListing()
+@@ -215,7 +284,9 @@ static QList<QNetworkInterfacePrivate *> interfaceListing()
  
          // parse the IP (unicast) addresses
          for (PIP_ADAPTER_UNICAST_ADDRESS addr = ptr->FirstUnicastAddress; addr; addr = addr->Next) {
@@ -92,13 +147,21 @@ index a8d56a9b1..88894d7f8 100644
  
              // skip addresses in invalid state
              if (addr->DadState == IpDadStateInvalid)
-@@ -223,7 +245,12 @@ static QList<QNetworkInterfacePrivate *> interfaceListing()
+@@ -223,7 +294,20 @@ static QList<QNetworkInterfacePrivate *> interfaceListing()
  
              QNetworkAddressEntry entry;
              entry.setIp(addressFromSockaddr(addr->Address.lpSockaddr));
 +#if defined(Q_CC_MINGW) && (_WIN32_WINNT < 0x0600)
-+            // XP backport: IP_ADAPTER_UNICAST_ADDRESS has no OnLinkPrefixLength field
-+            // on XP. Leave the prefix length unset; the IP address itself is still set.
++            if (entry.ip().protocol() == QAbstractSocket::IPv4Protocol && !ipv4Table.isEmpty()) {
++                const auto table = reinterpret_cast<const MIB_IPADDRTABLE *>(ipv4Table.constData());
++                for (DWORD i = 0; i < table->dwNumEntries; ++i) {
++                    const auto &row = table->table[i];
++                    if (row.dwIndex == ptr->IfIndex && ntohl(row.dwAddr) == entry.ip().toIPv4Address()) {
++                        entry.setNetmask(QHostAddress(ntohl(row.dwMask)));
++                        break;
++                    }
++                }
++            }
 +#else
              entry.setPrefixLength(addr->OnLinkPrefixLength);
 +#endif

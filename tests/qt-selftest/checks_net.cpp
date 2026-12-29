@@ -169,6 +169,28 @@ void checkNetwork(SmokeReporter &r)
     r.check("net/interfaces", [&r](QString &d) {
         auto ifaces = QNetworkInterface::allInterfaces();
         if (ifaces.isEmpty()) { r.skip(d,"no interfaces"); return false; }
+#if defined(Q_OS_WIN) && QT_VERSION >= QT_VERSION_CHECK(5, 7, 0) && QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
+        bool hasIPv4 = false;
+        for (const auto &it : ifaces) {
+            if (it.index() <= 0)
+                continue;
+            if (QNetworkInterface::interfaceIndexFromName(it.name()) != it.index()
+                    || QNetworkInterface::interfaceNameFromIndex(it.index()) != it.name()) {
+                d = QStringLiteral("interface index mismatch for %1").arg(it.name());
+                return false;
+            }
+            for (const auto &entry : it.addressEntries()) {
+                if (entry.ip().protocol() != QAbstractSocket::IPv4Protocol || entry.ip().isNull())
+                    continue;
+                hasIPv4 = true;
+                if (entry.prefixLength() < 0 || entry.prefixLength() > 32) {
+                    d = QStringLiteral("missing IPv4 prefix for %1").arg(it.name());
+                    return false;
+                }
+            }
+        }
+        if (!hasIPv4) { r.skip(d,"no IPv4 addresses"); return false; }
+#endif
         // there should be at least a loopback address somewhere
         for (const auto &it : ifaces)
             for (const auto &e : it.addressEntries())

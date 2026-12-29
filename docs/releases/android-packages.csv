@@ -1,0 +1,7 @@
+profile,qt,abi,min_sdk,target_sdk,apk_count,api21_cases,api35_cases,package,api21,api35,recipe_commit,sdk_image_id,pair_sha256,api21_sha256,api35_sha256,exceptions,evidence
+qt4-android-amd64,4.8.7,x86_64,21,24,12,12,9,NOT RUN,NOT RUN,NOT RUN,,,,,,,
+qt4-android-arm64,4.8.7,arm64-v8a,21,24,12,12,,NOT RUN,NOT RUN,NOT RUN,,,,,,,
+qt5-android-amd64,5.15.19,x86_64,21,24,9,13,13,NOT RUN,NOT RUN,NOT RUN,,,,,,,
+qt5-android-arm64,5.15.19,arm64-v8a,21,24,9,13,,NOT RUN,NOT RUN,NOT RUN,,,,,,,
+qt6-android-amd64,6.8.5,x86_64,21,24,8,11,11,NOT RUN,NOT RUN,NOT RUN,,,,,,,
+qt6-android-arm64,6.8.5,arm64-v8a,21,24,8,11,,NOT RUN,NOT RUN,NOT RUN,,,,,,,

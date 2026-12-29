@@ -14,6 +14,31 @@ with patch.object(sys, 'path', [str(ROOT / 'scripts/build'), *sys.path]):
 
 
 class ReleaseMatrixTests(unittest.TestCase):
+    def test_additional_packages(self):
+        base = {r['profile']: r for r in matrix.blank_rows()}
+        rows = list(matrix.blank_packages())
+        matrix.check_packages(rows, base)
+        self.assertEqual(sum(int(r['apk_count']) for r in rows), 58)
+        self.assertEqual(sum(int(r['api35_cases'] or 0) for r in rows), 33)
+        with self.assertRaises(ValueError):
+            matrix.check_packages(rows[:-1], base)
+        for changes in (dict(api21='PASS'), dict(package='PASS'), dict(target_sdk='21')):
+            with self.assertRaises(ValueError):
+                matrix.check_packages([dict(rows[0], **changes), *rows[1:]], base)
+        for row in rows:
+            identity = dict(recipe_commit='a' * 40, sdk_image_id='sha256:' + 'b' * 64)
+            base[row['profile']].update(identity, build='PASS')
+            row.update(identity, package='PASS', api21='PASS', pair_sha256='c' * 64,
+                       api21_sha256='d' * 64, evidence='../results/android-qt5-api10-x86-current13-20261211.md')
+            matrix.check_packages(rows, base)
+            row.update(api35='PASS', api35_sha256='e' * 64)
+            if row['abi'] == 'x86_64':
+                matrix.check_packages(rows, base)
+            else:
+                with self.assertRaises(ValueError):
+                    matrix.check_packages(rows, base)
+                row.update(api35=matrix.PENDING, api35_sha256='')
+
     def test_inventory(self):
         with matrix.MATRIX.open(encoding='utf-8', newline='') as stream:
             reader = csv.DictReader(stream)

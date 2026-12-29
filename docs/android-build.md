@@ -77,17 +77,75 @@ recompiling them:
 
 The Android 15 x86_64 emulator rejected the default target 21 APKs during
 ordinary installation. Compiling against API 35 does not change the APK
-target. For a separate installation check, pass `-TargetSdk24` with
-`-Mode package` on a 64-bit API21 profile. This keeps minSdkVersion 21,
-uses targetSdkVersion 24 and checks both values with aapt. The default
-target still matches the minimum. Package in a separate copy of the
-completed example output. Use the inputs from immediately after `-Mode examples`,
-before APK packaging. The alternate mode refuses existing APKs, package
-manifests and aggregate reports before replacing any of them.
+target. The additional variant keeps minSdkVersion 21 and uses targetSdkVersion 24.
+
+### Two packages from one build
+
+The release scheduler enables `ANDROID_PACKAGE_PAIR=1` for the six
+`amd64` and `arm64` profiles. This produces **18 Android APK sets
+from 12 SDKs**. Direct make and ordinary batch builds keep the existing
+defaults. With a ready SDK, use this command for one pair.
 
 ```powershell
-./scripts/build/qt6-android.ps1 -Mode package -Abi x86_64 -TargetSdk24 -OutputDirectory ./artifacts/qt6-current
+make qt6-android-amd64-examples ANDROID_PACKAGE_PAIR=1
 ```
+
+If the default examples and target 21 APKs are already complete, skip
+make and run the first command below. After either route, use `--check`
+to revalidate both sets. Use `--root` for a custom primary output.
+
+```powershell
+python -B scripts/build/android_pair.py --target qt6-android-amd64
+python -B scripts/build/android_pair.py --target qt6-android-amd64 --check
+```
+
+The second directory appends `-target24` to the primary output name.
+Start with that path absent. An existing or incomplete alternate output
+must be preserved separately before a retry. The packager copies the
+verified example inputs and SDK receipts, then invokes `-Mode package -TargetSdk24` without rebuilding Qt. It checks every signed APK with
+aapt, compares the complete APK inventory, generation, SDK identity,
+packaging inputs and each native library by SHA-256. The alternate
+directory contains `apk-pair.json` with both APK hash lists and signing
+input identities. Local debug keys can differ. Use clean installations
+and keep the keys private.
+
+### Compare one target 24 generation across Android versions
+
+Keep the normal target 21 API 21 run separate. Run the full API 21
+suite again against the sibling directory. The following example uses
+the 32-bit Activity Manager helper on the x86_64 guest. For Qt5 change
+`-QtMajor` and the paths. For Qt4 use
+`./scripts/run/qt4-android-api21-suite.ps1 -Abi x86_64` with the same
+output and run name options, omitting the helper.
+
+```powershell
+$base = './artifacts/qt6-android-lollipop-x86_64'
+./scripts/run/android-api21-suite.ps1 -QtMajor 6 -Abi x86_64 -ActivityManagerAbi x86 -OutputDirectory "${base}-target24" -RunName control-24
+```
+
+After the control has finished, start a clean, disposable English API 35
+x86_64 AVD. Substitute its serial, exact AVD name, expected SurfaceFlinger
+renderer (`NVIDIA` or `SwiftShader`) and a new evidence directory.
+
+```powershell
+python -B scripts/run/android/api35.py --target qt6-android-amd64 --root $base --serial emulator-5554 --avd api35-clean --renderer SwiftShader --output ./artifacts/qt6-api35-run1
+```
+
+The runner checks the control report, APK and stdout hashes, and the
+emulator identity. Each case uses ordinary install and removes its own
+test app afterwards. Existing packages stop the run. The runner can
+acknowledge the app's old-target notice and decline runtime permissions
+for the test apps. It never grants permissions. Keep other work off this
+AVD. Save `api35.json`, scoped logs and gallery captures outside Git.
+
+Qt4 runs eight resident suites plus strict C++23. Bootstrap, Core and
+the interactive Quick probe remain in the 12-case API 21 control.
+Qt5 runs 13 cases and Qt6 runs 11, including natural process exit and
+both galleries. The comparison preserves named outcomes except for
+the documented Qt5 Vulkan improvement and the specific Qt5/6 speech
+skip below. It records those changes. The ARM64 pair has an API 21
+control only. Record results in the [package index](releases/android-packages.csv).
+The API 35 comparison always retains `qualification=false`.
 
 Record the exact APK hashes for each installation and launch. The 64-bit
 packagers read the minimum and target from each signed APK with aapt and

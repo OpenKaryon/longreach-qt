@@ -38,11 +38,17 @@ Qt and flat `.app` bundles.
 | 5.15.19 | API10 `armeabi-v7a` and `x86`, API21 `arm64-v8a` and `x86_64` | 4.0 i386 (research), 17.2 x86_64 | 4.0 ARMv7 |
 | 6.8.5 | API21 `armeabi-v7a`, `x86`, `arm64-v8a` and `x86_64` | 5.0 i386, 17.2 x86_64 | 5.0 ARMv7 |
 
-See the [release matrix and known limits](docs/releases/next.md) for evidence,
-including the open Qt5 QML pixel failure on iOS 17.2. The APKs use legacy
-target API levels and local debug signatures. Current Android installation,
-store distribution, physical devices, audible output and signed iOS packages
-remain unqualified. See [Android builds](docs/android-build.md),
+The [41-profile release matrix](docs/releases/next.md) includes 12 Android
+SDKs. The [six additional APK sets](docs/releases/android-packages.csv)
+for x86_64 and ARM64 keep minimum API 21 and use target 24. The default
+APKs retain targets 4, 10 or 21. Android 15 rejected target 21 in ordinary
+installs. Separate target 24 tests succeeded on x86_64. All use local
+debug signatures. Store distribution, physical devices, audible output
+and signed iOS packages remain unqualified.
+
+On iOS 17.2 both Qt5 and Qt6 galleries passed 50/50 rendering checks in
+follow-up Simulator runs. A Qt5 TLS timeout remains under investigation.
+See [Android builds](docs/android-build.md),
 [Qt4 iOS](docs/ios-qt4.md), [legacy iOS](docs/ios-legacy-build.md) and
 [modern Simulator](docs/ios-examples.md) for the recipes.
 

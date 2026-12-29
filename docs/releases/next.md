@@ -16,9 +16,10 @@ the individual runs for each guest, including failures and earlier attempts.
 | iOS Simulator | 5 | SDK and provider audit, eight application bundles, installed identity, API, separate rendering and lifecycle evidence |
 | iOS device preparation | 3 | Unsigned ARMv7 bundles and original-provider audits only |
 
-Use `python3 scripts/build/release_matrix.py` to check the CSV against
+Use `python3 scripts/build/release_matrix.py` to check both CSV files against
 the desktop and Android inventories and selected iOS routes. The optional
-`--blank` prints a fresh template to stdout. This checks structure only.
+`--blank` and `--blank-android-packages` options print fresh templates
+to stdout. This checks structure only.
 `build-all.py --list` lists the 33 desktop and Android targets. Android
 requires a Windows host. Use the [parallel release scheduler](parallel.md)
 to include all eight iOS profiles and their toolchains. Preview the 41
@@ -83,10 +84,21 @@ resident JNI. Qt5 and Qt6 require natural application exit.
 
 ### Current Android
 
-For each generation, check the unchanged API21 x86_64 APKs on an API35+
-x86_64 emulator. Record an ordinary installation and launch first.
-Keep an installation refusal and its exact error. Any diagnostic override
-requires a separate record and cannot satisfy the ordinary-install gate.
+Keep the result of the ordinary target 21 installation in the base row,
+including the exact error on refusal. Do not count a target 24 launch or
+an installation override as a target 21 pass.
+
+The [additional package index](android-packages.csv) tracks six more
+sets with minimum 21 and target 24, built from the same examples. For
+each ABI the Qt4, Qt5 and Qt6 sets contain 12, 9 and 8 APKs respectively.
+They share the recipe revision and SDK image ID of their base profiles.
+Follow the [paired packaging and comparison steps](../android-build.md#two-packages-from-one-build).
+Record the SHA-256 of `apk-pair.json`, the target 24 API 21 control
+`final-results.json` and, on x86_64 only, `api35.json`. Preserve the
+renderer, boot identity, install errors, named changes and diagnostics
+in the linked evidence. A successful comparison covers only these APKs.
+Leave the ARM64 API 35 column at **NOT RUN**.
+
 The release rows remain **NOT RUN** until a release candidate has its
 own evidence. In the December 27 diagnostic run Android 15 rejected all
 26 unmodified target 21 APKs with `INSTALL_FAILED_DEPRECATED_SDK_VERSION`.

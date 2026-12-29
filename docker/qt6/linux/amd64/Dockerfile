@@ -79,7 +79,8 @@ ENV PKG_CONFIG_PATH=/opt/wayland-dlopen/lib/pkgconfig
 COPY downloads/${QT_ARCHIVE} /tmp/qt-src.tar.xz
 ARG QT_SHA256=c0537548bb3871cbb3cac85fb55813430d45ac4d5d4daa64bdf41f3c2ae65ff9
 RUN if [ -n "$QT_SHA256" ]; then echo "$QT_SHA256  /tmp/qt-src.tar.xz" | sha256sum -c -; fi
-RUN tar -xJf /tmp/qt-src.tar.xz -C /opt && rm /tmp/qt-src.tar.xz
+RUN sha256sum /tmp/qt-src.tar.xz > /opt/qt-source.sha256 && \
+    tar -xJf /tmp/qt-src.tar.xz -C /opt && rm /tmp/qt-src.tar.xz
 
 COPY patches/qt6/all /tmp/patches-qt6-all
 COPY scripts/build/license-configure-args.sh /tmp/license-configure-args.sh

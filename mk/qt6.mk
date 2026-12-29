@@ -127,7 +127,7 @@ qt6-llvm-cross-host:
 qt6-win-amd64: $(QT6_ARCHIVE_PATH) $(DOWNLOAD_DIR)/llvm-project-21.1.8.src.tar.xz $(QT6_MINGW_CRT_PATH) build-qt6-linux-amd64 qt6-llvm-cross-host
 	$(ONE_BUILD_CHECK)
 	$(call LICENSE_ENFORCED_ONLY_ON_LINUX,$@)
-	docker build $(DOCKER_CACHE_FLAG) $(DOCKER_BUILD_FLAGS) $(QT6_BUILD_ARGS) --build-arg LLVM_COMPILER_IMAGE=$(QT6_LLVM_COMPILER_IMAGE) --build-arg QT_HOST_IMAGE=$(QT6_LINUX_AMD64_IMAGE) -f docker/qt6/windows/amd64/Dockerfile -t $(QT6_WIN_AMD64_IMAGE) -t qt6-win-amd64:llvm21 .
+	docker build $(DOCKER_CACHE_FLAG) $(DOCKER_BUILD_FLAGS) $(QT6_BUILD_ARGS) --build-arg LLVM_COMPILER_IMAGE=$(QT6_LLVM_COMPILER_IMAGE) --build-arg QT_HOST_IMAGE=$(QT6_LINUX_AMD64_IMAGE) -f docker/qt6/windows/amd64/Dockerfile -t $(QT6_WIN_AMD64_IMAGE) $(if $(filter gpl-enabled,$(LICENSE_PROFILE)),-t qt6-win-amd64:llvm21) .
 
 qt6-win-arm64: $(QT6_ARCHIVE_PATH) $(LLVM_MINGW_PATH) build-qt6-host
 	$(ONE_BUILD_CHECK)
@@ -197,7 +197,7 @@ qt6-macos-amd64-osxcross: $(QT6_OS_VERSION_CHECK_PATH) $(QT6_MACOS_SDK_PATH)
 qt6-macos-amd64: $(QT6_ARCHIVE_PATH) $(DOWNLOAD_DIR)/llvm-project-21.1.8.src.tar.xz build-qt6-linux-amd64 qt6-llvm-cross-host qt6-macos-amd64-osxcross
 	$(ONE_BUILD_CHECK)
 	$(call LICENSE_ENFORCED_ONLY_ON_LINUX,$@)
-	docker build $(DOCKER_CACHE_FLAG) $(DOCKER_BUILD_FLAGS) $(QT6_BUILD_ARGS) $(QT6_MACOS_AMD64_OSXCROSS_ARGS) --build-arg OSX_SDK_IMAGE=qt6-macos-amd64-osxcross --build-arg LLVM_COMPILER_IMAGE=$(QT6_LLVM_COMPILER_IMAGE) --build-arg QT_HOST_IMAGE=$(QT6_LINUX_AMD64_IMAGE) -f docker/qt6/macos/amd64/Dockerfile -t $(QT6_MACOS_AMD64_IMAGE) -t qt6-macos-amd64:llvm21 .
+	docker build $(DOCKER_CACHE_FLAG) $(DOCKER_BUILD_FLAGS) $(QT6_BUILD_ARGS) $(QT6_MACOS_AMD64_OSXCROSS_ARGS) --build-arg OSX_SDK_IMAGE=qt6-macos-amd64-osxcross --build-arg LLVM_COMPILER_IMAGE=$(QT6_LLVM_COMPILER_IMAGE) --build-arg QT_HOST_IMAGE=$(QT6_LINUX_AMD64_IMAGE) -f docker/qt6/macos/amd64/Dockerfile -t $(QT6_MACOS_AMD64_IMAGE) $(if $(filter gpl-enabled,$(LICENSE_PROFILE)),-t qt6-macos-amd64:llvm21) .
 
 qt6-macos-arm64: $(QT6_ARCHIVE_PATH) $(QT6_OS_VERSION_CHECK_PATH) $(QT6_MACOS_ARM64_SDK_PATH) build-qt6-host
 	$(ONE_BUILD_CHECK)

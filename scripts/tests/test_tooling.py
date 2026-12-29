@@ -88,6 +88,59 @@ class DockerInputTests(unittest.TestCase):
 
 
 class Qt6InputTests(unittest.TestCase):
+    @unittest.skipUnless(os.name == 'posix' and shutil.which('sha256sum'), 'requires GNU shell tools')
+    def test_qt6_object_directory_tracks_patch_and_source_contents(self):
+        text = (ROOT / 'scripts/build/qt6-linux-amd64/build-qt.sh').read_text()
+        key = text[text.index('key=$('):text.index('mkdir -p "$build"')]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in ('opt/qt-source.sha256', 'tmp/patches-qt6-all/example.patch',
+                         'tmp/license-configure-args.sh', 'opt/longreach-llvm/bin/clang-c',
+                         'opt/longreach-llvm/bin/clang-cxx', 'opt/llvm-21/bin/clang'):
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(b'original')
+            script = root / 'key.sh'
+            script.write_text('set -eo pipefail\n' + key.replace('/opt/', './opt/').replace('/tmp/', './tmp/')
+                              + 'echo "$build"\n')
+            def directory(*args):
+                return subprocess.check_output(['bash', 'key.sh', *args], cwd=root)
+            original = directory()
+            for item in ('tmp/patches-qt6-all/example.patch', 'opt/qt-source.sha256', 'opt/llvm-21/bin/clang'):
+                path = root / item
+                path.write_bytes(b'changed')
+                os.utime(path, (1, 1))
+                self.assertNotEqual(directory(), original)
+                path.write_bytes(b'original')
+                self.assertEqual(directory(), original)
+            self.assertNotEqual(directory('image-a'), directory('image-b'))
+
+    def test_build_flags_follow_the_effective_recipe(self):
+        def dry_run(command, **kwargs):
+            flags = command[-1].split('=', 1)[1]
+            return Mock(returncode=0, stdout=f'docker build {flags} -f Dockerfile .\n')
+
+        with tempfile.TemporaryDirectory() as tmp, patch.object(ensure, 'ROOT', Path(tmp).resolve()), \
+                patch.object(ensure.subprocess, 'run', side_effect=dry_run):
+            (Path(tmp) / 'Dockerfile').write_text('ARG QT_TARGET_INPUTS_IMAGE=deps\nFROM scratch\n')
+            def key(flags):
+                return ensure.target_inputs('make', 'sdk', ['base'], ensure.Hashes(), flags)[0]
+            default = key('')
+            self.assertEqual(default, key('--resource=cpu-quota=200000 --build-arg=BUILDKIT_CACHE_MOUNT_NS=fresh'))
+            self.assertNotEqual(default, key('--build-arg=QT_TARGET_INPUTS_IMAGE=other'))
+            self.assertNotEqual(default, key('--platform linux/arm64'))
+            with self.assertRaises(SystemExit):
+                key('--build-arg QT_TARGET_INPUTS_IMAGE')
+
+    @unittest.skipUnless(shutil.which('make'), 'requires make')
+    def test_qt6_compatibility_tags_are_default_only(self):
+        for os_name in ('win', 'macos'):
+            name = 'qt6-' + os_name + '-amd64'
+            for profile in ('commercial-qt', 'gpl-enabled'):
+                with patch.dict(os.environ, LICENSE_PROFILE=profile):
+                    lines = ensure.docker_builds('make', name)
+                self.assertEqual(name + ':llvm21' in lines[-1], profile == 'gpl-enabled')
+
     def test_build_labels_and_resume_are_bound_to_the_stage(self):
         target = 'linux-arm64'
         base = 'sha256:' + 'a' * 64

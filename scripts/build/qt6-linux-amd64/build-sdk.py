@@ -53,6 +53,8 @@ def build_stage(stage: str, suite: Path) -> dict:
                "--mount", f"type=bind,source={suite},target=/out",
                "--mount", f"type=volume,source={volume},target={destination}", base_id,
                f"/src/scripts/build/qt6-linux-amd64/{helper}"]
+    if stage == "qt":
+        command.append(base_id)
     docker(*command)
     log = ROOT / f"build/qt6-linux-amd64-llvm21-{stage}.log"
     print(f"Building {stage}: {log.name}", flush=True)

@@ -249,9 +249,9 @@ class Hashes:
         self.changed = False
 
 
-def docker_builds(make: str, target: str) -> list[list[str]]:
+def docker_builds(make: str, target: str, flags: str = "") -> list[list[str]]:
     """The docker build commands `make <target>` would run, in order."""
-    result = subprocess.run([make, "-n", "--no-print-directory", target, "DOCKER_BUILD_FLAGS="],
+    result = subprocess.run([make, "-n", "--no-print-directory", target, "DOCKER_BUILD_FLAGS=" + flags],
                             cwd=ROOT, capture_output=True, text=True, check=False)
     if result.returncode:
         # make's own message, for example the licence profile guard.
@@ -266,7 +266,8 @@ def docker_builds(make: str, target: str) -> list[list[str]]:
 VALUE_OPTIONS = {"-f", "--file", "-t", "--tag", "--build-arg", "--target", "--platform", "--label",
                  "--progress", "--network", "--cache-from", "--cache-to", "--secret", "--ssh",
                  "--add-host", "--build-context", "--iidfile", "--output", "-o", "--shm-size",
-                 "--ulimit", "--metadata-file", "--provenance", "--sbom"}
+                 "--ulimit", "--metadata-file", "--provenance", "--sbom", "--resource", "--cpus",
+                 "--cpu-quota", "--cpu-period", "--memory", "--memory-swap", "--cpuset-cpus"}
 
 
 def parse_build(words: list[str]) -> dict:
@@ -288,7 +289,11 @@ def parse_build(words: list[str]) -> dict:
             continue
         options.setdefault({"--file": "-f", "--tag": "-t"}.get(name, name), []).append(value)
         i += 1
-    args = dict(item.split("=", 1) if "=" in item else (item, "") for item in options.get("--build-arg", []))
+    if "--build-context" in options:
+        raise SystemExit("Additional Docker contexts cannot be fingerprinted")
+    if any("=" not in item for item in options.get("--build-arg", [])):
+        raise SystemExit("Use explicit --build-arg NAME=value for a reproducible SDK")
+    args = dict(item.split("=", 1) for item in options.get("--build-arg", []))
     return {"dockerfile": options.get("-f", ["Dockerfile"])[-1], "args": args,
             "tags": options.get("-t", []), "target": options.get("--target", [""])[-1],
             "platform": options.get("--platform", [""])[-1], "context": (positional or ["."])[-1]}
@@ -428,13 +433,14 @@ def context_files(context: Path, sources: list[str]) -> list[tuple[str, Path | N
 MISSING = "<missing>"
 
 
-def target_inputs(make: str, target: str, needs: list[str], hashes: Hashes) -> tuple[str, bool, dict[str, str]]:
+def target_inputs(make: str, target: str, needs: list[str], hashes: Hashes, flags: str = "") -> tuple[str, bool, dict[str, str]]:
     """A target's fingerprint, whether every input it names exists, and the
     inputs one by one (name: hash, or MISSING), for comparing them later."""
     digest = hashlib.sha256(b"longreach-qt-image-v2\0")
     complete = True
     items: dict[str, str] = {}
-    builds = docker_builds(make, target)
+    # Inspect the actual command, including overrides in prerequisite builds.
+    builds = docker_builds(make, target, flags)
     if not builds:
         raise SystemExit(f"make -n {target} runs no docker build")
     ignore = ROOT / ".dockerignore"
@@ -469,7 +475,7 @@ def target_inputs(make: str, target: str, needs: list[str], hashes: Hashes) -> t
             digest.update(value.encode() + b"\0")
             items[relative] = value
     for need in needs:
-        need_digest, need_complete, need_items = target_inputs(make, need, [], hashes)
+        need_digest, need_complete, need_items = target_inputs(make, need, [], hashes, flags)
         complete = complete and need_complete
         digest.update(f"needs {need} ".encode() + need_digest.encode() + b"\0")
         items.update({f"{need}: {name}": value for name, value in need_items.items()})
@@ -553,7 +559,7 @@ def main() -> int:
     force = args.force and os.environ.get(NESTED) != "1"
     if args.print:
         hashes = Hashes()
-        print(target_inputs(args.make, args.target, args.needs, hashes)[0])
+        print(target_inputs(args.make, args.target, args.needs, hashes, flags)[0])
         hashes.save()
         return 0
     with target_lock(args.target):
@@ -562,7 +568,7 @@ def main() -> int:
         # target's lock to do that) between this and the build. Loaded here:
         # builds that ran while this one waited added to the cache.
         hashes = Hashes()
-        expected, complete, inputs = target_inputs(args.make, args.target, args.needs, hashes)
+        expected, complete, inputs = target_inputs(args.make, args.target, args.needs, hashes, flags)
         hashes.save()
         current = not force and complete and image_fingerprint(args.image) == expected
         if current and not args.examples_target:
@@ -593,7 +599,7 @@ def build_and_examples(args, flags, expected, complete, inputs, hashes, current)
         )
         if result.returncode:
             return result.returncode
-        built, _, after = target_inputs(args.make, args.target, args.needs, hashes)
+        built, _, after = target_inputs(args.make, args.target, args.needs, hashes, flags)
         hashes.save()
         changed = changed_inputs(inputs, after)
         if source_info["source_identity"](ROOT) != source:

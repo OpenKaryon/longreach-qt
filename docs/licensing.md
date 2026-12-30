@@ -6,6 +6,15 @@ the test suite - is GPL-3.0-or-later, Copyright (C) 2026 OpenKaryon
 inputs have separate source notices. Read [the licence index](../licenses/README.md)
 and retain the exact notices for the chosen revisions.
 
+## Reusable Git audit tools
+
+The OpenKaryon-authored files scripts/audit/git_hooks.py,
+scripts/audit/stop_words.py and scripts/audit/host_paths.py are
+available under MIT. This grant covers their current complete contents.
+Retain their copyright notices and the full
+[MIT permission notice](../scripts/audit/LICENSE.MIT) when reusing them.
+Other audit scripts and tests retain their existing file licences.
+
 ## Profiles
 
 A profile selects modules. It cannot certify an executable, determine the

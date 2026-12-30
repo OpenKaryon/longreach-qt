@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: MIT
 # Copyright (C) 2026 OpenKaryon
 """Workstation paths shared by the Git hooks and the tracked-tree scan."""
 

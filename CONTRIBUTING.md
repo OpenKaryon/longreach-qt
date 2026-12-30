@@ -24,4 +24,4 @@ Thank you for helping old systems keep running new software.
 
 By contributing you agree that your contribution is licensed under the terms
 of the files it changes: GPL-3.0-or-later for the kit, Qt's licences for
-patches and mkspecs.
+patches and mkspecs, and MIT for the three [reusable Git audit tools](docs/licensing.md#reusable-git-audit-tools).

@@ -129,6 +129,7 @@ it never runs APKs. `--list` is read-only on every host.
 ## Licence
 
 Longreach Qt is GPL-3.0-or-later, Copyright (C) 2026 OpenKaryon.
+The reusable Git audit tools have an [MIT exception](docs/licensing.md#reusable-git-audit-tools).
 Qt, OpenSSL and other inputs carry their respective terms. A module profile
 alone cannot establish which runtime objects an application links. Review
 [licensing and link inputs](docs/licensing.md) before distribution.

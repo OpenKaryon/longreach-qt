@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 OpenKaryon
+#
 Avoid a collision between the private QFileInfo method and the MinGW
 stat macro when _FILE_OFFSET_BITS=64. The macro can become visible
 before the method definition but after its declaration.

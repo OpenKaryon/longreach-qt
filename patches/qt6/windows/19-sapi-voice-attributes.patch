@@ -1,0 +1,51 @@
+# SPDX-License-Identifier: LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
+# Copyright (C) 2026 OpenKaryon
+#
+# Read only the four string attributes consumed by the voice backend.
+# Wine 8 returns a persistent error from EnumValues, so retrying the
+# next index never terminates. Release the opened attribute key.
+--- a/qtspeech/src/plugins/tts/sapi/qtexttospeech_sapi.cpp
++++ b/qtspeech/src/plugins/tts/sapi/qtexttospeech_sapi.cpp
+@@ -333,33 +333,16 @@
+         return result;
+     }
+
+-    // enumerate values
+-    for (ULONG v = 0; ; v++) {
+-        LPWSTR val = nullptr;
+-        hr = pAttrKey->EnumValues(v, &val);
+-        if (SPERR_NO_MORE_ITEMS == hr) {
+-            // done
+-            break;
+-        } else if (FAILED(hr)) {
+-            qWarning() << "ISpDataKey::EnumValues failed";
+-            continue;
+-        }
+-
+-        // how do we know whether it's a string or a DWORD?
++    // EnumValues may be unavailable even when named attributes work.
++    const wchar_t *const names[] = {L"Language", L"Name", L"Age", L"Gender"};
++    for (const wchar_t *name : names) {
+         LPWSTR data = nullptr;
+-        hr = pAttrKey->GetStringValue(val, &data);
+-        if (FAILED(hr)) {
+-            qWarning() << "ISpDataKey::GetStringValue failed";
+-            continue;
+-        }
+-
+-        if (0 != wcscmp(val, L""))
+-            result[QString::fromWCharArray(val)] = QString::fromWCharArray(data);
+-
+-        // FIXME: Do we need to free the memory here?
+-        CoTaskMemFree(val);
+-        CoTaskMemFree(data);
+-    }
++        if (SUCCEEDED(pAttrKey->GetStringValue(name, &data)) && data) {
++            result[QString::fromWCharArray(name)] = QString::fromWCharArray(data);
++            CoTaskMemFree(data);
++        }
++    }
++    pAttrKey->Release();
+
+     return result;
+ }

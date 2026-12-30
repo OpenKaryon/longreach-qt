@@ -1,0 +1,73 @@
+# SPDX-License-Identifier: LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
+# Copyright (C) 2026 OpenKaryon
+#
+# Read only the four string attributes consumed by the voice backend.
+# Wine 8 returns a persistent error from EnumValues, so retrying the
+# next index never terminates. Release the opened attribute key.
+# Also handle missing voices before dereferencing the token.
+--- a/qtspeech/src/plugins/tts/sapi/qtexttospeech_sapi.cpp
++++ b/qtspeech/src/plugins/tts/sapi/qtexttospeech_sapi.cpp
+@@ -222,34 +222,16 @@
+         return result;
+     }
+
+-    // enumerate values
+-    for (ULONG v = 0; ; v++) {
+-        LPWSTR val = nullptr;
+-        hr = pAttrKey->EnumValues(v, &val);
+-        if (SPERR_NO_MORE_ITEMS == hr) {
+-            // done
+-            break;
+-        } else if (FAILED(hr)) {
+-            qWarning() << "ISpDataKey::EnumValues failed";
+-            continue;
++    // EnumValues may be unavailable even when named attributes work.
++    const wchar_t *const names[] = {L"Language", L"Name", L"Age", L"Gender"};
++    for (const wchar_t *name : names) {
++        LPWSTR data = nullptr;
++        if (SUCCEEDED(pAttrKey->GetStringValue(name, &data)) && data) {
++            result[QString::fromWCharArray(name)] = QString::fromWCharArray(data);
++            CoTaskMemFree(data);
+         }
+-
+-        // how do we know whether it's a string or a DWORD?
+-        LPWSTR data = nullptr;
+-        hr = pAttrKey->GetStringValue(val, &data);
+-        if (FAILED(hr)) {
+-            qWarning() << "ISpDataKey::GetStringValue failed";
+-            continue;
+-        }
+-
+-        if (0 != wcscmp(val, L"")) {
+-            result[QString::fromWCharArray(val)] = QString::fromWCharArray(data);
+-        }
+-
+-        // FIXME: Do we need to free the memory here?
+-        CoTaskMemFree(val);
+-        CoTaskMemFree(data);
+-    }
++    }
++    pAttrKey->Release();
+
+     return result;
+ }
+@@ -336,7 +318,8 @@
+ {
+     // Get current voice id
+     ISpObjectToken *cpVoiceToken = nullptr;
+-    m_voice->GetVoice(&cpVoiceToken);
++    if (!m_voice || FAILED(m_voice->GetVoice(&cpVoiceToken)) || !cpVoiceToken)
++        return QLocale();
+     // read attributes
+     QMap<QString, QString> vAttr = voiceAttributes(cpVoiceToken);
+     cpVoiceToken->Release();
+@@ -383,7 +366,8 @@
+ QVoice QTextToSpeechEngineSapi::voice() const
+ {
+     ISpObjectToken *cpVoiceToken = nullptr;
+-    m_voice->GetVoice(&cpVoiceToken);
++    if (!m_voice || FAILED(m_voice->GetVoice(&cpVoiceToken)) || !cpVoiceToken)
++        return QVoice();
+     QString vId = voiceId(cpVoiceToken);
+     cpVoiceToken->Release();
+     for (const QVoice &voice : m_voices) {

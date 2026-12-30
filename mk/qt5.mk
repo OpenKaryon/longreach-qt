@@ -154,11 +154,11 @@ $(QT5_XP_TARGETS) $(addsuffix -smoke,$(QT5_XP_TARGETS)):
 
 $(foreach target,$(QT5_XP_TARGETS),$(eval $(target)-llvm: build-$(target))$(eval $(target)-llvm-examples: $(target)-examples))
 
-# The Qt 4 Windows SDKs use the same XP inputs.
+# Qt4 keeps the pre-H5 XP toolchain. Win95 builds its own Pentium runtime.
 $(addsuffix -llvm-toolchain,$(QT5_XP_TARGETS)): $(OPENSSL_PATH) $(DOWNLOAD_DIR)/llvm-project-21.1.8.src.tar.xz build-qt6-llvm-compiler
 	$(ONE_BUILD_CHECK)
 	docker image inspect --format "{{.Id}}" $(QT5_XP_LLVM_COMPILER)
-	docker build $(DOCKER_CACHE_FLAG) $(DOCKER_BUILD_FLAGS) $(QT5_XP_ARGS) --target toolchain -f docker/qt5/windows/Dockerfile -t $(QT5_XP_TOOLCHAIN_IMAGE) .
+	docker build $(DOCKER_CACHE_FLAG) $(DOCKER_BUILD_FLAGS) $(QT5_XP_ARGS) --target toolchain -f docker/qt5/windows/Dockerfile-qt4-toolchain -t $(QT5_XP_TOOLCHAIN_IMAGE) .
 
 # ARM64 uses the Windows 10 UCRT toolchain already built from upstream LLVM.
 QT5_WINDOWS_ARM64_LLVM_IMAGE := qt5-win-arm64:llvm21

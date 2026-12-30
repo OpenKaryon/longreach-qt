@@ -5,6 +5,13 @@
 | `make qt4-win-i386` | `qt4-win-i386-llvm21` | Windows 95 OSR2, OpenSSL 1.0.2u |
 | `make qt4-win-amd64` | `qt4-win-amd64-llvm21` | Windows XP x64 SP2, OpenSSL 3.5.7 |
 
+Qt4 uses the dedicated
+[pre-H5 input recipe](../../docker/qt5/windows/Dockerfile-qt4-toolchain).
+The Qt5/Qt6 compact CRT is not selected by either Qt4 target.
+Win95 retains its separate Pentium runtime without SSE/SSE2, OpenSSL 1.0.2u
+and its original loader baseline. Qt4 XP x64 retains the previously
+qualified VC100-based toolchain pending its own CRT migration.
+
 Both targets use upstream Clang, LLD and static libc++ 21.1.8.
 Make prepares the compiler and the pinned Bionic MinGW-w64 v5 input
 layers before building the SDKs and examples.

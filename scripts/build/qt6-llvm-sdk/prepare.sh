@@ -83,6 +83,12 @@ EOF
 else
     cp "/src/scripts/build/qt6-llvm-sdk/$target.cmake" /opt/longreach-llvm/cmake/toolchain.cmake
 fi
+if [[ ${H5_PREPARE_OPENSSL:-0} == 1 ]]; then
+    [[ ${2:-} == --h5 && $target == windows-amd64 ]]
+    bash /recipe/ssl.sh
+    cat /recipe/openssl.cmake >> /opt/longreach-llvm/cmake/toolchain.cmake
+fi
+
 for tool in moc rcc qsb qmlcachegen qmltyperegistrar; do
     binary="/opt/qt6-host-llvm21/libexec/$tool"
     if [ ! -f "$binary" ]; then binary="/opt/qt6-host-llvm21/bin/$tool"; fi

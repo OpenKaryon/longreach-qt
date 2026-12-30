@@ -129,7 +129,12 @@ $(QT5_LUCID_TARGETS) $(addsuffix -smoke,$(QT5_LUCID_TARGETS)):
 
 $(foreach target,$(QT5_LUCID_TARGETS),$(eval $(target)-llvm: build-$(target))$(eval $(target)-llvm-examples: $(target)-examples))
 
-# XP uses the Bionic MinGW-w64 v5 CRT and static OpenSSL inputs.
+# Qt5 XP uses the compact CRT and MinGW headers built with LLVM.
+QT5_H5_MINGW_PATH := $(DOWNLOAD_DIR)/mingw-5.0.3.tar.gz
+QT5_H5_MINGW_SHA256 := 6102b5f9a1a3dbd622bca4aaa4d0c7e13c7921a76a86280b8c76129681b8e171
+$(QT5_H5_MINGW_PATH):
+	$(PYTHON) scripts/fetch/fetch.py "https://github.com/mingw-w64/mingw-w64/archive/refs/tags/v5.0.3.tar.gz" "$@" "$(QT5_H5_MINGW_SHA256)"
+
 QT5_XP_TARGETS := qt5-win-i386 qt5-win-amd64
 QT5_XP_ARCH = $(if $(filter qt5-win-amd64%,$@),amd64,i386)
 QT5_XP_CROSS = $(if $(filter amd64,$(QT5_XP_ARCH)),x86_64,i686)-w64-mingw32
@@ -144,7 +149,7 @@ QT5_XP_I386_TOOLCHAIN_IMAGE ?= qt5-win-i386:llvm21-toolchain
 QT5_XP_AMD64_TOOLCHAIN_IMAGE ?= qt5-win-amd64:llvm21-toolchain
 QT5_XP_TOOLCHAIN_IMAGE = $(if $(filter amd64,$(QT5_XP_ARCH)),$(QT5_XP_AMD64_TOOLCHAIN_IMAGE),$(QT5_XP_I386_TOOLCHAIN_IMAGE))
 
-$(QT5_XP_TARGETS): $(QT5_INPUTS) $(OPENSSL_PATH) $(DOWNLOAD_DIR)/llvm-project-21.1.8.src.tar.xz build-qt6-llvm-compiler
+$(QT5_XP_TARGETS): $(QT5_H5_MINGW_PATH) $(QT5_INPUTS) $(OPENSSL_PATH) $(DOWNLOAD_DIR)/llvm-project-21.1.8.src.tar.xz build-qt6-llvm-compiler
 $(QT5_XP_TARGETS) $(addsuffix -smoke,$(QT5_XP_TARGETS)):
 	$(ONE_BUILD_CHECK)
 	$(call LICENSE_ENFORCED_ONLY_ON_LINUX,$@)

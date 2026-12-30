@@ -26,6 +26,7 @@ PROFILES = {"linux-arm64": {"image": "qt6-linux-arm64", "dockerfile": "docker/qt
                              "prefix": "/opt/qt6-linux-arm64-llvm"}}
 PROFILES["windows-amd64"] = {"image": "qt6-win-amd64",
     "dockerfile": "docker/qt6/windows/amd64/Dockerfile",
+    "input_stage": "h5-inputs",
     "input_images": {"QT_TARGET_INPUTS_IMAGE": "qt6-llvm-cross-host"}, "prefix": "/opt/qt6-windows-amd64-llvm"}
 PROFILES["macos-amd64"] = {"image": "qt6-macos-amd64",
     "dockerfile": "docker/qt6/macos/amd64/Dockerfile",
@@ -100,6 +101,10 @@ def build_input_key(target: str, phase: str, base_id: str) -> str:
     files = [sdk / "prepare.sh", probes / "build-runtime.sh", probes / "inputs.json"]
     if target.startswith("windows-"):
         files += [sdk / "windows-toolchain.cmake.in", probes / "build-windows-sysroot.sh"]
+        if target == "windows-amd64":
+            files += [p for p in (sdk.parent / "qt5-windows-xp/h5").rglob("*")
+                      if p.is_file() and "__pycache__" not in p.parts]
+            files.append(ROOT / "downloads/openssl-3.5.7.tar.gz")
     elif target.startswith("macos-"):
         files.append(sdk / "macos-toolchain.cmake.in")
     else:
@@ -154,7 +159,10 @@ def stage(target: str, phase: str, suite: Path, wait: bool, resume: bool) -> dic
     started = time.monotonic()
     result = dict(target=target, phase=phase, cpus=4, memory="8g", network="none", log=log.name)
     if phase == "inputs":
-        arguments = ["docker", "build", *fresh["build_flags"](), "--network=none", "--pull=false", "--progress=plain", "--target", "inputs",
+        result["network"] = "default" if target == "windows-amd64" else "none"
+        arguments = ["docker", "build", *fresh["build_flags"](),
+                     "--network=default" if target == "windows-amd64" else "--network=none",
+                     "--pull=false", "--progress=plain", "--target", profile.get("input_stage", "inputs"),
                      "-f", profile["dockerfile"], "-t", tag + "-inputs"]
         for argument, image in profile.get("input_images", {}).items():
             docker("image", "inspect", image)
@@ -163,7 +171,8 @@ def stage(target: str, phase: str, suite: Path, wait: bool, resume: bool) -> dic
         with log.open("wb") as stream:
             subprocess.run(arguments, cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT, check=True)
         result.update(status="PASS", image=tag+"-inputs", image_id=docker("image", "inspect", "--format", "{{.Id}}", tag+"-inputs"),
-                      resource_scope="Image assembly and host dependency inventory; no compiler process")
+                      resource_scope=("Image assembly and compact CRT compilation" if target == "windows-amd64"
+                                      else "Image assembly and host dependency inventory; no compiler process"))
     elif phase == "checks":
         image_id = docker("image", "inspect", "--format", "{{.Id}}", tag)
         arguments = ["docker", "run", "--rm", "--pull", "never", "--name", name,
@@ -190,6 +199,8 @@ def stage(target: str, phase: str, suite: Path, wait: bool, resume: bool) -> dic
         helper = "prepare.sh" if phase == "toolchain" else "build-qt.sh"
         destination = "/work" if phase == "toolchain" else "/build"
         command = [f"/src/scripts/build/qt6-llvm-sdk/{helper}", target]
+        if target == "windows-amd64" and phase == "toolchain":
+            command.append("--h5")
         identity = source_identity(ROOT)
         revision = identity["commit"] if identity["dirty"] is False else "unknown"
         revision_label = "org.opencontainers.image.revision"
@@ -211,6 +222,7 @@ def stage(target: str, phase: str, suite: Path, wait: bool, resume: bool) -> dic
             arguments = ["create", "--pull", "never", "--name", name, "--cpus", "4", "--memory", "8g",
                          "--network", "none", "--entrypoint", "/bin/bash", "--env", "PARALLEL_JOBS=4",
                          "--env", "LLVM_ROOT=/opt/llvm-21",
+                         "--env", "OPENSSL_ARCHIVE_PATH=/src/downloads/openssl-3.5.7.tar.gz",
                          "--mount", f"type=bind,source={ROOT},target=/src,readonly",
                          "--mount", f"type=bind,source={suite},target=/out",
                          "--mount", f"type=volume,source={volume},target={destination}", base_id, *command]

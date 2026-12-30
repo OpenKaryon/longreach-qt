@@ -4,6 +4,8 @@
   "publishers": ["daniel-fenn"],
   "archive_mirror": "https://github.com/OpenKaryonLab/longreach-qt-sources/releases/download/sources/",
   "archives": [
+    {"file": "mingw-5.0.3.tar.gz", "sha256": "6102b5f9a1a3dbd622bca4aaa4d0c7e13c7921a76a86280b8c76129681b8e171",
+     "url": "https://github.com/mingw-w64/mingw-w64/archive/refs/tags/v5.0.3.tar.gz", "license": "NOASSERTION", "upstream_fallback": true},
     {"file": "llvm-project-21.1.8.src.tar.xz", "sha256": "4633a23617fa31a3ea51242586ea7fb1da7140e426bd62fc164261fe036aa142",
      "url": "https://github.com/llvm/llvm-project/releases/download/llvmorg-21.1.8/llvm-project-21.1.8.src.tar.xz", "license": "Apache-2.0 WITH LLVM-exception", "upstream_fallback": true},
     {"file": "mingw-w64-v13.0.0.tar.bz2", "sha256": "5afe822af5c4edbf67daaf45eec61d538f49eef6b19524de64897c6b95828caf",
@@ -60,6 +62,7 @@
      "url": "https://xkbcommon.org/download/libxkbcommon-0.7.2.tar.xz", "license": "MIT"}
   ],
   "repositories": [
+    {"name": "longreach-crt", "upstream": "https://github.com/OpenKaryon/longreach-crt.git", "license": "MIT", "pins": {"d3a9e2680a14419a1ffe98fed6f9fc71cb6fe690": "Compact CRT for Qt5 XP x86/x64 and Qt6 Win7 x64; fetched directly from the public upstream"}},
     {"name": "osxcross", "upstream": "https://github.com/tpoechtrager/osxcross.git", "license": "GPL-2.0-only",
      "pins": {"27d21e4977c9751d01199c7a226a6faf494c3dd9": "Qt 5 and Qt 6 macOS",
               "f547d14e6ac6c5bb0ddd7563651eb29057e1d755": "Qt 4 macOS i386 (10.4 SDK)",
@@ -89,7 +92,6 @@
     {"file": "H5 compact xp-x86/libraries.json", "sha256": "3bc81a2b433513cbc32572fd962f2433aea5169772c47685683cf0d4b435a9d2", "why": "Generated compact CRT manifest, reproduced from CRT 44e37ea with LLVM 21.1.8; supplied as a named build context"},
     {"file": "H5 compact xp-x64/libraries.json", "sha256": "ea26651f865a5844ef9c5396925318319e304a7422720f0a5ebc610ca94ee8e9", "why": "Generated compact CRT manifest, reproduced from CRT 44e37ea with LLVM 21.1.8; supplied as a named build context"},
     {"file": "H5 compact win7-x64-mingw13/libraries.json", "sha256": "35a808b7d54135b7fc78d2ee30943514f3c7e1b0f5bfbc4764d2413208203f7d", "why": "Generated compact CRT manifest, reproduced from CRT 44e37ea with LLVM 21.1.8; supplied as a named build context"},
-    {"file": "mingw-5.0.3.tar.gz", "sha256": "6102b5f9a1a3dbd622bca4aaa4d0c7e13c7921a76a86280b8c76129681b8e171", "why": "MinGW 5.0.3 source archive supplied locally for the experimental H5 recipes; not uploaded to the source mirror"},
     {"file": "H5 XP common include tree", "sha256": "b5b2a234237b9ea24b5bc101c6f0d92bf8254307bc27d0bd01166f6e03d3afb7", "why": "Generated header tree manifest, reproduced and checked from the pinned MinGW 5.0.3 source archive"},
     {"file": "longreach-h5-wcsnlen.lib", "sha256": "4c5dd8688fa281e1c78d8aad8127c0a21520fb71cce347832d11d0a8b2e54a9b", "why": "Generated XP x64 adapter from CRT e8f8315, verified locally; not a downloadable source archive"},
 

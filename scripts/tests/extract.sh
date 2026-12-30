@@ -30,3 +30,9 @@ echo "extracted $n test binaries -> /out"
 [ "$n" -gt 0 ] || { echo "nothing extracted - $src is empty?" >&2; exit 1; }
 # A partial copy would be packaged as if it were the whole suite.
 [ "$failed" -eq 0 ] || { echo "$failed binaries could not be copied" >&2; exit 1; }
+
+# Compact-CRT Windows exports keep the audited probes and maps beside the
+# unchanged common application set.
+if [ -f /opt/h5/source.json ] && [ -d /opt/h5-checks ]; then
+    bash /recipe/export-evidence.sh /opt/h5-checks /out
+fi

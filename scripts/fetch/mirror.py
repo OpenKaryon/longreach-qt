@@ -54,7 +54,8 @@ build checks it against are listed in longreach-qt's
 # Where the build reads its pins.
 PIN_FILES = ['Makefile', 'mk/*.mk', 'docker/**/Dockerfile*', 'scripts/build/**/*.sh', 'scripts/build/**/*.py',
              'scripts/fetch/*.py', 'scripts/fetch/*.sh', 'scripts/run/**/Dockerfile*',
-             'scripts/fetch/locks/qt5-lucid-sources.json']
+             'scripts/fetch/locks/qt5-lucid-sources.json',
+             'scripts/build/qt5-windows-xp/h5/crt-source.json']
 
 
 def identity() -> list[str]:

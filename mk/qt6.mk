@@ -123,8 +123,8 @@ qt6-llvm-cross-host:
 	$(ONE_BUILD_CHECK)
 	docker build $(DOCKER_CACHE_FLAG) $(DOCKER_BUILD_FLAGS) $(SOURCE_ARGS) --target cross-host -f docker/qt6/linux/arm64/Dockerfile -t qt6-llvm-cross-host .
 
-# The Windows 7 CRT is built from MinGW-w64 sources by upstream Clang.
-qt6-win-amd64: $(QT6_ARCHIVE_PATH) $(DOWNLOAD_DIR)/llvm-project-21.1.8.src.tar.xz $(QT6_MINGW_CRT_PATH) build-qt6-linux-amd64 qt6-llvm-cross-host
+# Windows 7 uses the compact public CRT, compiler-rt and static OpenSSL.
+qt6-win-amd64: $(OPENSSL_PATH) $(QT6_ARCHIVE_PATH) $(DOWNLOAD_DIR)/llvm-project-21.1.8.src.tar.xz $(QT6_MINGW_CRT_PATH) build-qt6-linux-amd64 qt6-llvm-cross-host
 	$(ONE_BUILD_CHECK)
 	$(call LICENSE_ENFORCED_ONLY_ON_LINUX,$@)
 	docker build $(DOCKER_CACHE_FLAG) $(DOCKER_BUILD_FLAGS) $(QT6_BUILD_ARGS) --build-arg LLVM_COMPILER_IMAGE=$(QT6_LLVM_COMPILER_IMAGE) --build-arg QT_HOST_IMAGE=$(QT6_LINUX_AMD64_IMAGE) -f docker/qt6/windows/amd64/Dockerfile -t $(QT6_WIN_AMD64_IMAGE) $(if $(filter gpl-enabled,$(LICENSE_PROFILE)),-t qt6-win-amd64:llvm21) .
@@ -232,7 +232,10 @@ qt6-win-amd64-smoke: QT6_SMOKE_CMAKE_ARGS := -DCMAKE_TOOLCHAIN_FILE=/opt/longrea
 qt6-win-amd64-smoke: QT6_SMOKE_COLLECT := $(QT6_COLLECT_EXE)
 qt6-win-amd64-smoke: QT6_SMOKE_RUN := $(QT6_RUN_NONE)
 qt6-win-amd64-smoke:
-	$(qt6-build-smoke)
+	$(PYTHON) scripts/tests/export_suite.py "$(QT6_SMOKE_OUT)" --image "$(QT6_SMOKE_IMAGE)" --qt-version "$(QT6_VERSION)" --openssl-header /opt/openssl-3/include/openssl/opensslv.h --kind qt6-build-kit-tests --license-profile "$(LICENSE_PROFILE)" -- \
+		docker run --rm -v "$(CURDIR)/tests:/src/tests:ro" -v "$(CURDIR)/scripts:/src/scripts:ro" -v "@EXPORT@:/out" \
+		$(QT6_SMOKE_IMAGE) bash /src/scripts/build/qt5-windows-xp/h5/export-suite.sh /out
+
 
 qt6-win-amd64-audit: QT6_SMOKE_IMAGE := $(QT6_WIN_AMD64_IMAGE)
 qt6-win-amd64-audit:

@@ -6,6 +6,13 @@ The current `docker/qt6/windows/amd64/Dockerfile` cross-builds
 Qt 6.8.5 with upstream Clang/LLD and the LLVM C++ runtimes. Its MSVCRT
 headers and import libraries come from the pinned mingw-w64 13.0.0 sources.
 The target is Windows amd64 with a Windows 7 SP1 floor.
+It builds the compact [public Longreach CRT](https://github.com/OpenKaryon/longreach-crt)
+at the [locked commit](../../scripts/build/qt5-windows-xp/h5/crt-source.json).
+The OS provides msvcrt.dll. Static OpenSSL 3.5.7 is the preferred TLS
+backend and Schannel remains available. No Microsoft CRT is redistributed.
+The ordinary examples target audits imports and link maps. It exports the
+same nine common executables plus a separate h5/ evidence directory.
+The sequential coordinator assembles these CRT inputs before the runtime.
 
 Build the SDK and examples with `make qt6-win-amd64-examples
 PARALLEL_JOBS=2`. For the sequential coordinator, stage the
@@ -30,7 +37,7 @@ The previous Windows amd64 SDK used LLVM-MinGW 20241217 / Clang
 19.1.6 and libc++ with MSVCRT. The Dockerfile at commit `bd0cf0a9b86f` reuses that installed Qt
 6.8.5 SDK and adds Git, Python 3, a native host compiler (for tools such as
 protoc), and the pinned Kitware CMake 3.28.6 binary. Qt and LLVM are not
-rebuilt or replaced. The existing default target remains unchanged.
+rebuilt or replaced. This is a historical recipe.
 
 The SDK remains a Linux-hosted cross-compilation image that produces
 native Windows PE executables; no LLVM VM or runtime compiler is needed
@@ -133,11 +140,10 @@ host and pinned Qt inputs as the standard amd64 build. It uses separate build
 caches and the system `msvcrt.dll`. The SDK retains the MinGW-w64 13 startup,
 headers and support libraries, with compiler-rt and native Windows threads.
 
-Export the compact Longreach CRT candidate
-`44e37ea309b66248790733966a22571ae4f4e304` to an empty `/project` on Linux
-x86-64 with LLVM 21.1.8. In that directory run
-`LLVM_BIN=/opt/llvm-21/bin python3 -B tools/h5_compact.py /output` with
-a fresh output directory. Set `H5_WIN7` to `/output/h5-libs/win7-x64-mingw13`.
+Use the public CRT commit recorded in crt-source.json.
+In a clean checkout mounted at /project with LLVM 21.1.8, run
+python3 -B tools/build.py --output /output and set H5_WIN7 to
+/output/h5-libs/win7-x64-mingw13.
 The [link map checks](../../scripts/build/qt5-windows-xp/h5/pe/README.md)
 report MinGW formatting functions separately from the compact CRT.
 The toolchain defines `LR_P3_LCONV` for the 152-byte locale structure.

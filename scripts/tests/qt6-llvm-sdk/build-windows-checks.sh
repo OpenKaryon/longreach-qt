@@ -11,17 +11,25 @@ esac
 prefix=/opt/qt6-$target-llvm
 source=/src/scripts/tests/qt6-llvm-sdk
 for standard in 17 20 23; do
+    map_flags=()
+    if [[ $target == windows-amd64 && -f /opt/h5/source.json ]];then
+        map_flags=(-DCMAKE_EXE_LINKER_FLAGS="-Wl,--Map=/out/modern-cxx$standard.map")
+    fi
     required=OFF
     if [ "$standard" = 23 ]; then required=ON; fi
     cmake -S "$source" -B "/tmp/modern-$standard" -G Ninja \
         -DCMAKE_TOOLCHAIN_FILE=/opt/longreach-llvm/cmake/toolchain.cmake \
         -DQT_HOST_PATH=/opt/qt6-host-llvm21 -DCMAKE_PREFIX_PATH="$prefix" \
-        -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_STANDARD="$standard" \
+        -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_STANDARD="$standard" "${map_flags[@]}" \
         -DSMOKE_REQUIRE_CXX23="$required" -DCMAKE_CXX_FLAGS= \
         -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
     cmake --build "/tmp/modern-$standard" --parallel 2
     binary="/out/modern-cxx$standard.exe"
     cp "/tmp/modern-$standard/modern-only.exe" "$binary"
+    if [[ $target == windows-amd64 && -f /opt/h5/source.json ]];then
+        python3 -B /recipe/pe/audit_pe.py --arch amd64 "$binary"
+        python3 -B /recipe/pe/audit_map.py --json "/out/modern-cxx$standard.providers.json" "$binary"
+    fi
     /opt/llvm-21/bin/llvm-readobj --file-headers "$binary" > "$binary.headers.log"
     grep -F "Machine: $machine " "$binary.headers.log"
     /opt/llvm-21/bin/llvm-objdump -p "$binary" > "$binary.dependencies.log"

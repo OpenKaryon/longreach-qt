@@ -2,7 +2,7 @@
 
 | Target | Image | Floor | Toolchain |
 |--------|-------|-------|-----------|
-| `make qt5-win-i386` | `qt5-win-i386-llvm21` | Windows XP SP3 | Clang 21.1.8, MinGW-w64 v5 CRT |
+| `make qt5-win-i386` | `qt5-win-i386-llvm21` | Windows XP SP3 | Clang 21.1.8, compact Longreach CRT, system MSVCRT |
 | `make qt5-win-amd64` | `qt5-win-amd64-llvm21` | Windows XP x64 SP2 | same |
 | `make qt5-win-arm64` | `qt5-win-arm64` | Windows 10 on ARM | LLVM-MinGW 20241217 (UCRT, clang 19) |
 
@@ -34,8 +34,12 @@ geoservices plugin (clang 19 rejects the boost and rapidjson it vendors).
 
 The [shared XP Dockerfile](../../docker/qt5/windows/Dockerfile) uses
 upstream Clang, LLD, compiler-rt and libc++. It takes
-the MinGW-w64 v5 XP sysroot from pinned Ubuntu 18.04 packages and builds
-static OpenSSL from the pinned source archive. Prepare
+MinGW-w64 v5 headers and support from pinned sources and builds
+static OpenSSL 3.5.7. The compact compatibility kit comes from
+[public Longreach CRT](https://github.com/OpenKaryon/longreach-crt)
+at the exact commit in [crt-source.json](../../scripts/build/qt5-windows-xp/h5/crt-source.json).
+The build verifies its kit manifest and all installed file hashes.
+It retains startup and selected MinGW compatibility functions. Prepare
 `longreach-llvm:21.1.8-compiler` using the
 [LLVM compiler instructions](qt5-linux.md#amd64-with-llvm-2118), then run
 one build at a time.
@@ -46,11 +50,11 @@ make qt5-win-i386-examples PARALLEL_JOBS=4
 
 `make qt5-win-i386` builds the SDK alone. The SDK installs to
 `/opt/qt5-win-i386-llvm` in `qt5-win-i386-llvm21`. The examples go to
-`artifacts/tests-qt5-win-i386-llvm21/`. The validated deployment on XP SP3
-places the 32-bit Visual C++ 2010 CRT (`msvcr100.dll`) alongside the
-executables. The build image and extracted suite contain the import
-library and the executables, respectively. Supply the runtime on the
-guest when running the tests.
+`artifacts/tests-qt5-win-i386-llvm21/`. The current recipe imports the OS
+copy of msvcrt.dll. Do not distribute that DLL or add VC100 to the suite.
+The export keeps the same nine common executables. Its h5/ directory
+contains the audited ABI, Core, Widgets and C++23 probes, source identity,
+link maps and kit manifest. Their hashes are in h5/SHA256SUMS.
 
 The [build and run record](../results/qt5-win-i386-llvm21-xp-probe-20261112.md)
 describes the C++23 and GUI results and the experimental filesystem limits.
@@ -60,8 +64,8 @@ describes the C++23 and GUI results and the experimental filesystem limits.
 
 The amd64 profile shares the XP recipe and uses the 64-bit MinGW-w64 v5
 sysroot and static OpenSSL build for AMD64. The example binaries
-target subsystem 5.2 and use the 64-bit Visual C++ 2010 CRT beside the
-executable.
+target subsystem 5.2 and use system msvcrt.dll with the separate t64o64,
+88-byte-lconv compact kit. No VC100 runtime is supplied.
 
 ```sh
 make qt5-win-amd64-examples PARALLEL_JOBS=3
@@ -94,7 +98,7 @@ and its existing module set. The
 [build record](../results/qt5-win-arm64-llvm21-20261112.md) lists the
 compiled examples and the deferred Windows on ARM runtime checks.
 
-## Results
+## Historical results
 
 The rebuilt i386 LLVM SDK passed all eight ordinary applications on Windows
 XP SP3 in VMware, with 503 checks passed and 97 optional checks skipped.
@@ -103,10 +107,11 @@ The separate C++23 run passed all 25 required checks with zero skips. The
 includes executable hashes and per-application results. Windows ARM64
 runtime validation remains deferred.
 
-## Experimental XP builds with Longreach CRT
+## Reproducing the earlier isolated H5 pilots
 
-The [H5 recipe](../../docker/qt5/windows/Dockerfile-h5) is opt-in. The regular
-images and their runtime checks stay unchanged. H5 targets the OS copy of
+The [isolated H5 recipe](../../docker/qt5/windows/Dockerfile-h5) still accepts
+a verified local named build context for historical reproduction.
+The normal recipe above fetches and builds the pinned public CRT. H5 targets the OS copy of
 `msvcrt.dll`. Do not distribute that DLL or add a VC100 runtime to the test
 directory. This profile retains MinGW-w64 headers, startup, winpthreads and
 selected compatibility sources. Clang targets i686 with SSE2 or x86-64.
@@ -117,23 +122,16 @@ Supply the normal LLVM 21.1.8 compiler image and the pinned Qt, LLVM and
 OpenSSL archives used by the regular Windows build. Place the MinGW-w64
 5.0.3 source archive in `downloads/mingw-5.0.3.tar.gz` (SHA-256
 `6102b5f9a1a3dbd622bca4aaa4d0c7e13c7921a76a86280b8c76129681b8e171`).
-The compact Longreach CRT H5 candidate is
-`44e37ea309b66248790733966a22571ae4f4e304`. Export that revision to an
-empty `/project` on Linux x86-64. In that directory with LLVM 21.1.8, run
-`LLVM_BIN=/opt/llvm-21/bin python3 -B tools/h5_compact.py /output` with
-a fresh output directory. Set `H5_X86` and `H5_X64` to the corresponding
-`/output/h5-libs/xp-x86` and `/output/h5-libs/xp-x64` kits.
+Use the public CRT commit from crt-source.json for both normal and named-context
+builds. In a clean checkout mounted at /project with LLVM 21.1.8, run
+python3 -B tools/build.py --output /output. Set H5_X86 and H5_X64 to
+/output/h5-libs/xp-x86 and /output/h5-libs/xp-x64 respectively.
+For XP x64 also run python3 -B tools/wcsnlen.py --output /output --target xp-x64.
+Copy /output/wcsnlen/xp-x64/longreach-h5-wcsnlen.lib into the XP x64 kit.
+The archive hash must match crt-source.json. Earlier private experiment
+commits are not needed to build these public kits.
 The earlier full H5 pilot fails the
 [link map checks](../../scripts/build/qt5-windows-xp/h5/pe/README.md).
-
-For XP x64 also build the bounded wide string length adapter from CRT revision
-`e8f831513d0a12187eb554975aa6d5dad5dd4c61`. Use a separate source tree
-with LLVM_BIN set as above. Run `python3 -B tools/h5_kit.py --xp-x64` and
-`python3 -B tools/h5_wcsnlen.py build/h5-libs --xp-x64` there.
-Keep only the adapter from that tree.
-Place the resulting `longreach-h5-wcsnlen.lib` at the root of a **copy** of
-the compact XP x64 kit and use that copy for `H5_X64`. The build verifies the adapter
-hash and leaves the MinGW implementation out of the selected objects.
 
 Each kit must contain
 `libraries.json`, `link.rsp`, `lib/`, `include/` and `LICENSE`.

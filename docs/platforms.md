@@ -110,6 +110,11 @@ it has been repeated; built-only ARM targets retain that status.
 
 Windows Me is expected to behave like Windows 98 SE and has not been run.
 
+Windows CRT requirements in the dated results below describe those historical
+binaries. Current [Qt5 x86/x64 recipes](targets/qt5-windows.md) and
+[Qt6 x64](targets/qt6-windows-llvm.md) use compact Longreach CRT with system
+MSVCRT. These recipe changes do not requalify the historical producers.
+
 ### Qt 5.15.19
 
 | Target | Floor | Run on | Result |

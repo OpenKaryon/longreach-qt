@@ -63,10 +63,13 @@ make qt5-win-amd64-examples   # the SDK if needed, then the test applications
 ```
 
 Desktop `<target>-examples` exports the suite to `artifacts/tests-<image>/`.
-The command above writes `artifacts/tests-qt5-win-amd64-llvm21/`. Supply
-the [64-bit Visual C++ 2010 runtime](docs/targets/qt5-windows.md#amd64-with-llvm-2118)
-(`msvcr100.dll`) on the guest before running `smoke-runner.exe`.
-The matching 32-bit runtime is required for Qt 5 Windows i386.
+The command above writes `artifacts/tests-qt5-win-amd64-llvm21/`. Current
+[Qt 5 Windows x86/x64 recipes](docs/targets/qt5-windows.md) and
+[Qt 6 Windows x64](docs/targets/qt6-windows-llvm.md) use the compact Longreach
+CRT over the system `msvcrt.dll`; no Visual C++ runtime installation is needed.
+Qt 4 Windows x64 still requires the
+[64-bit Visual C++ 2010 runtime](docs/targets/qt4-windows.md#windows-xp-x64-sp2).
+Older archived binaries retain the dependencies recorded in their manifests.
 The default suite includes eight applications. Linux Qt 5 and 6 builds
 with `LICENSE_PROFILE=lgpl-friendly` omit `gl-heavy-gallery`.
 See [testing](docs/testing.md) for the automated runner.

@@ -109,11 +109,15 @@ from nested CMake directories as well as the root. Missing applications
 and duplicate export names stop the export.
 
 Qt libraries and the selected plugins are linked statically. Applications
-still depend on the target system libraries. The [Qt 5 Windows SDKs](targets/qt5-windows.md)
-for i386 and amd64 require the matching 32-bit or 64-bit Visual C++ 2010
-runtime (`msvcr100.dll`). The [Qt 4 Windows x64 SDK](targets/qt4-windows.md#windows-xp-x64-sp2)
-also requires the 64-bit runtime. The example archives do not include it.
-Provide the matching runtime on the guest before launching the tests.
+still depend on the target system libraries. Current
+[Qt 5 Windows i386/amd64](targets/qt5-windows.md) and
+[Qt 6 Windows amd64](targets/qt6-windows-llvm.md) recipes use compact Longreach
+CRT with the OS copy of `msvcrt.dll`, without an extra Visual C++ runtime.
+Do not redistribute the system DLL.
+The [Qt 4 Windows x64 SDK](targets/qt4-windows.md#windows-xp-x64-sp2)
+still requires the 64-bit Visual C++ 2010 runtime (`msvcr100.dll`), supplied
+separately before launching the tests. Earlier archived SDKs keep the
+runtime requirements recorded in their original manifests.
 
 For smaller binaries, consider `-Wl,--gc-sections` on Linux and Windows
 and `-Wl,-dead_strip` on macOS. Check the resulting dependencies against

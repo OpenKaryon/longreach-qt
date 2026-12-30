@@ -18,6 +18,12 @@ case "$target" in
             -device-option "CROSS_COMPILE=$processor-w64-mingw32-"
             -no-vulkan -no-dbus -skip qtwayland -skip qtactiveqt)
         platform_cmake=(-DCMAKE_EXPORT_COMPILE_COMMANDS=ON)
+        if [[ ${H5_OPENSSL_LINKED:-0} == 1 ]]; then
+            [[ $target == windows-amd64 && ${H5_PROFILE:-} == win7-x64-mingw13 ]]
+            test -s /opt/openssl-3/lib/libssl.a && test -s /opt/openssl-3/lib/libcrypto.a || exit 1
+            platform_args+=(-openssl-linked)
+            platform_cmake+=(-DOPENSSL_ROOT_DIR=/opt/openssl-3 -DOPENSSL_USE_STATIC_LIBS=ON)
+        fi
         ;;
     macos-amd64|macos-arm64)
         patches+=(/src/patches/qt6/macos/*.patch)
@@ -41,6 +47,9 @@ if [ -n "${QT_CACHE_ROOT:-}" ]; then
     # coordinator keeps using its validated named volume and patch receipts.
     key=$({
         printf '%s\n' "$archive_hash" "$target" "$version" "$license_profile"
+        if [[ ${H5_OPENSSL_LINKED:-0} == 1 ]]; then
+            sha256sum /opt/openssl-3/lib/{libssl,libcrypto}.a
+        fi
         sha256sum "$0" "${patches[@]}" /opt/longreach-llvm/cmake/toolchain.cmake \
             /opt/longreach-llvm/bin/target-{cc,cxx} /opt/llvm-21/bin/clang
     } | sha256sum)
@@ -104,6 +113,10 @@ if [ "$target" = windows-amd64 ]; then
 fi
 cmake --build . --parallel "${PARALLEL_JOBS:-4}"
 cmake --install .
+if [[ ${H5_OPENSSL_LINKED:-0} == 1 ]]; then
+    test -s "$prefix/plugins/tls/libqopensslbackend.a"
+    grep -qx '#define QT_FEATURE_openssl_linked 1' "$prefix/include/QtCore/qconfig.h"
+fi
 if [ "$target" = linux-arm64 ] && grep -rIl 'usr/lib64/libwayland' "$prefix/lib/cmake"; then exit 1; fi
 mkdir -p "$prefix/share/longreach"
 cp config.summary CMakeCache.txt "$prefix/share/longreach/"

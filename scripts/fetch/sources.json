@@ -82,6 +82,17 @@
     {"name": "centos", "tag": "7.9.2009", "digest": "sha256:be65f488b7764ad3638f236b7b515b3678369a5124c47b8d32916d6487418ea4"}
   ],
   "not_mirrored": [
+    {"file": "H5 historical xp-x86/libraries.json", "sha256": "e3a4f80a0a7abadd5442939404d96b0047fd8d72ac5bc5f56d33462ef8b7e055", "why": "Historical experimental CRT manifest, reproduced from the pinned CRT source; not a downloadable source archive"},
+    {"file": "H5 historical xp-x64/libraries.json", "sha256": "8e2ee03245c378a2fa9558ecc8d27afeab428ce86c8f643933a1ecd94936d1cb", "why": "Historical experimental CRT manifest, reproduced from the pinned CRT source; not a downloadable source archive"},
+    {"file": "H5 historical win7-x64-mingw13/libraries.json", "sha256": "b1513306061b21ae75df32bc51eafe33a078273ac15e0cb0643c45b63ae25ae1", "why": "Historical experimental CRT manifest, reproduced from the pinned CRT source; not a downloadable source archive"},
+    {"file": "H5 historical win7-x64/libraries.json", "sha256": "46e6806ff216b34ad1e229dc07821c453e8aab40610953f78e3f1a56d6a96ab5", "why": "Historical experimental CRT manifest, reproduced from the pinned CRT source; not a downloadable source archive"},
+    {"file": "H5 compact xp-x86/libraries.json", "sha256": "3bc81a2b433513cbc32572fd962f2433aea5169772c47685683cf0d4b435a9d2", "why": "Generated compact CRT manifest, reproduced from CRT 44e37ea with LLVM 21.1.8; supplied as a named build context"},
+    {"file": "H5 compact xp-x64/libraries.json", "sha256": "ea26651f865a5844ef9c5396925318319e304a7422720f0a5ebc610ca94ee8e9", "why": "Generated compact CRT manifest, reproduced from CRT 44e37ea with LLVM 21.1.8; supplied as a named build context"},
+    {"file": "H5 compact win7-x64-mingw13/libraries.json", "sha256": "35a808b7d54135b7fc78d2ee30943514f3c7e1b0f5bfbc4764d2413208203f7d", "why": "Generated compact CRT manifest, reproduced from CRT 44e37ea with LLVM 21.1.8; supplied as a named build context"},
+    {"file": "mingw-5.0.3.tar.gz", "sha256": "6102b5f9a1a3dbd622bca4aaa4d0c7e13c7921a76a86280b8c76129681b8e171", "why": "MinGW 5.0.3 source archive supplied locally for the experimental H5 recipes; not uploaded to the source mirror"},
+    {"file": "H5 XP common include tree", "sha256": "b5b2a234237b9ea24b5bc101c6f0d92bf8254307bc27d0bd01166f6e03d3afb7", "why": "Generated header tree manifest, reproduced and checked from the pinned MinGW 5.0.3 source archive"},
+    {"file": "longreach-h5-wcsnlen.lib", "sha256": "4c5dd8688fa281e1c78d8aad8127c0a21520fb71cce347832d11d0a8b2e54a9b", "why": "Generated XP x64 adapter from CRT e8f8315, verified locally; not a downloadable source archive"},
+
     {"file": "android-35/android.jar", "sha256": "4566663c3876e022b4fa4ced8c8697c4ab1688267f090114fd92d027b32e619b", "why": "Android SDK or source input managed separately by the Android preparation scripts"},
     {"file": "providers/implementations/rands/seeding/rand_unix.c", "sha256": "488e3d6c9ff70159168d47b216a3604a17d95c58eced3fff139a4a23b2e866dd", "why": "Member of a pinned source archive, checked by the Android symbol audit"},
     {"file": "android-2.3.3_r02-linux.zip", "sha256": "54bdb0f1ca06ba5747061ddeea20f431af72c448334fd4d3d7f84ea2ccd29fea", "why": "Android SDK or source input managed separately by the Android preparation scripts"},

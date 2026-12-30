@@ -103,6 +103,74 @@ The separate C++23 run passed all 25 required checks with zero skips. The
 includes executable hashes and per-application results. Windows ARM64
 runtime validation remains deferred.
 
+## Experimental XP builds with Longreach CRT
+
+The [H5 recipe](../../docker/qt5/windows/Dockerfile-h5) is opt-in. The regular
+images and their runtime checks stay unchanged. H5 targets the OS copy of
+`msvcrt.dll`. Do not distribute that DLL or add a VC100 runtime to the test
+directory. This profile retains MinGW-w64 headers, startup, winpthreads and
+selected compatibility sources. Clang targets i686 with SSE2 or x86-64.
+Compiler-rt provides the stack probe. Host tools such as qmake still use the
+Linux host compiler.
+
+Supply the normal LLVM 21.1.8 compiler image and the pinned Qt, LLVM and
+OpenSSL archives used by the regular Windows build. Place the MinGW-w64
+5.0.3 source archive in `downloads/mingw-5.0.3.tar.gz` (SHA-256
+`6102b5f9a1a3dbd622bca4aaa4d0c7e13c7921a76a86280b8c76129681b8e171`).
+The compact Longreach CRT H5 candidate is
+`44e37ea309b66248790733966a22571ae4f4e304`. Export that revision to an
+empty `/project` on Linux x86-64. In that directory with LLVM 21.1.8, run
+`LLVM_BIN=/opt/llvm-21/bin python3 -B tools/h5_compact.py /output` with
+a fresh output directory. Set `H5_X86` and `H5_X64` to the corresponding
+`/output/h5-libs/xp-x86` and `/output/h5-libs/xp-x64` kits.
+The earlier full H5 pilot fails the
+[link map checks](../../scripts/build/qt5-windows-xp/h5/pe/README.md).
+
+For XP x64 also build the bounded wide string length adapter from CRT revision
+`e8f831513d0a12187eb554975aa6d5dad5dd4c61`. Use a separate source tree
+with LLVM_BIN set as above. Run `python3 -B tools/h5_kit.py --xp-x64` and
+`python3 -B tools/h5_wcsnlen.py build/h5-libs --xp-x64` there.
+Keep only the adapter from that tree.
+Place the resulting `longreach-h5-wcsnlen.lib` at the root of a **copy** of
+the compact XP x64 kit and use that copy for `H5_X64`. The build verifies the adapter
+hash and leaves the MinGW implementation out of the selected objects.
+
+Each kit must contain
+`libraries.json`, `link.rsp`, `lib/`, `include/` and `LICENSE`.
+[The verifier](../../scripts/build/qt5-windows-xp/h5/abi/inspect_h5.py)
+checks the manifest digest, inputs, link order and ABI.
+
+```sh
+docker buildx build --load --build-context h5kit="$H5_X86" \
+    -f docker/qt5/windows/Dockerfile-h5 --target examples \
+    -t qt5-win-i386-h5:pilot .
+
+docker buildx build --load --build-context h5kit="$H5_X64" \
+    --build-arg H5_ARCH=amd64 -f docker/qt5/windows/Dockerfile-h5 \
+    --target examples -t qt5-win-amd64-h5:pilot .
+```
+
+Select `--target sdk` for the SDK alone. The examples stage writes the probes,
+link maps, imports and application suite to `/out`. Run `probe.exe probe.exe`
+from that directory on the guest, followed by `smoke.exe`, `widgets.exe` and
+`cpp23.exe`. Each must exit with zero. Verify all C++23 results with
+`scripts/tests/require-modern-cpp.py`. Run `smoke-runner.exe --release` in
+`examples/` and keep its summary and skip counts. Check the actual guest
+even when the static audit succeeds. XP lacks some newer exports and the
+audit cannot resolve dynamically loaded procedures.
+
+Both targets use 64-bit file offsets and MinGW 5. The i386 target uses
+32-bit time, 48-byte `lconv` and PE 5.1. The amd64 target uses 64-bit time,
+88-byte `lconv` and PE 5.2. Do not mix the kits. The probes
+show explicit worker cleanup and shutdown after joining workers. This
+experiment does not qualify arbitrary plugin lifetimes, other Windows
+profiles or redistributable packages.
+
+The Windows patches skip empty font foundries and query SAPI voice
+attributes by name. Check widgets-gallery and multimedia-lab on both XP
+and Wine. See the [H5 worker lifetime test](../../scripts/tests/qt-h5-threads/README.md)
+for locale restoration, detach and owner shutdown.
+
 ## Limits
 
 - On XP, QtDataVisualization's Surface view stays a placeholder when the

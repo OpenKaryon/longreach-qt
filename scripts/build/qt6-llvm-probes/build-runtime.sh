@@ -4,6 +4,11 @@
 set -euo pipefail
 
 target=${1:?target required}
+h5_win7=0
+if [[ ${2:-} == --h5 ]]; then
+    [[ $target == windows-amd64 ]] || exit 2
+    h5_win7=1
+fi
 work=${LLVM_BUILD_ROOT:-/work}
 llvm=${LLVM_ROOT:-$work/toolchain}
 source=$work/source
@@ -85,8 +90,8 @@ case "$target" in
                     -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY
                     -DLIBCXX_HAS_WIN32_THREAD_API=OFF -DLIBCXX_HAS_PTHREAD_API=ON)
         ;;
-    windows-xp-i386|windows-xp-amd64)
-        if [ "$target" = windows-xp-amd64 ]; then
+    windows-xp-i386|windows-xp-amd64|windows-xp-h5-i386|windows-xp-h5-amd64)
+        if [[ "$target" == windows-xp-amd64 || "$target" == windows-xp-h5-amd64 ]]; then
             processor=x86_64
             minimum=0x0502
             minor=2
@@ -102,6 +107,12 @@ case "$target" in
         compiler_flags=(--sysroot="$sysroot" -D_WIN32_WINNT="$minimum" -DWINVER="$minimum"
                         -D_WIN32_WINNT_WIN10=0x0a00 -fdata-sections --rtlib=compiler-rt
                         -isystem "$sysroot/include" -L"$sysroot/lib" -pthread)
+        if [[ "$target" == windows-xp-h5-* ]]; then
+            # The H5 startup and final link driver are installed after the runtimes.
+            link_flags="-nostdlib -fuse-ld=lld -static"
+            compiler_flags+=(-D_FILE_OFFSET_BITS=64)
+            if [[ "$processor" == i686 ]]; then compiler_flags+=(-D_USE_32BIT_TIME_T -march=i686 -msse2); fi
+        fi
         cmake_args=(-DCMAKE_SYSTEM_NAME=Windows -DCMAKE_SYSTEM_VERSION="5.$minor"
                     -DCMAKE_SYSTEM_PROCESSOR="$processor" -DCMAKE_SYSROOT="$sysroot"
                     -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY
@@ -124,6 +135,7 @@ case "$target" in
         fi
         compiler_flags=(--sysroot="$sysroot" -D_WIN32_WINNT="$minimum" -DWINVER="$minimum"
                         --rtlib=compiler-rt -isystem "$sysroot/include" -L"$sysroot/lib")
+        if ((h5_win7)); then compiler_flags+=(-D_FILE_OFFSET_BITS=64); fi
         cmake_args=(-DCMAKE_SYSTEM_NAME=Windows -DCMAKE_SYSTEM_VERSION="$system_version"
                     -DCMAKE_SYSROOT="$sysroot" -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY
                     -DLIBCXX_HAS_WIN32_THREAD_API=ON -DLIBCXX_HAS_PTHREAD_API=OFF)
@@ -216,6 +228,18 @@ cmake -S "$source/runtimes" -B "${build_root}/build-runtime-$target" -G Ninja \
     -DLIBCXX_HERMETIC_STATIC_LIBRARY=ON -DLIBCXX_INSTALL_MODULES=OFF
 cmake --build "${build_root}/build-runtime-$target" --parallel "$jobs"
 cmake --install "${build_root}/build-runtime-$target"
+
+# The standalone H5 recipes run the C++23 probe with the installed drivers.
+if ((h5_win7)); then
+    mkdir -p "$prefix/bin"
+    for lang in c cxx; do
+        install -m755 /recipe/win7-driver.sh "$prefix/bin/clang-$lang"
+    done
+    exit 0
+fi
+if [[ "$target" == windows-xp-h5-* ]]; then
+    exit 0
+fi
 
 if [[ "$target" = macos-* ]]; then
     mkdir -p "/out/$target"

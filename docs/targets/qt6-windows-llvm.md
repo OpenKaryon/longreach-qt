@@ -125,3 +125,63 @@ The gate requires every manifest check once, a C++23 language record and a
 consistent summary. Use `--allow-other-checks` only for a complete Qt console
 log, where unrelated Qt API SKIP is expected. The required modern-only run
 always requires zero SKIP. See the [expanded behavior results](../results/modern-cpp-behavior-20261110.md).
+
+## Experimental Windows 7 x64 build with Longreach CRT
+
+The [H5 recipe](../../docker/qt6/windows/amd64/Dockerfile-h5) uses the same
+host and pinned Qt inputs as the standard amd64 build. It uses separate build
+caches and the system `msvcrt.dll`. The SDK retains the MinGW-w64 13 startup,
+headers and support libraries, with compiler-rt and native Windows threads.
+
+Export the compact Longreach CRT candidate
+`44e37ea309b66248790733966a22571ae4f4e304` to an empty `/project` on Linux
+x86-64 with LLVM 21.1.8. In that directory run
+`LLVM_BIN=/opt/llvm-21/bin python3 -B tools/h5_compact.py /output` with
+a fresh output directory. Set `H5_WIN7` to `/output/h5-libs/win7-x64-mingw13`.
+The [link map checks](../../scripts/build/qt5-windows-xp/h5/pe/README.md)
+report MinGW formatting functions separately from the compact CRT.
+The toolchain defines `LR_P3_LCONV` for the 152-byte locale structure.
+Both time and file offsets are 64-bit. The XP x64 kit has a different layout.
+Use the regular compiler, Qt host and cross-host image tags from this guide.
+
+```sh
+docker buildx build --load --build-context h5kit="$H5_WIN7" \
+    -f docker/qt6/windows/amd64/Dockerfile-h5 --target examples \
+    -t qt6-win-amd64-h5:pilot .
+```
+
+Select `--target sdk` for the SDK alone. The examples stage verifies the
+kit manifest, ABI tags, link map, stack probe, TLS directory and PE imports.
+From `/out`, copy the four probes and `examples/` to a Windows 7 SP1 x64 VM.
+Run `probe.exe probe.exe`, `cpp23.exe`, `smoke.exe` and `widgets.exe`, then
+`smoke-runner.exe --release` in `examples/`. Check the C++23 log and individual
+results. A successful link alone cannot establish compatibility.
+
+### Optional H5 TLS backend for Wine
+
+The default H5 SDK uses Schannel. Wine 8.0 does not implement
+[BCryptEnumContextFunctions](https://github.com/wine-mirror/wine/blob/wine-8.0/dlls/bcrypt/bcrypt_main.c)
+or server-side [Schannel AcceptSecurityContext](https://github.com/wine-mirror/wine/blob/wine-8.0/dlls/secur32/schannel.c).
+With Schannel alone the cipher list is empty and the verified loopback
+test times out. The Windows patches also stop enumeration at S_FALSE
+in Network List Manager and read named SAPI attributes directly.
+
+To exercise TLS in Wine, provide the same pinned
+`downloads/openssl-3.5.7.tar.gz` as for Qt5 XP. Build the optional SDK
+under a distinct tag. Its static OpenSSL plugin becomes Qt's preferred
+backend, including when those executables run on native Windows. Both
+backends remain available. No extra OpenSSL DLL is required.
+
+```sh
+docker buildx build --load --build-context h5kit="$H5_WIN7" \
+    -f docker/qt6/windows/amd64/Dockerfile-h5 --target examples \
+    --build-arg H5_TLS=openssl -t qt6-win-amd64-h5:wine .
+```
+
+Run the same eight programs with `smoke-runner.exe --release` in a
+64-bit Wine prefix with a display and Vulkan ICD. Require a passing
+`net/tls-loopback-handshake`, an OpenSSL 3.5.7 session with VerifyPeer
+and the explicit fixture CA, and a passing `ssl/ciphers`. Record graphics
+skips separately. Retain the native Windows 7 Schannel run as a separate
+release check. See the [H5 worker lifetime test](../../scripts/tests/qt-h5-threads/README.md)
+for the cleanup contract.

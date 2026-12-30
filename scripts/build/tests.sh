@@ -27,6 +27,9 @@ cmake_args=(
     -DCMAKE_PREFIX_PATH="$prefix_path"
     -DSMOKE_LICENSE_PROFILE="${SMOKE_LICENSE_PROFILE:-gpl-enabled}"
 )
+if [ -n "${SMOKE_LLD_MAP_DIR:-}" ]; then
+    cmake_args+=("-DSMOKE_LLD_MAP_DIR=$SMOKE_LLD_MAP_DIR")
+fi
 if [ -n "${SMOKE_OPENSSL_PREFIX:-}" ]; then
     cmake_args+=(-DCMAKE_LIBRARY_PATH="${SMOKE_OPENSSL_PREFIX}/lib64;${SMOKE_OPENSSL_PREFIX}/lib")
 fi

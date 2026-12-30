@@ -18,6 +18,11 @@ cmake_minimum_required(VERSION 3.10)
 # which is empty with CXX alone.
 project(qt-smoke-tests LANGUAGES C CXX)
 
+# H5 uses the GNU-style map from LLD to audit the selected CRT providers.
+if(SMOKE_LLD_MAP_DIR)
+    add_link_options("-Wl,--Map=${SMOKE_LLD_MAP_DIR}/$<TARGET_FILE_BASE_NAME:$<TARGET_PROPERTY:NAME>>.map")
+endif()
+
 # The Qt major version, once; Qt 6 is preferred when both are visible.
 find_package(QT NAMES Qt6 Qt5 QUIET COMPONENTS Core)
 if(NOT QT_FOUND)

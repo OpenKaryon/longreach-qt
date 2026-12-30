@@ -127,6 +127,11 @@ def online_problems() -> list[str]:
     return problems
 
 
+def is_h5_tls_stage(source, stages):
+    """Only permit the two previously declared local TLS stages."""
+    return source == 'tls-${H5_TLS}' and {'tls-schannel', 'tls-openssl'} <= stages
+
+
 def check(args) -> int:
     """Every listed hash and commit is pinned somewhere in the build, and every
     SHA256 the build pins is either listed or explained as not copied. With
@@ -165,7 +170,9 @@ def check(args) -> int:
                 continue
             words = [w for w in words[1:] if not w.startswith('--')]
             source = words[0]
-            internal = source in stages or source == 'scratch' or re.fullmatch(r'\$\{\w+\}', source)
+            internal = (source in stages or source == 'scratch'
+                        or re.fullmatch(r'\$\{\w+\}', source)
+                        or is_h5_tls_stage(source, stages))
             # Select only an already declared Android ABI stage.
             if source in ('${ANDROID_ABI}-runtime', '${ANDROID_ABI}-sdk'):
                 abis = {'x86', 'x86_64', 'arm64-v8a'}

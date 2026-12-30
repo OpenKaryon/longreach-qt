@@ -14,6 +14,10 @@ for patch in /src/patches/qt5/{all,windows,windows-xp-llvm}/*.patch /src/qml-x86
     (cd "$source" && git apply "$patch")
 done
 
+if [[ -n "${XP_H5_PATCH:-}" ]]; then
+    (cd "$source" && git apply "$XP_H5_PATCH")
+fi
+
 cd /build/qt
 "$source/configure" -v -opensource -confirm-license -prefix "$prefix" \
     -platform linux-g++ -xplatform win32-clang-g++ \

@@ -17,7 +17,15 @@ mkdir -p /work/source
 if [ ! -f /work/source/llvm/CMakeLists.txt ]; then
     tar -xJf "$archive" -C /work/source --strip-components=1
 fi
-bash /src/scripts/build/qt6-llvm-probes/build-runtime.sh "$target"
+runtime_args=()
+map_args=()
+if [[ ${2:-} == --h5 ]]; then
+    [[ $target == windows-amd64 ]] || exit 2
+    python3 -B /recipe/abi/inspect_h5.py win7-x64-mingw13 /opt/h5
+    runtime_args=(--h5)
+    map_args=(-Wl,--Map=/out/installed-toolchain-cxx23.map)
+fi
+bash /src/scripts/build/qt6-llvm-probes/build-runtime.sh "$target" "${runtime_args[@]}"
 mkdir -p /opt/llvm-runtime-21
 cp -a "/work/runtimes/$target/." /opt/llvm-runtime-21/
 mkdir -p /opt/longreach-llvm/bin /opt/longreach-llvm/cmake
@@ -91,7 +99,11 @@ EOF
         --output=/tmp/toolchain-version.o --output-format=coff
     /opt/longreach-llvm/bin/target-cxx -std=c++23 -O2 \
         /src/scripts/tests/qt6-llvm-probes/main.cpp /tmp/toolchain-version.o \
-        -o /out/installed-toolchain-cxx23.exe
+        "${map_args[@]}" -o /out/installed-toolchain-cxx23.exe
+    if [[ ${2:-} == --h5 ]]; then
+        python3 -B /recipe/pe/audit_map.py --json /out/installed-toolchain-providers.json \
+            /out/installed-toolchain-cxx23.exe
+    fi
     /opt/llvm-21/bin/llvm-readobj --file-headers --coff-imports \
         /out/installed-toolchain-cxx23.exe > /out/installed-toolchain-dependencies.log
     if [ "$target" = windows-amd64 ]; then

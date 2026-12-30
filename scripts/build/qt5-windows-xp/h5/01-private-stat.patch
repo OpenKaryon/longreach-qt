@@ -1,0 +1,55 @@
+Avoid a collision between the private QFileInfo method and the MinGW
+stat macro when _FILE_OFFSET_BITS=64. The macro can become visible
+before the method definition but after its declaration.
+
+--- a/qtbase/src/corelib/io/qfileinfo.h
++++ b/qtbase/src/corelib/io/qfileinfo.h
+@@ -152,7 +152,7 @@
+ 
+ private:
+     friend class QFileInfoGatherer;
+-    void stat();
++    void gatherFileMetadata();
+     QFileInfoPrivate* d_func();
+     inline const QFileInfoPrivate* d_func() const
+     {
+--- a/qtbase/src/corelib/io/qfileinfo.cpp
++++ b/qtbase/src/corelib/io/qfileinfo.cpp
+@@ -1596,7 +1596,7 @@
+ 
+     \sa setCaching(), refresh()
+ */
+-void QFileInfo::stat()
++void QFileInfo::gatherFileMetadata()
+ {
+     Q_D(QFileInfo);
+     QFileSystemEngine::fillMetaData(d->fileEntry, d->metaData, QFileSystemMetaData::AllMetaDataFlags);
+--- a/qtbase/src/widgets/dialogs/qfileinfogatherer.cpp
++++ b/qtbase/src/widgets/dialogs/qfileinfogatherer.cpp
+@@ -383,7 +383,7 @@
+         updatedFiles.reserve(infoList.count());
+         for (int i = infoList.count() - 1; i >= 0; --i) {
+             QFileInfo driveInfo = infoList.at(i);
+-            driveInfo.stat();
++            driveInfo.gatherFileMetadata();
+             QString driveName = translateDriveName(driveInfo);
+             updatedFiles.append(QPair<QString,QFileInfo>(driveName, driveInfo));
+         }
+@@ -404,7 +404,7 @@
+         while (!abort.loadRelaxed() && dirIt.hasNext()) {
+             dirIt.next();
+             fileInfo = dirIt.fileInfo();
+-            fileInfo.stat();
++            fileInfo.gatherFileMetadata();
+             allFiles.append(fileInfo.fileName());
+             fetch(fileInfo, base, firstTime, updatedFiles, path);
+         }
+@@ -416,7 +416,7 @@
+     while (!abort.loadRelaxed() && filesIt != filesToCheck.constEnd()) {
+         fileInfo.setFile(path + QDir::separator() + *filesIt);
+         ++filesIt;
+-        fileInfo.stat();
++        fileInfo.gatherFileMetadata();
+         fetch(fileInfo, base, firstTime, updatedFiles, path);
+     }
+     if (!updatedFiles.isEmpty())

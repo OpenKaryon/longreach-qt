@@ -176,3 +176,11 @@ for locale restoration, detach and owner shutdown.
   separate native Qt Quick windows are disabled in the gallery where they
   destabilise the old WGL path; their API checks still run.
 - No QtWebEngine on any target.
+
+
+## Compact CRT integration contract
+
+See the [native locale and FILE boundary](windows-crt-boundary.md) for the
+installed-header requirement, process-global locale scope and the open
+C++ CRLF positioning qualification issue. Run the exported boundary.exe
+probe as well as the ordinary applications; preserve any failure.

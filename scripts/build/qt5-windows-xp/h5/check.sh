@@ -18,8 +18,8 @@ cmake -G Ninja -DH5_QT6="$qt6" -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE
 ninja -j"${PARALLEL_JOBS:-4}" -v > link.log 2>&1 || { tail -40 link.log; exit 1; }
 llvm-readobj --file-headers --coff-tls-directory --coff-imports smoke.exe > smoke.pe
 python3 -B "$dir/check-thread.py" smoke.map smoke.pe link.log
-python3 -B "$dir/pe/audit_pe.py" --arch "$audit" cpp23.exe smoke.exe widgets.exe
-probes=(cpp23.exe probe.exe smoke.exe widgets.exe)
+python3 -B "$dir/pe/audit_pe.py" --arch "$audit" cpp23.exe smoke.exe widgets.exe boundary.exe
+probes=(cpp23.exe probe.exe smoke.exe widgets.exe boundary.exe)
 if [[ ${2:-} == --probes-only ]]; then
     python3 -B "$dir/pe/audit_map.py" --json providers.json "${probes[@]}"
     exit 0
@@ -59,7 +59,7 @@ if [[ ${H5_OPENSSL_LINKED:-0} == 1 ]]; then
     fi
 fi
 if [[ $qt6 == ON ]]; then
-    bash /src/scripts/audit/qt6-win7-audit.sh cpp23.exe probe.exe smoke.exe widgets.exe "${apps[@]}"
+    bash /src/scripts/audit/qt6-win7-audit.sh cpp23.exe probe.exe smoke.exe widgets.exe boundary.exe "${apps[@]}"
 fi
 python3 -B "$dir/pe/audit_map.py" --map-dir "$out" --json providers.json \
     "${probes[@]}" "${apps[@]}"

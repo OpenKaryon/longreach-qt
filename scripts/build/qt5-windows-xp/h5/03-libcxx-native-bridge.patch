@@ -1,0 +1,143 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Scope system locale changes and opt binary filebufs into compact CRT positioning.
+--- a/libcxx/include/__locale_dir/support/windows.h
++++ b/libcxx/include/__locale_dir/support/windows.h
+@@ -11,6 +11,9 @@
+ 
+ #include <__config>
+ #include <__cstddef/nullptr_t.h>
++#if defined(_LIBCPP_LONGREACH_MSVCRT)
++#  include <__memory/unique_ptr.h>
++#endif
+ #include <__utility/forward.h>
+ #include <clocale> // std::lconv & friends
+ #include <cstddef>
+@@ -154,9 +157,24 @@
+ };
+ 
+ #if defined(_LIBCPP_BUILDING_LIBRARY)
++#if defined(_LIBCPP_LONGREACH_MSVCRT)
++// MSVCRT's ambient C locale is process-global. This serializes managed
++// libc++ scopes only; external C callers must coordinate locale changes.
++_LIBCPP_EXPORTED_FROM_ABI void __native_locale_lock();
++_LIBCPP_EXPORTED_FROM_ABI void __native_locale_unlock() noexcept;
++struct __native_locale_scope {
++  _LIBCPP_HIDE_FROM_ABI __native_locale_scope() { __native_locale_lock(); }
++  _LIBCPP_HIDE_FROM_ABI ~__native_locale_scope() { __native_locale_unlock(); }
++  __native_locale_scope(const __native_locale_scope&) = delete;
++  __native_locale_scope& operator=(const __native_locale_scope&) = delete;
++};
++#endif
+ _LIBCPP_EXPORTED_FROM_ABI __locale_t __newlocale(int __mask, const char* __locale, __locale_t __base);
+ inline _LIBCPP_HIDE_FROM_ABI void __freelocale(__locale_t __loc) { ::_free_locale(__loc); }
+ inline _LIBCPP_HIDE_FROM_ABI char* __setlocale(int __category, const char* __locale) {
++#if defined(_LIBCPP_LONGREACH_MSVCRT)
++  __native_locale_scope __scope;
++#endif
+   char* __new_locale = ::setlocale(__category, __locale);
+   if (__new_locale == nullptr)
+     std::__throw_bad_alloc();
+@@ -299,7 +317,12 @@
+ 
+ #if defined(_LIBCPP_BUILDING_LIBRARY)
+ struct __locale_guard {
++#if defined(_LIBCPP_LONGREACH_MSVCRT)
++  __native_locale_scope __scope_;
++  _LIBCPP_HIDE_FROM_ABI __locale_guard(__locale_t __l) {
++#else
+   _LIBCPP_HIDE_FROM_ABI __locale_guard(__locale_t __l) : __status(_configthreadlocale(_ENABLE_PER_THREAD_LOCALE)) {
++#endif
+     // Setting the locale can be expensive even when the locale given is
+     // already the current locale, so do an explicit check to see if the
+     // current locale is already the one we want.
+@@ -309,10 +332,18 @@
+     // each category.  In the second case, we know at least one category won't
+     // be what we want, so we only have to check the first case.
+     if (std::strcmp(__l.__get_locale(), __lc) != 0) {
++#if defined(_LIBCPP_LONGREACH_MSVCRT)
++      unique_ptr<char, decltype(&::free)> __saved(_strdup(__lc), ::free);
++      if (!__saved)
++        std::__throw_bad_alloc();
++      __locale::__setlocale(LC_ALL, __l.__get_locale());
++      __locale_all = __saved.release();
++#else
+       __locale_all = _strdup(__lc);
+       if (__locale_all == nullptr)
+         std::__throw_bad_alloc();
+       __locale::__setlocale(LC_ALL, __l.__get_locale());
++#endif
+     }
+   }
+   _LIBCPP_HIDE_FROM_ABI ~__locale_guard() {
+@@ -324,9 +355,13 @@
+       __locale::__setlocale(LC_ALL, __locale_all);
+       free(__locale_all);
+     }
++#if !defined(_LIBCPP_LONGREACH_MSVCRT)
+     _configthreadlocale(__status);
+-  }
++#endif
++  }
++#if !defined(_LIBCPP_LONGREACH_MSVCRT)
+   int __status;
++#endif
+   char* __locale_all = nullptr;
+ };
+ #endif // _LIBCPP_BUILDING_LIBRARY
+--- a/libcxx/src/support/win32/locale_win32.cpp
++++ b/libcxx/src/support/win32/locale_win32.cpp
+@@ -14,9 +14,24 @@
+ #include <cstdlib> // std::strtof & friends
+ #include <ctime>   // std::strftime
+ #include <cwchar>  // wide char manipulation
++#if defined(_LIBCPP_LONGREACH_MSVCRT)
++#  include <mutex>
++#endif
+ 
+ _LIBCPP_BEGIN_NAMESPACE_STD
+ namespace __locale {
++
++#if defined(_LIBCPP_LONGREACH_MSVCRT)
++namespace {
++recursive_mutex& __native_locale_mutex() {
++  // Avoid static destruction order races with standard stream finalizers.
++  _LIBCPP_NO_DESTROY static recursive_mutex __value;
++  return __value;
++}
++}
++void __native_locale_lock() { __native_locale_mutex().lock(); }
++void __native_locale_unlock() noexcept { __native_locale_mutex().unlock(); }
++#endif
+ 
+ //
+ // Locale management
+--- a/libcxx/include/fstream
++++ b/libcxx/include/fstream
+@@ -207,6 +207,10 @@
+ #    include <__utility/swap.h>
+ #    include <__utility/unreachable.h>
+ #    include <cstdio>
++#    if defined(_LIBCPP_LONGREACH_MSVCRT)
++#      include <cerrno>
++extern "C" int __cdecl lr_stream_use_binary_position(void*);
++#    endif
+ #    include <istream>
+ #    include <streambuf>
+ #    include <typeinfo>
+@@ -370,6 +374,16 @@
+     if (!__file_)
+       return nullptr;
+ 
++#if defined(_LIBCPP_LONGREACH_MSVCRT)
++    // Only this newly created, exclusively owned binary non-append FILE
++    // can use the adapter's 64-bit position. Other FILEs stay native.
++    if ((__mode & ios_base::binary) && !(__mode & ios_base::app) &&
++        ::lr_stream_use_binary_position(__file_) != 0 && errno != ESPIPE) {
++      std::fclose(__file_);
++      __file_ = nullptr;
++      return nullptr;
++    }
++#endif
+     __om_ = __mode;
+     if (__cm_ == (__no_io_operations | __use_unbuffered_io)) {
+       std::setbuf(__file_, nullptr);

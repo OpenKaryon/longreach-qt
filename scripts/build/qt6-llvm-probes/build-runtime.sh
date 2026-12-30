@@ -175,6 +175,22 @@ case "$target" in
         exit 2
         ;;
 esac
+# The compact CRT keeps native ambient locale separate from explicit LR
+# handles. Its FILE64 counter requires a known binary non-append owner.
+h5_bridge=0
+if [[ "$target" == windows-xp-h5-* ]] || ((h5_win7)); then
+    h5_bridge=1
+    python3 -B /recipe/ctype-policy.py "$sysroot/include/ctype.h"
+    bridge=/recipe/03-libcxx-native-bridge.patch
+    if git -C "$source" apply --check "$bridge" 2>/dev/null; then
+        git -C "$source" apply "$bridge"
+    elif ! git -C "$source" apply --reverse --check "$bridge" 2>/dev/null; then
+        echo 'LLVM bridge patch differs; use a fresh runtime source directory' >&2
+        exit 1
+    fi
+    compiler_flags+=(-D_LIBCPP_LONGREACH_MSVCRT=1)
+fi
+
 compiler_flags=(--target="$triple" -resource-dir="$prefix/resource" -Qunused-arguments "${compiler_flags[@]}")
 read -r -a linker_flags <<< "$link_flags"
 printf -v flags '%q ' "${compiler_flags[@]}"
@@ -228,6 +244,14 @@ cmake -S "$source/runtimes" -B "${build_root}/build-runtime-$target" -G Ninja \
     -DLIBCXX_HERMETIC_STATIC_LIBRARY=ON -DLIBCXX_INSTALL_MODULES=OFF
 cmake --build "${build_root}/build-runtime-$target" --parallel "$jobs"
 cmake --install "${build_root}/build-runtime-$target"
+
+if ((h5_bridge)); then
+    config="$prefix/include/c++/v1/__config_site"
+    test -s "$config"
+    if ! grep -q '^#define _LIBCPP_LONGREACH_MSVCRT 1$' "$config"; then
+        printf '\n#ifndef _LIBCPP_LONGREACH_MSVCRT\n#define _LIBCPP_LONGREACH_MSVCRT 1\n#endif\n' >> "$config"
+    fi
+fi
 
 # The standalone H5 recipes run the C++23 probe with the installed drivers.
 if ((h5_win7)); then

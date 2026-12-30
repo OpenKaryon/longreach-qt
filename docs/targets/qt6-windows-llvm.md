@@ -191,3 +191,11 @@ and the explicit fixture CA, and a passing `ssl/ciphers`. Record graphics
 skips separately. Retain the native Windows 7 Schannel run as a separate
 release check. See the [H5 worker lifetime test](../../scripts/tests/qt-h5-threads/README.md)
 for the cleanup contract.
+
+
+## Compact CRT integration contract
+
+See the [native locale and FILE boundary](windows-crt-boundary.md) for the
+installed-header requirement, process-global locale scope and the open
+C++ CRLF positioning qualification issue. Run the exported boundary.exe
+probe as well as the ordinary applications; preserve any failure.

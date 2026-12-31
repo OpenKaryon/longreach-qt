@@ -2,6 +2,8 @@
 
 Qt5 XP x86/x64 and Qt6 Windows 7 x64 use the immutable public revision in
 [scripts/build/qt5-windows-xp/h5/crt-source.json](../../scripts/build/qt5-windows-xp/h5/crt-source.json).
+The CRT implementation uses freestanding C++23 without exceptions, RTTI
+or the C++ standard library. The C ABI and client flags stay unchanged.
 The layer calls the OS `msvcrt.dll`. It supplies neither an allocator nor
 a printf engine, process launcher or thread manager. MinGW formatting
 providers retained by libc++ are reported separately by the link-map audit.

@@ -108,7 +108,7 @@ lengths=(misc/strnlen.c)
 if [[ $arch == i386 ]]; then
     lengths+=(misc/wcsnlen.c)
 else
-    echo "4c5dd8688fa281e1c78d8aad8127c0a21520fb71cce347832d11d0a8b2e54a9b  /opt/h5/longreach-h5-wcsnlen.lib" | sha256sum -c -
+    echo "a4f025f8da156e93f4462ebdbf88072a49e6f4bce998dc14c80f0dffac5cbd8e  /opt/h5/longreach-h5-wcsnlen.lib" | sha256sum -c -
     cp /opt/h5/longreach-h5-wcsnlen.lib "$lib/"
 fi
 for source in "${lengths[@]}" stdio/mingw_*.c misc/{gettimeofday,mingw_matherr}.c; do

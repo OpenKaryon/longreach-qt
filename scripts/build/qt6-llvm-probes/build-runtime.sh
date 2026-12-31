@@ -181,13 +181,14 @@ h5_bridge=0
 if [[ "$target" == windows-xp-h5-* ]] || ((h5_win7)); then
     h5_bridge=1
     python3 -B /recipe/ctype-policy.py "$sysroot/include/ctype.h"
-    bridge=/recipe/03-libcxx-native-bridge.patch
-    if git -C "$source" apply --check "$bridge" 2>/dev/null; then
-        git -C "$source" apply "$bridge"
-    elif ! git -C "$source" apply --reverse --check "$bridge" 2>/dev/null; then
-        echo 'LLVM bridge patch differs; use a fresh runtime source directory' >&2
-        exit 1
-    fi
+    for bridge in /recipe/03-libcxx-native-bridge.patch /recipe/04-libcxx-text-position.patch; do
+        if git -C "$source" apply --check "$bridge" 2>/dev/null; then
+            git -C "$source" apply "$bridge"
+        elif ! git -C "$source" apply --reverse --check "$bridge" 2>/dev/null; then
+            echo "LLVM patch $bridge differs. Use a fresh runtime source directory." >&2
+            exit 1
+        fi
+    done
     compiler_flags+=(-D_LIBCPP_LONGREACH_MSVCRT=1)
 fi
 

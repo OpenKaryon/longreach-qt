@@ -196,6 +196,6 @@ for the cleanup contract.
 ## Compact CRT integration contract
 
 See the [native locale and FILE boundary](windows-crt-boundary.md) for the
-installed-header requirement, process-global locale scope and the open
-C++ CRLF positioning qualification issue. Run the exported boundary.exe
-probe as well as the ordinary applications; preserve any failure.
+installed-header requirement, process-global locale scope and CRLF tests.
+The filebuf layout changed. Rebuild libc++ and its consumers together.
+Run the exported boundary.exe probe and the ordinary applications.

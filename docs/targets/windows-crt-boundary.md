@@ -41,15 +41,31 @@ The `boundary.exe` functional probe covers named C++ locales, native locale
 restoration, wide classification, append and sparse binary files above 4 GiB.
 It is exported with the other H5 probes. Its failure exit status is retained.
 
-**Open libc++ text-stream issue:** on the current LLVM 21 implementation,
-`tellg` with unread CRLF input can reposition to the wrong physical byte.
-For the fixture `one\ntwo\n`, the next line becomes `wo`. The boundary
-probe keeps `text-position-cookie` failing; this is a release qualification
-blocker for that C++ text-stream operation, not a passing CRT test.
-An independent native MSVCRT control reproduces the relative-seek algorithm's
-logical/physical byte mismatch. No custom CRT text-I/O engine is added.
-Qt's HANDLE-based QFile path and binary stream results do not prove this
-text operation correct. Raw results distinguish these cases.
+### Windows text positions in libc++
+
+In unpatched LLVM 21, the relative seek during input synchronization
+subtracts the number of unread logical bytes from a physical position.
+For `one\r\ntwo\r\n`, the offset after the first line becomes 6 instead
+of 5. The next read returns `wo`. The original `text-position-cookie` test
+retains a native MSVCRT control on failure.
+
+The H5 patch records the native start and translated byte count of the
+current and preceding input blocks. When synchronizing unread input, it
+seeks back to the relevant start and replays the consumed external bytes
+through MSVCRT's text-mode `_read`. This costs an extra read on positioning.
+Native translation handles bare LF and CRLF in the same file. Even
+unbuffered `fread` can read ahead into CRLF on a one-byte request.
+The binary path continues to use `fread`. Native text position limits
+still apply.
+
+**Rebuild the runtime and all consumers together.** The added checkpoints
+change the layout of H5 `basic_filebuf` and streams containing it. Keep
+pre-patch objects, static libraries and headers out of the new SDK.
+
+Run the exported `boundary.exe` on each target. Its fixtures include raw
+mixed endings, a lone CR, DOS EOF, wide ASCII, putback across a refill,
+move and swap, and updating a file after a seek. QFile uses Windows handles
+and needs separate checks.
 
 Host probes on Windows 11 do not qualify XP, Windows 7 or Wine. Repeat the
 target runtime checks after building the final SDKs.

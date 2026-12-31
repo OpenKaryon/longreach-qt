@@ -1,0 +1,146 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Preserve Windows text positions across translated read-ahead.
+--- a/libcxx/include/fstream
++++ b/libcxx/include/fstream
+@@ -194,6 +194,9 @@
+ #  if _LIBCPP_HAS_FILESYSTEM && _LIBCPP_HAS_LOCALIZATION
+ 
+ #    include <__algorithm/max.h>
++#    if defined(_LIBCPP_LONGREACH_MSVCRT)
++#      include <io.h>
++#    endif
+ #    include <__assert>
+ #    include <__filesystem/path.h>
+ #    include <__fwd/fstream.h>
+@@ -358,6 +361,72 @@
+   bool __owns_ib_;
+   bool __always_noconv_;
+ 
++#if defined(_LIBCPP_LONGREACH_MSVCRT)
++  // MSVCRT translates CRLF on input. Keep the two most recent refills
++  // so that putback into the preceding get area can also be synchronized.
++  struct __text_block {
++    long __start;
++    size_t __size;
++  };
++  __text_block __text_current_ = {-1, 0};
++  __text_block __text_previous_ = {-1, 0};
++
++  _LIBCPP_HIDE_FROM_ABI size_t __read_block(void* __dest, size_t __n) {
++    if (__om_ & ios_base::binary)
++      return std::fread(__dest, 1, __n, __file_);
++    long __start = std::ftell(__file_);
++    if (__start < 0) {
++      __text_previous_ = __text_current_ = {-1, 0};
++      return std::fread(__dest, 1, __n, __file_);
++    }
++    // Use native text translation without stdio read-ahead. Even
++    // unbuffered fread may leave the descriptor between CR and LF.
++    size_t __got = 0;
++    int __fd = ::_fileno(__file_);
++    while (__got < __n) {
++      unsigned __count = static_cast<unsigned>(std::min<size_t>(__n - __got, 0x7fffffff));
++      int __nr = ::_read(__fd, static_cast<char*>(__dest) + __got, __count);
++      if (__nr <= 0)
++        break;
++      __got += static_cast<size_t>(__nr);
++    }
++    if (__got) {
++      __text_previous_ = __text_current_;
++      __text_current_ = {__start, __got};
++    }
++    return __got;
++  }
++
++  _LIBCPP_HIDE_FROM_ABI int __sync_text(size_t __unread) {
++    __text_block __block = __text_current_;
++    if (__unread > __block.__size) {
++      __unread -= __block.__size;
++      __block = __text_previous_;
++    }
++    if (__block.__start < 0 || __unread > __block.__size)
++      return -1;
++
++    // Replay only the consumed external bytes using native translation.
++    // Counting newlines would also count bare LF in mixed files.
++    long __end = std::ftell(__file_);
++    if (__end < 0 || std::fseek(__file_, __block.__start, SEEK_SET))
++      return -1;
++    int __fd = ::_fileno(__file_);
++    char __scratch[1024];
++    size_t __left = __block.__size - __unread;
++    while (__left) {
++      size_t __n = std::min(__left, sizeof(__scratch));
++      int __got = ::_read(__fd, __scratch, static_cast<unsigned>(__n));
++      if (__got <= 0) {
++        std::fseek(__file_, __end, SEEK_SET);
++        return -1;
++      }
++      __left -= static_cast<size_t>(__got);
++    }
++    return 0;
++  }
++#endif
++
+   bool __read_mode();
+   void __write_mode();
+ 
+@@ -468,6 +537,10 @@
+   __st_            = __rhs.__st_;
+   __st_last_       = __rhs.__st_last_;
+   __om_            = __rhs.__om_;
++#if defined(_LIBCPP_LONGREACH_MSVCRT)
++  __text_current_ = __rhs.__text_current_;
++  __text_previous_ = __rhs.__text_previous_;
++#endif
+   __cm_            = __rhs.__cm_;
+   __owns_eb_       = __rhs.__owns_eb_;
+   __owns_ib_       = __rhs.__owns_ib_;
+@@ -569,6 +642,10 @@
+   std::swap(__st_, __rhs.__st_);
+   std::swap(__st_last_, __rhs.__st_last_);
+   std::swap(__om_, __rhs.__om_);
++#if defined(_LIBCPP_LONGREACH_MSVCRT)
++  std::swap(__text_current_, __rhs.__text_current_);
++  std::swap(__text_previous_, __rhs.__text_previous_);
++#endif
+   std::swap(__cm_, __rhs.__cm_);
+   std::swap(__owns_eb_, __rhs.__owns_eb_);
+   std::swap(__owns_ib_, __rhs.__owns_ib_);
+@@ -783,7 +860,11 @@
+     std::memmove(this->eback(), this->egptr() - __unget_sz, __unget_sz * sizeof(char_type));
+     if (__always_noconv_) {
+       size_t __nmemb = static_cast<size_t>(this->egptr() - this->eback() - __unget_sz);
++#if defined(_LIBCPP_LONGREACH_MSVCRT)
++      __nmemb = __read_block(this->eback() + __unget_sz, __nmemb);
++#else
+       __nmemb        = std::fread(this->eback() + __unget_sz, 1, __nmemb, __file_);
++#endif
+       if (__nmemb != 0) {
+         this->setg(this->eback(), this->eback() + __unget_sz, this->eback() + __unget_sz + __nmemb);
+         __c = traits_type::to_int_type(*this->gptr());
+@@ -800,7 +881,11 @@
+           std::min(static_cast<size_t>(__ibs_ - __unget_sz), static_cast<size_t>(__extbufend_ - __extbufnext_));
+       codecvt_base::result __r;
+       __st_last_  = __st_;
++#if defined(_LIBCPP_LONGREACH_MSVCRT)
++      size_t __nr = __read_block(const_cast<char*>(__extbufnext_), __nmemb);
++#else
+       size_t __nr = std::fread((void*)const_cast<char*>(__extbufnext_), 1, __nmemb, __file_);
++#endif
+       if (__nr != 0) {
+         if (!__cv_)
+           std::__throw_bad_cast();
+@@ -1062,7 +1147,12 @@
+         }
+       }
+     }
++#if defined(_LIBCPP_LONGREACH_MSVCRT)
++    if (!(__om_ & ios_base::binary) && __c != 0 ? __sync_text(static_cast<size_t>(__c))
++                                              : __fseek(__file_, -__c, SEEK_CUR))
++#else
+     if (__fseek(__file_, -__c, SEEK_CUR))
++#endif
+       return -1;
+     if (__update_st)
+       __st_ = __state;

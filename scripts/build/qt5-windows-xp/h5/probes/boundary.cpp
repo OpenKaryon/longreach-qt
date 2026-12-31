@@ -8,6 +8,8 @@
 #include <sstream>
 #include <iomanip>
 #include <fstream>
+#include <iterator>
+#include <utility>
 #include <string>
 #include <cstring>
 #include <ctime>
@@ -60,6 +62,87 @@ static void native_text_diagnostic(const char* path) {
                 n, end, result, cookie, remaining);
     std::fflush(stdout);
 }
+static bool seed(const char* path, const std::string& raw) {
+    std::ofstream out(path, std::ios::binary | std::ios::trunc);
+    out.write(raw.data(), raw.size());
+    out.close();
+    return bool(out);
+}
+static bool text_roundtrip(const char* path, const std::string& raw, const std::string& logical,
+                           size_t before, size_t physical) {
+    if (!seed(path, raw)) return false;
+    std::ifstream in(path);
+    in.ignore(before);
+    if (in.peek() != logical.at(before)) return false;
+    auto pos = in.tellg();
+    if (pos != std::streampos(physical) || in.get() != logical.at(before)) return false;
+    in.unget();
+    if (in.tellg() != pos) return false;
+    in.seekg(pos);
+    std::string rest((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    return bool(in) && rest == logical.substr(before);
+}
+static void text_positions(const char* path) {
+    check(text_roundtrip(path, "a\nb\nc", "a\nb\nc", 2, 2), "boundary/text-lf");
+    check(text_roundtrip(path, "a\r\nb\nc\r\nd\re", "a\nb\nc\nd\re", 2, 3), "boundary/text-mixed");
+    check(text_roundtrip(path, "A\r\nB\r\n", "A\nB\n", 1, 1), "boundary/text-before-crlf");
+    std::string block(4095, 'x');
+    check(text_roundtrip(path, block + "\r\nA\nB\r\nC", block + "\nA\nB\nC", 4096, 4097),
+          "boundary/text-refill");
+    check(text_roundtrip(path, "a\nb\n" + block + block, "a\nb\n" + block + block, 2, 2),
+          "boundary/text-lf-long");
+    check(text_roundtrip(path, "ab\r\nc\x1a" "hidden", "ab\nc", 1, 1), "boundary/text-dos-eof");
+    if (!seed(path, "1234567\r\nAB\nCDE\nF\r\nG\r\n0123456789")) {
+        check(false, "boundary/text-refill-seed"); return;
+    }
+    {
+        char buffer[10];
+        std::ifstream in;
+        in.rdbuf()->pubsetbuf(buffer, sizeof buffer);
+        in.open(path);
+        in.ignore(16);
+        bool match = in.peek() == '\n' && in.tellg() == std::streampos(17);
+        check(match && in.get() == '\n' && in.get() == 'G', "boundary/text-refill-cookie");
+    }
+    {
+        char buffer[9];
+        std::ifstream in;
+        in.rdbuf()->pubsetbuf(buffer, sizeof buffer);
+        in.open(path);
+        in.ignore(9);
+        bool match = in.peek() == 'B';
+        in.unget(); in.unget();
+        check(match && in.tellg() == std::streampos(7) && in.get() == '\n',
+              "boundary/text-refill-putback");
+    }
+    if (!seed(path, "one\r\ntwo\r\n")) { check(false, "boundary/text-seed"); return; }
+    {
+        std::wifstream in(path);
+        std::wstring a, b;
+        std::getline(in, a);
+        auto pos = in.tellg();
+        in.seekg(pos);
+        std::getline(in, b);
+        check(pos == std::wstreampos(5) && a == L"one" && b == L"two", "boundary/text-wide-ascii");
+    }
+    {
+        std::ifstream in(path);
+        in.ignore(4);
+        std::ifstream moved(std::move(in)), other;
+        other.swap(moved);
+        check(other.tellg() == std::streampos(5) && other.get() == 't', "boundary/text-move-swap");
+    }
+    {
+        std::fstream io(path, std::ios::in | std::ios::out);
+        io.ignore(4);
+        io.seekp(io.tellg());
+        io.put('T');
+        io.close();
+        std::ifstream bytes(path, std::ios::binary);
+        std::string raw((std::istreambuf_iterator<char>(bytes)), std::istreambuf_iterator<char>());
+        check(bool(io) && raw == "one\r\nTwo\r\n", "boundary/text-update");
+    }
+}
 static void file_cases() {
     temporary_file f;
     check(f.ready, "boundary/temp-file");
@@ -89,6 +172,7 @@ static void file_cases() {
         }
         check(roundtrip, "boundary/text-position-cookie");
     }
+    text_positions(f.path);
     if (!f.sparse()) {
         std::puts("SKIP boundary/binary-large (sparse files unavailable)");
         return;

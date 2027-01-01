@@ -21,9 +21,9 @@ PROFILES = {
 # Separate pins for the compact candidate. A matching profile name alone
 # must never authorize a replacement CRT or a mixture of archives.
 COMPACT = {
-    "xp-x86": "8d9bb7c49f52fe022ba1cf624f59d8210e287c5818efb65ea4bfae9f7d252852",
-    "xp-x64": "f868b35c00129cb411dcc44d5eba4031458cd1b2b40fe8f3f4c8e3328fea6cd9",
-    "win7-x64-mingw13": "4f37258670304cb2df104b1a1a048870155f2009f5e2e145b6e3bd26d38cea03",
+    "xp-x86": "3f61032a6efed68a6beb2ec24d5166c7c082fb070d59a6fefc9deb80cb333b8c",
+    "xp-x64": "fb3155dd41edc1beb487166c60055f4326d7f4629b70ebf01919d05690f24b51",
+    "win7-x64-mingw13": "c9264acf218854b611fa9bae48475bec664f531ee1235c05a1e6d2ce628cd31c",
 }
 
 

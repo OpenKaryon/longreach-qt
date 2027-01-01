@@ -62,7 +62,7 @@
      "url": "https://xkbcommon.org/download/libxkbcommon-0.7.2.tar.xz", "license": "MIT"}
   ],
   "repositories": [
-    {"name": "longreach-crt", "upstream": "https://github.com/OpenKaryon/longreach-crt.git", "license": "MIT", "pins": {"6cb1f1c6452aae486ab4c713057f1f5e213a679e": "Compact C++23 implementation with C ABI for Qt5 XP x86/x64 and Qt6 Win7 x64"}},
+    {"name": "longreach-crt", "upstream": "https://github.com/OpenKaryon/longreach-crt.git", "license": "MIT", "pins": {"24663fbc472db59dcebef12781e535d8d689ebf1": "Compact C++23 implementation with C ABI for Qt5 XP x86/x64 and Qt6 Win7 x64"}},
     {"name": "osxcross", "upstream": "https://github.com/tpoechtrager/osxcross.git", "license": "GPL-2.0-only",
      "pins": {"27d21e4977c9751d01199c7a226a6faf494c3dd9": "Qt 5 and Qt 6 macOS",
               "f547d14e6ac6c5bb0ddd7563651eb29057e1d755": "Qt 4 macOS i386 (10.4 SDK)",
@@ -89,9 +89,9 @@
     {"file": "H5 historical xp-x64/libraries.json", "sha256": "8e2ee03245c378a2fa9558ecc8d27afeab428ce86c8f643933a1ecd94936d1cb", "why": "Historical experimental CRT manifest, reproduced from the pinned CRT source; not a downloadable source archive"},
     {"file": "H5 historical win7-x64-mingw13/libraries.json", "sha256": "b1513306061b21ae75df32bc51eafe33a078273ac15e0cb0643c45b63ae25ae1", "why": "Historical experimental CRT manifest, reproduced from the pinned CRT source; not a downloadable source archive"},
     {"file": "H5 historical win7-x64/libraries.json", "sha256": "46e6806ff216b34ad1e229dc07821c453e8aab40610953f78e3f1a56d6a96ab5", "why": "Historical experimental CRT manifest, reproduced from the pinned CRT source; not a downloadable source archive"},
-    {"file": "H5 compact xp-x86/libraries.json", "sha256": "8d9bb7c49f52fe022ba1cf624f59d8210e287c5818efb65ea4bfae9f7d252852", "why": "Generated compact CRT manifest from the pinned public CRT with LLVM 21.1.8; validated for the standard and named-context recipes"},
-    {"file": "H5 compact xp-x64/libraries.json", "sha256": "f868b35c00129cb411dcc44d5eba4031458cd1b2b40fe8f3f4c8e3328fea6cd9", "why": "Generated compact CRT manifest from the pinned public CRT with LLVM 21.1.8; validated for the standard and named-context recipes"},
-    {"file": "H5 compact win7-x64-mingw13/libraries.json", "sha256": "4f37258670304cb2df104b1a1a048870155f2009f5e2e145b6e3bd26d38cea03", "why": "Generated compact CRT manifest from the pinned public CRT with LLVM 21.1.8; validated for the standard and named-context recipes"},
+    {"file": "H5 compact xp-x86/libraries.json", "sha256": "3f61032a6efed68a6beb2ec24d5166c7c082fb070d59a6fefc9deb80cb333b8c", "why": "Generated compact CRT manifest from the pinned public CRT with LLVM 21.1.8; validated for the standard and named-context recipes"},
+    {"file": "H5 compact xp-x64/libraries.json", "sha256": "fb3155dd41edc1beb487166c60055f4326d7f4629b70ebf01919d05690f24b51", "why": "Generated compact CRT manifest from the pinned public CRT with LLVM 21.1.8; validated for the standard and named-context recipes"},
+    {"file": "H5 compact win7-x64-mingw13/libraries.json", "sha256": "c9264acf218854b611fa9bae48475bec664f531ee1235c05a1e6d2ce628cd31c", "why": "Generated compact CRT manifest from the pinned public CRT with LLVM 21.1.8; validated for the standard and named-context recipes"},
     {"file": "H5 XP common include tree", "sha256": "b5b2a234237b9ea24b5bc101c6f0d92bf8254307bc27d0bd01166f6e03d3afb7", "why": "Generated header tree manifest, reproduced and checked from the pinned MinGW 5.0.3 source archive"},
     {"file": "longreach-h5-wcsnlen.lib", "sha256": "a4f025f8da156e93f4462ebdbf88072a49e6f4bce998dc14c80f0dffac5cbd8e", "why": "Generated XP x64 adapter from the pinned public CRT with LLVM 21.1.8"},
 
